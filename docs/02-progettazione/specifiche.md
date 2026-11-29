@@ -317,7 +317,7 @@ Avviso di esito (bozza 76–77): il capogruppo che ha richiesto una persona trov
 
 ### 4.7 Pianificazione
 
-Stessa grafica della Pianificazione del supervisore (3.3, bozze 61–62 e 64): siti sulle righe, giorni sulle colonne, 4 slot per giorno, barra barca, **7 / 31 giorni**, chip **Solo con anomalie** e legenda. Il menu "Team" non c'è.
+Stessa grafica della Pianificazione del supervisore (3.3, bozze 61–62 e 64): siti sulle righe, giorni sulle colonne, 4 slot per giorno, barra barca, **7 / 31 giorni**, chip **Solo con anomalie**, senza legenda. Il menu "Team" non c'è.
 
 - **Cosa mostra:** tutti i 4 siti. Slot del suo team: scelti dal capogruppo e imposti dal supervisore (scudo), anche su barche che non gestisce. Sulle barche affidate: slot **da scegliere** (tratteggio primario), **non lavorativi** (a righe) e slot di altri team in **grigio con la sigla**. Il resto è vuoto e non cliccabile.
 - **Click:** slot da scegliere o barra di una barca affidata → 3.0 capogruppo (4.3); slot già del suo team → 2.1 capogruppo (4.2).

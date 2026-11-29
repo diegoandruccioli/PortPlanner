@@ -8,11 +8,25 @@ using PortPlanner.Web.Infrastructure;
 namespace PortPlanner.Web.Areas
 {
     // I pezzi della griglia sito per giorno, comuni alle Home e alla Pianificazione. Li disegna il componente pp-griglia.
+    // Una griglia pronta da disegnare per un certo numero di giorni.
+    [TypeScriptModule("PortPlanner.Griglia.Server")]
+    public class PeriodoGrigliaViewModel
+    {
+        // Primo e ultimo giorno, per esempio "17 nov – 23 nov".
+        public string Periodo { get; set; }
+        public List<ColonnaGrigliaViewModel> Colonne { get; set; }
+        public List<RigaGrigliaViewModel> Righe { get; set; }
+    }
+
     [TypeScriptModule("PortPlanner.Griglia.Server")]
     public class ColonnaGrigliaViewModel
     {
         public string Etichetta { get; set; }
         public bool Oggi { get; set; }
+
+        // Le due righe dell'intestazione quando le colonne sono strette.
+        public int Numero { get; set; }
+        public string Sigla { get; set; }
     }
 
     [TypeScriptModule("PortPlanner.Griglia.Server")]
@@ -54,14 +68,50 @@ namespace PortPlanner.Web.Areas
         private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
 
         // Sigla e numero del giorno, per esempio "Mar 17".
-        public static string Etichetta(DateOnly data)
+        public static string Etichetta(DateOnly data) => $"{Giorno(data)} {data.Day}";
+
+        private static string Giorno(DateOnly data)
         {
-            var testo = data.ToString("ddd d", Italiano);
+            var testo = data.ToString("ddd", Italiano);
             return char.ToUpper(testo[0], Italiano) + testo[1..];
         }
 
+        // Sotto il numero: "Oggi", la sigla del mese il primo giorno del mese, altrimenti il giorno della settimana.
+        private static string Sigla(DateOnly data, DateOnly oggi)
+        {
+            if (data == oggi) return "Oggi";
+            return data.Day == 1 ? data.ToString("MMM", Italiano).ToUpper(Italiano) : Giorno(data);
+        }
+
+        public static string Periodo(GrigliaDTO griglia) =>
+            $"{griglia.Giorni[0].ToString("d MMM", Italiano)} – {griglia.Giorni[^1].ToString("d MMM", Italiano)}";
+
+        // La stessa griglia limitata ai primi giorni: restano solo le barche che ci sono in quei giorni.
+        public static GrigliaDTO PrimiGiorni(GrigliaDTO griglia, int giorni) => new()
+        {
+            Giorni = griglia.Giorni.Take(giorni).ToList(),
+            Siti = griglia.Siti.Select(sito =>
+            {
+                var primi = sito.Giorni.Take(giorni).ToList();
+
+                return new SitoGrigliaDTO
+                {
+                    Id = sito.Id,
+                    Nome = sito.Nome,
+                    Barche = sito.Barche.Where(b => primi.Any(g => g.BarcaId == b.Id)).ToList(),
+                    Giorni = primi
+                };
+            }).ToList()
+        };
+
         public static List<ColonnaGrigliaViewModel> Colonne(GrigliaDTO griglia, DateOnly oggi) =>
-            griglia.Giorni.Select(data => new ColonnaGrigliaViewModel { Etichetta = Etichetta(data), Oggi = data == oggi }).ToList();
+            griglia.Giorni.Select(data => new ColonnaGrigliaViewModel
+            {
+                Etichetta = Etichetta(data),
+                Oggi = data == oggi,
+                Numero = data.Day,
+                Sigla = Sigla(data, oggi)
+            }).ToList();
 
         // Una barra per barca, dal primo all'ultimo giorno in cui è sul sito dentro la finestra.
         public static List<BarraGrigliaViewModel> Barre(SitoGrigliaDTO sito, Func<Guid, string> url) =>

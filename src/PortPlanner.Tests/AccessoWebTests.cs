@@ -248,13 +248,19 @@ namespace PortPlanner.Tests
 
             Assert.Contains("Vista Live", html);
             Assert.Contains("\"barca\":\"Barca A\"", dati);
-            Assert.Equal(7, Regex.Matches(dati, "\"etichetta\":\"[A-Z][a-z]{2} [0-9]").Count);
+            var radice = JsonDocument.Parse(dati).RootElement;
+            var settimana = radice.GetProperty("settimana");
+            var mese = radice.GetProperty("mese");
+            Assert.Equal(7, settimana.GetProperty("colonne").GetArrayLength());
+            Assert.Equal(31, mese.GetProperty("colonne").GetArrayLength());
+            Assert.Contains("\"Barca F\"", mese.GetRawText());
+            Assert.DoesNotContain("\"Barca F\"", settimana.GetRawText());
 
             // I collegamenti della pagina si aprono davvero e portano i parametri giusti.
-            var righe = JsonDocument.Parse(dati).RootElement.GetProperty("righe").EnumerateArray().ToList();
+            var righe = settimana.GetProperty("righe").EnumerateArray().ToList();
             var cella = righe[0].GetProperty("celle")[0].GetProperty("url").GetString();
             var barra = righe[0].GetProperty("barre")[0].GetProperty("url").GetString();
-            var sito = JsonDocument.Parse(dati).RootElement.GetProperty("sitiAdesso")[0].GetProperty("url").GetString();
+            var sito = radice.GetProperty("sitiAdesso")[0].GetProperty("url").GetString();
 
             Assert.Matches("^/Supervisore/DettaglioGiorno[?]barcaId=[0-9a-f-]{36}&data=[0-9]{4}-[0-9]{2}-[0-9]{2}$", cella);
             Assert.Matches("^/Supervisore/GestioneBarca[?]barcaId=[0-9a-f-]{36}$", barra);
