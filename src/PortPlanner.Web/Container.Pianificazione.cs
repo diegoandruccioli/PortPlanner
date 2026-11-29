@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Web
@@ -7,6 +8,7 @@ namespace PortPlanner.Web
     {
         private static void RegistraPianificazione(IServiceCollection container)
         {
+            container.AddScoped<PianificazioneService>();
             container.AddScoped<ValidazioneService>();
         }
     }
