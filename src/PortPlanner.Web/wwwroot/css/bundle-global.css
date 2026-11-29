@@ -11975,13 +11975,14 @@ textarea.form-control-lg {
 }
 
 .pp-griglia {
+  --pp-giorno-minimo: 5.5rem;
   overflow-x: auto;
 }
 
 .pp-griglia-riga {
   display: grid;
-  grid-template-columns: 5rem repeat(var(--pp-colonne), minmax(5.5rem, 1fr));
-  min-width: calc(5rem + var(--pp-colonne) * 5.5rem);
+  grid-template-columns: 5rem repeat(var(--pp-colonne), minmax(var(--pp-giorno-minimo), 1fr));
+  min-width: calc(5rem + var(--pp-colonne) * var(--pp-giorno-minimo));
 }
 
 .pp-griglia-sito {
@@ -12036,4 +12037,17 @@ a.pp-griglia-cella:focus-visible {
   z-index: 1;
   margin: 0.5rem 0.25rem 0;
   padding: 0.4rem 0.5rem;
+}
+
+.pp-griglia-compatta {
+  --pp-giorno-minimo: 2.5rem;
+}
+.pp-griglia-compatta .pp-griglia-sigla {
+  font-size: 0.7rem;
+}
+.pp-griglia-compatta .pp-griglia-barra {
+  margin-left: 0.125rem;
+  margin-right: 0.125rem;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
 }

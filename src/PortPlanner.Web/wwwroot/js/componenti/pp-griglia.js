@@ -1,19 +1,48 @@
 "use strict";
 // La griglia sito per giorno: intestazione dei giorni, una riga per sito, barre delle barche e celle.
 // Il contenuto delle celle lo decide la pagina con lo slot "cella".
+// "compatta" stringe le colonne per le viste lunghe; "periodo" compare sotto, quando c'è da scorrere di lato.
 Vue.component("pp-griglia", {
     props: {
         colonne: { type: Array, required: true },
-        righe: { type: Array, required: true }
+        righe: { type: Array, required: true },
+        compatta: { type: Boolean, default: false },
+        periodo: { type: String, default: null }
+    },
+    data: function () {
+        return { daScorrere: false };
+    },
+    mounted: function () {
+        window.addEventListener("resize", this.misura);
+        this.$nextTick(this.misura);
+    },
+    updated: function () {
+        this.$nextTick(this.misura);
+    },
+    beforeDestroy: function () {
+        window.removeEventListener("resize", this.misura);
+    },
+    methods: {
+        misura: function () {
+            const area = this.$refs.area;
+            this.daScorrere = !!area && area.scrollWidth > area.clientWidth;
+        }
     },
     template: `
-        <div class="pp-griglia" :style="{ '--pp-colonne': colonne.length }">
+        <div>
+        <div ref="area" class="pp-griglia" :class="{ 'pp-griglia-compatta': compatta }" :style="{ '--pp-colonne': colonne.length }">
             <div class="pp-griglia-riga pp-griglia-testata">
                 <div class="pp-griglia-sito"></div>
-                <div v-for="c in colonne" :key="c.etichetta" class="pp-griglia-giorno small fw-bold"
+                <div v-for="(c, i) in colonne" :key="'giorno' + i" class="pp-griglia-giorno small fw-bold"
                      :class="{ 'text-bg-primary rounded-top': c.oggi }">
-                    {{ c.etichetta }}
-                    <span v-if="c.oggi" class="d-block fw-normal">Oggi</span>
+                    <template v-if="compatta">
+                        {{ c.numero }}
+                        <span class="d-block fw-normal pp-griglia-sigla">{{ c.sigla }}</span>
+                    </template>
+                    <template v-else>
+                        {{ c.etichetta }}
+                        <span v-if="c.oggi" class="d-block fw-normal">Oggi</span>
+                    </template>
                 </div>
             </div>
             <div v-for="riga in righe" :key="riga.nome" class="pp-griglia-riga">
@@ -24,12 +53,16 @@ Vue.component("pp-griglia", {
                            :style="{ gridColumn: i + 2 }">
                     <slot name="cella" :cella="cella"></slot>
                 </component>
-                <a v-for="barra in riga.barre" :key="barra.url" :href="barra.url"
+                <a v-for="barra in riga.barre" :key="barra.url" :href="barra.url" :title="barra.etichetta" :aria-label="barra.etichetta"
                    class="pp-griglia-barra badge text-bg-primary text-start text-truncate text-decoration-none"
                    :style="{ gridColumn: (barra.inizio + 2) + ' / span ' + barra.durata }">
                     <i class="fa-solid fa-ship" aria-hidden="true"></i>&nbsp;{{ barra.etichetta }}
                 </a>
             </div>
+        </div>
+        <p v-if="periodo && daScorrere" class="pp-griglia-scorri small text-secondary text-end mt-1 mb-0">
+            scorri <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> &middot; {{ periodo }}
+        </p>
         </div>`
 });
 //# sourceMappingURL=pp-griglia.js.map

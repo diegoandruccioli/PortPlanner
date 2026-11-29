@@ -1,9 +1,18 @@
-//#hash:VmYmPOen6/o=
+//#hash:9s6IdIvSbzs=
 declare module PortPlanner.Griglia.Server {
-	/** I pezzi della griglia sito per giorno, comuni alle Home e alla Pianificazione. Li disegna il componente pp-griglia. */
+	/** I pezzi della griglia sito per giorno, comuni alle Home e alla Pianificazione. Li disegna il componente pp-griglia.Una griglia pronta da disegnare per un certo numero di giorni. */
+	interface periodoGrigliaViewModel {
+		/** Primo e ultimo giorno, per esempio "17 nov – 23 nov". */
+		periodo: string;
+		colonne: PortPlanner.Griglia.Server.colonnaGrigliaViewModel[];
+		righe: PortPlanner.Griglia.Server.rigaGrigliaViewModel[];
+	}
 	interface colonnaGrigliaViewModel {
 		etichetta: string;
 		oggi: boolean;
+		/** Le due righe dell'intestazione quando le colonne sono strette. */
+		numero: number;
+		sigla: string;
 	}
 	interface rigaGrigliaViewModel {
 		nome: string;

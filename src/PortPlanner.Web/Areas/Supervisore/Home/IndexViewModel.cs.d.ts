@@ -1,11 +1,11 @@
-//#hash:6T5BVk4b1cg=
+//#hash:+JT+pmMipCU=
 declare module Supervisore.Home.Server {
 	/** La Live home del supervisore: Vista Live di oggi e griglia dei prossimi giorni. */
 	interface indexViewModel {
 		urlDati: string;
 		sitiAdesso: Supervisore.Home.Server.sitoAdessoViewModel[];
-		colonne: PortPlanner.Griglia.Server.colonnaGrigliaViewModel[];
-		righe: PortPlanner.Griglia.Server.rigaGrigliaViewModel[];
+		settimana: PortPlanner.Griglia.Server.periodoGrigliaViewModel;
+		mese: PortPlanner.Griglia.Server.periodoGrigliaViewModel;
 	}
 	interface sitoAdessoViewModel {
 		sito: string;

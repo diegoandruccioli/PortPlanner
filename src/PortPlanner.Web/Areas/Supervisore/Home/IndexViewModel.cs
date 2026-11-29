@@ -14,15 +14,16 @@ namespace PortPlanner.Web.Areas.Supervisore
     {
         public string UrlDati { get; set; }
         public List<SitoAdessoViewModel> SitiAdesso { get; set; }
-        public List<ColonnaGrigliaViewModel> Colonne { get; set; }
-        public List<RigaGrigliaViewModel> Righe { get; set; }
+        public PeriodoGrigliaViewModel Settimana { get; set; }
+        public PeriodoGrigliaViewModel Mese { get; set; }
 
         // Gli indirizzi arrivano da fuori, così il modello si prova senza avviare l'app.
-        // La finestra deve partire da oggi: la Vista Live legge la prima colonna.
+        // La finestra deve partire da oggi (la Vista Live legge il primo giorno) e coprire il mese.
         public void SetGriglia(GrigliaDTO griglia, DateOnly oggi,
             Func<Guid, DateOnly, string> urlGiorno, Func<Guid, string> urlBarca, Func<Guid, string> urlSito)
         {
-            Colonne = GrigliaViewModel.Colonne(griglia, oggi);
+            Settimana = Periodo(GrigliaViewModel.PrimiGiorni(griglia, 7), oggi, urlGiorno, urlBarca);
+            Mese = Periodo(griglia, oggi, urlGiorno, urlBarca);
 
             SitiAdesso = griglia.Siti.Select(sito => new SitoAdessoViewModel
             {
@@ -30,14 +31,20 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Barca = sito.Barche.SingleOrDefault(b => b.Id == sito.Giorni[0].BarcaId)?.Nome,
                 Url = urlSito(sito.Id)
             }).ToList();
+        }
 
+        private static PeriodoGrigliaViewModel Periodo(GrigliaDTO griglia, DateOnly oggi,
+            Func<Guid, DateOnly, string> urlGiorno, Func<Guid, string> urlBarca) => new()
+        {
+            Periodo = GrigliaViewModel.Periodo(griglia),
+            Colonne = GrigliaViewModel.Colonne(griglia, oggi),
             Righe = griglia.Siti.Select(sito => new RigaGrigliaViewModel
             {
                 Nome = sito.Nome,
                 Barre = GrigliaViewModel.Barre(sito, urlBarca),
                 Celle = sito.Giorni.Select(giorno => Cella(sito, giorno, urlGiorno)).ToList()
-            }).ToList();
-        }
+            }).ToList()
+        };
 
         private static CellaGrigliaViewModel Cella(SitoGrigliaDTO sito, GiornoSitoDTO giorno, Func<Guid, DateOnly, string> urlGiorno)
         {
