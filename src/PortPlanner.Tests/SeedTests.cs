@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
 {
@@ -220,15 +221,73 @@ namespace PortPlanner.Tests
         // --- Dati di esempio che servono alle schermate ---
 
         [Fact]
-        public void Il_seed_ha_cinque_barche_su_quattro_siti_e_il_sito_3_e_libero_oggi()
+        public void Il_seed_ha_sette_barche_su_quattro_siti_e_il_sito_3_e_libero_oggi()
         {
             using var contesto = ContestoConSeed(Oggi);
 
             Assert.Equal(4, contesto.Siti.Count());
-            Assert.Equal(5, contesto.Barche.Count());
+            Assert.Equal(7, contesto.Barche.Count());
 
             var sito3 = contesto.Siti.Include(s => s.Barche).Single(s => s.Ordine == 3);
             Assert.DoesNotContain(sito3.Barche, b => b.Arrivo <= Oggi && Oggi <= b.Partenza);
+        }
+
+        [Theory]
+        [InlineData("Barca F", 1, 13, 18, "Team 3")]
+        [InlineData("Barca G", 4, 15, 21, null)]
+        public void Le_barche_per_la_vista_a_31_giorni_arrivano_dopo_la_seconda_settimana(
+            string nome, int sito, int giornoArrivo, int giornoPartenza, string gestore)
+        {
+            using var contesto = ContestoConSeed(Oggi);
+
+            var barca = contesto.Barche
+                .Include(b => b.Sito)
+                .Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
+                .Include(b => b.AssegnazioniTeam)
+                .Single(b => b.Nome == nome);
+
+            Assert.Equal(sito, barca.Sito.Ordine);
+            Assert.Equal(Oggi.AddDays(giornoArrivo), barca.Arrivo);
+            Assert.Equal(Oggi.AddDays(giornoPartenza), barca.Partenza);
+            Assert.Equal(gestore, barca.Gestione.TeamGestore?.Nome);
+            Assert.NotEmpty(barca.AssegnazioniTeam);
+            Assert.All(barca.AssegnazioniTeam, a => Assert.InRange(a.Data, barca.Arrivo, barca.Partenza));
+        }
+
+        // Le barche F e G servono solo a riempire la vista a 31 giorni: non devono aggiungere anomalie.
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public async Task I_turni_delle_barche_F_e_G_non_aggiungono_anomalie(DateOnly oggi)
+        {
+            using var contesto = ContestoConSeed(oggi);
+            var validazione = new ValidazioneService(contesto);
+
+            var persone = contesto.AssegnazioniPersone
+                .Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca)
+                .Include(p => p.Dipendente).ThenInclude(d => d.Patenti)
+                .Include(p => p.Dipendente).ThenInclude(d => d.Utente)
+                .Where(p => p.AssegnazioneTeam.Barca.Nome == "Barca F" || p.AssegnazioneTeam.Barca.Nome == "Barca G")
+                .ToList();
+
+            Assert.NotEmpty(persone);
+            foreach (var p in persone)
+            {
+                var data = p.AssegnazioneTeam.Data;
+                var chi = $"{p.Dipendente.Utente.Cognome} il {data}";
+
+                var esito = await validazione.Query(new ValutaTurnoQuery { DipendenteId = p.DipendenteId, Data = data, Slot = p.AssegnazioneTeam.Slot });
+                Assert.True(esito.Avvisi.Count == 0, $"{chi}: {string.Join("; ", esito.Avvisi.Select(a => a.Testo))}");
+
+                Assert.Equal(p.AssegnazioneTeam.TeamId, p.Dipendente.TeamId);
+                Assert.True(p.Dipendente.DataInizioContratto <= data && (p.Dipendente.DataFineContratto ?? data) >= data, $"{chi}: contratto non attivo");
+
+                if (p.Ruolo != Ruolo.Operaio)
+                {
+                    var tipo = p.Ruolo == Ruolo.Gruista ? TipoPatente.Gru : TipoPatente.Muletto;
+                    var patente = p.Dipendente.Patenti.SingleOrDefault(x => x.Tipo == tipo);
+                    Assert.True(patente != null && patente.StatoAl(data) != StatoPatente.Scaduta, $"{chi}: patente non valida");
+                }
+            }
         }
 
         [Fact]
