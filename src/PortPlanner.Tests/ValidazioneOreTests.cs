@@ -104,6 +104,17 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public void Il_riposo_vale_in_qualunque_giorno_anche_lavorando_il_sabato_e_la_domenica()
+        {
+            // Al porto si lavora tutti i giorni: qui i giorni liberi sono martedì e mercoledì.
+            var giorni = Enumerable.Range(-14, 42).Where(g => ((g % 7) + 7) % 7 is not (1 or 2)).ToArray();
+            var turni = Turni(Slot.Dalle6Alle12, giorni);
+
+            foreach (var giorno in giorni.Where(g => g >= 0 && g <= 13))
+                Assert.DoesNotContain(TipoAvviso.RiposoSettimanale, Tipi(A38, turni, giorno, Slot.Dalle6Alle12));
+        }
+
+        [Fact]
         public void Un_solo_riposo_in_14_giorni_da_avviso()
         {
             // Trenta giorni di turni con due soli giorni liberi, a nove giorni l'uno dall'altro.
@@ -191,6 +202,26 @@ namespace PortPlanner.Tests
             Assert.Equal(1, risposta.RigheConAvviso);
             Assert.Equal(StatoVincolo.ConAvviso, risposta.Righe.Single(r => r.Tipo == TipoAvviso.TurniConsecutivi).Stato);
             Assert.Equal(StatoVincolo.NonApplicabile, risposta.Righe.Single(r => r.Tipo == TipoAvviso.LavoroNotturno).Stato);
+        }
+
+        [Fact]
+        public async Task Le_righe_di_Giorgio_Neri_hanno_valore_e_spiegazione()
+        {
+            using var contesto = ContestoConSeed();
+
+            var risposta = await new ValidazioneService(contesto).Query(
+                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi });
+            RigaVincoloDTO Riga(TipoAvviso tipo) => risposta.Righe.Single(r => r.Tipo == tipo);
+
+            Assert.Equal("24 di 36 h confermate", Riga(TipoAvviso.OreSettimanali).Valore);
+            Assert.Equal("Nei limiti", Riga(TipoAvviso.RiposoGiornaliero).Valore);
+            Assert.Equal("Gio 19 · 12–18 e Ven 20 · 6–12: 12 h di riposo.", Riga(TipoAvviso.RiposoGiornaliero).Dettaglio);
+            Assert.Equal("1 avviso", Riga(TipoAvviso.TurniConsecutivi).Valore);
+            Assert.Contains("12 h", Riga(TipoAvviso.TurniConsecutivi).Dettaglio);
+            Assert.Equal("Senza turni: Lun 16, Mer 18, Sab 21, Dom 22; al massimo 2 giorni di lavoro di fila.",
+                Riga(TipoAvviso.RiposoSettimanale).Dettaglio);
+            Assert.Equal("Non applicabile", Riga(TipoAvviso.LavoroNotturno).Valore);
+            Assert.Equal("52 di 300 h", Riga(TipoAvviso.StraordinariAnnui).Valore);
         }
 
         [Fact]

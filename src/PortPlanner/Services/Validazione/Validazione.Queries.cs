@@ -52,6 +52,12 @@ namespace PortPlanner.Services.Validazione
 
         // I testi degli avvisi della settimana, vuoto se la riga è nei limiti.
         public List<string> Avvisi { get; set; }
+
+        // Il testo breve a destra della riga: "Nei limiti", "1 avviso", "30 di 36 h confermate".
+        public string Valore { get; set; }
+
+        // La spiegazione sotto la riga: i testi degli avvisi, oppure perché la regola è rispettata.
+        public string Dettaglio { get; set; }
     }
 
     public class RiepilogoVincoliDTO
@@ -160,6 +166,10 @@ namespace PortPlanner.Services.Validazione
                     righe.Single(r => r.Tipo == TipoAvviso.LavoroNotturno).Stato = StatoVincolo.NonApplicabile;
             }
 
+            var inAttesa = await TurniInAttesa(qry.DipendenteId);
+            foreach (var riga in righe)
+                Descrivi(riga, contratto, turni, inAttesa, qry.Data);
+
             return new RiepilogoVincoliDTO { InizioSettimana = lunedi, FineSettimana = domenica, Righe = righe };
         }
 
@@ -189,6 +199,53 @@ namespace PortPlanner.Services.Validazione
                 StraordinariAnno = RegoleContrattuali.StraordinariNellAnno(contratto, turni, qry.Data.Year),
                 StraordinariPerMese = perMese
             };
+        }
+
+        // Riempie il valore e la spiegazione di una riga del modal, dopo che il suo stato è deciso.
+        private static void Descrivi(RigaVincoloDTO riga, DatiContratto contratto,
+            List<(DateOnly Data, Slot Slot)> turni, List<(DateOnly Data, Slot Slot)> inAttesa, DateOnly data)
+        {
+            riga.Valore = riga.Stato switch
+            {
+                StatoVincolo.ConAvviso => riga.Avvisi.Count == 1 ? "1 avviso" : $"{riga.Avvisi.Count} avvisi",
+                StatoVincolo.NonApplicabile => "Non applicabile",
+                _ => "Nei limiti"
+            };
+
+            switch (riga.Tipo)
+            {
+                case TipoAvviso.OreSettimanali:
+                    var ore = RegoleContrattuali.OreNellaSettimana(turni, data);
+                    var oreConRichieste = RegoleContrattuali.OreNellaSettimana(turni.Concat(inAttesa), data);
+                    riga.Valore = $"{ore} di {contratto.OreSettimanali} h confermate";
+                    riga.Dettaglio = oreConRichieste == ore
+                        ? $"Nessuna richiesta in attesa: con le richieste resterebbero {ore} h."
+                        : $"Con le richieste in attesa sarebbero {oreConRichieste} h.";
+                    break;
+                case TipoAvviso.RiposoGiornaliero:
+                    riga.Dettaglio = RegoleContrattuali.FraseRiposoGiornaliero(turni, data);
+                    break;
+                case TipoAvviso.TurniConsecutivi:
+                    riga.Dettaglio = "Nessun turno di fila in questa settimana.";
+                    break;
+                case TipoAvviso.RiposoSettimanale:
+                    riga.Dettaglio = RegoleContrattuali.FraseRiposoSettimanale(turni, data);
+                    break;
+                case TipoAvviso.LavoroNotturno:
+                    riga.Dettaglio = riga.Stato == StatoVincolo.NonApplicabile
+                        ? "Nessun turno 0–6 nel periodo: non è lavoratore notturno."
+                        : $"Media entro {RegoleContrattuali.MediaNotturnaMassima} h nelle 24 sui 14 giorni.";
+                    break;
+                case TipoAvviso.StraordinariAnnui:
+                    var limite = RegoleContrattuali.LimiteStraordinari(contratto.OreSettimanali.Value);
+                    riga.Valore = $"{RegoleContrattuali.StraordinariNellAnno(contratto, turni, data.Year)} di {limite} h";
+                    riga.Dettaglio = $"Limite del CCNL per l'orario a {contratto.OreSettimanali} h.";
+                    break;
+            }
+
+            // Con un avviso la spiegazione è l'avviso stesso.
+            if (riga.Avvisi.Count > 0)
+                riga.Dettaglio = string.Join(" ", riga.Avvisi.Select(a => a + "."));
         }
 
         // Riposo di 11 ore e turni consecutivi, poi le regole su ore e riposi del contratto.
