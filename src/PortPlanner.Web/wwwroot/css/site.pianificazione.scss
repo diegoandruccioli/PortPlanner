@@ -1,3 +1,88 @@
 @import "site.variables.scss";
 
 // Stili della funzione Pianificazione: le classi nuove si aggiungono qui, non in site.scss.
+
+
+// Nasconde il modello di Vue finché non è pronto.
+[v-cloak] {
+    display: none;
+}
+
+// Card della Vista Live.
+.pp-card-barca:hover {
+    box-shadow: 0 0 0 .2rem rgba($primary, .25);
+}
+
+.pp-card-libera {
+    border-style: dashed;
+}
+
+.pp-card-evidenziata {
+    border-width: 3px;
+}
+
+// Griglia sito per giorno: le colonne si stringono fino a un minimo, poi si scorre di lato.
+$griglia-sito: 5rem;
+$griglia-giorno-minimo: 5.5rem;
+
+.pp-griglia {
+    overflow-x: auto;
+}
+
+.pp-griglia-riga {
+    display: grid;
+    grid-template-columns: $griglia-sito repeat(var(--pp-colonne), minmax($griglia-giorno-minimo, 1fr));
+    min-width: calc(#{$griglia-sito} + var(--pp-colonne) * #{$griglia-giorno-minimo});
+}
+
+.pp-griglia-sito {
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    padding-left: .5rem;
+    background-color: $white;
+    border-right: $border-width solid $border-color;
+    border-bottom: $border-width solid $border-color;
+}
+
+.pp-griglia-testata .pp-griglia-sito {
+    border-right: 0;
+    border-bottom: 0;
+}
+
+.pp-griglia-giorno {
+    text-align: center;
+    align-content: center;
+    min-height: 3.5rem;
+    border-bottom: $border-width solid $border-color;
+}
+
+// Cella e barra stanno sulla stessa riga: la barra in alto, il contenuto della cella in basso.
+.pp-griglia-cella {
+    grid-row: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 5rem;
+    padding-bottom: .75rem;
+    border-right: $border-width solid $border-color;
+    border-bottom: $border-width solid $border-color;
+    text-decoration: none;
+}
+
+a.pp-griglia-cella:hover,
+a.pp-griglia-cella:focus-visible {
+    box-shadow: inset 0 0 0 2px $primary;
+}
+
+.pp-griglia-barra {
+    grid-row: 1;
+    align-self: start;
+    z-index: 1;
+    margin: .5rem .25rem 0;
+    padding: .4rem .5rem;
+}

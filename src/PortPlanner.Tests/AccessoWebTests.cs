@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -235,6 +236,43 @@ namespace PortPlanner.Tests
             var risposta = await InviaLogin(Anonimo(), Supervisore, "/Supervisore/Team");
 
             Assert.Equal("/Supervisore/Team", Destinazione(risposta));
+        }
+
+        [Fact]
+        public async Task La_home_del_supervisore_ha_i_dati_del_seed_e_i_collegamenti()
+        {
+            var client = await Collegato(Supervisore);
+
+            var html = await client.GetStringAsync("/Supervisore/Home");
+            var dati = await client.GetStringAsync("/Supervisore/Home/Dati");
+
+            Assert.Contains("Vista Live", html);
+            Assert.Contains("\"barca\":\"Barca A\"", dati);
+            Assert.Equal(7, Regex.Matches(dati, "\"etichetta\":\"[A-Z][a-z]{2} [0-9]").Count);
+
+            // I collegamenti della pagina si aprono davvero e portano i parametri giusti.
+            var righe = JsonDocument.Parse(dati).RootElement.GetProperty("righe").EnumerateArray().ToList();
+            var cella = righe[0].GetProperty("celle")[0].GetProperty("url").GetString();
+            var barra = righe[0].GetProperty("barre")[0].GetProperty("url").GetString();
+            var sito = JsonDocument.Parse(dati).RootElement.GetProperty("sitiAdesso")[0].GetProperty("url").GetString();
+
+            Assert.Matches("^/Supervisore/DettaglioGiorno[?]barcaId=[0-9a-f-]{36}&data=[0-9]{4}-[0-9]{2}-[0-9]{2}$", cella);
+            Assert.Matches("^/Supervisore/GestioneBarca[?]barcaId=[0-9a-f-]{36}$", barra);
+            Assert.Matches("^/Supervisore/LiveSito[?]sitoId=[0-9a-f-]{36}$", sito);
+            foreach (var url in new[] { cella, barra, sito })
+                Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(url)).StatusCode);
+        }
+
+        [Theory]
+        [InlineData(Capogruppo)]
+        [InlineData(Dipendente)]
+        public async Task I_dati_della_home_del_supervisore_sono_solo_suoi(string email)
+        {
+            var client = await Collegato(email);
+
+            var risposta = await client.GetAsync("/Supervisore/Home/Dati");
+
+            Assert.Equal("/AccessoNegato/Index", Destinazione(risposta));
         }
 
         // Chi aggiunge una pagina in un'area deve derivare dal controller base, altrimenti resta aperta a tutti.

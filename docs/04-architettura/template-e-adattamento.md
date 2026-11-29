@@ -31,6 +31,13 @@ Le view stanno in `Areas/{area}/{controller}/` e `Features/{controller}/`, non n
 - Eventi in tempo reale: il controller chiama `IPublishDomainEvents.Publish(...)`, il publisher inoltra tramite l'hub SignalR (`PortPlannerHub`); il client si registra in TypeScript con `hub.on(...)`.
 - Seed: `DataGenerator`, invocato dal costruttore del DbContext; ogni entità nuova va aggiunta, altrimenti la demo parte vuota.
 
+### Componenti Vue condivisi
+
+I componenti usati da più pagine stanno in `wwwroot/js/componenti/`, un file `.ts` per componente, registrati con `Vue.component` e con il prefisso `pp-`. La pagina li carica con `<script>` dopo `bundle-vue.js`.
+
+- `pp-card-barca`: card di un sito nella Vista Live (`sito`, `barca`, `url`, `evidenziata`, `etichetta`).
+- `pp-griglia`: griglia sito per giorno (`colonne`, `righe`); il contenuto delle celle lo passa la pagina con lo slot `cella`. I dati hanno la forma di `Areas/GrigliaViewModel.cs`.
+
 ## Cose da sapere
 
 1. **Visual Studio:** TypeScript, SCSS, bundle e i `.d.ts` dei ViewModel si rigenerano con le estensioni di Visual Studio. Con altri editor vanno rigenerati a mano e i file generati restano committati.
