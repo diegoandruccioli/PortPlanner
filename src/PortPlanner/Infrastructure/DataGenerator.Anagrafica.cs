@@ -88,6 +88,17 @@ namespace PortPlanner.Infrastructure
             Persona(organico, "Laura", "Basile", Ruolo.Operaio, 36, oggi.AddDays(10));
             NuovoTeam(organico, "Team 5", "Roberto Vitale", "Silvia Monti", "Andrea Pellegrini", "Laura Basile");
 
+            // Straordinari già fatti quest'anno, prima dei turni della demo (valori del prototipo).
+            foreach (var (nome, ore) in new[]
+                     {
+                         ("Giorgio Neri", 52), ("Marco Bruno", 74), ("Anna Conti", 118),
+                         ("Carlo Fiore", 96), ("Sara Fontana", 60), ("Luca Moro", 88)
+                     })
+            {
+                organico.Persone[nome].StraordinariPregressi = ore;
+                organico.Persone[nome].AnnoStraordinariPregressi = oggi.Year;
+            }
+
             // Marta non è in nessun team.
             Persona(organico, "Marta", "Pini", Ruolo.Operaio, 36, oggi.AddDays(-90));
 
