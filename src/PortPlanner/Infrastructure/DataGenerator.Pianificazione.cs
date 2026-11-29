@@ -4,7 +4,7 @@ using PortPlanner.Domain;
 
 namespace PortPlanner.Infrastructure
 {
-    // Seed della pianificazione: 4 siti, 5 barche e i turni dei team.
+    // Seed della pianificazione: 4 siti, 7 barche e i turni dei team.
     // I giorni sono scritti come distanza da oggi (0 = oggi, 3 = tra tre giorni).
     // Non c'è storico: tutto parte da oggi in avanti.
     public partial class DataGenerator
@@ -96,11 +96,38 @@ namespace PortPlanner.Infrastructure
             Assegna(barcaE, oggi, 9, Slot.Dalle18Alle24, T("Team 1"), OrigineAssegnazione.Capogruppo,
                 (P("Carlo Fiore"), Ruolo.Gruista), (P("Elena Ricci"), Ruolo.Muletista), (P("Irene Costa"), Ruolo.Operaio));
 
+            // Barca F e Barca G arrivano dopo la seconda settimana: riempiono la vista a 31 giorni.
+            // I loro turni non hanno anomalie, così i casi di esempio restano quelli delle barche precedenti.
+            var barcaF = NuovaBarca("Barca F", oggi, 13, 18, TipoMerce.Container, 900, T("Team 3"));
+            Blocca(barcaF, oggi, (13, Slot.Dalle18Alle24), (18, Slot.Dalle0Alle6));
+            Assegna(barcaF, oggi, 13, Slot.Dalle6Alle12, T("Team 3"), OrigineAssegnazione.Capogruppo,
+                (P("Alessandro Gallo"), Ruolo.Gruista), (P("Beatrice Villa"), Ruolo.Muletista), (P("Nicola Greco"), Ruolo.Operaio));
+            Assegna(barcaF, oggi, 14, Slot.Dalle12Alle18, T("Team 3"), OrigineAssegnazione.Capogruppo,
+                (P("Alessandro Gallo"), Ruolo.Gruista), (P("Beatrice Villa"), Ruolo.Muletista), (P("Chiara Serra"), Ruolo.Operaio));
+            Assegna(barcaF, oggi, 15, Slot.Dalle6Alle12, T("Team 1"), OrigineAssegnazione.Supervisore,
+                (P("Luisa Bianchi"), Ruolo.Gruista), (P("Elena Ricci"), Ruolo.Muletista), (P("Davide Longo"), Ruolo.Operaio));
+            Assegna(barcaF, oggi, 17, Slot.Dalle6Alle12, T("Team 3"), OrigineAssegnazione.Capogruppo,
+                (P("Alessandro Gallo"), Ruolo.Gruista), (P("Beatrice Villa"), Ruolo.Muletista), (P("Nicola Greco"), Ruolo.Operaio));
+
+            var barcaG = NuovaBarca("Barca G", oggi, 15, 21, TipoMerce.RinfuseLiquide, 3000, null);
+            Assegna(barcaG, oggi, 15, Slot.Dalle6Alle12, T("Team 4"), OrigineAssegnazione.Supervisore,
+                (P("Stefano Fabbri"), Ruolo.Gruista), (P("Matteo Sala"), Ruolo.Operaio), (P("Federica Gori"), Ruolo.Operaio));
+            Assegna(barcaG, oggi, 15, Slot.Dalle12Alle18, T("Team 3"), OrigineAssegnazione.Supervisore,
+                (P("Alessandro Gallo"), Ruolo.Gruista), (P("Beatrice Villa"), Ruolo.Muletista), (P("Chiara Serra"), Ruolo.Operaio));
+            Assegna(barcaG, oggi, 16, Slot.Dalle12Alle18, T("Team 4"), OrigineAssegnazione.Supervisore,
+                (P("Stefano Fabbri"), Ruolo.Gruista), (P("Matteo Sala"), Ruolo.Operaio));
+            Assegna(barcaG, oggi, 19, Slot.Dalle6Alle12, T("Team 1"), OrigineAssegnazione.Supervisore,
+                (P("Luisa Bianchi"), Ruolo.Gruista), (P("Elena Ricci"), Ruolo.Muletista), (P("Irene Costa"), Ruolo.Operaio));
+            Assegna(barcaG, oggi, 20, Slot.Dalle12Alle18, T("Team 5"), OrigineAssegnazione.Supervisore,
+                (P("Roberto Vitale"), Ruolo.Gruista), (P("Silvia Monti"), Ruolo.Muletista));
+
             siti[0].Barche.Add(barcaA);
             siti[1].Barche.Add(barcaB);
             siti[3].Barche.Add(barcaC);
             siti[1].Barche.Add(barcaD);
             siti[2].Barche.Add(barcaE);
+            siti[0].Barche.Add(barcaF);
+            siti[3].Barche.Add(barcaG);
 
             return siti;
         }
