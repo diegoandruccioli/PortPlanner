@@ -11899,6 +11899,7 @@ textarea.form-control-lg {
 }
 
 .pp-griglia-sito {
+  border-left: 1px solid #adb5bd;
   grid-column: 1;
   grid-row: 1;
   position: sticky;
@@ -11908,20 +11909,22 @@ textarea.form-control-lg {
   align-items: center;
   padding-left: 0.5rem;
   background-color: #FFFFFF;
-  border-right: 1px solid #dee2e6;
-  border-bottom: 1px solid #dee2e6;
+  border-right: 1px solid #adb5bd;
+  border-bottom: 1px solid #adb5bd;
 }
 
 .pp-griglia-testata .pp-griglia-sito {
-  border-right: 0;
-  border-bottom: 0;
+  border-top: 1px solid #adb5bd;
+  border-bottom: 1px solid #adb5bd;
 }
 
 .pp-griglia-giorno {
   text-align: center;
   align-content: center;
   min-height: 3.5rem;
-  border-bottom: 1px solid #dee2e6;
+  border-top: 1px solid #adb5bd;
+  border-right: 1px solid #adb5bd;
+  border-bottom: 1px solid #adb5bd;
 }
 
 .pp-griglia-cella {
@@ -11931,8 +11934,8 @@ textarea.form-control-lg {
   justify-content: center;
   min-height: 5rem;
   padding-bottom: 0.75rem;
-  border-right: 1px solid #dee2e6;
-  border-bottom: 1px solid #dee2e6;
+  border-right: 1px solid #adb5bd;
+  border-bottom: 1px solid #adb5bd;
   text-decoration: none;
 }
 

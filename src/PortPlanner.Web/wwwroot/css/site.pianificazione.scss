@@ -24,6 +24,8 @@
 // Griglia sito per giorno: le colonne si stringono fino a un minimo, poi si scorre di lato.
 $griglia-sito: 5rem;
 $griglia-giorno-minimo: 5.5rem;
+// Le linee tra giorni e siti si devono vedere anche sulle celle colorate: sono più scure del bordo di Bootstrap.
+$griglia-linea: $border-width solid $gray-500;
 
 .pp-griglia {
     overflow-x: auto;
@@ -36,6 +38,7 @@ $griglia-giorno-minimo: 5.5rem;
 }
 
 .pp-griglia-sito {
+    border-left: $griglia-linea;
     grid-column: 1;
     grid-row: 1;
     position: sticky;
@@ -45,20 +48,22 @@ $griglia-giorno-minimo: 5.5rem;
     align-items: center;
     padding-left: .5rem;
     background-color: $white;
-    border-right: $border-width solid $border-color;
-    border-bottom: $border-width solid $border-color;
+    border-right: $griglia-linea;
+    border-bottom: $griglia-linea;
 }
 
 .pp-griglia-testata .pp-griglia-sito {
-    border-right: 0;
-    border-bottom: 0;
+    border-top: $griglia-linea;
+    border-bottom: $griglia-linea;
 }
 
 .pp-griglia-giorno {
     text-align: center;
     align-content: center;
     min-height: 3.5rem;
-    border-bottom: $border-width solid $border-color;
+    border-top: $griglia-linea;
+    border-right: $griglia-linea;
+    border-bottom: $griglia-linea;
 }
 
 // Cella e barra stanno sulla stessa riga: la barra in alto, il contenuto della cella in basso.
@@ -69,8 +74,8 @@ $griglia-giorno-minimo: 5.5rem;
     justify-content: center;
     min-height: 5rem;
     padding-bottom: .75rem;
-    border-right: $border-width solid $border-color;
-    border-bottom: $border-width solid $border-color;
+    border-right: $griglia-linea;
+    border-bottom: $griglia-linea;
     text-decoration: none;
 }
 
