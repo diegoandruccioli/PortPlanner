@@ -29,6 +29,11 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D21 | Gli avvisi di riposo e di turni consecutivi hanno sempre gravità Normale; Forte è riservata a ferie, malattia e contratto scaduto. 18 e 24 h di fila restano un punto aperto. |
 | D22 | La validazione guarda i turni della persona su ogni sito e ogni team (il vincolo è sulla persona) e ignora le `AssegnazionePersona` con `NonSvolto`. Il turno da valutare si aggiunge a quelli esistenti senza contarlo due volte. |
 | D23 | Il capogruppo è sempre un lavoratore a contratto. È un blocco, da controllare nei servizi dei team e del cambio contratto. |
+| D24 | Lo straordinario si calcola per settimana (lunedì–domenica) sulle ore oltre il monte e conta nella data del turno che lo produce. `Dipendente` ha un saldo iniziale (`StraordinariPregressi`) valido solo per `AnnoStraordinariPregressi`: serve perché il seed non ha storico. |
+| D25 | Un riposo settimanale dura 35 h (24 più le 11 giornaliere); una pausa più lunga ne vale uno ogni 35 h. In ogni finestra di 14 giorni che contiene il turno ne servono 2: una pausa a cavallo del bordo conta se almeno 24 h per riposo cadono nella finestra. Avviso anche oltre 10 giorni lavorati di fila. |
+| D26 | Lavoratore notturno è chi ha un turno 0–6 nella finestra di 14 giorni; la media si calcola sui soli giorni lavorati. Basta una finestra oltre le 8 h per l'avviso. |
+| D27 | Ai chiamati non si applicano monte ore, straordinari, riposo settimanale e lavoro notturno. |
+| D28 | Le ore con richiesta in attesa sono un valore separato da quelle confermate. Finché non esiste `Richiesta` l'elenco dei turni in attesa è vuoto. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -57,7 +62,7 @@ Gli identificatori sono `Guid`, come nel template.
 **`Utente`**: `Id`, `Email` (univoca), `PasswordHash`, `Nome`, `Cognome`, `IsSupervisore`.
 La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 
-**`Dipendente`**: `Id`, `UtenteId` (nome, cognome ed email stanno sull'`Utente`), `Telefono`, `TipoContratto` (`AContratto`, `AChiamata`), `OreSettimanali` (36 o 38; vuoto per i chiamati), `DataInizioContratto`, `DataFineContratto` (opzionale), `RuoloPrincipale`, `TeamId` (opzionale).
+**`Dipendente`**: `Id`, `UtenteId` (nome, cognome ed email stanno sull'`Utente`), `Telefono`, `TipoContratto` (`AContratto`, `AChiamata`), `OreSettimanali` (36 o 38; vuoto per i chiamati), `DataInizioContratto`, `DataFineContratto` (opzionale), `RuoloPrincipale`, `TeamId` (opzionale), `StraordinariPregressi`, `AnnoStraordinariPregressi` (saldo iniziale, D24).
 - Un solo team per lavoratore.
 - Le ore settimanali sono obbligatorie per chi è a contratto.
 

@@ -22,6 +22,11 @@ namespace PortPlanner.Domain
         // 36 o 38 per chi è a contratto, vuote per chi è a chiamata.
         public int? OreSettimanali { get; set; }
 
+        // Ore di straordinario già fatte prima dei turni registrati nell'app, e l'anno a cui si riferiscono:
+        // il saldo conta solo per quell'anno.
+        public int StraordinariPregressi { get; set; }
+        public int? AnnoStraordinariPregressi { get; set; }
+
         public DateOnly DataInizioContratto { get; set; }
 
         // Se è vuota il contratto è a tempo indeterminato.

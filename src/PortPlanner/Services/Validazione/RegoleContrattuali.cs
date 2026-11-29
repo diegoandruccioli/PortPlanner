@@ -8,7 +8,7 @@ namespace PortPlanner.Services.Validazione
 {
     // Le regole contrattuali sui turni di una persona, senza database: ricevono i turni e restituiscono gli avvisi.
     // Il tempo è continuo (D19): gli slot contigui, anche a cavallo di mezzanotte, formano un blocco di lavoro.
-    public static class RegoleContrattuali
+    public static partial class RegoleContrattuali
     {
         public const int OreDiRiposoMinime = 11;
 

@@ -31,24 +31,193 @@ namespace PortPlanner.Services.Validazione
         public List<AvvisoContrattualeDTO> Avvisi { get; set; }
     }
 
+    // Le righe del modal "Vincoli contrattuali" per la settimana che contiene la data.
+    public class RiepilogoVincoliQuery
+    {
+        public Guid DipendenteId { get; set; }
+        public DateOnly Data { get; set; }
+    }
+
+    public enum StatoVincolo
+    {
+        NeiLimiti = 0,
+        ConAvviso = 1,
+        NonApplicabile = 2
+    }
+
+    public class RigaVincoloDTO
+    {
+        public TipoAvviso Tipo { get; set; }
+        public StatoVincolo Stato { get; set; }
+
+        // I testi degli avvisi della settimana, vuoto se la riga è nei limiti.
+        public List<string> Avvisi { get; set; }
+    }
+
+    public class RiepilogoVincoliDTO
+    {
+        public DateOnly InizioSettimana { get; set; }
+        public DateOnly FineSettimana { get; set; }
+
+        // Per chi è a chiamata c'è solo il riposo di 11 ore.
+        public List<RigaVincoloDTO> Righe { get; set; }
+
+        // È il numero del link "N avvisi · Vincoli contrattuali".
+        public int RigheConAvviso => Righe.Count(r => r.Stato == StatoVincolo.ConAvviso);
+    }
+
+    // Ore e straordinari di una persona nella settimana, nel mese e nell'anno della data.
+    public class RiepilogoOreQuery
+    {
+        public Guid DipendenteId { get; set; }
+        public DateOnly Data { get; set; }
+    }
+
+    public class RiepilogoOreDTO
+    {
+        // Ore dei turni assegnati.
+        public int OreSettimana { get; set; }
+
+        // Ore della settimana se le richieste in attesa fossero accettate.
+        public int OreSettimanaConRichieste { get; set; }
+
+        public int OreMese { get; set; }
+        public int OreAnno { get; set; }
+
+        // Vuoti per chi è a chiamata, che non ha monte ore né straordinari.
+        public int? MonteOre { get; set; }
+        public int? LimiteStraordinari { get; set; }
+
+        // Comprende il saldo iniziale.
+        public int StraordinariAnno { get; set; }
+
+        // Dodici valori, da gennaio, calcolati dai turni: il saldo iniziale non ha un mese.
+        public int[] StraordinariPerMese { get; set; }
+    }
+
     public partial class ValidazioneService
     {
         // Gli avvisi causati dal turno indicato, nessuno se il turno va bene. Serve sia per i candidati
         // (la persona non è ancora nello slot) sia per i turni già assegnati (la persona c'è già).
         public async Task<ValutaTurnoDTO> Query(ValutaTurnoQuery qry)
         {
-            // Si guardano i turni su ogni sito e ogni team, perché il vincolo è sulla persona (D22).
-            // Si caricano tutti: un blocco può estendersi su più giorni e una finestra fissa lo taglierebbe.
-            var turniEsistenti = (await _dbContext.AssegnazioniPersone
-                    .Where(p => p.DipendenteId == qry.DipendenteId && p.NonSvolto == false)
-                    .Select(p => new { p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
-                    .ToListAsync())
-                .Select(t => (t.Data, t.Slot));
+            var contratto = await Contratto(qry.DipendenteId);
+            var turni = await TurniAssegnati(qry.DipendenteId);
 
-            return new ValutaTurnoDTO
+            return new ValutaTurnoDTO { Avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot) };
+        }
+
+        public async Task<RiepilogoVincoliDTO> Query(RiepilogoVincoliQuery qry)
+        {
+            var contratto = await Contratto(qry.DipendenteId);
+            var turni = await TurniAssegnati(qry.DipendenteId);
+            var lunedi = RegoleContrattuali.InizioSettimana(qry.Data);
+            var domenica = lunedi.AddDays(6);
+
+            var avvisi = turni
+                .Where(t => t.Data >= lunedi && t.Data <= domenica)
+                .OrderBy(t => t.Data).ThenBy(t => t.Slot)
+                .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot))
+                .ToList();
+
+            var aContratto = contratto.Tipo == TipoContratto.AContratto;
+            var tipi = aContratto
+                ? new[]
+                {
+                    TipoAvviso.OreSettimanali, TipoAvviso.RiposoGiornaliero, TipoAvviso.TurniConsecutivi,
+                    TipoAvviso.RiposoSettimanale, TipoAvviso.LavoroNotturno, TipoAvviso.StraordinariAnnui
+                }
+                : new[] { TipoAvviso.RiposoGiornaliero };
+
+            var righe = tipi.Select(tipo =>
             {
-                Avvisi = RegoleContrattuali.Valuta(turniEsistenti, qry.Data, qry.Slot)
+                var testi = avvisi.Where(a => a.Tipo == tipo).Select(a => a.Testo).Distinct().ToList();
+                return new RigaVincoloDTO
+                {
+                    Tipo = tipo,
+                    Stato = testi.Count > 0 ? StatoVincolo.ConAvviso : StatoVincolo.NeiLimiti,
+                    Avvisi = testi
+                };
+            }).ToList();
+
+            if (aContratto)
+            {
+                // Gli straordinari annui si controllano anche se questa settimana non ne produce.
+                var straordinari = RegoleContrattuali.StraordinariNellAnno(contratto, turni, qry.Data.Year);
+                var limite = RegoleContrattuali.LimiteStraordinari(contratto.OreSettimanali.Value);
+                var rigaStraordinari = righe.Single(r => r.Tipo == TipoAvviso.StraordinariAnnui);
+                if (straordinari > limite && rigaStraordinari.Avvisi.Count == 0)
+                {
+                    rigaStraordinari.Stato = StatoVincolo.ConAvviso;
+                    rigaStraordinari.Avvisi.Add(RegoleContrattuali.TestoStraordinari(straordinari, qry.Data.Year, limite));
+                }
+
+                // Il lavoro notturno riguarda solo chi ha turni 0-6 nelle finestre che toccano la settimana.
+                var notturno = turni.Any(t => t.Slot == Slot.Dalle0Alle6
+                    && t.Data > lunedi.AddDays(-RegoleContrattuali.GiorniDellaFinestra)
+                    && t.Data < domenica.AddDays(RegoleContrattuali.GiorniDellaFinestra));
+                if (notturno == false)
+                    righe.Single(r => r.Tipo == TipoAvviso.LavoroNotturno).Stato = StatoVincolo.NonApplicabile;
+            }
+
+            return new RiepilogoVincoliDTO { InizioSettimana = lunedi, FineSettimana = domenica, Righe = righe };
+        }
+
+        public async Task<RiepilogoOreDTO> Query(RiepilogoOreQuery qry)
+        {
+            var contratto = await Contratto(qry.DipendenteId);
+            var turni = await TurniAssegnati(qry.DipendenteId);
+            var inAttesa = await TurniInAttesa(qry.DipendenteId);
+            var aContratto = contratto.Tipo == TipoContratto.AContratto;
+
+            var perMese = new int[12];
+            if (aContratto)
+            {
+                var straordinari = RegoleContrattuali.Straordinari(turni, contratto.OreSettimanali.Value);
+                foreach (var s in straordinari.Where(s => s.Data.Year == qry.Data.Year))
+                    perMese[s.Data.Month - 1] += s.Ore;
+            }
+
+            return new RiepilogoOreDTO
+            {
+                OreSettimana = RegoleContrattuali.OreNellaSettimana(turni, qry.Data),
+                OreSettimanaConRichieste = RegoleContrattuali.OreNellaSettimana(turni.Concat(inAttesa), qry.Data),
+                OreMese = turni.Count(t => t.Data.Year == qry.Data.Year && t.Data.Month == qry.Data.Month) * SlotExtensions.OreDiUnoSlot,
+                OreAnno = turni.Count(t => t.Data.Year == qry.Data.Year) * SlotExtensions.OreDiUnoSlot,
+                MonteOre = aContratto ? contratto.OreSettimanali : null,
+                LimiteStraordinari = aContratto ? RegoleContrattuali.LimiteStraordinari(contratto.OreSettimanali.Value) : null,
+                StraordinariAnno = RegoleContrattuali.StraordinariNellAnno(contratto, turni, qry.Data.Year),
+                StraordinariPerMese = perMese
             };
         }
+
+        // Riposo di 11 ore e turni consecutivi, poi le regole su ore e riposi del contratto.
+        private static List<AvvisoContrattualeDTO> TuttiGliAvvisi(DatiContratto contratto,
+            List<(DateOnly Data, Slot Slot)> turni, DateOnly data, Slot slot) =>
+            RegoleContrattuali.Valuta(turni, data, slot)
+                .Concat(RegoleContrattuali.ValutaOreERiposi(contratto, turni, data, slot))
+                .ToList();
+
+        private Task<DatiContratto> Contratto(Guid dipendenteId) =>
+            _dbContext.Dipendenti
+                .Where(d => d.Id == dipendenteId)
+                .Select(d => new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi, d.AnnoStraordinariPregressi))
+                .SingleAsync();
+
+        // Si guardano i turni su ogni sito e ogni team, perché il vincolo è sulla persona (D22).
+        // Si caricano tutti: un blocco può estendersi su più giorni e una finestra fissa lo taglierebbe.
+        private async Task<List<(DateOnly Data, Slot Slot)>> TurniAssegnati(Guid dipendenteId) =>
+            (await _dbContext.AssegnazioniPersone
+                .Where(p => p.DipendenteId == dipendenteId && p.NonSvolto == false)
+                .Select(p => new { p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
+                .ToListAsync())
+            .Select(t => (t.Data, t.Slot))
+            .Distinct()
+            .ToList();
+
+        // Gli slot delle richieste in attesa. L'entità Richiesta non c'è ancora: quando arriva,
+        // qui si leggono quelle in attesa del lavoratore.
+        private Task<List<(DateOnly Data, Slot Slot)>> TurniInAttesa(Guid dipendenteId) =>
+            Task.FromResult(new List<(DateOnly Data, Slot Slot)>());
     }
 }
