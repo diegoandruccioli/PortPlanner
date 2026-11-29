@@ -22,4 +22,26 @@
 		<ProjectReference Include="..\PortPlanner\PortPlanner.csproj" />
 	</ItemGroup>
 
+	<!-- I ViewModel usati da TypeScript hanno il file .d.ts generato da Visual Studio. -->
+	<ItemGroup>
+		<Compile Update="Areas\GrigliaViewModel.cs">
+			<Generator>DtsGenerator</Generator>
+			<LastGenOutput>GrigliaViewModel.cs.d.ts</LastGenOutput>
+		</Compile>
+		<None Update="Areas\GrigliaViewModel.cs.d.ts">
+			<DesignTime>True</DesignTime>
+			<AutoGen>True</AutoGen>
+			<DependentUpon>GrigliaViewModel.cs</DependentUpon>
+		</None>
+		<Compile Update="Areas\Supervisore\Home\IndexViewModel.cs">
+			<Generator>DtsGenerator</Generator>
+			<LastGenOutput>IndexViewModel.cs.d.ts</LastGenOutput>
+		</Compile>
+		<None Update="Areas\Supervisore\Home\IndexViewModel.cs.d.ts">
+			<DesignTime>True</DesignTime>
+			<AutoGen>True</AutoGen>
+			<DependentUpon>IndexViewModel.cs</DependentUpon>
+		</None>
+	</ItemGroup>
+
 </Project>

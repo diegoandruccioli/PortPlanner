@@ -1,4 +1,48 @@
+@model PortPlanner.Web.Areas.Supervisore.IndexViewModel
 @{
     ViewData["Title"] = "Home";
 }
-<partial name="_InSviluppo" />
+<h1 class="visually-hidden">Home</h1>
+
+<div id="home" v-cloak>
+    <section class="card mb-4" aria-labelledby="titoloVistaLive">
+        <div class="card-body">
+            <h2 class="h5" id="titoloVistaLive">Vista Live</h2>
+            <div class="row row-cols-2 row-cols-lg-4 g-3">
+                <div class="col" v-for="s in model.sitiAdesso" :key="s.sito">
+                    <pp-card-barca :sito="s.sito" :barca="s.barca" :url="s.url"></pp-card-barca>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="titoloGriglia">
+        <div class="card-body">
+            <h2 class="h5" id="titoloGriglia">Griglia</h2>
+            <pp-griglia :colonne="model.colonne" :righe="model.righe">
+                <template v-slot:cella="{ cella }">
+                    <span v-if="cella.numeroTeam > 0" class="small fw-bold text-primary-emphasis">
+                        <i class="fa-solid fa-users" aria-hidden="true"></i>&nbsp;{{ cella.numeroTeam }} team
+                    </span>
+                </template>
+            </pp-griglia>
+        </div>
+    </section>
+</div>
+
+@section scripts{
+    <script src="~/js/bundle-vue.js" asp-append-version="true"></script>
+    <script src="~/js/componenti/pp-card-barca.js" asp-append-version="true"></script>
+    <script src="~/js/componenti/pp-griglia.js" asp-append-version="true"></script>
+    <script src="~/Areas/Supervisore/Home/Index.js" asp-append-version="true"></script>
+
+    <script type="application/json" id="Seed_JSON">
+        @Html.Raw(Model.ToJson())
+    </script>
+    <script type="text/javascript">
+        new Vue({
+            el: '#home',
+            data: new Supervisore.Home.indexVueModel(JSON.parse(document.getElementById("Seed_JSON").innerText))
+        });
+    </script>
+}

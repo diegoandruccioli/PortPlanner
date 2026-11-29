@@ -185,6 +185,10 @@ Pagine SVG 138–140 (più badge in 01, 11, 23 e nel calendario assenze 115/122)
 - Click: cella griglia → pagina 2.0 · barra barca → maschera 3.0.
 - Griglia: filtro **segmented control** "7 giorni / 31 giorni" a destra del titolo; colonne con sigla + numero (es. "Lun 17"), testo 14 px; colonna di oggi con intestazione in primario + etichetta "Oggi"; sito senza barche = solo celle vuote.
 - **Click sulla card barca in Vista Live → maschera 1 *Live sito*, in sola visualizzazione:** mostra la situazione attuale di quel sito nello slot orario in cui ci troviamo (team che sta lavorando e relativi operai, come da doc). Maschera (Open overlay).
+- **Cella:** mostra "N team" (team diversi nel giorno). Con la barca ormeggiata ma nessun team resta **bianca e cliccabile**, per assegnarne uno dalla 2.0. Senza barca non è cliccabile.
+- **Linee della griglia:** la separazione tra giorni e tra siti deve vedersi sempre, anche sulle celle azzurre (indicazione del docente). Vale per tutte le griglie giorno per giorno.
+- **Sito libero:** anche la sua card in Vista Live apre la maschera Live sito, come nel prototipo.
+- **Collegamenti provvisori:** finché le schermate non esistono, i click portano a pagine segnaposto con gli indirizzi definitivi: `Supervisore/DettaglioGiorno?barcaId&data` (2.0), `Supervisore/GestioneBarca?barcaId` (3.0), `Supervisore/LiveSito?sitoId`.
 - Bozza disegnata: [01-home-live-page-1440x900.svg](<../03-mockup/svg/01-home-live-page-1440x900.svg>) (dati di esempio, "oggi" = Mar 17).
 
 ## Maschera 1 — Live sito (sola visualizzazione), supervisore
@@ -429,4 +433,5 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Esempio di Marco Bruno nel prototipo:** il prototipo mostra per 18–24 seguito da 0–6 un avviso di riposo; con i blocchi continui (D19) è invece "12 h di lavoro consecutive". Il prototipo non si cambia, lo scostamento è annotato nella PR.
 - **Orario massimo CCNL:** 50 h settimanali e media di 48 h su 6 mesi sono nelle fonti verificate ma non negli avvisi.
 - **Avviso "se accetti la richiesta in attesa":** da aggiungere insieme all'entità Richiesta.
+- **Marcatore "capogruppo assente" nella home (bozza 01):** da aggiungere quando esiste l'entità Assenza; oggi la griglia non lo mostra.
 - **Parti realtime con SignalR:** da decidere quali schermate aggiornare in diretta (es. Live page, avvisi).
