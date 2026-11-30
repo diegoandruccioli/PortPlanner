@@ -1,4 +1,280 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Anagrafica
+@model PortPlanner.Web.Areas.Supervisore.UtentiIndexViewModel
 @{
     ViewData["Title"] = "Gestione utenti";
+    ViewData["LayoutClass"] = "pp-r1-utenti";
 }
-<partial name="_InSviluppo" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <h1 class="h4 mb-0">Gestione utenti</h1>
+</div>
+
+<section class="mb-3" aria-label="Ricerca e filtri lavoratori">
+    <form method="get" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">
+            <input type="hidden" name="ordinamento" value="@Model.Ordinamento" />
+            <input type="hidden" name="decrescente" value="@Model.Decrescente.ToString().ToLowerInvariant()" />
+            <input type="hidden" name="pagina" value="1" />
+            <div class="utenti-riga-filtri">
+                <div class="utenti-filtro-ricerca">
+                    <label class="visually-hidden" for="ricerca">Cerca per nome o cognome</label>
+                    <div class="input-group">
+                        <input class="form-control" id="ricerca" name="ricerca" value="@Model.Ricerca" placeholder="Cerca per nome" />
+                        <button class="btn btn-primary" type="submit" aria-label="Cerca lavoratori">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="utenti-filtro-avvisi">
+                    <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filtri avvisi">
+                        <input class="btn-check" type="checkbox" id="soloConAvvisi" name="soloConAvvisi" value="true" checked="@Model.SoloConAvvisi" autocomplete="off" />
+                        <label class="btn btn-sm btn-outline-primary rounded-pill" for="soloConAvvisi"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Solo con avvisi</label>
+                        <input class="btn-check" type="checkbox" id="conAvvisiSuiTurni" name="conAvvisiSuiTurni" value="true" checked="@Model.ConAvvisiSuiTurni" autocomplete="off" />
+                        <label class="btn btn-sm btn-outline-primary rounded-pill" for="conAvvisiSuiTurni"><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>Con avvisi sui turni</label>
+                    </div>
+                </div>
+                <div class="utenti-filtro-patente">
+                    <label class="visually-hidden" for="filtroPatente">Patente</label>
+                    <select class="form-select" id="filtroPatente" name="filtroPatente">
+                        <option value="" selected="@(string.IsNullOrEmpty(Model.FiltroPatente))">Patente: tutte</option>
+                        <option value="*:Valida" selected="@(Model.FiltroPatente == "*:Valida")">Qualsiasi tipo · valida</option>
+                        <option value="*:InScadenza" selected="@(Model.FiltroPatente == "*:InScadenza")">Qualsiasi tipo · in scadenza</option>
+                        <option value="*:Scaduta" selected="@(Model.FiltroPatente == "*:Scaduta")">Qualsiasi tipo · scaduta</option>
+                        <option value="*:SenzaPatente" selected="@(Model.FiltroPatente == "*:SenzaPatente")">Nessuna patente</option>
+                        @foreach (var tipo in Enum.GetValues<TipoPatente>())
+                        {
+                            var nomeTipo = tipo == TipoPatente.Gru ? "Gru" : "Muletto";
+                            <option value="@tipo:*" selected="@(Model.FiltroPatente == $"{tipo}:*")">@nomeTipo · qualsiasi stato</option>
+                            <option value="@tipo:Valida" selected="@(Model.FiltroPatente == $"{tipo}:Valida")">@nomeTipo · valida</option>
+                            <option value="@tipo:InScadenza" selected="@(Model.FiltroPatente == $"{tipo}:InScadenza")">@nomeTipo · in scadenza</option>
+                            <option value="@tipo:Scaduta" selected="@(Model.FiltroPatente == $"{tipo}:Scaduta")">@nomeTipo · scaduta</option>
+                            <option value="@tipo:SenzaPatente" selected="@(Model.FiltroPatente == $"{tipo}:SenzaPatente")">Senza patente @nomeTipo</option>
+                        }
+                    </select>
+                </div>
+                <div class="utenti-filtro-team">
+                    <label class="visually-hidden" for="team">Team</label>
+                    <select class="form-select" id="team" name="team">
+                        <option value="">Team: tutti</option>
+                        <option value="senza" selected="@(Model.TeamFiltro == "senza")">Senza team (@Model.NumeroSenzaTeam)</option>
+                        @foreach (var team in Model.TeamDisponibili)
+                        {
+                            <option value="@team.Id" selected="@(Model.TeamFiltro == team.Id.ToString())">@team.Nome (@team.NumeroLavoratori)</option>
+                        }
+                    </select>
+                </div>
+                <div class="utenti-filtro-ruolo">
+                    <label class="visually-hidden" for="ruolo">Ruolo</label>
+                    <select class="form-select" id="ruolo" name="ruolo">
+                        <option value="">Ruolo: tutti</option>
+                        @foreach (var ruolo in Enum.GetValues<Ruolo>())
+                        {
+                            <option value="@ruolo" selected="@(Model.Ruolo == ruolo)">@ruolo</option>
+                        }
+                    </select>
+                </div>
+                <div class="utenti-filtro-contratto">
+                    <label class="visually-hidden" for="tipoContratto">Contratto</label>
+                    <select class="form-select" id="tipoContratto" name="tipoContratto">
+                        <option value="">Contratto: tutti</option>
+                        @foreach (var contratto in Enum.GetValues<TipoContratto>())
+                        {
+                            <option value="@contratto" selected="@(Model.TipoContratto == contratto)">
+                                @(contratto == TipoContratto.AContratto ? "A contratto" : "A chiamata")
+                            </option>
+                        }
+                    </select>
+                </div>
+            </div>
+    </form>
+</section>
+
+@if (Model.TotaleElementi == 0)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" aria-live="polite">
+        <span class="text-body-secondary">@Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
+        <a class="btn btn-outline-secondary btn-sm" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">Cancella filtri</a>
+    </div>
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="fa-solid fa-user-slash fa-2x text-body-secondary mb-3" aria-hidden="true"></i>
+            <h2 class="h5">Nessun lavoratore trovato</h2>
+            @if (!string.IsNullOrWhiteSpace(Model.Ricerca))
+            {
+                <p class="text-body-secondary mb-3">Nessun lavoratore corrisponde a «@Model.Ricerca». Modifica la ricerca o cancella i filtri.</p>
+            }
+            else
+            {
+                <p class="text-body-secondary mb-3">Modifica i filtri o cancellali per vedere tutti i lavoratori.</p>
+            }
+        </div>
+    </div>
+}
+else
+{
+    var primo = (Model.Pagina - 1) * ElencoDipendentiDTO.ElementiPerPaginaFissi + 1;
+    var ultimo = primo + Model.Dipendenti.Count - 1;
+    <section class="card" aria-label="Elenco lavoratori">
+        <div class="overflow-x-auto">
+            <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Elenco dei lavoratori con ruolo, team e patenti</caption>
+                <colgroup>
+                    <col />
+                    <col />
+                    <col />
+                    <col />
+                </colgroup>
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">
+                            <a class="link-body-emphasis text-decoration-none" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Cognome)">
+                                Lavoratore <i class="@IconaOrdinamento(OrdinamentoDipendenti.Cognome)" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th scope="col">
+                            <a class="link-body-emphasis text-decoration-none" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Ruolo)">
+                                Ruoli <i class="@IconaOrdinamento(OrdinamentoDipendenti.Ruolo)" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th scope="col">
+                            <a class="link-body-emphasis text-decoration-none" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Team)">
+                                Team <i class="@IconaOrdinamento(OrdinamentoDipendenti.Team)" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                        <th scope="col">
+                            <a class="link-body-emphasis text-decoration-none" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Patente)">
+                                Patenti <i class="@IconaOrdinamento(OrdinamentoDipendenti.Patente)" aria-hidden="true"></i>
+                            </a>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var dipendente in Model.Dipendenti)
+                    {
+                        <tr>
+                            <th scope="row">
+                                <span class="utenti-avatar rounded-circle bg-primary-subtle text-primary fw-bold d-inline-flex align-items-center justify-content-center me-2" aria-hidden="true">
+                                    @dipendente.Nome.Substring(0, 1)@dipendente.Cognome.Substring(0, 1)
+                                </span>
+                                @dipendente.Nome @dipendente.Cognome
+                                @if (dipendente.HaAnomaliaAnagrafica)
+                                {
+                                    <span class="badge text-bg-warning ms-1"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Anomalia</span>
+                                }
+                                @if (dipendente.NumeroAvvisiTurni > 0)
+                                {
+                                    <span class="badge text-bg-warning ms-1">
+                                        <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                                        Turni: @dipendente.NumeroAvvisiTurni @(dipendente.NumeroAvvisiTurni == 1 ? "avviso" : "avvisi")
+                                    </span>
+                                }
+                            </th>
+                            <td>
+                                @for (var indice = 0; indice < dipendente.Ruoli.Count; indice++)
+                                {
+                                    <span class="badge @(indice == 0 ? "text-bg-primary" : "text-bg-light border text-body") me-1">@dipendente.Ruoli[indice]</span>
+                                }
+                            </td>
+                            <td>
+                                @if (dipendente.TeamNome == null)
+                                {
+                                    <span class="badge text-bg-light border text-body-secondary">
+                                        <i class="fa-solid fa-user-minus" aria-hidden="true"></i> Senza team
+                                    </span>
+                                }
+                                else
+                                {
+                                    @dipendente.TeamNome
+                                    @if (dipendente.IsCapogruppo)
+                                    {
+                                        <span class="badge text-bg-light border text-body ms-1">Capogruppo</span>
+                                    }
+                                }
+                            </td>
+                            <td>
+                                @if (dipendente.Patenti.Count == 0)
+                                {
+                                    <span class="badge text-bg-light border text-body-secondary">Nessuna patente</span>
+                                }
+                                else
+                                {
+                                    @foreach (var patente in dipendente.Patenti)
+                                    {
+                                        var testoStato = patente.Stato switch
+                                        {
+                                            StatoPatente.Valida => "valida",
+                                            StatoPatente.InScadenza => "in scadenza",
+                                            _ => "scaduta"
+                                        };
+                                        var classeStato = patente.Stato switch
+                                        {
+                                            StatoPatente.Valida => "text-bg-success",
+                                            StatoPatente.InScadenza => "text-bg-warning",
+                                            _ => "text-bg-danger"
+                                        };
+                                        <span class="badge @classeStato me-1">
+                                            <i class="fa-solid @(patente.Stato == StatoPatente.Valida ? "fa-id-card" : "fa-triangle-exclamation")" aria-hidden="true"></i>
+                                            @(patente.Tipo == TipoPatente.Gru ? "Gru" : "Muletto") @testoStato
+                                        </span>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 utenti-piede-tabella">
+            <div class="d-flex flex-wrap align-items-center gap-2" aria-live="polite">
+                <span class="text-body-secondary">@(primo)–@(ultimo) di @Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
+                <a class="btn btn-outline-secondary btn-sm" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">Cancella filtri</a>
+            </div>
+            <nav aria-label="Paginazione lavoratori">
+                <ul class="pagination mb-0">
+                    <li class="page-item @(Model.Pagina <= 1 ? "disabled" : "")">
+                        @if (Model.Pagina <= 1)
+                        {
+                            <span class="page-link" aria-label="Pagina precedente" aria-disabled="true"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></span>
+                        }
+                        else
+                        {
+                            <a class="page-link" aria-label="Pagina precedente" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index" asp-all-route-data="@Model.ParametriPagina(Model.Pagina - 1)"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+                        }
+                    </li>
+                    @for (var pagina = 1; pagina <= Model.NumeroPagine; pagina++)
+                    {
+                        <li class="page-item @(Model.Pagina == pagina ? "active" : "")">
+                            @if (Model.Pagina == pagina)
+                            {
+                                <span class="page-link" aria-current="page">@pagina</span>
+                            }
+                            else
+                            {
+                                <a class="page-link" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index" asp-all-route-data="@Model.ParametriPagina(pagina)">@pagina</a>
+                            }
+                        </li>
+                    }
+                    <li class="page-item @(Model.Pagina >= Model.NumeroPagine ? "disabled" : "")">
+                        @if (Model.Pagina >= Model.NumeroPagine)
+                        {
+                            <span class="page-link" aria-label="Pagina successiva" aria-disabled="true"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span>
+                        }
+                        else
+                        {
+                            <a class="page-link" aria-label="Pagina successiva" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index" asp-all-route-data="@Model.ParametriPagina(Model.Pagina + 1)"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+                        }
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </section>
+}
+
+@functions {
+    string IconaOrdinamento(OrdinamentoDipendenti ordinamento)
+    {
+        if (Model.Ordinamento != ordinamento)
+            return "fa-solid fa-sort text-body-secondary";
+        return Model.Decrescente ? "fa-solid fa-sort-down" : "fa-solid fa-sort-up";
+    }
+}
