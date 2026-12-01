@@ -233,6 +233,14 @@ namespace PortPlanner.Tests
         private static async Task<RichiestaDTO> Crea(Ambiente ambiente, CreaRichiestaCommand comando = null) =>
             await new RichiesteService(ambiente.Db).Handle(comando ?? NuovoComando(ambiente));
 
+        private static async Task AssertCreazioneNonValida(Ambiente ambiente, CreaRichiestaCommand comando, string messaggio)
+        {
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente, comando));
+
+            Assert.Equal(messaggio, errore.Message);
+            Assert.Empty(ambiente.Db.Richieste);
+        }
+
         private static Task<RichiestaDTO> Accetta(Ambiente ambiente, Guid id, Guid? decisoreId = null,
             DateTimeOffset? istante = null) =>
             new RichiesteService(ambiente.Db).Handle(new AccettaRichiestaCommand
@@ -253,6 +261,97 @@ namespace PortPlanner.Tests
             Assert.Equal(ambiente.Richiedente.Id, richiesta.RichiedenteId);
             Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
             Assert.Empty(richiesta.Avvisi);
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_lo_slot_e_gia_iniziato()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Istante = InizioSlot;
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Non è possibile creare una richiesta per uno slot già iniziato.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_il_richiedente_non_e_autorizzato()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente, richiedenteId: ambiente.AltroCapogruppo.Id);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Solo il capogruppo del team o il supervisore può creare la richiesta.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_la_persona_appartiene_al_team_richiedente()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente, dipendenteId: ambiente.TeamRichiedente.CapogruppoId);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Una persona del team richiedente non va richiesta da un altro team.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_la_data_e_fuori_dal_periodo_della_barca()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Data = ambiente.Barca.Partenza.AddDays(1);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "La data richiesta non rientra nel periodo della barca.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_il_ruolo_non_e_abilitato()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Ruolo = Ruolo.Gruista;
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "La persona non è abilitata al ruolo richiesto.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_il_team_non_e_assegnato_allo_slot()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Data = DataRichiesta.AddDays(2);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Il team richiedente non è assegnato allo slot richiesto.");
+        }
+
+        [Fact]
+        public void Inizio_slot_rispetta_ora_legale_e_solare_di_Europe_Rome()
+        {
+            var casi = new[]
+            {
+                (new DateOnly(2026, 3, 29), Slot.Dalle0Alle6, new DateTimeOffset(2026, 3, 28, 23, 0, 0, TimeSpan.Zero)),
+                (new DateOnly(2026, 3, 29), Slot.Dalle6Alle12, new DateTimeOffset(2026, 3, 29, 4, 0, 0, TimeSpan.Zero)),
+                (new DateOnly(2026, 10, 25), Slot.Dalle0Alle6, new DateTimeOffset(2026, 10, 24, 22, 0, 0, TimeSpan.Zero)),
+                (new DateOnly(2026, 10, 25), Slot.Dalle18Alle24, new DateTimeOffset(2026, 10, 25, 17, 0, 0, TimeSpan.Zero))
+            };
+
+            foreach (var (data, slot, atteso) in casi)
+                Assert.Equal(atteso, RichiesteTempo.InizioSlot(data, slot));
         }
 
         [Fact]
