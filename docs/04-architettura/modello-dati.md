@@ -122,9 +122,12 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 
 `Avviso` è un messaggio informativo per il capogruppo, collegato a `Dipendente` tramite `CapogruppoId`; `Notifica` è un messaggio personale per il dipendente, collegato tramite `DipendenteId`. Entrambe hanno `Tipo`, `Titolo` obbligatorio (120 caratteri), `Dettaglio` facoltativo (500 caratteri), `Link` relativo facoltativo, `Letto` e `Data` (`DateTimeOffset`). Non prevedono risposte.
 
-### Rimandate alle loro schermate
+### Disponibilità e preferenze
 
-`DisponibilitaGiorno` e `PreferenzaSlot`, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
+- `DisponibilitaGiorno` registra la disponibilità di un dipendente a chiamata per una singola data (`DipendenteId`, `Data`, `Disponibile`). La settimana è identificata dal lunedì e comprende sette righe, da lunedì a domenica. La chiave univoca è `(DipendenteId, Data)`.
+- `PreferenzaSlot` registra uno slot preferito (`DipendenteId`, `Slot`) per entrambi i tipi di contratto. Non esistono preferenze di sito. La chiave univoca è `(DipendenteId, Slot)`.
+- Entrambe le entità hanno una relazione verso `Dipendente`; il servizio controlla le chiavi univoche anche con il database InMemory, che non applica gli indici.
+- Un'assenza approvata rende il giorno non disponibile e non modificabile; un turno assegnato lo rende disponibile e non modificabile. Le settimane passate si possono leggere ma non salvare. In questa issue il supervisore non modifica la disponibilità.
 
 ## Relazioni in breve
 

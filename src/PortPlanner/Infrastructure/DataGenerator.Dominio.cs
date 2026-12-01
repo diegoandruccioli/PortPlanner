@@ -41,6 +41,7 @@ namespace PortPlanner.Infrastructure
             context.Richieste.AddRange(CreaRichieste(organico, siti, oggi));
             context.Assenze.AddRange(CreaAssenze(organico, oggi));
             AggiungiAvvisiENotifiche(context, organico, oggi);
+            AggiungiDisponibilitaEPreferenze(context, organico, oggi);
 
             context.SaveChanges();
         }

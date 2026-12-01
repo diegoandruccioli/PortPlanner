@@ -425,10 +425,6 @@ namespace PortPlanner.Tests
             });
             Assert.Equal(0, filtrati.TotaleElementi);
 
-            // Non esiste un'entità o una proprietà di dominio per le disponibilità: non è possibile
-            // produrre né testare una violazione di disponibilità con i dati oggi disponibili.
-            Assert.DoesNotContain(contesto.Model.GetEntityTypes(), t => t.ClrType.Name.Contains("Disponibilita", StringComparison.OrdinalIgnoreCase));
-            Assert.DoesNotContain(typeof(Dipendente).GetProperties(), p => p.Name.Contains("Disponibilita", StringComparison.OrdinalIgnoreCase));
         }
 
         private static async Task<List<DipendenteElencoDTO>> TuttiIrisultati(PortPlannerDbContext contesto,
