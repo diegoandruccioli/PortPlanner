@@ -1,0 +1,29 @@
+@using PortPlanner.Services.Pianificazione
+@model (List<PersonaDettaglioDTO> Persone, List<string> Anomalie, string SeVuoto)
+
+<div class="border-top mt-2 pt-2 small">
+    @foreach (var anomalia in Model.Anomalie)
+    {
+        <div class="text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>@anomalia</div>
+    }
+    @if (Model.Persone.Count == 0)
+    {
+        <div class="text-body-secondary">@Model.SeVuoto</div>
+    }
+    <ul class="list-unstyled mb-0">
+        @foreach (var persona in Model.Persone)
+        {
+            <li class="d-flex justify-content-between gap-2">
+                <span>
+                    @persona.Nome
+                    @if (persona.HaAnomalia)
+                    {
+                        <i class="fa-solid fa-triangle-exclamation text-warning ms-1" aria-hidden="true"></i>
+                        <span class="visually-hidden">con anomalia</span>
+                    }
+                </span>
+                <span class="text-body-secondary">@persona.Ruolo</span>
+            </li>
+        }
+    </ul>
+</div>

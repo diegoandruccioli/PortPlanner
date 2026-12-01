@@ -109,3 +109,12 @@ a.pp-griglia-cella:focus-visible {
         padding-right: .25rem;
     }
 }
+
+// Pagina 2.0: slot libero tratteggiato, slot non lavorativo grigio a righe.
+.pp-slot-vuoto {
+    border: $border-width dashed $gray-500;
+}
+
+.pp-slot-bloccato {
+    background-image: repeating-linear-gradient(45deg, $gray-200, $gray-200 .5rem, $gray-100 .5rem, $gray-100 1rem);
+}

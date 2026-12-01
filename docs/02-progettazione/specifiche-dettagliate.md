@@ -223,9 +223,16 @@ Corrisponde al punto "2" del doc. Bozza: [02-pagina-2-0-dettaglio-barca-giorno-1
 - File affiancato: [03-home-e-pagina-2-0-affiancate.svg](<../03-mockup/svg/03-home-e-pagina-2-0-affiancate.svg>). Prototipo cliccabile: [prototipo.html](<../03-mockup/prototipo.html>).
 - **Card team nello slot:** maniglia, nome, capogruppo · n. membri, badge "Anomalia" (se c'è), etichetta "Anche su Sito 2" (se lo stesso team è nello stesso slot su un altro sito), chevron, pulsante X per rimuovere.
 - **Regola di dominio:** un team **può lavorare nello stesso slot su più siti, con persone diverse**. I team della lista non vengono mai bloccati dopo l'assegnazione; la divisione delle persone si fa nella 2.1.
-- **Slot non lavorativo (funzione vera):** il supervisore segna per un team gli slot in cui NON lavora (dal menu ⋯ dello slot). Aspetto: riga grigia a righe + icona `fa-ban` + testo "Team 1 non lavora in questo slot". Se si trascina comunque un team in uno slot così: si inserisce con **avviso giallo non bloccante** ("Slot non lavorativo per questo team").
+- **Slot non lavorativo (funzione vera):** dal menu ⋯ dello slot il supervisore segna o ripristina uno slot della **barca** in cui il team gestore non lavora (D18). Aspetto: riga grigia a righe + icona `fa-ban` + testo "Team 2 non lavora in questo slot" (senza gestore: "Slot non lavorativo"). Se si trascina comunque un team in uno slot così: si inserisce con **avviso giallo non bloccante** ("Slot non lavorativo per il team gestore") e il blocco resta.
 - **Anomalia:** triangolo giallo + badge sulla card chiusa; il dettaglio specifico (es. "Patente muletto scaduta il 02/11") si legge nella card espansa, insieme alla lista membri con ruolo.
 - **Salvataggio:** automatico a ogni drop, con toast di conferma discreto ("Team assegnato"); nessun pulsante Salva.
+- **Persone all'assegnazione:** assegnando un team entrano nello slot tutti i membri liberi (non impegnati su un altro sito in quello slot), con il ruolo principale; poi si rifinisce nella 2.1. Se nessuno è libero il team entra con lo slot vuoto e il toast lo dice.
+- **Giorni:** le frecce vanno solo dall'arrivo alla partenza della barca. I giorni prima di oggi si vedono ma non si modificano; oggi si modifica per intero.
+- **Rimozione:** la X chiede conferma con una finestra, poi toast con Annulla.
+- **Slot occupato di una barca gestita da un altro team:** una sola finestra, quella di sostituzione, con la riga sul capogruppo che sarà avvisato e il pulsante "Sostituisci comunque".
+- **Avviso al capogruppo:** finché non esiste l'entità Avviso (#19) il toast non dice "avvisato".
+- **Senza trascinare:** si assegna anche con il clic sulla card team e poi sullo slot.
+- **Anomalia nella 2.0:** patenti scadute, contratto scaduto o non iniziato e, per chi è già nello slot, ruolo senza patente. Si valutano al giorno mostrato. Gli avvisi sui vincoli contrattuali dei turni non sono ancora compresi.
 
 ## Pagina 2.1 — Gestione team slot orario, supervisore
 

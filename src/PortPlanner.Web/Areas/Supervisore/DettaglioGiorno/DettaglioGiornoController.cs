@@ -1,15 +1,28 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
-    // Segnaposto della pagina 2.0 (#28): l'indirizzo e i parametri restano questi.
+    // Pagina 2.0: un giorno di una barca, slot per slot.
     public partial class DettaglioGiornoController : SupervisoreBaseController
     {
-        [HttpGet]
-        public virtual IActionResult Index(Guid barcaId, DateOnly data)
+        private readonly PianificazioneService _pianificazione;
+
+        public DettaglioGiornoController(PianificazioneService pianificazione)
         {
-            return View();
+            _pianificazione = pianificazione;
+        }
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data)
+        {
+            var dettaglio = await _pianificazione.Query(new DettaglioGiornoQuery { BarcaId = barcaId, Data = data });
+            if (dettaglio == null)
+                return NotFound();
+
+            return View(dettaglio);
         }
     }
 }
