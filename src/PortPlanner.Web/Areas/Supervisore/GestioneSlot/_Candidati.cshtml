@@ -9,6 +9,8 @@
         ($"Membri del {Model.TeamNome}", Model.Candidati.Membri, $"Nessun membro del {Model.TeamNome} può fare il ruolo di {ruolo} in questo slot."),
         ("Altri team", Model.Candidati.AltriTeam, $"Nessuna persona di altri team può fare il ruolo di {ruolo} in questo slot.")
     };
+    if (Model.AltriPrima)
+        Array.Reverse(sezioni);
 }
 
 @foreach (var sezione in sezioni)

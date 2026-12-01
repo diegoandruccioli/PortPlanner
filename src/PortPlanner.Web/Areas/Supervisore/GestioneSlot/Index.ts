@@ -31,6 +31,8 @@ namespace Supervisore.GestioneSlot {
 
     // Chi si sta sostituendo, vuoto se si sta aggiungendo.
     let esce: string = null;
+    // Vero se il pannello è stato aperto per cercare in altri team.
+    let altriPrima = false;
 
     function comando(): any {
         return {
@@ -106,7 +108,8 @@ namespace Supervisore.GestioneSlot {
             data: pagina.dataset.data,
             slot: pagina.dataset.slot,
             ruolo: ruolo.value,
-            sostituzione: String(!!esce)
+            sostituzione: String(!!esce),
+            altriPrima: String(altriPrima)
         });
         elenco.textContent = "Caricamento…";
 
@@ -121,9 +124,10 @@ namespace Supervisore.GestioneSlot {
         filtra();
     }
 
-    // Lo stesso pannello serve per aggiungere e per sostituire: cambia il titolo.
-    function apri(ruoloScelto: string, titolo: string, sostituito: string) {
+    // Lo stesso pannello serve per aggiungere, sostituire e cercare in altri team: cambiano titolo e ordine.
+    function apri(ruoloScelto: string, titolo: string, sostituito: string, daAltri = false) {
         esce = sostituito;
+        altriPrima = daAltri;
         ruolo.value = ruoloScelto;
         cerca.value = "";
         // Chi entra al posto di un altro ne prende il ruolo, quindi non si sceglie.
@@ -208,6 +212,9 @@ namespace Supervisore.GestioneSlot {
         const dati = pulsante.dataset;
         if (dati.aggiungi)
             apri(dati.aggiungi, "Aggiungi al turno", null);
+        else if (dati.altri)
+            // Il supervisore non crea una richiesta: la persona entra subito.
+            apri("0", "Richiedi dipendenti da altri team", null, true);
         else if (dati.sostituisci)
             apri(dati.ruolo, `Sostituisci ${dati.nome}`, dati.sostituisci);
         else if (dati.rimuovi)

@@ -12,6 +12,9 @@ namespace PortPlanner.Web.Areas.Supervisore
         // Se si sta sostituendo qualcuno il pulsante dice "Scegli".
         public bool Sostituzione { get; set; }
 
+        // Da "Richiedi dipendenti da altri team" la sezione degli altri team viene per prima.
+        public bool AltriPrima { get; set; }
+
         public CandidatiSlotDTO Candidati { get; set; }
     }
 }

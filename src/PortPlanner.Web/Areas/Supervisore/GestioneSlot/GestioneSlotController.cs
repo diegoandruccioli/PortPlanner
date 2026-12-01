@@ -34,7 +34,7 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         // Il pezzo di pagina che riempie il pannello laterale.
         [HttpGet]
-        public virtual async Task<IActionResult> Candidati(Guid barcaId, DateOnly data, Slot slot, Ruolo ruolo, bool sostituzione)
+        public virtual async Task<IActionResult> Candidati(Guid barcaId, DateOnly data, Slot slot, Ruolo ruolo, bool sostituzione, bool altriPrima)
         {
             var pagina = await _pianificazione.Query(new GestioneSlotQuery { BarcaId = barcaId, Data = data, Slot = slot });
             var candidati = await _pianificazione.Query(new CandidatiSlotQuery
@@ -53,6 +53,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 TeamNome = pagina.TeamNome,
                 Ruolo = ruolo,
                 Sostituzione = sostituzione,
+                AltriPrima = altriPrima,
                 Candidati = candidati
             });
         }
