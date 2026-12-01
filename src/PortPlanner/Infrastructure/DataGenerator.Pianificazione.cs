@@ -33,7 +33,7 @@ namespace PortPlanner.Infrastructure
                 (P("Luisa Bianchi"), Ruolo.Gruista), (P("Elena Ricci"), Ruolo.Muletista), (P("Davide Longo"), Ruolo.Operaio));
             Assegna(barcaA, oggi, 1, Slot.Dalle12Alle18, T("Team 3"), OrigineAssegnazione.Supervisore,
                 (P("Alessandro Gallo"), Ruolo.Gruista), (P("Luigi Marini"), Ruolo.Muletista), (P("Nicola Greco"), Ruolo.Operaio));
-            // Anna Conti non c'è da mercoledì a venerdì: il Team 2 lavora senza di lei.
+            // L'assenza di Anna Conti copre oggi + 2 ... oggi + 4; il Team 2 lavora senza di lei.
             Assegna(barcaA, oggi, 2, Slot.Dalle12Alle18, T("Team 2"), OrigineAssegnazione.Supervisore,
                 (P("Giorgio Neri"), Ruolo.Gruista), (P("Luca Moro"), Ruolo.Muletista), (P("Paolo Riva"), Ruolo.Operaio));
             // Venerdì Giorgio Neri lavora 12 ore di fila (6-12 e 12-18).

@@ -39,6 +39,7 @@ namespace PortPlanner.Infrastructure
             context.Dipendenti.AddRange(organico.Persone.Values);
             context.Siti.AddRange(siti);
             context.Richieste.AddRange(CreaRichieste(organico, siti, oggi));
+            context.Assenze.AddRange(CreaAssenze(organico, oggi));
 
             context.SaveChanges();
         }
