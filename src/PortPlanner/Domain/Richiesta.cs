@@ -45,5 +45,26 @@ namespace PortPlanner.Domain
 
         public Guid? AssegnazionePersonaId { get; set; }
         public AssegnazionePersona AssegnazionePersona { get; set; }
+
+        public Guid? AssegnazionePersonaIdStorico { get; set; }
+        public Guid? AssegnazioneDipendenteIdStorico { get; set; }
+
+        internal void ConservaAssegnazioneStorica(Guid assegnazioneId, Guid? dipendenteId)
+        {
+            if (AssegnazionePersonaIdStorico.HasValue)
+                return;
+
+            AssegnazionePersonaIdStorico = assegnazioneId;
+            AssegnazioneDipendenteIdStorico = dipendenteId;
+        }
+
+        internal void ScollegaAssegnazione(Guid? dipendenteId)
+        {
+            if (AssegnazionePersonaId is Guid id)
+                ConservaAssegnazioneStorica(id, dipendenteId);
+
+            AssegnazionePersona = null;
+            AssegnazionePersonaId = null;
+        }
     }
 }

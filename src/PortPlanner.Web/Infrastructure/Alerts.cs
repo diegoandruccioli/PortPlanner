@@ -174,7 +174,8 @@ namespace PortPlanner.Web.Infrastructure
 
                 foreach (var a in alerts)
                 {
-                    var t = $@"Toastify({{close: true,gravity:'bottom',position:'left', className:'onit-toastify onit-toastify-{a.Level}',text:'{a.Value}',duration:{a.MillisecondsAutoDismiss}}}).showToast();";
+                    var messaggio = System.Text.Json.JsonSerializer.Serialize(a.Value);
+                    var t = $@"Toastify({{close: true,gravity:'bottom',position:'left', className:'onit-toastify onit-toastify-{a.Level}',escapeMarkup:true,text:{messaggio},duration:{a.MillisecondsAutoDismiss}}}).showToast();";
                     s.AppendLine(t);
                 }
 

@@ -3,7 +3,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Security.Claims;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Infrastructure;
 
@@ -14,10 +14,13 @@ namespace PortPlanner.Web.Areas.Supervisore
         private readonly TeamService _teamService;
         private readonly TeamUndoStore _undoStore;
 
-        public TeamController(TeamService teamService, TeamUndoStore undoStore)
+        private readonly ILogger<TeamController> _logger;
+
+        public TeamController(TeamService teamService, TeamUndoStore undoStore, ILogger<TeamController> logger)
         {
             _teamService = teamService;
             _undoStore = undoStore;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -27,11 +30,12 @@ namespace PortPlanner.Web.Areas.Supervisore
             var model = new TeamIndexViewModel
             {
                 Teams = teams,
-                TeamSelezionatoId = teamId ?? teams.FirstOrDefault()?.Id,
+                TeamSelezionatoId = teams.Any(t => t.Id == teamId) ? teamId : teams.FirstOrDefault()?.Id,
                 PersoneSenzaTeam = await _teamService.PersoneSenzaTeam(),
                 ToastAnnullabile = TempData["TeamUndoToastMessage"] as string,
                 TokenAnnullamento = TempData["TeamUndoToken"] as string
             };
+            model.DurataResiduaToken = _undoStore.MillisecondiRimanenti(model.TokenAnnullamento, IdSupervisoreCorrente());
             return View(model);
         }
 
@@ -39,14 +43,15 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Crea(string nome, Guid? capogruppoId)
         {
+            var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
                 if (!capogruppoId.HasValue)
                     throw new InvalidOperationException("Seleziona un capogruppo tra i lavoratori disponibili.");
                 var comando = new CreaTeamCommand { Nome = nome, CapogruppoId = capogruppoId.Value };
-                var team = await _teamService.Handle(comando);
-                if (!RegistraToastAnnullabile($"Team {team.Nome} creato", comando.Ripristino))
-                    Alerts.AddSuccess(this, $"Team {team.Nome} creato", 5000);
+                var team = await _teamService.Handle(comando, registra);
+                if (!MostraToastAnnullabile($"Team {team.Nome} creato", leggiToken()))
+                    Alerts.AddSuccess(this, $"Team {team.Nome} creato", TeamUndoStore.DurataToastMillisecondi);
                 return RedirectToAction(nameof(Index), new { teamId = team.Id });
             }
             catch (InvalidOperationException ex)
@@ -60,6 +65,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Modifica(Guid teamId, string nome, Guid? capogruppoId)
         {
+            var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
                 if (!capogruppoId.HasValue)
@@ -70,9 +76,9 @@ namespace PortPlanner.Web.Areas.Supervisore
                     Nome = nome,
                     CapogruppoId = capogruppoId.Value
                 };
-                var team = await _teamService.Handle(comando);
-                if (!RegistraToastAnnullabile($"Team {team.Nome} aggiornato", comando.Ripristino))
-                    Alerts.AddSuccess(this, $"Team {team.Nome} aggiornato", 5000);
+                var team = await _teamService.Handle(comando, registra);
+                if (!MostraToastAnnullabile($"Team {team.Nome} aggiornato", leggiToken()))
+                    Alerts.AddSuccess(this, $"Team {team.Nome} aggiornato", TeamUndoStore.DurataToastMillisecondi);
             }
             catch (InvalidOperationException ex)
             {
@@ -85,12 +91,13 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Elimina(Guid teamId)
         {
+            var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
-                var comando = new EliminaTeamCommand { TeamId = teamId, Istante = DateTimeOffset.UtcNow };
-                var nome = await _teamService.Handle(comando);
-                if (!RegistraToastAnnullabile($"Team {nome} eliminato", comando.Ripristino))
-                    Alerts.AddSuccess(this, $"Team {nome} eliminato", 5000);
+                var comando = new EliminaTeamCommand { TeamId = teamId };
+                var nome = await _teamService.Handle(comando, registra);
+                if (!MostraToastAnnullabile($"Team {nome} eliminato", leggiToken()))
+                    Alerts.AddSuccess(this, $"Team {nome} eliminato", TeamUndoStore.DurataToastMillisecondi);
             }
             catch (InvalidOperationException ex)
             {
@@ -104,39 +111,69 @@ namespace PortPlanner.Web.Areas.Supervisore
         public virtual async Task<IActionResult> Annulla(string token)
         {
             var supervisoreId = IdSupervisoreCorrente();
-            if (!_undoStore.ProvaAcquisisci(token, supervisoreId, out var lease))
-            {
-                Alerts.AddError(this, "L’annullamento è scaduto, è già stato usato o non appartiene a questo account.", 6000);
-                return RedirectToAction(nameof(Index));
-            }
-
+            TeamUndoLease lease = null;
             try
             {
-                await _teamService.Handle(new AnnullaOperazioneTeamCommand { Snapshot = lease.Snapshot });
-                _undoStore.Completa(lease);
-                Alerts.AddSuccess(this, "Operazione annullata", 5000);
-                return RedirectToAction(nameof(Index), new { teamId = lease.Snapshot.TeamId });
+                var applicato = await _teamService.AnnullaConToken(
+                    () => _undoStore.ProvaAcquisisci(token, supervisoreId, out lease) ? lease.Snapshot : null,
+                    () => _undoStore.Completa(lease));
+                if (!applicato)
+                {
+                    Alerts.AddError(this, "L’annullamento è scaduto, è già stato usato o non appartiene a questo account.", 6000);
+                    return RedirectToAction(nameof(Index));
+                }
             }
-            catch (InvalidOperationException ex)
+            catch (ConflittoUndoTeamException ex)
             {
                 _undoStore.Rilascia(lease);
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Index), new { teamId = lease.Snapshot.TeamId });
+                return RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
             }
-            catch (DbUpdateException)
+            catch (ScritturaUndoTeamException ex)
             {
-                _undoStore.Rilascia(lease);
-                Alerts.AddError(this, "Il ripristino non è riuscito perché i dati sono cambiati. Non è stato applicato alcun ripristino.", 6000);
-                return RedirectToAction(nameof(Index), new { teamId = lease.Snapshot.TeamId });
+                _logger.LogError(ex, "Errore durante l'annullamento del team {TeamId}. Esito {Esito}.", lease?.Snapshot.TeamId, ex.Esito);
+                if (ex.Esito == EsitoErroreUndoTeam.StatoInvariato)
+                {
+                    _undoStore.Rilascia(lease);
+                    Alerts.AddError(this, "Il salvataggio non è riuscito. La verifica ha confermato che i dati sono invariati.", 6000);
+                }
+                else if (ex.Esito == EsitoErroreUndoTeam.Indeterminato)
+                {
+                    Alerts.AddError(this, "Non è stato possibile verificare l’esito dell’annullamento. Controlla i dati aggiornati prima di continuare.", 6000);
+                }
+
+                if (ex.Esito != EsitoErroreUndoTeam.RipristinoApplicato)
+                    return RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
             }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Errore prima del salvataggio dell'annullamento per il team {TeamId}.", lease?.Snapshot.TeamId);
+                _undoStore.Rilascia(lease);
+                Alerts.AddError(this, "L’annullamento si è interrotto prima del salvataggio.", 6000);
+                return RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
+            }
+
+            Alerts.AddSuccess(this, "Operazione annullata", TeamUndoStore.DurataToastMillisecondi);
+            return lease.Snapshot.Tipo == TipoAnnullamentoTeam.Crea
+                ? RedirectToAction(nameof(Index))
+                : RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
         }
 
-        private bool RegistraToastAnnullabile(string messaggio, TeamUndoSnapshot snapshot)
+        private Action<TeamUndoSnapshot> RegistrazioneUndo(out Func<string> leggiToken)
         {
+            var supervisoreId = IdSupervisoreCorrente();
+            string token = null;
+            leggiToken = () => token;
+            return snapshot => _undoStore.ProvaRegistra(supervisoreId, snapshot, out token);
+        }
+
+        private bool MostraToastAnnullabile(string messaggio, string token)
+        {
+            if (token == null)
+                return false;
+
             try
             {
-                if (!_undoStore.ProvaRegistra(IdSupervisoreCorrente(), snapshot, out var token))
-                    return false;
 
                 TempData["TeamUndoToastMessage"] = messaggio;
                 TempData["TeamUndoToken"] = token;

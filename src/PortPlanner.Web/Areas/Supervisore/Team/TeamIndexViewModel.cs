@@ -13,6 +13,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         public Guid? TeamSelezionatoId { get; set; }
         public string ToastAnnullabile { get; set; }
         public string TokenAnnullamento { get; set; }
+        public int DurataResiduaToken { get; set; }
         public TeamElencoDTO TeamSelezionato => Teams.SingleOrDefault(t => t.Id == TeamSelezionatoId);
         public List<Ruolo> Ruoli { get; } = Enum.GetValues<Ruolo>().ToList();
 

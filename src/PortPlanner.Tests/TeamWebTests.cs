@@ -1,0 +1,383 @@
+using System.Net;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
+using JsonSerializer = System.Text.Json.JsonSerializer;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using PortPlanner.Domain;
+using PortPlanner.Infrastructure;
+using PortPlanner.Services;
+using PortPlanner.Services.GestioneTeam;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Richieste;
+using PortPlanner.Web;
+using PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Web.Infrastructure;
+
+namespace PortPlanner.Tests
+{
+    public class TeamWebTests
+    {
+        private const string Pagina = "/Supervisore/Team";
+        private const string Supervisore = "mario.rossi@portplanner.it";
+
+        [Theory]
+        [InlineData("valido")]
+        [InlineData("senza antiforgery")]
+        [InlineData("altro supervisore")]
+        [InlineData("riutilizzo")]
+        [InlineData("scaduto")]
+        public async Task Undo_http_con_sessione_e_token_monouso(string scenario)
+        {
+            var ora = DateTimeOffset.UtcNow;
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica, () => ora);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var primoTeam = await db.Team.OrderBy(t => t.Nome).Select(t => t.Id).FirstAsync();
+            var capogruppo = await db.Dipendenti.Where(d => d.TeamId == null).Select(d => d.Id).FirstAsync();
+            const string altroSupervisore = "secondo@portplanner.it";
+            db.Utenti.Add(new Utente
+            {
+                Email = altroSupervisore, Nome = "Secondo", Cognome = "Supervisore", IsSupervisore = true,
+                PasswordHash = Utente.CalcolaHash(DataGenerator.PasswordDiProva)
+            });
+            await db.SaveChangesAsync();
+
+            using var client = await Collegato(app, Supervisore);
+            var pagina = await client.GetStringAsync(Pagina);
+            using var creazione = await Invia(client, "Crea", new()
+            {
+                ["nome"] = "AAA Team provvisorio", ["capogruppoId"] = capogruppo.ToString(),
+                ["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken")
+            });
+            Assert.Equal(HttpStatusCode.Redirect, creazione.StatusCode);
+            pagina = await client.GetStringAsync(creazione.Headers.Location);
+            var teamId = await db.Team.Where(t => t.Nome == "AAA Team provvisorio").Select(t => t.Id).SingleAsync();
+            var token = Campo(pagina, "data-token");
+            var antiforgery = Campo(pagina, "__RequestVerificationToken");
+
+            if (scenario == "scaduto")
+                ora = ora.AddMilliseconds(TeamUndoStore.DurataTokenMillisecondi);
+
+            if (scenario == "altro supervisore")
+            {
+                using var altro = await Collegato(app, altroSupervisore);
+                var altroToken = Campo(await altro.GetStringAsync(Pagina), "__RequestVerificationToken");
+                using var rispostaAltro = await InviaUndo(altro, token, altroToken);
+                Assert.Equal(HttpStatusCode.Redirect, rispostaAltro.StatusCode);
+                Assert.Contains("non appartiene", WebUtility.HtmlDecode(await altro.GetStringAsync(rispostaAltro.Headers.Location)));
+                Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
+            }
+
+            using var risposta = await InviaUndo(client, token, scenario == "senza antiforgery" ? null : antiforgery);
+            if (scenario == "senza antiforgery")
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+                Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
+                return;
+            }
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(Pagina, risposta.Headers.Location.OriginalString);
+            var finale = WebUtility.HtmlDecode(await client.GetStringAsync(risposta.Headers.Location));
+            if (scenario == "scaduto")
+            {
+                Assert.Contains("scaduto", finale);
+                Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
+                return;
+            }
+
+            Assert.False(await db.Team.AnyAsync(t => t.Id == teamId));
+            Assert.DoesNotContain("AAA Team provvisorio", finale);
+            var selezionato = Assert.Single(Regex.Matches(finale, "<a[^>]*aria-current=\"true\"[^>]*>"));
+            Assert.Contains(primoTeam.ToString(), selezionato.Value);
+
+            if (scenario == "riutilizzo")
+            {
+                using var ripetizione = await InviaUndo(client, token, antiforgery);
+                Assert.Equal(HttpStatusCode.Redirect, ripetizione.StatusCode);
+                var ripetuta = MessaggioToast(await client.GetStringAsync(ripetizione.Headers.Location));
+                Assert.Contains("già stato usato", ripetuta);
+                Assert.False(await db.Team.AnyAsync(t => t.Id == teamId));
+            }
+        }
+
+        [Fact]
+        public async Task Anteprima_http_mostra_i_blocchi_e_il_post_ricontrolla_le_richieste()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var teamId = await db.Team.Where(t => t.Nome == "Team 2").Select(t => t.Id).SingleAsync();
+            using var client = await Collegato(app, Supervisore);
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync($"{Pagina}?teamId={teamId}"));
+            Assert.Contains("3 richieste future ancora modificabili", pagina);
+            Assert.Contains("1 richiesta storica sarà conservata", pagina);
+            Assert.Contains("In attesa", pagina);
+            Assert.Contains("Accettata", pagina);
+            Assert.Contains("Rifiutata", pagina);
+            Assert.Contains("6–12", pagina);
+            Assert.Matches("<button[^>]+disabled[^>]*>Elimina team</button>", pagina);
+
+            using var risposta = await Invia(client, "Elimina", new()
+            {
+                ["teamId"] = teamId.ToString(),
+                ["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken")
+            });
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
+            Assert.Contains("richieste future ancora modificabili",
+                WebUtility.HtmlDecode(await client.GetStringAsync(risposta.Headers.Location)));
+        }
+
+        [Fact]
+        public async Task Undo_post_non_e_accessibile_al_capogruppo_autenticato()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var client = await Collegato(app, "anna.conti@portplanner.it");
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Capogruppo/Team")).StatusCode);
+
+            using var risposta = await InviaUndo(client, "token-non-rilevante", null);
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Contains("/AccessoNegato/Index", risposta.Headers.Location.OriginalString);
+        }
+
+        [Fact]
+        public async Task Elimina_rifiuta_una_richiesta_comparsa_dopo_l_anteprima()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var client = await Collegato(app, Supervisore);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var teamId = await db.Team.Where(t => t.Nome == "Team 3").Select(t => t.Id).SingleAsync();
+            var anteprima = await client.GetStringAsync($"{Pagina}?teamId={teamId}");
+            Assert.DoesNotContain("Eliminazione bloccata", anteprima);
+
+            var lavoratore = await db.Dipendenti.FirstAsync(d => d.TeamId != teamId);
+            var supervisore = await db.Utenti.SingleAsync(u => u.IsSupervisore);
+            db.Richieste.Add(new Richiesta
+            {
+                TeamRichiedenteId = teamId, TeamRichiedenteIdStorico = teamId, TeamRichiedenteNomeStorico = "Team 3",
+                DipendenteId = lavoratore.Id, BarcaId = (await db.Barche.FirstAsync()).Id,
+                Data = DateOnly.FromDateTime(DateTime.Today).AddDays(1), Slot = Slot.Dalle6Alle12,
+                Stato = StatoRichiesta.InAttesa, Ruolo = Ruolo.Operaio,
+                RichiedenteId = supervisore.Id, DestinatarioId = supervisore.Id
+            });
+            await db.SaveChangesAsync();
+
+            using var risposta = await Invia(client, "Elimina", new()
+            {
+                ["teamId"] = teamId.ToString(),
+                ["__RequestVerificationToken"] = Campo(anteprima, "__RequestVerificationToken")
+            });
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Contains("richieste future ancora modificabili",
+                MessaggioToast(await client.GetStringAsync(risposta.Headers.Location)));
+            Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
+        }
+
+        [Fact]
+        public async Task Undo_indeterminato_mostra_l_esito_e_consuma_il_token()
+        {
+            var guasto = new GuastoParzialeUndo();
+            var ora = DateTimeOffset.UtcNow;
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica, () => ora, guasto);
+            using var client = await Collegato(app, Supervisore);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.AsNoTracking().SingleAsync(t => t.Nome == "Team 3");
+            guasto.TeamDuplicatoId = await db.Team.Where(t => t.Nome == "Team 2").Select(t => t.Id).SingleAsync();
+            var pagina = await client.GetStringAsync($"{Pagina}?teamId={team.Id}");
+            using var elimina = await Invia(client, "Elimina", new()
+            {
+                ["teamId"] = team.Id.ToString(),
+                ["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken")
+            });
+            Assert.Equal(HttpStatusCode.Redirect, elimina.StatusCode);
+            pagina = await client.GetStringAsync(elimina.Headers.Location);
+            var token = Campo(pagina, "data-token");
+            var antiforgery = Campo(pagina, "__RequestVerificationToken");
+
+            guasto.Attivo = true;
+            using var undo = await InviaUndo(client, token, antiforgery);
+            Assert.Equal(HttpStatusCode.Redirect, undo.StatusCode);
+            var messaggio = MessaggioToast(await client.GetStringAsync(undo.Headers.Location));
+            Assert.Contains("Non è stato possibile verificare l’esito dell’annullamento", messaggio);
+            Assert.DoesNotContain("Duplicato", messaggio);
+            Assert.True(await db.Team.AnyAsync(t => t.Id == team.Id));
+            Assert.Null(await db.Dipendenti.Where(d => d.Id == team.CapogruppoId).Select(d => d.TeamId).SingleAsync());
+
+            Assert.False(guasto.Attivo);
+            using var ripeti = await InviaUndo(client, token, antiforgery);
+            Assert.Equal(HttpStatusCode.Redirect, ripeti.StatusCode);
+            Assert.Contains("già stato usato", MessaggioToast(await client.GetStringAsync(ripeti.Headers.Location)));
+        }
+
+        private sealed class GuastoParzialeUndo : SaveChangesInterceptor
+        {
+            public bool Attivo { get; set; }
+            public Guid TeamDuplicatoId { get; set; }
+
+            public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+                DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                if (Attivo)
+                {
+                    Attivo = false;
+                    eventData.Context.Add(new Team { Id = TeamDuplicatoId, Nome = "Duplicato" });
+                }
+                return ValueTask.FromResult(result);
+            }
+        }
+
+        [Fact]
+        public async Task I_servizi_registrati_nel_web_acquisiscono_lo_stesso_gate()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scopeTeam = app.Services.CreateScope();
+            using var scopePiano = app.Services.CreateScope();
+            using var scopeRichieste = app.Services.CreateScope();
+            var gate = app.Services.GetRequiredService<TeamMutationGate>();
+            var db = scopeTeam.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.AsNoTracking().FirstAsync();
+            var slot = await db.SlotNonLavorativi.AsNoTracking().FirstAsync();
+            Task modifica;
+            Task pianificazione;
+            Task richieste;
+            using (await gate.EntraAsync())
+            {
+                modifica = scopeTeam.ServiceProvider.GetRequiredService<TeamService>().Handle(new ModificaTeamCommand
+                    { TeamId = team.Id, CapogruppoId = team.CapogruppoId, Nome = "Modificato" });
+                pianificazione = scopePiano.ServiceProvider.GetRequiredService<PianificazioneService>()
+                    .Handle(new SbloccaSlotCommand
+                    {
+                        BarcaId = slot.BarcaId, Data = slot.Data, Oggi = slot.Data, Slot = slot.Slot,
+                        TeamAttualeId = await db.AssegnazioniTeam.Where(a => a.BarcaId == slot.BarcaId
+                            && a.Data == slot.Data && a.Slot == slot.Slot).Select(a => (Guid?)a.TeamId).SingleOrDefaultAsync()
+                    });
+                richieste = scopeRichieste.ServiceProvider.GetRequiredService<RichiesteService>()
+                    .Handle(new ScadiRichiesteCommand { Istante = DateTimeOffset.UtcNow.AddDays(30) });
+                Assert.False(modifica.IsCompleted);
+                Assert.False(pianificazione.IsCompleted);
+                Assert.False(richieste.IsCompleted);
+            }
+            await Task.WhenAll(modifica, pianificazione, richieste).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Controller_dopo_undo_creazione_seleziona_il_primo_team_o_mostra_il_vuoto(bool conAltriTeam)
+        {
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            await using var db = new PortPlannerDbContext(options);
+            var capogruppo = new Dipendente { Utente = new Utente { Nome = "Uno", Cognome = "Demo" } };
+            var altro = new Dipendente { Utente = new Utente { Nome = "Due", Cognome = "Demo" } };
+            db.Dipendenti.AddRange(capogruppo, altro);
+            await db.SaveChangesAsync();
+            var servizio = new TeamService(db);
+            var comando = new CreaTeamCommand { Nome = "A", CapogruppoId = capogruppo.Id };
+            var creato = await servizio.Handle(comando);
+            var atteso = conAltriTeam
+                ? (await servizio.Handle(new CreaTeamCommand { Nome = "B", CapogruppoId = altro.Id })).Id : (Guid?)null;
+
+            var store = new TeamUndoStore();
+            var utenteId = Guid.NewGuid();
+            Assert.True(store.ProvaRegistra(utenteId, comando.Ripristino, out var token));
+            var http = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, utenteId.ToString()) }))
+            };
+            var controller = new TeamController(servizio, store, NullLogger<TeamController>.Instance)
+            {
+                ControllerContext = new ControllerContext { HttpContext = http },
+                TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(http,
+                    new TempDataVuoti())
+            };
+
+            var redirect = Assert.IsType<RedirectToActionResult>(await controller.Annulla(token));
+            Assert.Equal(nameof(TeamController.Index), redirect.ActionName);
+            Assert.Null(redirect.RouteValues);
+            var model = Assert.IsType<TeamIndexViewModel>(Assert.IsType<ViewResult>(await controller.Index(creato.Id)).Model);
+            Assert.Equal(atteso, model.TeamSelezionatoId);
+            Assert.Equal(conAltriTeam, model.TeamSelezionato != null);
+        }
+
+        private sealed class TempDataVuoti : Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataProvider
+        {
+            public IDictionary<string, object> LoadTempData(HttpContext context) => new Dictionary<string, object>();
+            public void SaveTempData(HttpContext context, IDictionary<string, object> values) { }
+        }
+
+        private static WebApplicationFactory<Program> AppIsolata(
+            WebApplicationFactory<Program> fabbrica, Func<DateTimeOffset> ora = null, SaveChangesInterceptor interceptor = null)
+        {
+            var builderOptions = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString());
+            if (interceptor != null)
+                builderOptions.AddInterceptors(interceptor);
+            var options = builderOptions.Options;
+            return fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
+                services.AddSingleton(options);
+                if (ora != null)
+                {
+                    services.RemoveAll<TeamUndoStore>();
+                    services.AddSingleton(new TeamUndoStore(ora));
+                }
+            }));
+        }
+
+        private static async Task<HttpClient> Collegato(WebApplicationFactory<Program> app, string email)
+        {
+            var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = email, ["Password"] = DataGenerator.PasswordDiProva
+            }));
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            return client;
+        }
+
+        private static string MessaggioToast(string pagina)
+        {
+            var valore = Regex.Match(pagina, """escapeMarkup:true,text:("(?:\\.|[^"\\])*"),duration:""");
+            Assert.True(valore.Success, "Toast di esito assente.");
+            return JsonSerializer.Deserialize<string>(valore.Groups[1].Value);
+        }
+
+        private static string Campo(string pagina, string nome)
+        {
+            var pattern = nome == "data-token" ? "data-token=\"([^\"]+)\""
+                : "name=\"" + nome + "\"[^>]*value=\"([^\"]+)\"";
+            var valore = Regex.Match(pagina, pattern);
+            Assert.True(valore.Success, "Campo assente: " + nome);
+            return WebUtility.HtmlDecode(valore.Groups[1].Value);
+        }
+
+        private static Task<HttpResponseMessage> Invia(HttpClient client, string azione, Dictionary<string, string> campi) =>
+            client.PostAsync(Pagina + "/" + azione, new FormUrlEncodedContent(campi));
+
+        private static Task<HttpResponseMessage> InviaUndo(HttpClient client, string token, string antiforgery)
+        {
+            var campi = new Dictionary<string, string> { ["token"] = token };
+            if (antiforgery != null)
+                campi["__RequestVerificationToken"] = antiforgery;
+            return Invia(client, "Annulla", campi);
+        }
+    }
+}

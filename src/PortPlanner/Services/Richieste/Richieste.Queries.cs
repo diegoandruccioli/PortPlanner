@@ -29,6 +29,8 @@ namespace PortPlanner.Services.Richieste
         public Guid? DecisoreId { get; set; }
         public DateTimeOffset? DecisaIl { get; set; }
         public Guid? AssegnazionePersonaId { get; set; }
+        public Guid? AssegnazionePersonaIdStorico { get; set; }
+        public Guid? AssegnazioneDipendenteIdStorico { get; set; }
         public List<string> Avvisi { get; set; } = new();
     }
 
@@ -64,6 +66,10 @@ namespace PortPlanner.Services.Richieste
         public static bool DeveScadere(Richiesta richiesta, DateTimeOffset istante) =>
             richiesta.Stato == StatoRichiesta.InAttesa
             && InizioSlot(richiesta.Data, richiesta.Slot) <= istante;
+
+        public static bool BloccaEliminazioneTeam(Richiesta richiesta, DateTimeOffset istante) =>
+            (richiesta.Stato is StatoRichiesta.InAttesa or StatoRichiesta.Accettata or StatoRichiesta.Rifiutata)
+            && InizioSlot(richiesta.Data, richiesta.Slot) > istante;
     }
 
     public partial class RichiesteService
@@ -90,7 +96,11 @@ namespace PortPlanner.Services.Richieste
                     Stato = r.Stato,
                     DecisoreId = r.DecisoreId,
                     DecisaIl = r.DecisaIl,
-                    AssegnazionePersonaId = r.AssegnazionePersonaId
+                    AssegnazionePersonaId = r.AssegnazionePersonaId,
+                    AssegnazionePersonaIdStorico = r.AssegnazionePersonaIdStorico ?? r.AssegnazionePersonaId,
+                    AssegnazioneDipendenteIdStorico = r.AssegnazionePersonaIdStorico.HasValue
+                        ? r.AssegnazioneDipendenteIdStorico
+                        : r.AssegnazionePersona == null ? null : r.AssegnazionePersona.DipendenteId
                 })
                 .SingleAsync();
     }

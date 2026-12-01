@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.GestioneTeam;
 
 namespace PortPlanner.Services.Pianificazione
 {
@@ -128,13 +129,13 @@ namespace PortPlanner.Services.Pianificazione
             }
 
             var precedente = Fotografia(attuale);
-            Sostituisci(cmd, attuale, new TurnoSalvatoDTO
+            await Sostituisci(cmd, attuale, new TurnoSalvatoDTO
             {
                 TeamId = team.Id,
                 Origine = OrigineAssegnazione.Supervisore,
                 Persone = persone
             });
-            await _dbContext.SaveChangesAsync();
+            await SalvaSlot(cmd);
 
             return new EsitoSlotDTO
             {
@@ -153,8 +154,8 @@ namespace PortPlanner.Services.Pianificazione
                 throw new OperazioneNonConsentitaException("Lo slot è già libero.");
 
             var precedente = Fotografia(attuale);
-            Sostituisci(cmd, attuale, null);
-            await _dbContext.SaveChangesAsync();
+            await Sostituisci(cmd, attuale, null);
+            await SalvaSlot(cmd);
 
             return new EsitoSlotDTO { Precedente = precedente, EraNonLavorativo = await Blocco(cmd) != null };
         }
@@ -172,11 +173,11 @@ namespace PortPlanner.Services.Pianificazione
 
             if (attuale?.Origine == OrigineAssegnazione.Capogruppo)
             {
-                Sostituisci(cmd, attuale, null);
+                await Sostituisci(cmd, attuale, null);
                 personeRimaste = 0;
             }
 
-            await _dbContext.SaveChangesAsync();
+            await SalvaSlot(cmd);
 
             return new EsitoSlotDTO { Precedente = precedente, EraNonLavorativo = false, NumeroPersone = personeRimaste };
         }
@@ -190,7 +191,7 @@ namespace PortPlanner.Services.Pianificazione
                 throw new OperazioneNonConsentitaException("Lo slot è già lavorabile.");
 
             _dbContext.SlotNonLavorativi.Remove(blocco);
-            await _dbContext.SaveChangesAsync();
+            await SalvaSlot(cmd);
 
             return new EsitoSlotDTO
             {
@@ -245,8 +246,10 @@ namespace PortPlanner.Services.Pianificazione
             else if (cmd.NonLavorativo == false && blocco != null)
                 _dbContext.SlotNonLavorativi.Remove(blocco);
 
-            Sostituisci(cmd, attuale, turno);
-            await _dbContext.SaveChangesAsync();
+            await Sostituisci(cmd, attuale, turno);
+            var modificaSlot = attuale != null || turno != null
+                || (cmd.NonLavorativo.HasValue && cmd.NonLavorativo.Value != eraNonLavorativo);
+            await SalvaSlot(cmd, modificaSlot);
 
             return new EsitoSlotDTO
             {
@@ -256,6 +259,10 @@ namespace PortPlanner.Services.Pianificazione
                 Esclusi = esclusi
             };
         }
+
+        private Task SalvaSlot(ComandoSlot cmd, bool modificaSlot = true) => modificaSlot
+            ? _mutationGate.SalvaSlot(_dbContext, new ChiaveSlot(cmd.BarcaId, cmd.Data, cmd.Slot))
+            : _dbContext.SaveChangesAsync();
 
         // Controlla barca, giorno e che lo slot sia come lo vede chi comanda; restituisce il turno presente.
         private async Task<AssegnazioneTeam> SlotModificabile(ComandoSlot cmd)
@@ -286,22 +293,27 @@ namespace PortPlanner.Services.Pianificazione
                 .SingleOrDefaultAsync(s => s.BarcaId == cmd.BarcaId && s.Data == cmd.Data && s.Slot == cmd.Slot);
 
         // Chi in quel giorno e slot lavora su un'altra barca, con il nome del sito.
-        private async Task<Dictionary<Guid, string>> OccupatiAltrove(ComandoSlot cmd)
+        private Task<Dictionary<Guid, string>> OccupatiAltrove(ComandoSlot cmd) =>
+            OccupatiAltrove(_dbContext, cmd.BarcaId, cmd.Data, cmd.Slot);
+
+        internal static async Task<Dictionary<Guid, string>> OccupatiAltrove(
+            PortPlannerDbContext dbContext, Guid barcaId, DateOnly data, Slot slot)
         {
-            var righe = await _dbContext.AssegnazioniPersone
-                .Where(p => p.AssegnazioneTeam.Data == cmd.Data
-                    && p.AssegnazioneTeam.Slot == cmd.Slot
-                    && p.AssegnazioneTeam.BarcaId != cmd.BarcaId)
+            var righe = await dbContext.AssegnazioniPersone
+                .Where(p => p.AssegnazioneTeam.Data == data
+                    && p.AssegnazioneTeam.Slot == slot
+                    && p.AssegnazioneTeam.BarcaId != barcaId)
                 .Select(p => new { p.DipendenteId, Sito = p.AssegnazioneTeam.Barca.Sito.Nome })
                 .ToListAsync();
 
             return righe.GroupBy(r => r.DipendenteId).ToDictionary(g => g.Key, g => g.First().Sito);
         }
 
-        private void Sostituisci(ComandoSlot cmd, AssegnazioneTeam attuale, TurnoSalvatoDTO nuovo)
+        private async Task Sostituisci(ComandoSlot cmd, AssegnazioneTeam attuale, TurnoSalvatoDTO nuovo)
         {
             if (attuale != null)
             {
+                await _dbContext.ScollegaRichiesteDaAssegnazioni(attuale.Persone);
                 _dbContext.AssegnazioniPersone.RemoveRange(attuale.Persone);
                 _dbContext.AssegnazioniTeam.Remove(attuale);
             }

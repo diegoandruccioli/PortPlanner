@@ -44,7 +44,12 @@
                                 }
                             </div>
                             <span class="d-block small mt-1">Capogruppo: @team.Capogruppo</span>
-                            <span class="d-block small opacity-75">@team.NumeroMembri membri · @team.NumeroGruisti gruisti · @team.NumeroMulettisti mulettisti · @team.NumeroOperai operai</span>
+                            <span class="d-block small opacity-75">
+                                @team.NumeroMembri @(team.NumeroMembri == 1 ? "membro" : "membri") ·
+                                @team.NumeroGruisti @(team.NumeroGruisti == 1 ? "gruista" : "gruisti") ·
+                                @team.NumeroMulettisti @(team.NumeroMulettisti == 1 ? "muletista" : "mulettisti") ·
+                                @team.NumeroOperai @(team.NumeroOperai == 1 ? "operaio" : "operai")
+                            </span>
                         </a>
                     }
                 </div>
@@ -89,7 +94,7 @@
                     }
                     @foreach (var ruolo in Model.Ruoli)
                     {
-                        var membri = team.Membri.Where(m => m.Ruoli.Contains(ruolo)).ToList();
+                        var membri = team.Membri.Where(m => m.RuoloPrincipale == ruolo).ToList();
                         <section class="mb-4" aria-label="@TeamIndexViewModel.NomeRuolo(ruolo)">
                             <h3 class="h6 border-bottom pb-2">@TeamIndexViewModel.NomeRuolo(ruolo) <span class="text-body-secondary fw-normal">(@membri.Count)</span></h3>
                             @if (membri.Count == 0)
@@ -115,7 +120,7 @@
                             }
                         </section>
                     }
-                    <p class="small text-body-secondary mb-0">L’aggiunta e lo spostamento dei membri saranno disponibili nella Gestione team R3.</p>
+                    <p class="small text-body-secondary mb-0">L’aggiunta, lo spostamento e la rimozione dei membri saranno disponibili nella Gestione team R3.</p>
                 </div>
             </article>
 
@@ -135,19 +140,31 @@
                 </div>
             </div>
             <div class="modal fade" id="eliminaTeamModal" tabindex="-1" aria-labelledby="eliminaTeamTitolo" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                     <form class="modal-content" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Elimina">
                         <input type="hidden" name="teamId" value="@team.Id" />
                         <div class="modal-header"><h2 class="modal-title h5" id="eliminaTeamTitolo">Eliminare @team.Nome?</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
                         <div class="modal-body">
+                            @if (team.RichiesteBloccanti.Count > 0)
+                            {
+                                <div class="alert alert-warning" role="alert">
+                                    <p class="mb-2"><strong>Eliminazione bloccata</strong> · @(team.RichiesteBloccanti.Count == 1 ? "1 richiesta futura ancora modificabile" : $"{team.RichiesteBloccanti.Count} richieste future ancora modificabili").</p>
+                                    <ul class="mb-0">
+                                        @foreach (var richiesta in team.RichiesteBloccanti)
+                                        {
+                                            <li>@(richiesta.Stato == StatoRichiesta.InAttesa ? "In attesa" : richiesta.Stato.ToString()) · @richiesta.Data.ToString("dd/MM/yyyy") · @(richiesta.Slot.OraInizio())–@(richiesta.Slot.OraFine())</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
                             <p>Confermando l’eliminazione:</p>
                             <ul><li>@team.NumeroMembri membri resteranno nell’anagrafica senza team.</li><li>@team.NumeroBarcheGestite barche gestite resteranno senza team.</li><li>@team.NumeroAssegnazioni assegnazioni nella pagina 2.0 verranno liberate.</li></ul>
                             @if (team.NumeroRichiesteStoriche > 0)
                             {
-                                <div class="alert alert-warning mb-0" role="alert">Il team compare in @team.NumeroRichiesteStoriche richieste. Le richieste verranno conservate nello storico senza il riferimento operativo al team.</div>
+                                <div class="alert alert-warning mb-0" role="alert">@(team.NumeroRichiesteStoriche == 1 ? "1 richiesta storica sarà conservata" : $"{team.NumeroRichiesteStoriche} richieste storiche saranno conservate") senza il riferimento operativo al team.</div>
                             }
                         </div>
-                        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annulla</button><button class="btn btn-danger" type="submit">Elimina team</button></div>
+                        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annulla</button><button class="btn btn-danger" type="submit" disabled="@(team.RichiesteBloccanti.Count > 0)">Elimina team</button></div>
                     </form>
                 </div>
             </div>
@@ -173,31 +190,52 @@
 
 @if (!string.IsNullOrEmpty(Model.ToastAnnullabile) && !string.IsNullOrEmpty(Model.TokenAnnullamento))
 {
-    <div id="teamUndoToastData" class="d-none" data-message="@Model.ToastAnnullabile" data-token="@Model.TokenAnnullamento"></div>
-    <form id="teamUndoForm" class="d-none" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Annulla">
+    <div id="teamUndoToastData" class="d-none" data-message="@Model.ToastAnnullabile" data-token="@Model.TokenAnnullamento" data-residua="@Model.DurataResiduaToken" data-durata="@PortPlanner.Web.Infrastructure.TeamUndoStore.DurataToastMillisecondi"></div>
+    <form id="teamUndoForm" class="d-none" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Annulla" asp-antiforgery="false">
         @Html.AntiForgeryToken()
         <input type="hidden" name="token" />
     </form>
+}
+
+@section scripts {
     <script>
         (() => {
             const data = document.getElementById('teamUndoToastData');
             const form = document.getElementById('teamUndoForm');
             if (!data || !form || typeof Toastify !== 'function') return;
 
+            // Sottrae anche il tempo di navigazione per tenere conto del viaggio della risposta.
+            const scadenza = Number(data.dataset.residua) - 500;
+            const durata = Math.min(Number(data.dataset.durata), scadenza - performance.now());
+
+
             const node = document.createElement('div');
             node.className = 'd-flex align-items-center gap-4';
             const message = document.createElement('span');
             message.textContent = data.dataset.message;
-            const undo = document.createElement('button');
-            undo.type = 'button';
-            undo.className = 'btn btn-link btn-sm p-0 text-success fw-bold';
-            undo.textContent = 'Annulla';
-            undo.addEventListener('click', () => {
-                form.querySelector('[name="token"]').value = data.dataset.token;
-                form.requestSubmit();
+            node.append(message);
+            if (durata > 0) {
+                const undo = document.createElement('button');
+                undo.type = 'button';
+                undo.className = 'btn btn-link btn-sm p-0 text-white fw-bold';
+                undo.textContent = 'Annulla';
+                undo.addEventListener('click', () => {
+                    if (performance.now() >= scadenza) {
+                        toast.hideToast();
+                        return;
+                    }
+
+                    form.querySelector('[name="token"]').value = data.dataset.token;
+                    form.requestSubmit();
+                });
+                node.append(undo);
+            }
+            const toast = Toastify({
+                node, close: true, gravity: 'bottom', position: 'right',
+                className: 'onit-toastify onit-toastify-success text-bg-success bg-gradient col-12 col-sm-auto mw-100 end-0 me-sm-3',
+                duration: durata > 0 ? durata : Number(data.dataset.durata), stopOnFocus: false
             });
-            node.append(message, undo);
-            Toastify({ node, close: true, gravity: 'bottom', position: 'left', className: 'onit-toastify onit-toastify-success', duration: 5000 }).showToast();
+            toast.showToast();
         })();
     </script>
 }

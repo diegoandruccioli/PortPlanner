@@ -4,12 +4,14 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.GestioneTeam
 {
     public class ElencoTeamQuery
     {
         public DateOnly DataRiferimento { get; set; }
+        public DateTimeOffset Istante { get; set; } = DateTimeOffset.UtcNow;
     }
 
     public class TeamElencoDTO
@@ -25,16 +27,18 @@ namespace PortPlanner.Services.GestioneTeam
         public int NumeroAssegnazioni { get; set; }
         public int NumeroBarcheGestite { get; set; }
         public int NumeroRichiesteStoriche { get; set; }
+        public List<RichiestaBloccanteDTO> RichiesteBloccanti { get; set; } = new();
         public List<string> Anomalie { get; set; } = new();
         public List<TeamMembroDTO> Membri { get; set; } = new();
     }
+
+    public record RichiestaBloccanteDTO(StatoRichiesta Stato, DateOnly Data, Slot Slot);
 
     public class TeamMembroDTO
     {
         public Guid Id { get; set; }
         public string Nome { get; set; }
         public Ruolo RuoloPrincipale { get; set; }
-        public List<Ruolo> Ruoli { get; set; } = new();
         public string Patenti { get; set; }
         public List<string> Anomalie { get; set; } = new();
         public bool IsCapogruppo { get; set; }
@@ -48,7 +52,6 @@ namespace PortPlanner.Services.GestioneTeam
                 .AsNoTracking()
                 .Include(t => t.Capogruppo).ThenInclude(d => d.Utente)
                 .Include(t => t.Membri).ThenInclude(d => d.Utente)
-                .Include(t => t.Membri).ThenInclude(d => d.Ruoli)
                 .Include(t => t.Membri).ThenInclude(d => d.Patenti)
                 .OrderBy(t => t.Nome)
                 .ToListAsync();
@@ -68,6 +71,11 @@ namespace PortPlanner.Services.GestioneTeam
                         .Select(a => $"{a} ({d.Utente.Nome} {d.Utente.Cognome})"))
                     .ToList();
 
+                var richiesteTeam = richieste.Where(r => r.TeamRichiedenteId == t.Id).ToList();
+                var bloccanti = richiesteTeam.Where(r => RichiesteTempo.BloccaEliminazioneTeam(r, qry.Istante))
+                    .OrderBy(r => r.Data).ThenBy(r => r.Slot)
+                    .Select(r => new RichiestaBloccanteDTO(r.Stato, r.Data, r.Slot)).ToList();
+
                 return new TeamElencoDTO
                 {
                     Id = t.Id,
@@ -75,19 +83,19 @@ namespace PortPlanner.Services.GestioneTeam
                     CapogruppoId = t.CapogruppoId,
                     Capogruppo = $"{t.Capogruppo.Utente.Nome} {t.Capogruppo.Utente.Cognome}",
                     NumeroMembri = membri.Count,
-                    NumeroGruisti = membri.Count(PuoFareGruista),
-                    NumeroMulettisti = membri.Count(PuoFareMuletista),
-                    NumeroOperai = membri.Count,
+                    NumeroGruisti = membri.Count(d => d.RuoloPrincipale == Ruolo.Gruista),
+                    NumeroMulettisti = membri.Count(d => d.RuoloPrincipale == Ruolo.Muletista),
+                    NumeroOperai = membri.Count(d => d.RuoloPrincipale == Ruolo.Operaio),
                     NumeroAssegnazioni = assegnazioni.Count(a => a.TeamId == t.Id),
                     NumeroBarcheGestite = gestioni.Count(g => g.TeamGestoreId == t.Id),
-                    NumeroRichiesteStoriche = richieste.Count(r => r.TeamRichiedenteId == t.Id),
+                    NumeroRichiesteStoriche = richiesteTeam.Count - bloccanti.Count,
+                    RichiesteBloccanti = bloccanti,
                     Anomalie = anomalie,
                     Membri = membri.Select(d => new TeamMembroDTO
                     {
                         Id = d.Id,
                         Nome = $"{d.Utente.Nome} {d.Utente.Cognome}",
                         RuoloPrincipale = d.RuoloPrincipale,
-                        Ruoli = RuoliAbilitati(d),
                         Patenti = string.Join(" · ", d.Patenti.OrderBy(p => p.Tipo).Select(p =>
                             $"{(p.Tipo == TipoPatente.Gru ? "Gru" : "Muletto")} {NomeStato(p.StatoAl(qry.DataRiferimento))}")),
                         Anomalie = d.AnomalieAnagraficheAl(qry.DataRiferimento),
@@ -125,19 +133,6 @@ namespace PortPlanner.Services.GestioneTeam
                     Ruolo = d.RuoloPrincipale
                 })
                 .ToListAsync();
-        }
-
-        private static bool PuoFareGruista(Dipendente d) =>
-            d.RuoloPrincipale == Ruolo.Gruista || d.Ruoli.Any(r => r.Ruolo == Ruolo.Gruista);
-
-        private static bool PuoFareMuletista(Dipendente d) =>
-            d.RuoloPrincipale == Ruolo.Muletista || d.Ruoli.Any(r => r.Ruolo == Ruolo.Muletista);
-
-        private static List<Ruolo> RuoliAbilitati(Dipendente d)
-        {
-            var ruoli = d.Ruoli.Select(r => r.Ruolo).Append(d.RuoloPrincipale).ToHashSet();
-            ruoli.Add(Ruolo.Operaio);
-            return ruoli.OrderBy(r => r).ToList();
         }
 
         private static string NomeStato(StatoPatente stato) => stato switch

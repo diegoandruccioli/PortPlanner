@@ -167,18 +167,24 @@ Bozze: 11 (in attesa), 12 (accettata con toast), 13 (Accettate), 14 (nessuna in 
 
 ### 3.8 Gestione team
 
-Bozze 23–47. Configurazione dei team: tutti i team, CRUD sui team e sui singoli lavoratori. Voce "Team" attiva in sidebar.
+Bozze 23–47. La #15 (R2) include elenco, dettaglio, creazione, modifica ed eliminazione dei team. Aggiunta, spostamento e rimozione dei membri appartengono alla #29. Voce "Team" attiva in sidebar.
 
 - **Layout:** due colonne. A sinistra l'elenco "Team (5)": nome, badge Anomalia se serve, capogruppo, numero membri e composizione ("6 membri · 2 gruisti · 1 muletista · 3 operai"); la voce selezionata ha bordo primario. A destra il dettaglio del team selezionato. Pulsante primario **"Nuovo team"** in alto a destra.
-- **Dettaglio:** titolo con badge Anomalia, pulsanti Modifica (outline) ed Elimina (outline rosso), capogruppo, avviso giallo con il dettaglio dell'anomalia, sezioni Gruisti / Mulettisti / Operai con "+ Aggiungi"; ogni riga ha nome, patente, **Sposta** e X (rimuovi dal team, la persona resta in anagrafica).
+- **Dettaglio:** titolo con badge Anomalia, pulsanti Modifica (outline) ed Elimina (outline rosso), capogruppo, avviso giallo con il dettaglio dell'anomalia, sezioni Gruisti / Mulettisti / Operai. Riepilogo e dettaglio usano il ruolo principale e contano ogni membro una sola volta. Ogni riga mostra nome e patente.
 - **Nuovo team** (modal): nome e capogruppo; il capogruppo può essere solo una **persona senza team**. Il team nasce con il solo capogruppo e il toast "Team 6 creato". **Modifica** (modal): nome e capogruppo, scelto tra i membri del team.
 - **Elimina team:** la conferma elenca le conseguenze: i membri restano in anagrafica senza team, la barca gestita dal team resta senza team, gli slot assegnati nella 2.0 vengono liberati; pulsante rosso "Elimina team".
-- Le richieste storiche non vengono cancellate: si conserva l'identità del team richiedente nello snapshot e si azzera il solo riferimento operativo. L'eliminazione attende che non ci siano richieste future modificabili; le richieste scadute e ritirate non la bloccano.
+- Le richieste storiche non vengono cancellate: si conserva l'identità del team richiedente nello snapshot e si azzera il solo riferimento operativo. La conferma elenca separatamente le richieste future che bloccano l'eliminazione, con stato, data e slot, e le richieste storiche che verranno conservate. Il comando ripete il controllo al momento dell'eliminazione. Le richieste scadute e ritirate non bloccano. La richiesta conserva anche ID dell'assegnazione originale della persona e ID del lavoratore quando recuperabile, anche dopo la rimozione del legame operativo.
+- **Annulla** su creazione, modifica ed eliminazione usa un token monouso. Il toast dura circa 6 secondi e il token scade lato server dopo 8 secondi dalla registrazione. Dopo l'Undo della creazione si torna al primo team nell'ordine dell'elenco oppure allo stato vuoto. L'Undo verifica i conflitti; in caso di esito indeterminato invita a ricontrollare i dati e invalida il token.
+- **Nessun team:** icona, "Nessun team", "Crea il primo team per iniziare." e pulsante "Nuovo team".
+
+#### Gestione membri (#29, R3)
+
+La #29 aggiunge i controlli per gestire l’appartenenza al team.
+
 - **"+ Aggiungi":** dropdown con ricerca, in cima i senza team, poi i gruppi per patente; una persona senza team viene aggiunta subito, senza conferma, con toast. Chi è già in un altro team ("ora in Team 4") viene **spostato definitivamente** dopo conferma. Gestione team non crea né elimina lavoratori: quello è di Gestione utenti.
 - **Sposta:** per un membro non capogruppo si apre "Spostare Sara Fontana in un altro team" con la scelta del team (radio con capogruppo e membri), poi la conferma di spostamento definitivo (card "Da Team 4 → A Team 2", avviso che gli slot futuri restano assegnati, i due capigruppo avvisati), poi il toast.
 - **Rimuovere (X):** conferma "Rimuovere Sara Fontana dal Team 2?" con tre informazioni (resta in anagrafica senza team; slot futuri restano assegnati; il capogruppo sarà avvisato) e toast.
 - **Capogruppo:** rimuovere o spostare il capogruppo obbliga a scegliere un nuovo capogruppo (finestra con radio, pulsante disabilitato finché non si seleziona qualcuno). Rimuovere o spostare l'**ultimo membro** avvisa che verrà eliminato l'intero team ("Rimuovi ed elimina team").
-- **Nessun team:** icona, "Nessun team", "Crea il primo team per iniziare." e pulsante "Nuovo team".
 
 ### 3.9 Gestione utenti
 

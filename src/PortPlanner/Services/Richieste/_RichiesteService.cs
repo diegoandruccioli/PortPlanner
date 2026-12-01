@@ -187,10 +187,12 @@ namespace PortPlanner.Services.Richieste
                 Ruolo = richiesta.Ruolo
             };
             _dbContext.AssegnazioniPersone.Add(assegnazionePersona);
+            richiesta.ConservaAssegnazioneStorica(assegnazionePersona.Id, assegnazionePersona.DipendenteId);
             richiesta.AssegnazionePersona = assegnazionePersona;
             Decidi(richiesta, StatoRichiesta.Accettata, cmd.DecisoreId, cmd.Istante);
 
-            await _dbContext.SaveChangesAsync();
+            await _mutationGate.SalvaSlot(_dbContext,
+                new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
             return InDTO(richiesta);
         }
 
@@ -253,11 +255,13 @@ namespace PortPlanner.Services.Richieste
             if (assegnazioneCorretta == false)
                 throw new InvalidOperationException("La persona è stata spostata dopo l'accettazione.");
 
+            await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { assegnazionePersona });
             _dbContext.AssegnazioniPersone.Remove(assegnazionePersona);
             richiesta.AssegnazionePersona = null;
             richiesta.AssegnazionePersonaId = null;
             AnnullaDecisione(richiesta);
-            await _dbContext.SaveChangesAsync();
+            await _mutationGate.SalvaSlot(_dbContext,
+                new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
             return InDTO(richiesta);
         }
 
@@ -368,6 +372,8 @@ namespace PortPlanner.Services.Richieste
                 DecisoreId = richiesta.DecisoreId,
                 DecisaIl = richiesta.DecisaIl,
                 AssegnazionePersonaId = richiesta.AssegnazionePersonaId,
+                AssegnazionePersonaIdStorico = richiesta.AssegnazionePersonaIdStorico,
+                AssegnazioneDipendenteIdStorico = richiesta.AssegnazioneDipendenteIdStorico,
                 Avvisi = avvisi ?? new System.Collections.Generic.List<string>()
             };
     }

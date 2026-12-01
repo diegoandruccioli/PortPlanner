@@ -10,7 +10,8 @@ namespace PortPlanner.Web.Infrastructure
     // Conserva in memoria gli snapshot brevi e monouso associati ai toast della Gestione team.
     public class TeamUndoStore
     {
-        public const int DurataToastMillisecondi = 5000;
+        public const int DurataToastMillisecondi = 6000;
+        public const int DurataTokenMillisecondi = 8000;
         private readonly object _gate = new();
         private readonly Dictionary<string, Voce> _voci = new();
         private readonly Func<DateTimeOffset> _adesso;
@@ -27,7 +28,7 @@ namespace PortPlanner.Web.Infrastructure
         public bool ProvaRegistra(Guid supervisoreId, TeamUndoSnapshot snapshot, out string token)
         {
             token = null;
-            if (supervisoreId == Guid.Empty || snapshot == null || snapshot.TeamId == Guid.Empty)
+            if (snapshot == null || snapshot.TeamId == Guid.Empty)
                 return false;
 
             lock (_gate)
@@ -37,6 +38,9 @@ namespace PortPlanner.Web.Infrastructure
                 foreach (var voce in _voci.Where(p => p.Value.Chiavi.Overlaps(chiavi)).Select(p => p.Key).ToList())
                     _voci.Remove(voce);
 
+                if (supervisoreId == Guid.Empty)
+                    return false;
+
                 var casuale = RandomNumberGenerator.GetBytes(32);
                 token = Convert.ToBase64String(casuale).TrimEnd('=').Replace('+', '-').Replace('/', '_');
                 _voci[Hash(token)] = new Voce
@@ -44,9 +48,23 @@ namespace PortPlanner.Web.Infrastructure
                     SupervisoreId = supervisoreId,
                     Snapshot = snapshot,
                     Chiavi = chiavi,
-                    ScadeIl = _adesso().AddMilliseconds(DurataToastMillisecondi)
+                    ScadeIl = _adesso().AddMilliseconds(DurataTokenMillisecondi)
                 };
                 return true;
+            }
+        }
+
+        public int MillisecondiRimanenti(string token, Guid supervisoreId)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+                return 0;
+
+            lock (_gate)
+            {
+                if (!_voci.TryGetValue(Hash(token), out var voce) || voce.SupervisoreId != supervisoreId || voce.InUso)
+                    return 0;
+
+                return Math.Max(0, (int)(voce.ScadeIl - _adesso()).TotalMilliseconds);
             }
         }
 

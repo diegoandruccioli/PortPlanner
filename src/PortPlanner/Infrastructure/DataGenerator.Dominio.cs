@@ -45,6 +45,11 @@ namespace PortPlanner.Infrastructure
                 richiesta.TeamRichiedenteNomeStorico = richiesta.TeamRichiedente.Nome;
             }
             context.Richieste.AddRange(richieste);
+            foreach (var richiesta in richieste.Where(r => r.AssegnazionePersona != null))
+            {
+                var assegnazione = richiesta.AssegnazionePersona;
+                richiesta.ConservaAssegnazioneStorica(assegnazione.Id, assegnazione.DipendenteId);
+            }
 
             context.SaveChanges();
         }

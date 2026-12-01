@@ -31,7 +31,13 @@ namespace PortPlanner.Tests
             var store = new TeamUndoStore(() => adesso);
             var supervisore = Guid.NewGuid();
             Assert.True(store.ProvaRegistra(supervisore, Snapshot(), out var token));
-            adesso = adesso.AddMilliseconds(TeamUndoStore.DurataToastMillisecondi + 1);
+            var registrato = adesso;
+            adesso = registrato.AddMilliseconds(TeamUndoStore.DurataToastMillisecondi);
+            Assert.True(store.MillisecondiRimanenti(token, supervisore) > 0);
+            Assert.True(store.ProvaAcquisisci(token, supervisore, out var lease));
+            store.Rilascia(lease);
+            adesso = registrato.AddMilliseconds(TeamUndoStore.DurataTokenMillisecondi);
+            Assert.Equal(0, store.MillisecondiRimanenti(token, supervisore));
 
             Assert.False(store.ProvaAcquisisci(token, supervisore, out _));
         }
