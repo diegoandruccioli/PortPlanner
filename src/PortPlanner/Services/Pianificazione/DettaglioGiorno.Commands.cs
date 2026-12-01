@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+
+namespace PortPlanner.Services.Pianificazione
+{
+    // Lo slot di una barca su cui agisce un comando della pagina 2.0.
+    public abstract class ComandoSlot
+    {
+        public Guid BarcaId { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+
+        // Il team che chi comanda vede nello slot, vuoto se lo vede libero. Se nel frattempo è cambiato
+        // il comando viene rifiutato, così non si sostituisce o toglie qualcosa che non si è visto.
+        public Guid? TeamAttualeId { get; set; }
+
+        // La data di oggi: i giorni precedenti non si modificano.
+        public DateOnly Oggi { get; set; }
+    }
+
+    // Mette un team nello slot; se ce n'è già un altro lo sostituisce.
+    public class AssegnaTeamCommand : ComandoSlot
+    {
+        public Guid TeamId { get; set; }
+    }
+
+    public class RimuoviTeamCommand : ComandoSlot
+    {
+    }
+
+    // Rimette lo slot com'era prima di un'azione: è l'"Annulla" del toast.
+    public class RipristinaSlotCommand : ComandoSlot
+    {
+        // Vuoto se prima lo slot era libero.
+        public TurnoSalvatoDTO Precedente { get; set; }
+    }
+
+    // La fotografia di un turno, quanto basta per ricrearlo.
+    public class TurnoSalvatoDTO
+    {
+        public Guid TeamId { get; set; }
+        public OrigineAssegnazione Origine { get; set; }
+        public List<PersonaSalvataDTO> Persone { get; set; } = new();
+    }
+
+    public class PersonaSalvataDTO
+    {
+        public Guid DipendenteId { get; set; }
+        public Ruolo Ruolo { get; set; }
+        public bool NonSvolto { get; set; }
+    }
+
+    public class EsitoSlotDTO
+    {
+        // Com'era lo slot prima del comando, vuoto se era libero.
+        public TurnoSalvatoDTO Precedente { get; set; }
+
+        // Le persone che sono nello slot dopo il comando.
+        public int NumeroPersone { get; set; }
+
+        // Chi non è entrato nello slot e perché, già pronto da mostrare.
+        public List<string> Esclusi { get; set; } = new();
+    }
+
+    // Una regola che impedisce davvero l'operazione. Il messaggio è per l'utente.
+    public class OperazioneNonConsentitaException : Exception
+    {
+        public OperazioneNonConsentitaException(string messaggio) : base(messaggio)
+        {
+        }
+    }
+
+    public partial class PianificazioneService
+    {
+        // Entrano nello slot i membri del team con il ruolo principale. Restano fuori chi lavora nello stesso
+        // slot su un altro sito (blocco vero) e chi ha il contratto scaduto o non iniziato: quest'ultimo
+        // si può aggiungere a mano dalla gestione dello slot. La riga di blocco dello slot non si tocca.
+        public async Task<EsitoSlotDTO> Handle(AssegnaTeamCommand cmd)
+        {
+            var attuale = await SlotModificabile(cmd);
+
+            if (cmd.TeamAttualeId == cmd.TeamId)
+                throw new OperazioneNonConsentitaException("Il team è già in questo slot.");
+
+            var team = await _dbContext.Team
+                .Include(t => t.Membri).ThenInclude(m => m.Utente)
+                .SingleOrDefaultAsync(t => t.Id == cmd.TeamId);
+            if (team == null)
+                throw new OperazioneNonConsentitaException("Il team non esiste più.");
+
+            var occupati = await OccupatiAltrove(cmd);
+            var persone = new List<PersonaSalvataDTO>();
+            var esclusi = new List<string>();
+
+            foreach (var membro in team.Membri.OrderBy(m => m.Utente.Cognome).ThenBy(m => m.Utente.Nome))
+            {
+                var nome = $"{membro.Utente.Nome} {membro.Utente.Cognome}";
+
+                if (occupati.TryGetValue(membro.Id, out var sito))
+                    esclusi.Add($"{nome}: occupato su {sito}");
+                else if (membro.DataFineContratto < cmd.Data)
+                    esclusi.Add($"{nome}: contratto scaduto");
+                else if (membro.DataInizioContratto > cmd.Data)
+                    esclusi.Add($"{nome}: contratto non ancora iniziato");
+                else
+                    persone.Add(new PersonaSalvataDTO { DipendenteId = membro.Id, Ruolo = membro.RuoloPrincipale });
+            }
+
+            var precedente = Fotografia(attuale);
+            Sostituisci(cmd, attuale, new TurnoSalvatoDTO
+            {
+                TeamId = team.Id,
+                Origine = OrigineAssegnazione.Supervisore,
+                Persone = persone
+            });
+            await _dbContext.SaveChangesAsync();
+
+            return new EsitoSlotDTO { Precedente = precedente, NumeroPersone = persone.Count, Esclusi = esclusi };
+        }
+
+        public async Task<EsitoSlotDTO> Handle(RimuoviTeamCommand cmd)
+        {
+            var attuale = await SlotModificabile(cmd);
+            if (attuale == null)
+                throw new OperazioneNonConsentitaException("Lo slot è già libero.");
+
+            var precedente = Fotografia(attuale);
+            Sostituisci(cmd, attuale, null);
+            await _dbContext.SaveChangesAsync();
+
+            return new EsitoSlotDTO { Precedente = precedente };
+        }
+
+        // La fotografia arriva da fuori, quindi le regole si ricontrollano: chi nel frattempo è finito
+        // su un altro sito non rientra.
+        public async Task<EsitoSlotDTO> Handle(RipristinaSlotCommand cmd)
+        {
+            var attuale = await SlotModificabile(cmd);
+            var precedente = Fotografia(attuale);
+            var esclusi = new List<string>();
+            TurnoSalvatoDTO turno = null;
+
+            if (cmd.Precedente != null)
+            {
+                if (!await _dbContext.Team.AnyAsync(t => t.Id == cmd.Precedente.TeamId))
+                    throw new OperazioneNonConsentitaException("Il team non esiste più.");
+
+                var ids = cmd.Precedente.Persone.Select(p => p.DipendenteId).ToList();
+                var nomi = await _dbContext.Dipendenti
+                    .Where(d => ids.Contains(d.Id))
+                    .Select(d => new { d.Id, Nome = d.Utente.Nome + " " + d.Utente.Cognome })
+                    .ToDictionaryAsync(d => d.Id, d => d.Nome);
+                var occupati = await OccupatiAltrove(cmd);
+
+                turno = new TurnoSalvatoDTO { TeamId = cmd.Precedente.TeamId, Origine = cmd.Precedente.Origine };
+
+                // Un lavoratore fa un solo ruolo per slot, quindi ognuno entra una volta.
+                foreach (var persona in cmd.Precedente.Persone.DistinctBy(p => p.DipendenteId))
+                {
+                    if (!nomi.TryGetValue(persona.DipendenteId, out var nome))
+                        continue;
+
+                    if (occupati.TryGetValue(persona.DipendenteId, out var sito))
+                        esclusi.Add($"{nome}: occupato su {sito}");
+                    else
+                        turno.Persone.Add(persona);
+                }
+            }
+
+            Sostituisci(cmd, attuale, turno);
+            await _dbContext.SaveChangesAsync();
+
+            return new EsitoSlotDTO { Precedente = precedente, NumeroPersone = turno?.Persone.Count ?? 0, Esclusi = esclusi };
+        }
+
+        // Controlla barca, giorno e che lo slot sia come lo vede chi comanda; restituisce il turno presente.
+        private async Task<AssegnazioneTeam> SlotModificabile(ComandoSlot cmd)
+        {
+            var barca = await _dbContext.Barche.SingleOrDefaultAsync(b => b.Id == cmd.BarcaId);
+            if (barca == null)
+                throw new OperazioneNonConsentitaException("La barca non esiste più.");
+            if (cmd.Data < barca.Arrivo || cmd.Data > barca.Partenza)
+                throw new OperazioneNonConsentitaException("In quel giorno la barca non è in porto.");
+            if (cmd.Data < cmd.Oggi)
+                throw new OperazioneNonConsentitaException("I giorni passati non si modificano.");
+            if (!Enum.IsDefined(cmd.Slot))
+                throw new OperazioneNonConsentitaException("Lo slot non esiste.");
+
+            // Il database in memoria non fa rispettare l'indice univoco: un solo team per slot lo garantisce il servizio.
+            var attuale = await _dbContext.AssegnazioniTeam
+                .Include(a => a.Persone)
+                .SingleOrDefaultAsync(a => a.BarcaId == cmd.BarcaId && a.Data == cmd.Data && a.Slot == cmd.Slot);
+
+            if (attuale?.TeamId != cmd.TeamAttualeId)
+                throw new OperazioneNonConsentitaException("Lo slot è cambiato nel frattempo: ricarica la pagina.");
+
+            return attuale;
+        }
+
+        // Chi in quel giorno e slot lavora su un'altra barca, con il nome del sito.
+        private async Task<Dictionary<Guid, string>> OccupatiAltrove(ComandoSlot cmd)
+        {
+            var righe = await _dbContext.AssegnazioniPersone
+                .Where(p => p.AssegnazioneTeam.Data == cmd.Data
+                    && p.AssegnazioneTeam.Slot == cmd.Slot
+                    && p.AssegnazioneTeam.BarcaId != cmd.BarcaId)
+                .Select(p => new { p.DipendenteId, Sito = p.AssegnazioneTeam.Barca.Sito.Nome })
+                .ToListAsync();
+
+            return righe.GroupBy(r => r.DipendenteId).ToDictionary(g => g.Key, g => g.First().Sito);
+        }
+
+        private void Sostituisci(ComandoSlot cmd, AssegnazioneTeam attuale, TurnoSalvatoDTO nuovo)
+        {
+            if (attuale != null)
+            {
+                _dbContext.AssegnazioniPersone.RemoveRange(attuale.Persone);
+                _dbContext.AssegnazioniTeam.Remove(attuale);
+            }
+
+            if (nuovo == null)
+                return;
+
+            _dbContext.AssegnazioniTeam.Add(new AssegnazioneTeam
+            {
+                BarcaId = cmd.BarcaId,
+                Data = cmd.Data,
+                Slot = cmd.Slot,
+                TeamId = nuovo.TeamId,
+                Origine = nuovo.Origine,
+                Persone = nuovo.Persone
+                    .Select(p => new AssegnazionePersona { DipendenteId = p.DipendenteId, Ruolo = p.Ruolo, NonSvolto = p.NonSvolto })
+                    .ToList()
+            });
+        }
+
+        private static TurnoSalvatoDTO Fotografia(AssegnazioneTeam turno) => turno == null ? null : new TurnoSalvatoDTO
+        {
+            TeamId = turno.TeamId,
+            Origine = turno.Origine,
+            Persone = turno.Persone
+                .Select(p => new PersonaSalvataDTO { DipendenteId = p.DipendenteId, Ruolo = p.Ruolo, NonSvolto = p.NonSvolto })
+                .ToList()
+        };
+    }
+}

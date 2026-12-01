@@ -15,7 +15,7 @@
 }
 @if (haBarraLaterale)
 {
-    <div id="pageId" class="d-lg-flex min-vh-100 bg-light @(ViewData["LayoutClass"] as string)">
+    <div id="pageId" class="d-lg-flex min-vh-100 bg-light">
         @await Html.PartialAsync("_Sidebar", identitaCorrente)
         <div class="flex-grow-1 pp-contenuto">
             <div class="d-lg-none text-bg-primary d-flex align-items-center gap-3 px-3 py-2">

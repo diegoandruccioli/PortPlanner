@@ -3,15 +3,15 @@
 @model PortPlanner.Web.Areas.Supervisore.UtentiIndexViewModel
 @{
     ViewData["Title"] = "Gestione utenti";
-    ViewData["LayoutClass"] = "pp-r1-utenti";
 }
 
+<div class="pp-r1-utenti">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
     <h1 class="h4 mb-0">Gestione utenti</h1>
 </div>
 
 <section class="mb-3" aria-label="Ricerca e filtri lavoratori">
-    <form method="get" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">
+    <form id="filtriUtenti" method="get" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">
             <input type="hidden" name="ordinamento" value="@Model.Ordinamento" />
             <input type="hidden" name="decrescente" value="@Model.Decrescente.ToString().ToLowerInvariant()" />
             <input type="hidden" name="pagina" value="1" />
@@ -93,7 +93,10 @@
 {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" aria-live="polite">
         <span class="text-body-secondary">@Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
-        <a class="btn btn-outline-secondary btn-sm" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">Cancella filtri</a>
+        @if (HaFiltriAttivi())
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">Cancella filtri</a>
+        }
     </div>
     <div class="card">
         <div class="card-body text-center py-5">
@@ -227,7 +230,10 @@ else
         <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 utenti-piede-tabella">
             <div class="d-flex flex-wrap align-items-center gap-2" aria-live="polite">
                 <span class="text-body-secondary">@(primo)–@(ultimo) di @Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
-                <a class="btn btn-outline-secondary btn-sm" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">Cancella filtri</a>
+                @if (HaFiltriAttivi())
+                {
+                    <a class="btn btn-outline-secondary btn-sm" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">Cancella filtri</a>
+                }
             </div>
             <nav aria-label="Paginazione lavoratori">
                 <ul class="pagination mb-0">
@@ -277,4 +283,25 @@ else
             return "fa-solid fa-sort text-body-secondary";
         return Model.Decrescente ? "fa-solid fa-sort-down" : "fa-solid fa-sort-up";
     }
+
+    bool HaFiltriAttivi() =>
+        !string.IsNullOrWhiteSpace(Model.Ricerca)
+        || Model.SoloConAvvisi
+        || Model.ConAvvisiSuiTurni
+        || !string.IsNullOrWhiteSpace(Model.FiltroPatente)
+        || !string.IsNullOrWhiteSpace(Model.TeamFiltro)
+        || Model.Ruolo.HasValue
+        || Model.TipoContratto.HasValue;
+}
+</div>
+
+@section scripts {
+    <script>
+        document.getElementById("filtriUtenti").addEventListener("change", function (event) {
+            if (event.target.matches('input[type="checkbox"], select')) {
+                this.querySelector('input[name="pagina"]').value = "1";
+                this.submit();
+            }
+        });
+    </script>
 }

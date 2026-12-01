@@ -261,7 +261,7 @@ namespace PortPlanner.Tests
                 .Select(p => (p.Data, p.Slot))
                 .Distinct().ToList();
             var validazione = new ValidazioneService(contesto);
-            var attesi = new HashSet<(TipoAvviso Tipo, string Testo)>();
+            var attesi = new HashSet<TipoAvviso>();
             foreach (var turno in assegnazioni)
             {
                 var esito = await validazione.Query(new ValutaTurnoQuery
@@ -269,14 +269,13 @@ namespace PortPlanner.Tests
                     DipendenteId = neri.Id, Data = turno.Data, Slot = turno.Slot
                 });
                 foreach (var avviso in esito.Avvisi)
-                    attesi.Add((avviso.Tipo, avviso.Testo));
+                    attesi.Add(avviso.Tipo);
             }
             if (assegnazioni.Count > 0)
             {
                 var riepilogo = await validazione.Query(new RiepilogoVincoliQuery { DipendenteId = neri.Id, Data = Oggi });
-                var straordinari = riepilogo.Righe.Single(r => r.Tipo == TipoAvviso.StraordinariAnnui);
-                foreach (var testo in straordinari.Avvisi)
-                    attesi.Add((TipoAvviso.StraordinariAnnui, testo));
+                if (riepilogo.Righe.Single(r => r.Tipo == TipoAvviso.StraordinariAnnui).Avvisi.Count > 0)
+                    attesi.Add(TipoAvviso.StraordinariAnnui);
             }
 
             var qry = new ElencoDipendentiQuery { Oggi = Oggi, Ricerca = "Giorgio Neri" };
@@ -297,6 +296,75 @@ namespace PortPlanner.Tests
 
             var dopoDuplicato = (await Elenco(contesto, qry)).Dipendenti.Single();
             Assert.Equal(prima.NumeroAvvisiTurni, dopoDuplicato.NumeroAvvisiTurni);
+        }
+
+        [Fact]
+        public async Task Conteggio_turni_conta_una_regola_una_volta_con_testi_diversi_per_settimana()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == "Neri");
+            dipendente.TipoContratto = TipoContratto.AContratto;
+            dipendente.OreSettimanali = 38;
+
+            var assegnazioniPrecedenti = contesto.AssegnazioniPersone
+                .Where(p => p.DipendenteId == dipendente.Id)
+                .ToList();
+            contesto.AssegnazioniPersone.RemoveRange(assegnazioniPrecedenti);
+
+            var barca = contesto.Barche.First();
+            var team = contesto.Team.First();
+            var turni = new List<(DateOnly Data, Slot Slot)>();
+            for (var giorno = 0; giorno < 140; giorno++)
+            {
+                if ((giorno + 1) % 8 == 0)
+                    continue;
+
+                var data = Oggi.AddDays(giorno);
+                turni.Add((data, Slot.Dalle6Alle12));
+                var assegnazione = new AssegnazioneTeam
+                {
+                    Barca = barca,
+                    Team = team,
+                    Data = data,
+                    Slot = Slot.Dalle6Alle12,
+                    Origine = OrigineAssegnazione.Supervisore
+                };
+                assegnazione.Persone.Add(new AssegnazionePersona
+                {
+                    Dipendente = dipendente,
+                    Ruolo = dipendente.RuoloPrincipale
+                });
+                contesto.AssegnazioniTeam.Add(assegnazione);
+            }
+            await contesto.SaveChangesAsync();
+
+            var validazione = new ValidazioneService(contesto);
+            var testiOreSettimanali = turni
+                .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
+                    new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))
+                .Where(a => a.Tipo == TipoAvviso.OreSettimanali)
+                .Select(a => a.Testo)
+                .Distinct()
+                .ToList();
+
+            Assert.True(testiOreSettimanali.Count > 1);
+            var tipiOreSettimanali = turni
+                .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
+                    new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))
+                .Where(a => a.Tipo == TipoAvviso.OreSettimanali)
+                .Select(a => a.Tipo)
+                .Distinct()
+                .ToList();
+            Assert.Single(tipiOreSettimanali);
+
+            var conteggio = await validazione.Query(new ConteggioAvvisiTurniQuery
+            {
+                DipendenteIds = new List<Guid> { dipendente.Id },
+                Dal = Oggi,
+                FinoEsclusa = Oggi.AddDays(140),
+                DataRiepilogo = Oggi
+            });
+            Assert.Equal(2, conteggio.Single().NumeroAvvisi);
         }
 
         [Theory]
