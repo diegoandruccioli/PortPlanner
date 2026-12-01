@@ -12059,3 +12059,8 @@ a.pp-griglia-cella:focus-visible {
 .pp-slot-bloccato {
   background-image: repeating-linear-gradient(45deg, #e9ecef, #e9ecef 0.5rem, #f8f9fa 0.5rem, #f8f9fa 1rem);
 }
+
+.pp-slot-orario {
+  width: 2.5rem;
+  flex-shrink: 0;
+}
