@@ -118,9 +118,13 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 - L'approvazione restituisce le `AssegnazionePersona` della persona nel periodo il cui slot non è ancora iniziato. Le assegnazioni restano invariate e diventano scoperture; la query dei turni esclude quelle con `NonSvolto`.
 - La query dei capogruppi assenti restituisce team e giorno solo se il capogruppo ha un'assenza approvata e il team ha almeno un turno assegnato quel giorno.
 
+### Avvisi e notifiche
+
+`Avviso` è un messaggio informativo per il capogruppo, collegato a `Dipendente` tramite `CapogruppoId`; `Notifica` è un messaggio personale per il dipendente, collegato tramite `DipendenteId`. Entrambe hanno `Tipo`, `Titolo` obbligatorio (120 caratteri), `Dettaglio` facoltativo (500 caratteri), `Link` relativo facoltativo, `Letto` e `Data` (`DateTimeOffset`). Non prevedono risposte.
+
 ### Rimandate alle loro schermate
 
-`DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
+`DisponibilitaGiorno` e `PreferenzaSlot`, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
 
 ## Relazioni in breve
 
@@ -129,6 +133,8 @@ erDiagram
     Utente ||--o| Dipendente : "ha"
     Dipendente }o--o| Team : "appartiene a"
     Team ||--|| Dipendente : "capogruppo"
+    Dipendente ||--o{ Avviso : "destinatario capogruppo"
+    Dipendente ||--o{ Notifica : "destinatario"
     Dipendente ||--o{ Patente : "possiede"
     Dipendente ||--o{ DipendenteRuolo : "abilitato a"
     Sito ||--o{ Barca : "ospita"

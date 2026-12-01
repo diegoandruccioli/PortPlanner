@@ -1,4 +1,3 @@
-"use strict";
 // Pagina 2.0: assegnare un team trascinandolo o con due clic, rimuoverlo, bloccare lo slot.
 // Dopo ogni azione la pagina si ricarica e il toast con "Annulla" viene mostrato dopo il caricamento.
 var Supervisore;
@@ -62,6 +61,8 @@ var Supervisore;
                 }
                 if (barcaDiAltri)
                     righe.push(`Questa barca è gestita dal ${gestore}.`);
+                if (barcaDiAltri)
+                    righe.push("Il capogruppo gestore della barca riceverà un avviso informativo.");
                 const si = await azioni.chiedi({
                     titolo: attuale ? `Sostituire il team nello slot ${intervallo(slot)}?` : `Inserire ${nome} nello slot ${intervallo(slot)}?`,
                     righe: righe,
@@ -95,11 +96,16 @@ var Supervisore;
         async function blocca(slot) {
             const nome = slot.dataset.teamNome;
             const delCapogruppo = !!nome && slot.dataset.origine === "Capogruppo";
+            const gestoreId = pagina.dataset.gestoreId;
             if (delCapogruppo) {
+                const righe = [pagina.dataset.sottotitolo];
+                if (delCapogruppo)
+                    righe.push(`Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`);
+                if (gestoreId)
+                    righe.push("Il capogruppo gestore della barca riceverà un avviso informativo.");
                 const si = await azioni.chiedi({
                     titolo: `Segnare lo slot ${intervallo(slot)} come non lavorativo?`,
-                    righe: [pagina.dataset.sottotitolo, `Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`,
-                        ...sulleRichieste(slot)],
+                    righe: [...righe, ...sulleRichieste(slot)],
                     pulsante: "Blocca comunque"
                 });
                 if (!si)

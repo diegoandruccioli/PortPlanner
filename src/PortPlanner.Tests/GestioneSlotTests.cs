@@ -3,6 +3,7 @@ using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
@@ -25,7 +26,8 @@ namespace PortPlanner.Tests
         }
 
         private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto), new AssenzeService(contesto));
+            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
+                new AssenzeService(contesto), new AvvisiService(contesto));
 
         private static Guid Barca(PortPlannerDbContext contesto, string nome) => contesto.Barche.Single(b => b.Nome == nome).Id;
 

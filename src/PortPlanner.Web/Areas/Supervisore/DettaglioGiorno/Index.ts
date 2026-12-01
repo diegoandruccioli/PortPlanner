@@ -84,6 +84,8 @@ namespace Supervisore.DettaglioGiorno {
             }
             if (barcaDiAltri)
                 righe.push(`Questa barca è gestita dal ${gestore}.`);
+            if (barcaDiAltri)
+                righe.push("Il capogruppo gestore della barca riceverà un avviso informativo.");
 
             const si = await azioni.chiedi({
                 titolo: attuale ? `Sostituire il team nello slot ${intervallo(slot)}?` : `Inserire ${nome} nello slot ${intervallo(slot)}?`,
@@ -121,12 +123,17 @@ namespace Supervisore.DettaglioGiorno {
     async function blocca(slot: HTMLElement) {
         const nome = slot.dataset.teamNome;
         const delCapogruppo = !!nome && slot.dataset.origine === "Capogruppo";
+        const gestoreId = pagina.dataset.gestoreId;
 
         if (delCapogruppo) {
+            const righe: string[] = [pagina.dataset.sottotitolo];
+            if (delCapogruppo)
+                righe.push(`Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`);
+            if (gestoreId)
+                righe.push("Il capogruppo gestore della barca riceverà un avviso informativo.");
             const si = await azioni.chiedi({
                 titolo: `Segnare lo slot ${intervallo(slot)} come non lavorativo?`,
-                righe: [pagina.dataset.sottotitolo, `Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`,
-                    ...sulleRichieste(slot)],
+                righe: [...righe, ...sulleRichieste(slot)],
                 pulsante: "Blocca comunque"
             });
             if (!si)
