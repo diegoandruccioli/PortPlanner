@@ -36,6 +36,7 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D28 | Le ore con richiesta in attesa sono un valore separato da quelle confermate. Finché non esiste `Richiesta` l'elenco dei turni in attesa è vuoto. |
 | D29 | Una `Richiesta` conserva richiedente, destinatario, decisore e stato. Gli slot si interpretano nel fuso `Europe/Rome`; è effettivamente in attesa solo prima dell'inizio dello slot. La scadenza persistita viene aggiornata dal comando esplicito, non da un worker né da una Query. |
 | D30 | `Annullata` distingue una richiesta in attesa resa inutile dalla rimozione dello slot da `Ritirata`, scelta del richiedente. Le annullate non contano nelle ore con richieste; il ripristino riapre le pendenti solo prima dell'inizio e ricollega le accettate solo se la persona è nuovamente assegnata. |
+| D31 | `Assenza` ha un periodo a giorni interi inclusivo e conserva stato, motivo del rifiuto e decisore. Ferie e permessi non si sovrappongono a un'altra assenza in attesa o approvata; la malattia, registrata dal supervisore già approvata, può sovrapporsi e resta visibile. Approvare non modifica i turni: quelli non ancora iniziati diventano scoperture. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -111,9 +112,15 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 - `AnnullaRichiesteSlotCommand` riceve barca, data, slot e team richiedente e, facoltativamente, `DipendenteId` per limitare l'operazione a una persona: porta le richieste in attesa selezionate a `Annullata`, scollega le accettate lasciandole `Accettata` e restituisce gli ID toccati. Lo scollegamento azzera esplicitamente navigazione `AssegnazionePersona` e FK `AssegnazionePersonaId`, perché il database in memoria non applica `SetNull`.
 - `RipristinaRichiesteSlotCommand` riceve gli ID e l'istante: riporta in attesa le annullate solo prima dell'inizio dello slot e ricollega le accettate a una nuova `AssegnazionePersona` solo se la persona è tornata nello stesso slot del team richiedente.
 
+**`Assenza`**: `Id`, `DipendenteId`, `Tipo` (`Ferie`, `Permesso`, `Malattia`), `Dal`, `Al` (`DateOnly`, fine inclusa), `Motivo` (opzionale), `Stato` (`InAttesa`, `Approvata`, `Rifiutata`), `MotivoRifiuto` (opzionale), `DecisoreId` (opzionale), `DecisaIl` (opzionale).
+- `Al` non può precedere `Dal`. Il dipendente richiede ferie o permessi; il supervisore li approva o rifiuta. Il rifiuto può avere un motivo.
+- Il supervisore registra la malattia, che nasce approvata e registra lui come decisore. Un'assenza in attesa o approvata impedisce una nuova richiesta di ferie o permesso sovrapposta; un'assenza rifiutata non impedisce la richiesta. La malattia può sovrapporsi a un'altra assenza.
+- L'approvazione restituisce le `AssegnazionePersona` della persona nel periodo il cui slot non è ancora iniziato. Le assegnazioni restano invariate e diventano scoperture; la query dei turni esclude quelle con `NonSvolto`.
+- La query dei capogruppi assenti restituisce team e giorno solo se il capogruppo ha un'assenza approvata e il team ha almeno un turno assegnato quel giorno.
+
 ### Rimandate alle loro schermate
 
-`Assenza`, `DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
+`DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
 
 ## Relazioni in breve
 
@@ -131,6 +138,8 @@ erDiagram
     Team ||--o{ AssegnazioneTeam : "lavora in"
     AssegnazioneTeam ||--o{ AssegnazionePersona : "composta da"
     Dipendente ||--o{ AssegnazionePersona : "lavora come"
+    Dipendente ||--o{ Assenza : "è assente"
+    Utente o|--o{ Assenza : "decisore"
     Barca ||--o{ SlotNonLavorativo : "ha"
     Dipendente ||--o{ Richiesta : "è richiesto"
     Barca ||--o{ Richiesta : "slot richiesto"
@@ -150,6 +159,7 @@ Date relative a oggi. Contenuto coerente con il prototipo:
 - **Griglia di Barca A:** la griglia 4 giorni per 4 slot riproduce la tabella "Dati canonici" delle specifiche dettagliate: 7 assegnazioni (4 del supervisore, 3 scelte dal capogruppo del Team 2), 5 slot non lavorativi, gli altri da scegliere. Giorgio Neri lavora 12 ore di fila venerdì; Luigi Marini lavora mercoledì su A, venerdì su B e lunedì su C.
 - **Anomalie di anagrafica:** una patente scaduta (Giorgio Neri, muletto), una in scadenza (Valentina Testa, gru), un contratto scaduto (Andrea Pellegrini), uno non ancora iniziato (Laura Basile), Luigi Marini a chiamata, Marta Pini senza team. La patente di Luigi Marini scade tra 45 giorni, così resta "valida" come nel prototipo.
 - **Assegnazioni:** in tutto 33 slot assegnati con 102 persone, alcune imposte dal supervisore, alcune scelte dal capogruppo, 12 slot non lavorativi e quattro casi per le anomalie: ruolo senza patente (Carlo Fiore gruista senza patente, Giorgio Neri muletista con patente scaduta), riposo breve (Marco Bruno, 18–24 e poi 0–6), contratto scaduto assegnato (Andrea Pellegrini), persona senza team (Marta Pini) e persona di un altro team (Luca Moro nel Team 5).
+- **Assenze:** ferie approvate di Anna Conti da oggi + 2 a oggi + 4 inclusi, un permesso in attesa, una malattia approvata e una ferie rifiutata. I giorni sono offset da oggi, non etichette fisse della settimana.
 
 Il test sul seed verifica: un solo team per slot, nessuna persona in due siti nello stesso slot, ogni capogruppo è membro del suo team, barche senza sovrapposizioni sullo stesso sito.
 
@@ -163,4 +173,4 @@ Cinque PR in sequenza: la successiva parte da `main` dopo il merge della precede
 4. `test/seed`: i test sul seed (un solo team per slot, nessuna persona in due siti nello stesso slot, ogni capogruppo è membro del suo team, barche senza sovrapposizioni sullo stesso sito).
 5. `feat/login-profilo`: login agganciato a `Utente`, profilo nel claim (D15), test di login.
 
-Fuori da queste PR: Richiesta, Assenza, Avviso, Notifica, disponibilità e preferenze, servizio di validazione degli avvisi, schermate.
+Fuori da queste PR: Avviso, Notifica, disponibilità e preferenze, servizio di validazione degli avvisi, schermate.

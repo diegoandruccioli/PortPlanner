@@ -1,0 +1,392 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Infrastructure;
+using PortPlanner.Services;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Richieste;
+
+namespace PortPlanner.Tests
+{
+    public class AssenzeTests
+    {
+        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
+
+        private static PortPlannerDbContext ContestoConSeed()
+        {
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options;
+            var contesto = new PortPlannerDbContext(options);
+            DataGenerator.Initialize(contesto, Oggi);
+            return contesto;
+        }
+
+        private static Dipendente Persona(PortPlannerDbContext contesto, string nome) =>
+            contesto.Dipendenti
+                .Include(d => d.Utente)
+                .Single(d => d.Utente.Nome == nome);
+
+        private static Guid SupervisoreId(PortPlannerDbContext contesto) =>
+            contesto.Utenti.Single(u => u.IsSupervisore).Id;
+
+        private static Task<AssenzaDTO> Richiedi(
+            PortPlannerDbContext contesto,
+            Dipendente dipendente,
+            TipoAssenza tipo,
+            int dal,
+            int al) =>
+            new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Tipo = tipo,
+                Dal = Oggi.AddDays(dal),
+                Al = Oggi.AddDays(al),
+                RichiedenteId = dipendente.UtenteId,
+                Istante = Istante
+            });
+
+        [Fact]
+        public void Seed_contiene_quattro_assenze()
+        {
+            using var contesto = ContestoConSeed();
+
+            Assert.Equal(4, contesto.Assenze.Count());
+        }
+
+        [Fact]
+        public async Task Richiedi_accetta_un_periodo_di_un_solo_giorno()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+            var data = Oggi.AddDays(30);
+
+            var assenza = await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Tipo = TipoAssenza.Ferie,
+                Dal = data,
+                Al = data,
+                RichiedenteId = dipendente.UtenteId,
+                Istante = Istante
+            });
+
+            Assert.Equal(data, assenza.Dal);
+            Assert.Equal(data, assenza.Al);
+            Assert.Equal(StatoAssenza.InAttesa, assenza.Stato);
+        }
+
+        [Fact]
+        public async Task Richiedi_rifiuta_un_periodo_invertito()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                {
+                    DipendenteId = dipendente.Id,
+                    Tipo = TipoAssenza.Ferie,
+                    Dal = Oggi.AddDays(2),
+                    Al = Oggi.AddDays(1),
+                    RichiedenteId = dipendente.UtenteId,
+                    Istante = Istante
+                }));
+        }
+
+        [Fact]
+        public async Task Richiedi_rifiuta_la_malattia_che_va_registrata()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Richiedi(contesto, dipendente, TipoAssenza.Malattia, 30, 30));
+        }
+
+        [Fact]
+        public async Task RegistraMalattia_crea_un_assenza_approvata_con_decisore_e_istante()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+
+            var assenza = await new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Dal = Oggi.AddDays(30),
+                Al = Oggi.AddDays(31),
+                DecisoreId = SupervisoreId(contesto),
+                Istante = Istante
+            });
+
+            Assert.Equal(TipoAssenza.Malattia, assenza.Tipo);
+            Assert.Equal(StatoAssenza.Approvata, assenza.Stato);
+            Assert.Equal(SupervisoreId(contesto), assenza.DecisoreId);
+            Assert.Equal(Istante, assenza.DecisaIl);
+        }
+
+        [Fact]
+        public async Task Approva_e_Rifiuta_rifiutano_assenze_gia_decise()
+        {
+            using var contesto = ContestoConSeed();
+            var servizio = new AssenzeService(contesto);
+            var anna = Persona(contesto, "Anna");
+            var approvata = contesto.Assenze.Single(a =>
+                a.DipendenteId == anna.Id && a.Stato == StatoAssenza.Approvata);
+            var rifiutata = contesto.Assenze.Single(a => a.Stato == StatoAssenza.Rifiutata);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Handle(new ApprovaAssenzaCommand
+                {
+                    AssenzaId = approvata.Id,
+                    DecisoreId = SupervisoreId(contesto),
+                    Istante = Istante
+                }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Handle(new RifiutaAssenzaCommand
+                {
+                    AssenzaId = rifiutata.Id,
+                    DecisoreId = SupervisoreId(contesto),
+                    Istante = Istante
+                }));
+        }
+
+        [Fact]
+        public async Task Capogruppo_non_puo_decidere_un_assenza()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+            var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 30, 30);
+            var capogruppoId = Persona(contesto, "Anna").UtenteId;
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new AssenzeService(contesto).Handle(new ApprovaAssenzaCommand
+                {
+                    AssenzaId = richiesta.Id,
+                    DecisoreId = capogruppoId,
+                    Istante = Istante
+                }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new AssenzeService(contesto).Handle(new RifiutaAssenzaCommand
+                {
+                    AssenzaId = richiesta.Id,
+                    DecisoreId = capogruppoId,
+                    Istante = Istante
+                }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
+                {
+                    DipendenteId = dipendente.Id,
+                    Dal = Oggi.AddDays(40),
+                    Al = Oggi.AddDays(40),
+                    DecisoreId = capogruppoId,
+                    Istante = Istante
+                }));
+
+            Assert.Equal(StatoAssenza.InAttesa, contesto.Assenze.Single(a => a.Id == richiesta.Id).Stato);
+        }
+
+        [Fact]
+        public async Task Rifiuta_conserva_il_motivo_facoltativo()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+            var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Ferie, 30, 31);
+
+            var rifiutata = await new AssenzeService(contesto).Handle(new RifiutaAssenzaCommand
+            {
+                AssenzaId = richiesta.Id,
+                DecisoreId = SupervisoreId(contesto),
+                MotivoRifiuto = "Copertura insufficiente",
+                Istante = Istante
+            });
+
+            Assert.Equal(StatoAssenza.Rifiutata, rifiutata.Stato);
+            Assert.Equal("Copertura insufficiente", rifiutata.MotivoRifiuto);
+            Assert.Equal(SupervisoreId(contesto), rifiutata.DecisoreId);
+            Assert.Equal(Istante, rifiutata.DecisaIl);
+        }
+
+        [Fact]
+        public async Task Rifiuta_accetta_un_motivo_vuoto()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+            var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 30, 30);
+
+            var rifiutata = await new AssenzeService(contesto).Handle(new RifiutaAssenzaCommand
+            {
+                AssenzaId = richiesta.Id,
+                DecisoreId = SupervisoreId(contesto),
+                Istante = Istante
+            });
+
+            Assert.Equal(StatoAssenza.Rifiutata, rifiutata.Stato);
+            Assert.Null(rifiutata.MotivoRifiuto);
+        }
+
+        [Fact]
+        public async Task Approva_lascia_le_assegnazioni_e_restituisce_solo_i_turni_futuri()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Giorgio");
+            var turniOriginali = contesto.AssegnazioniPersone
+                .Where(p => p.DipendenteId == dipendente.Id)
+                .Select(p => p.Id)
+                .OrderBy(id => id)
+                .ToArray();
+            var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Ferie, 0, 3);
+            var istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12).AddMinutes(1);
+
+            var esito = await new AssenzeService(contesto).Handle(new ApprovaAssenzaCommand
+            {
+                AssenzaId = richiesta.Id,
+                DecisoreId = SupervisoreId(contesto),
+                Istante = istante
+            });
+
+            var turniDopo = contesto.AssegnazioniPersone
+                .Where(p => p.DipendenteId == dipendente.Id)
+                .Select(p => p.Id)
+                .OrderBy(id => id)
+                .ToArray();
+            Assert.Equal(turniOriginali, turniDopo);
+            Assert.Equal(3, esito.TurniScoperti.Count);
+            Assert.DoesNotContain(esito.TurniScoperti, t => t.Data == Oggi);
+            Assert.Contains(esito.TurniScoperti, t => t.Data == Oggi.AddDays(2));
+            Assert.Contains(esito.TurniScoperti, t => t.Data == Oggi.AddDays(3));
+        }
+
+        [Fact]
+        public async Task Query_turni_include_i_bordi_inclusi_del_periodo()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Giorgio");
+
+            var turni = await new AssenzeService(contesto).Query(new TurniCoinvoltiAssenzaQuery
+            {
+                DipendenteId = dipendente.Id,
+                Dal = Oggi,
+                Al = Oggi.AddDays(2)
+            });
+
+            Assert.Contains(turni, t => t.Data == Oggi);
+            Assert.Contains(turni, t => t.Data == Oggi.AddDays(2));
+            Assert.DoesNotContain(turni, t => t.Data == Oggi.AddDays(3));
+        }
+
+        [Fact]
+        public async Task Approva_un_assenza_senza_turni_restituisce_lista_vuota()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Marta");
+            var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 20, 20);
+
+            var esito = await new AssenzeService(contesto).Handle(new ApprovaAssenzaCommand
+            {
+                AssenzaId = richiesta.Id,
+                DecisoreId = SupervisoreId(contesto),
+                Istante = Istante
+            });
+
+            Assert.Empty(esito.TurniScoperti);
+        }
+
+        [Fact]
+        public async Task Query_turni_esclude_quelli_segnati_non_svolti()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Giorgio");
+            var turno = contesto.AssegnazioniPersone
+                .Include(p => p.AssegnazioneTeam)
+                .Single(p => p.DipendenteId == dipendente.Id && p.AssegnazioneTeam.Data == Oggi);
+            turno.NonSvolto = true;
+            await contesto.SaveChangesAsync();
+
+            var turni = await new AssenzeService(contesto).Query(new TurniCoinvoltiAssenzaQuery
+            {
+                DipendenteId = dipendente.Id,
+                Dal = Oggi,
+                Al = Oggi
+            });
+
+            Assert.Empty(turni);
+        }
+
+        [Theory]
+        [InlineData("Sara", 6)]
+        [InlineData("Anna", 3)]
+        public async Task Richiedi_rifiuta_sovrapposizioni_in_attesa_o_approvate(string nome, int offset)
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, nome);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Richiedi(contesto, dipendente, TipoAssenza.Permesso, offset, offset));
+        }
+
+        [Fact]
+        public async Task Richiedi_accetta_sovrapposizione_con_assenza_rifiutata()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Giorgio");
+
+            var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 10, 10);
+
+            Assert.Equal(StatoAssenza.InAttesa, richiesta.Stato);
+        }
+
+        [Fact]
+        public async Task RegistraMalattia_accetta_sovrapposizione_con_ferie()
+        {
+            using var contesto = ContestoConSeed();
+            var anna = Persona(contesto, "Anna");
+
+            var malattia = await new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
+            {
+                DipendenteId = anna.Id,
+                Dal = Oggi.AddDays(3),
+                Al = Oggi.AddDays(3),
+                DecisoreId = SupervisoreId(contesto),
+                Istante = Istante
+            });
+
+            Assert.Equal(StatoAssenza.Approvata, malattia.Stato);
+            Assert.Equal(2, contesto.Assenze.Count(a =>
+                a.DipendenteId == anna.Id && a.Dal <= Oggi.AddDays(3) && a.Al >= Oggi.AddDays(3)));
+        }
+
+        [Fact]
+        public async Task Query_capogruppi_restituisce_solo_approvati_nei_giorni_con_turni_del_team()
+        {
+            using var contesto = ContestoConSeed();
+            var luisa = Persona(contesto, "Luisa");
+            var team1 = contesto.Team.Single(t => t.CapogruppoId == luisa.Id);
+            contesto.Assenze.Add(new Assenza
+            {
+                DipendenteId = luisa.Id,
+                Tipo = TipoAssenza.Ferie,
+                Dal = Oggi,
+                Al = Oggi,
+                Stato = StatoAssenza.InAttesa
+            });
+            await contesto.SaveChangesAsync();
+
+            var assenti = await new AssenzeService(contesto).Query(new CapogruppiAssentiQuery
+            {
+                Dal = Oggi,
+                Al = Oggi.AddDays(3)
+            });
+            var anna = Persona(contesto, "Anna");
+            var team2 = contesto.Team.Single(t => t.CapogruppoId == anna.Id);
+
+            Assert.DoesNotContain(assenti, a => a.TeamId == team1.Id);
+            Assert.Contains(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(2));
+            Assert.Contains(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(3));
+            Assert.DoesNotContain(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(1));
+        }
+    }
+}
