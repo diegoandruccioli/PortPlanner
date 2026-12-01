@@ -1,0 +1,67 @@
+@using PortPlanner.Services.Pianificazione
+@model PortPlanner.Web.Areas.Supervisore.CandidatiViewModel
+@{
+    var ruolo = Model.Ruolo.ToString().ToLowerInvariant();
+    var azione = Model.Sostituzione ? "Scegli" : "Aggiungi";
+
+    var sezioni = new (string Titolo, List<CandidatoDTO> Persone, string Nessuno)[]
+    {
+        ($"Membri del {Model.TeamNome}", Model.Candidati.Membri, $"Nessun membro del {Model.TeamNome} può fare il ruolo di {ruolo} in questo slot."),
+        ("Altri team", Model.Candidati.AltriTeam, $"Nessuna persona di altri team può fare il ruolo di {ruolo} in questo slot.")
+    };
+}
+
+@foreach (var sezione in sezioni)
+{
+    <h3 class="h6 mt-3">@sezione.Titolo</h3>
+
+    @if (!sezione.Persone.Any(p => p.Disponibile))
+    {
+        <div class="small text-body-secondary mb-2"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>@sezione.Nessuno</div>
+    }
+
+    <ul class="list-group">
+        @foreach (var persona in sezione.Persone)
+        {
+            <li class="list-group-item @(persona.Disponibile ? null : "bg-body-secondary text-body-secondary")" data-candidato data-nome="@persona.Nome">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="fw-semibold">@persona.Nome</div>
+                        <div class="small text-body-secondary">@(persona.TeamNome ?? "Senza team")</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-scegli="@persona.Id" data-scelto="@persona.Nome"
+                            disabled="@(!persona.Disponibile)" aria-label="@azione @persona.Nome">@azione</button>
+                </div>
+                @if (!persona.Disponibile)
+                {
+                    <div class="small mt-1"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>@persona.MotivoNonDisponibile</div>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap gap-1 mt-1">
+                        <span class="badge rounded-pill text-bg-success"><i class="fa-solid fa-check me-1" aria-hidden="true"></i>Libero</span>
+                        <partial name="_Patente" model="persona.Patente" />
+                        @if (persona.OreMancanti != null)
+                        {
+                            <span class="badge rounded-pill text-bg-info"><i class="fa-solid fa-hourglass-half me-1" aria-hidden="true"></i>Mancano @persona.OreMancanti h@(persona.OreMancantiConRichieste == null ? "" : $" · {persona.OreMancantiConRichieste} h con richiesta in attesa")</span>
+                        }
+                    </div>
+                    @foreach (var avviso in persona.AvvisiForti)
+                    {
+                        <div class="small text-danger-emphasis mt-1"><i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i>@avviso</div>
+                    }
+                    @foreach (var avviso in persona.Avvisi)
+                    {
+                        <div class="small text-warning-emphasis mt-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>@avviso</div>
+                    }
+                    @foreach (var avviso in persona.AvvisiConRichieste)
+                    {
+                        <div class="small text-body-secondary mt-1"><i class="fa-solid fa-clock me-1" aria-hidden="true"></i>@avviso</div>
+                    }
+                }
+            </li>
+        }
+    </ul>
+}
+
+<p class="small text-body-secondary mt-3 mb-0">Ordine: libero, patente del ruolo, vincoli contrattuali, ore da completare, poi alfabetico.</p>

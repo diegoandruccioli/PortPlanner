@@ -259,6 +259,7 @@ Raggiunta dal click su una card team in uno slot della 2.0. Bozze: [06 pagina](<
 - **Origine del turno:** cambiando le persone, un turno scelto dal capogruppo **resta del capogruppo**; l'origine dice chi ha scelto team e slot, non chi ha scelto le persone.
 - **Blocchi nella 2.1:** persona già nello slot, persona su un altro sito nello stesso slot, ruolo che la persona non sa fare, giorno passato, team dello slot cambiato nel frattempo. Patente mancante e contratto scaduto sono avvisi.
 - **Richieste:** rimuovendo o sostituendo una persona, la sua richiesta accettata per quel turno viene scollegata; "Annulla" rimette la persona e ricollega la richiesta, senza ricreare il turno.
+- **Rimozione di una persona:** la X chiede conferma, come nella 2.0, poi toast con Annulla. Il toast non usa participi al maschile o al femminile ("Sara Fontana non è più nel turno").
 - **Ordine dei lavori:** prima la pagina del supervisore; quella del capogruppo arriva con la sua home. Finché manca l'entità Avviso, il supervisore aggiunge le persone di altri team senza che i messaggi dicano che i capigruppo sono avvisati.
 
 ## Maschera 3.0 — Dettaglio totale barca, supervisore

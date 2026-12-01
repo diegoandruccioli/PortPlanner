@@ -9,8 +9,13 @@
     var giorno = Model.Data.ToString("ddd d MMM yyyy", italiano);
     giorno = char.ToUpper(giorno[0], italiano) + giorno.Substring(1);
 
-    var indirizzoGiorno = Url.Action("Index", "DettaglioGiorno",
-        new { area = "Supervisore", barcaId = Model.BarcaId, data = Model.Data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
+    var iso = Model.Data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var indirizzoGiorno = Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = iso });
+
+    string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Supervisore" });
+
+    // I giorni passati si guardano e basta.
+    var modificabile = Model.Data >= DateOnly.FromDateTime(DateTime.Today);
 
     (string Titolo, string Nessuno) Sezione(Ruolo ruolo) => ruolo switch
     {
@@ -20,55 +25,130 @@
     };
 }
 
-<a class="d-inline-block mb-3" href="@indirizzoGiorno"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
+<div id="gestioneSlot" data-barca-id="@Model.BarcaId" data-data="@iso" data-slot="@((int)Model.Slot)" data-team-id="@Model.TeamId"
+     data-url-candidati="@Azione("Candidati")" data-url-aggiungi="@Azione("Aggiungi")" data-url-sostituisci="@Azione("Sostituisci")"
+     data-url-rimuovi="@Azione("Rimuovi")" data-url-annulla="@Azione("Annulla")">
+    @Html.AntiForgeryToken()
 
-<h1 class="h4 mb-1">@Model.TeamNome</h1>
-<p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @giorno · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
+    <a class="d-inline-block mb-3" href="@indirizzoGiorno"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
 
-@if (Model.Data < DateOnly.FromDateTime(DateTime.Today))
-{
-    <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
-}
+    <h1 class="h4 mb-1">@Model.TeamNome</h1>
+    <p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @giorno · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
 
-@foreach (var sezione in Model.Sezioni)
-{
-    var (titolo, nessuno) = Sezione(sezione.Ruolo);
-    var idTitolo = $"sezione-{(int)sezione.Ruolo}";
+    @if (!modificabile)
+    {
+        <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
+    }
 
-    <section class="card mb-3" aria-labelledby="@idTitolo">
-        <div class="card-body">
-            <h2 class="h5" id="@idTitolo">@titolo <span class="text-body-secondary">(@sezione.Persone.Count)</span></h2>
+    @foreach (var sezione in Model.Sezioni)
+    {
+        var (titolo, nessuno) = Sezione(sezione.Ruolo);
+        var idTitolo = $"sezione-{(int)sezione.Ruolo}";
 
-            @if (sezione.Persone.Count == 0)
-            {
-                <div class="text-body-secondary border-top pt-2"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>@nessuno</div>
-            }
-            else
-            {
-                <ul class="list-group list-group-flush">
-                    @foreach (var persona in sezione.Persone)
+        <section class="card mb-3" aria-labelledby="@idTitolo">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <h2 class="h5 mb-0" id="@idTitolo">@titolo <span class="text-body-secondary">(@sezione.Persone.Count)</span></h2>
+                    @if (modificabile)
                     {
-                        <li class="list-group-item px-0">
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="fw-semibold">@persona.Nome</span>
-                                @if (persona.Capogruppo)
-                                {
-                                    <span class="badge rounded-pill text-bg-primary"><i class="fa-solid fa-user-tie me-1" aria-hidden="true"></i>Capogruppo</span>
-                                }
-                                <partial name="_Patente" model="persona.Patente" />
-                                @if (persona.NonSvolto)
-                                {
-                                    <span class="badge rounded-pill text-bg-light border"><i class="fa-solid fa-user-xmark me-1" aria-hidden="true"></i>Turno non svolto</span>
-                                }
-                            </div>
-                            @foreach (var anomalia in persona.Anomalie)
-                            {
-                                <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia: @anomalia</div>
-                            }
-                        </li>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-aggiungi="@((int)sezione.Ruolo)" aria-label="Aggiungi tra i @titolo.ToLowerInvariant()">
+                            <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Aggiungi
+                        </button>
                     }
-                </ul>
-            }
+                </div>
+
+                @if (sezione.Persone.Count == 0)
+                {
+                    <div class="text-body-secondary border-top pt-2"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>@nessuno</div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var persona in sezione.Persone)
+                        {
+                            <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="fw-semibold">@persona.Nome</span>
+                                        @if (persona.Capogruppo)
+                                        {
+                                            <span class="badge rounded-pill text-bg-primary"><i class="fa-solid fa-user-tie me-1" aria-hidden="true"></i>Capogruppo</span>
+                                        }
+                                        <partial name="_Patente" model="persona.Patente" />
+                                        @if (persona.NonSvolto)
+                                        {
+                                            <span class="badge rounded-pill text-bg-light border"><i class="fa-solid fa-user-xmark me-1" aria-hidden="true"></i>Turno non svolto</span>
+                                        }
+                                    </div>
+                                    @foreach (var anomalia in persona.Anomalie)
+                                    {
+                                        <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia: @anomalia</div>
+                                    }
+                                </div>
+                                @if (modificabile)
+                                {
+                                    <div class="d-flex flex-shrink-0 align-items-center gap-1">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-sostituisci="@persona.Id" data-nome="@persona.Nome" data-ruolo="@((int)sezione.Ruolo)" aria-label="Sostituisci @persona.Nome">Sostituisci</button>
+                                        <button type="button" class="btn btn-sm btn-link text-danger" data-rimuovi="@persona.Id" data-nome="@persona.Nome" aria-label="Rimuovi @persona.Nome dallo slot">
+                                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    }
+
+    <div class="offcanvas offcanvas-end pp-pannello" tabindex="-1" id="candidati" aria-labelledby="titoloCandidati">
+        <div class="offcanvas-header">
+            <h2 class="offcanvas-title h5" id="titoloCandidati"></h2>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Chiudi"></button>
         </div>
-    </section>
+        <div class="offcanvas-body">
+            <label class="form-label visually-hidden" for="cercaCandidato">Cerca per nome</label>
+            <input type="search" class="form-control mb-2" id="cercaCandidato" placeholder="Cerca per nome">
+            <div data-filtro-ruolo>
+                <label class="form-label visually-hidden" for="ruoloCandidato">Ruolo</label>
+                <select class="form-select" id="ruoloCandidato">
+                    <option value="@((int)Ruolo.Gruista)">Gruista</option>
+                    <option value="@((int)Ruolo.Muletista)">Muletista</option>
+                    <option value="@((int)Ruolo.Operaio)">Operaio</option>
+                </select>
+            </div>
+            <div data-elenco aria-live="polite"></div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="conferma" tabindex="-1" aria-labelledby="titoloConferma" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="titoloConferma"></h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+                <div class="modal-body"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <button type="button" class="btn btn-primary" data-conferma>Rimuovi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div class="toast text-bg-success border-0" id="avviso" role="status" aria-live="polite" aria-atomic="true">
+            <div class="d-flex align-items-center">
+                <div class="toast-body flex-grow-1"><i class="fa-solid fa-check me-2" data-icona aria-hidden="true"></i><span data-testo></span></div>
+                <button type="button" class="btn btn-link link-light" data-annulla>Annulla</button>
+                <button type="button" class="btn-close btn-close-white me-2" data-bs-dismiss="toast" aria-label="Chiudi"></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script src="~/Areas/Supervisore/GestioneSlot/Index.js" asp-append-version="true"></script>
 }
