@@ -199,6 +199,22 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Sostituendo_chi_era_entrato_con_una_richiesta_la_si_scollega_e_annullando_si_ricollega()
+        {
+            var cmd = ComandoDiLongo(new SostituisciPersonaCommand { EsceId = Persona("Longo"), EntraId = Persona("Pini") });
+
+            var esito = await Esegui(s => s.Handle(cmd));
+            Assert.Null(RichiestaDiLongo().AssegnazionePersonaId);
+
+            await Esegui(s => s.Handle(ComandoDiLongo(new AnnullaPersonaCommand
+            {
+                Entrato = esito.Entrato, Uscito = esito.Uscito, RichiestaIds = esito.RichiestaIds
+            })));
+
+            Assert.NotNull(RichiestaDiLongo().AssegnazionePersonaId);
+        }
+
+        [Fact]
         public async Task Annullando_non_si_ripristinano_richieste_di_un_altro_slot()
         {
             var rimozione = ComandoDiLongo(new RimuoviPersonaCommand { DipendenteId = Persona("Longo") });
