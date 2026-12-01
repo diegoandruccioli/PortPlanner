@@ -96,6 +96,9 @@ namespace PortPlanner.Services.Pianificazione
         public List<string> AvvisiForti { get; set; } = new();
         public List<string> Avvisi { get; set; } = new();
 
+        // Quelli che comparirebbero accettando una richiesta in attesa: non contano nell'ordine.
+        public List<string> AvvisiConRichieste { get; set; } = new();
+
         // Vuote per chi è a chiamata, che non ha un monte ore.
         public int? OreMancanti { get; set; }
 
@@ -216,6 +219,7 @@ namespace PortPlanner.Services.Pianificazione
                 Istante = qry.Istante
             });
             candidato.Avvisi = esito.Avvisi.Select(a => a.Testo).ToList();
+            candidato.AvvisiConRichieste = esito.AvvisiConRichieste.Select(a => a.Testo).ToList();
 
             var ore = await _validazione.Query(new RiepilogoOreQuery
             {
