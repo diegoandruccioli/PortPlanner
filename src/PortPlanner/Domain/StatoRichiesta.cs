@@ -1,5 +1,6 @@
 namespace PortPlanner.Domain
 {
+    // Gli stati distinguono le decisioni esplicite dalle richieste ritirate o scadute automaticamente.
     public enum StatoRichiesta
     {
         InAttesa = 0,

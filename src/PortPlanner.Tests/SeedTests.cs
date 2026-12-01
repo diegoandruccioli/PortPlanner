@@ -120,6 +120,31 @@ namespace PortPlanner.Tests
             }
         }
 
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public void Seed_richieste_contiene_un_esempio_per_ogni_stato(DateOnly oggi)
+        {
+            using var contesto = ContestoConSeed(oggi);
+
+            var richieste = contesto.Richieste
+                .Include(r => r.AssegnazionePersona).ThenInclude(p => p.AssegnazioneTeam)
+                .ToList();
+            var stati = richieste.Select(r => r.Stato).OrderBy(s => s).ToArray();
+
+            Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), stati);
+
+            var accettata = richieste.Single(r => r.Stato == StatoRichiesta.Accettata);
+            Assert.Equal(oggi.AddDays(3), accettata.Data);
+            Assert.NotNull(accettata.AssegnazionePersona);
+            Assert.Equal(accettata.DipendenteId, accettata.AssegnazionePersona.DipendenteId);
+            Assert.Equal(accettata.TeamRichiedenteId, accettata.AssegnazionePersona.AssegnazioneTeam.TeamId);
+
+            var scaduta = richieste.Single(r => r.Stato == StatoRichiesta.Scaduta);
+            Assert.Equal(oggi, scaduta.Data);
+            Assert.Null(scaduta.DecisoreId);
+            Assert.Null(scaduta.DecisaIl);
+        }
+
         // --- Coerenza dei dati ---
 
         [Fact]

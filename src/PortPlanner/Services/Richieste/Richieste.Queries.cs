@@ -44,6 +44,7 @@ namespace PortPlanner.Services.Richieste
         public List<RichiestaScadutaDTO> Richieste { get; set; } = new();
     }
 
+    // Il calcolo dell'inizio usa il fuso locale per rispettare l'ora legale dello slot.
     public static class RichiesteTempo
     {
         private static readonly TimeZoneInfo FusoOrario = TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");

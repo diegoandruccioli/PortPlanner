@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PortPlanner.Domain
 {
+    // La richiesta mantiene separati richiedente, destinatario e decisore per conservare la storia della decisione.
     public class Richiesta
     {
         [Key]

@@ -4,6 +4,7 @@ using PortPlanner.Domain;
 
 namespace PortPlanner.Services.Richieste
 {
+    // Le relazioni restrittive preservano la richiesta come storico delle assegnazioni e delle decisioni.
     public class RichiestaConfigurazione : IEntityTypeConfiguration<Richiesta>
     {
         public void Configure(EntityTypeBuilder<Richiesta> builder)

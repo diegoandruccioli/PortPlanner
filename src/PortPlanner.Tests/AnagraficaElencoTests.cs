@@ -3,6 +3,7 @@ using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
+using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Areas.Supervisore;
 
@@ -268,14 +269,22 @@ namespace PortPlanner.Tests
             {
                 var esito = await validazione.Query(new ValutaTurnoQuery
                 {
-                    DipendenteId = neri.Id, Data = turno.Data, Slot = turno.Slot
+                    DipendenteId = neri.Id,
+                    Data = turno.Data,
+                    Slot = turno.Slot,
+                    Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1)
                 });
                 foreach (var avviso in esito.Avvisi)
                     attesi.Add(avviso.Tipo);
             }
             if (assegnazioni.Count > 0)
             {
-                var riepilogo = await validazione.Query(new RiepilogoVincoliQuery { DipendenteId = neri.Id, Data = Oggi });
+                var riepilogo = await validazione.Query(new RiepilogoVincoliQuery
+                {
+                    DipendenteId = neri.Id,
+                    Data = Oggi,
+                    Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1)
+                });
                 if (riepilogo.Righe.Single(r => r.Tipo == TipoAvviso.StraordinariAnnui).Avvisi.Count > 0)
                     attesi.Add(TipoAvviso.StraordinariAnnui);
             }

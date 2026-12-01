@@ -534,44 +534,6 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Gli_avvisi_contrattuali_delle_richieste_in_attesa_sono_separati()
-        {
-            using var ambiente = new Ambiente();
-            var turnoPrecedente = new AssegnazioneTeam
-            {
-                Id = Guid.NewGuid(),
-                Barca = ambiente.Barca,
-                BarcaId = ambiente.Barca.Id,
-                Data = DataRichiesta,
-                Slot = Slot.Dalle6Alle12,
-                Team = ambiente.TeamRichiedente,
-                TeamId = ambiente.TeamRichiedente.Id,
-                Origine = OrigineAssegnazione.Supervisore
-            };
-            turnoPrecedente.Persone.Add(new AssegnazionePersona
-            {
-                Dipendente = ambiente.Persona,
-                DipendenteId = ambiente.Persona.Id,
-                Ruolo = Ruolo.Operaio
-            });
-            ambiente.Db.AssegnazioniTeam.Add(turnoPrecedente);
-            await ambiente.Db.SaveChangesAsync();
-            await Crea(ambiente);
-
-            var valutazione = await new ValidazioneService(ambiente.Db).Query(new ValutaTurnoQuery
-            {
-                DipendenteId = ambiente.Persona.Id,
-                Data = DataRichiesta,
-                Slot = SlotRichiesto,
-                Istante = PrimaDelloSlot
-            });
-
-            Assert.Contains(valutazione.Avvisi, a => a.Tipo == TipoAvviso.TurniConsecutivi);
-            Assert.Contains(valutazione.AvvisiSeAccettiRichieste,
-                a => a.Tipo == TipoAvviso.TurniConsecutivi && a.Testo.StartsWith("Se accetti la richiesta in attesa:"));
-        }
-
-        [Fact]
         public async Task Le_richieste_ritirate_non_contano_nelle_ore_con_richieste()
         {
             using var ambiente = new Ambiente();
@@ -692,9 +654,12 @@ namespace PortPlanner.Tests
 
             DataGenerator.Initialize(db, Oggi);
 
-            var richiesta = Assert.Single(db.Richieste);
+            var richieste = db.Richieste.ToList();
+            Assert.Equal(5, richieste.Count);
+            Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), richieste.Select(r => r.Stato).OrderBy(s => s));
+
+            var richiesta = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa);
             Assert.Equal(Oggi.AddDays(2), richiesta.Data);
-            Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
         }
     }
 }

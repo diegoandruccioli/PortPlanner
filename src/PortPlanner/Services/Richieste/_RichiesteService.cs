@@ -67,6 +67,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(CreaRichiestaCommand cmd)
         {
+            // Una richiesta non può nascere dopo l'inizio dello slot, perché non sarebbe più decidibile.
             if (RichiesteTempo.InizioSlot(cmd.Data, cmd.Slot) <= cmd.Istante)
                 throw new InvalidOperationException("Non è possibile creare una richiesta per uno slot già iniziato.");
 
@@ -148,6 +149,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AccettaRichiestaCommand cmd)
         {
+            // L'accettazione registra la decisione e crea l'assegnazione puntuale nello slot del richiedente.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
@@ -185,6 +187,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(RifiutaRichiestaCommand cmd)
         {
+            // Il rifiuto conserva l'esito e chi lo ha deciso senza creare un'assegnazione.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
@@ -197,6 +200,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(RitiraRichiestaCommand cmd)
         {
+            // Solo chi ha inviato la richiesta può ritirarla prima dell'inizio dello slot.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
@@ -210,6 +214,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AnnullaAccettazioneCommand cmd)
         {
+            // L'accettazione si annulla solo se l'assegnazione creata è ancora quella originale e lo slot è futuro.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Accettata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
@@ -241,6 +246,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AnnullaRifiutoCommand cmd)
         {
+            // L'annullamento del rifiuto riapre la richiesta senza alterare l'identità di chi l'aveva inviata.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Rifiutata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
@@ -252,6 +258,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<ScadiRichiesteDTO> Handle(ScadiRichiesteCommand cmd)
         {
+            // La scadenza è esplicita e automatica: non registra un decisore né una decisione.
             var inAttesa = await _dbContext.Richieste
                 .Where(r => r.Stato == StatoRichiesta.InAttesa)
                 .ToListAsync();
@@ -280,6 +287,7 @@ namespace PortPlanner.Services.Richieste
 
         private async Task VerificaDecisore(Richiesta richiesta, Guid decisoreId)
         {
+            // Il supervisore può decidere ogni richiesta, mentre il capogruppo solo quelle a lui destinate.
             var decisore = await _dbContext.Utenti
                 .Include(u => u.Dipendente).ThenInclude(d => d.Team)
                 .SingleAsync(u => u.Id == decisoreId);
@@ -302,6 +310,7 @@ namespace PortPlanner.Services.Richieste
 
         private static void VerificaSlotFuturo(Richiesta richiesta, DateTimeOffset istante)
         {
+            // L'uguaglianza all'inizio dello slot lo rende già iniziato e non più modificabile.
             if (RichiesteTempo.InizioSlot(richiesta.Data, richiesta.Slot) <= istante)
                 throw new InvalidOperationException("Lo slot richiesto è già iniziato.");
         }
@@ -315,6 +324,7 @@ namespace PortPlanner.Services.Richieste
 
         private static void AnnullaDecisione(Richiesta richiesta)
         {
+            // La richiesta torna pendente solo dopo aver cancellato i dati della decisione annullata.
             richiesta.Stato = StatoRichiesta.InAttesa;
             richiesta.DecisoreId = null;
             richiesta.Decisore = null;
