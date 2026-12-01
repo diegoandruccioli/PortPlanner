@@ -59,7 +59,7 @@ namespace PortPlanner.Services.Pianificazione
         public string NomeEntrato { get; set; }
         public string NomeUscito { get; set; }
 
-        // Vuoto se chi entra ha la patente che il ruolo richiede.
+        // Vuoto se chi entra ha patente e competenze per il ruolo.
         public string AnomaliaDiRuolo { get; set; }
 
         // Gli avvisi contrattuali di chi entra: non bloccano.
@@ -163,8 +163,8 @@ namespace PortPlanner.Services.Pianificazione
             return Task.FromResult(persona);
         }
 
-        // I blocchi veri: un ruolo per slot, mai due siti nello stesso slot, solo i ruoli che sa fare.
-        // Patente mancante e contratto scaduto sono avvisi e non fermano.
+        // I blocchi veri: un ruolo per slot e mai due siti nello stesso slot.
+        // Competenze, patente mancante e contratto scaduto sono avvisi e non fermano.
         private async Task<Dipendente> PersonaCheEntra(ComandoSlot cmd, AssegnazioneTeam turno, Guid dipendenteId, Ruolo ruolo)
         {
             if (!Enum.IsDefined(ruolo))
@@ -184,9 +184,6 @@ namespace PortPlanner.Services.Pianificazione
             var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
             if (occupati.TryGetValue(dipendenteId, out var sito))
                 throw new OperazioneNonConsentitaException($"{nome} in questo slot lavora su {sito}.");
-
-            if (!PuoFare(dipendente, ruolo))
-                throw new OperazioneNonConsentitaException($"{nome} non è abilitato come {ruolo.ToString().ToLowerInvariant()}.");
 
             return dipendente;
         }
@@ -236,7 +233,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             esito.Entrato = entrato.Id;
             esito.NomeEntrato = $"{entrato.Utente.Nome} {entrato.Utente.Cognome}";
-            esito.AnomaliaDiRuolo = entrato.AnomaliaDiRuolo(ruolo);
+            esito.AnomaliaDiRuolo = entrato.AnomaliaDiAssegnazione(ruolo);
 
             var valutazione = await _validazione.Query(new ValutaTurnoQuery
             {

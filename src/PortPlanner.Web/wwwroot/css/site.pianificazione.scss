@@ -124,3 +124,8 @@ a.pp-griglia-cella:focus-visible {
     width: 2.5rem;
     flex-shrink: 0;
 }
+
+// Pagina 2.1: pannello laterale dei candidati, più largo di quello di Bootstrap (480 px).
+.pp-pannello {
+    --bs-offcanvas-width: 30rem;
+}

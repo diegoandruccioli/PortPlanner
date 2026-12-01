@@ -51,6 +51,30 @@ namespace PortPlanner.Domain
             return $"Assegnato come {ruolo.ToString().ToLowerInvariant()} senza patente {Nome(richiesta.Value)}";
         }
 
+        // L'operaio lo può fare chiunque. Servono i Ruoli caricati.
+        public static bool PuoFare(this Dipendente dipendente, Ruolo ruolo) =>
+            ruolo == Ruolo.Operaio
+            || dipendente.RuoloPrincipale == ruolo
+            || dipendente.Ruoli.Any(r => r.Ruolo == ruolo);
+
+        // Chi è stato messo in un ruolo che non è tra le sue competenze. Vuoto se va tutto bene.
+        public static string AnomaliaDiCompetenza(this Dipendente dipendente, Ruolo ruolo) =>
+            dipendente.PuoFare(ruolo) ? null : $"Il ruolo di {ruolo.ToString().ToLowerInvariant()} non è tra le sue competenze";
+
+        // L'anomalia dell'assegnazione in una sola frase: se mancano sia la competenza sia la patente
+        // non si ripete due volte la stessa cosa. Servono Ruoli e Patenti caricati.
+        public static string AnomaliaDiAssegnazione(this Dipendente dipendente, Ruolo ruolo)
+        {
+            var diPatente = dipendente.AnomaliaDiRuolo(ruolo);
+            var diCompetenza = dipendente.AnomaliaDiCompetenza(ruolo);
+            if (diPatente == null || diCompetenza == null)
+                return diPatente ?? diCompetenza;
+
+            var patente = ruolo == Ruolo.Gruista ? TipoPatente.Gru : TipoPatente.Muletto;
+
+            return $"Assegnato come {ruolo.ToString().ToLowerInvariant()} senza competenza né patente {Nome(patente)}";
+        }
+
         private static string Nome(TipoPatente tipo) => tipo.ToString().ToLowerInvariant();
 
         private static string Giorno(DateOnly data) => data.ToString("dd/MM", CultureInfo.InvariantCulture);

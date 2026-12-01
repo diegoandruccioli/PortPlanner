@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
@@ -26,7 +27,7 @@ namespace PortPlanner.Tests
         private async Task<EsitoPersonaDTO> Esegui(Func<PianificazioneService, Task<EsitoPersonaDTO>> comando)
         {
             using var contesto = new PortPlannerDbContext(_opzioni);
-            return await comando(new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto)));
+            return await comando(new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto), new AssenzeService(contesto)));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
@@ -111,11 +112,14 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Un_ruolo_che_non_sa_fare_e_rifiutato()
+        public async Task Un_ruolo_fuori_competenza_si_inserisce_con_anomalia()
         {
             var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Gruista });
 
-            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            Assert.Contains((cmd.DipendenteId, Ruolo.Gruista), NelloSlot(cmd));
+            Assert.Equal("Assegnato come gruista senza competenza né patente gru", esito.AnomaliaDiRuolo);
         }
 
         [Fact]
