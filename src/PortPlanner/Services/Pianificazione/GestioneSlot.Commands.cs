@@ -233,10 +233,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             esito.Entrato = entrato.Id;
             esito.NomeEntrato = $"{entrato.Utente.Nome} {entrato.Utente.Cognome}";
-            var anomalie = new[] { entrato.AnomaliaDiCompetenza(ruolo), entrato.AnomaliaDiRuolo(ruolo) }
-                .Where(a => a != null)
-                .ToList();
-            esito.AnomaliaDiRuolo = anomalie.Count > 0 ? string.Join(" · ", anomalie) : null;
+            esito.AnomaliaDiRuolo = entrato.AnomaliaDiAssegnazione(ruolo);
 
             var valutazione = await _validazione.Query(new ValutaTurnoQuery
             {

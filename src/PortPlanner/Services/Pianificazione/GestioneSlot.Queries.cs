@@ -326,12 +326,9 @@ namespace PortPlanner.Services.Pianificazione
         {
             var dipendente = assegnazione.Dipendente;
             var anomalie = dipendente.AnomalieAnagraficheAl(data);
-            var diRuolo = dipendente.AnomaliaDiRuolo(assegnazione.Ruolo);
-            if (diRuolo != null)
-                anomalie.Add(diRuolo);
-            var diCompetenza = dipendente.AnomaliaDiCompetenza(assegnazione.Ruolo);
-            if (diCompetenza != null)
-                anomalie.Add(diCompetenza);
+            var diAssegnazione = dipendente.AnomaliaDiAssegnazione(assegnazione.Ruolo);
+            if (diAssegnazione != null)
+                anomalie.Add(diAssegnazione);
 
             return new PersonaSlotDTO
             {

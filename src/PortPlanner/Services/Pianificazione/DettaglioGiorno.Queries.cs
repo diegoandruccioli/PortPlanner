@@ -170,12 +170,9 @@ namespace PortPlanner.Services.Pianificazione
                 .Select(p =>
                 {
                     var anomalie = p.Dipendente.AnomalieAnagraficheAl(assegnazione.Data);
-                    var diRuolo = p.Dipendente.AnomaliaDiRuolo(p.Ruolo);
-                    if (diRuolo != null)
-                        anomalie.Add(diRuolo);
-                    var diCompetenza = p.Dipendente.AnomaliaDiCompetenza(p.Ruolo);
-                    if (diCompetenza != null)
-                        anomalie.Add(diCompetenza);
+                    var diAssegnazione = p.Dipendente.AnomaliaDiAssegnazione(p.Ruolo);
+                    if (diAssegnazione != null)
+                        anomalie.Add(diAssegnazione);
 
                     return (p.Dipendente, p.Ruolo, Anomalie: anomalie);
                 })

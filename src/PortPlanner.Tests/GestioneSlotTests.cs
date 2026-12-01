@@ -342,6 +342,20 @@ namespace PortPlanner.Tests
             Assert.Equal(candidati.Membri.Select(c => c.Gruppo).OrderBy(g => g), candidati.Membri.Select(c => c.Gruppo));
         }
 
+        [Theory]
+        [InlineData(false, false, "Assegnato come gruista senza competenza né patente gru")]
+        [InlineData(true, false, "Assegnato come gruista senza patente gru")]
+        [InlineData(false, true, "Il ruolo di gruista non è tra le sue competenze")]
+        [InlineData(true, true, null)]
+        public void L_anomalia_di_assegnazione_e_una_sola(bool competenza, bool patente, string attesa)
+        {
+            var dipendente = new Dipendente { RuoloPrincipale = competenza ? Ruolo.Gruista : Ruolo.Operaio };
+            if (patente)
+                dipendente.Patenti.Add(new Patente { Tipo = TipoPatente.Gru, Scadenza = Oggi.AddYears(1) });
+
+            Assert.Equal(attesa, dipendente.AnomaliaDiAssegnazione(Ruolo.Gruista));
+        }
+
         [Fact]
         public async Task Senza_un_team_nello_slot_non_ci_sono_candidati()
         {
