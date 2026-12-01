@@ -119,7 +119,7 @@ namespace PortPlanner.Tests
             var esito = await Esegui(s => s.Handle(cmd));
 
             Assert.Contains((cmd.DipendenteId, Ruolo.Gruista), NelloSlot(cmd));
-            Assert.Contains("non è tra le sue competenze", esito.AnomaliaDiRuolo);
+            Assert.Equal("Assegnato come gruista senza competenza né patente gru", esito.AnomaliaDiRuolo);
         }
 
         [Fact]
