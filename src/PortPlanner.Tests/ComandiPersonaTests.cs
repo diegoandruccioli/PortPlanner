@@ -1,4 +1,8 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Caching.Memory;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
@@ -268,6 +272,183 @@ namespace PortPlanner.Tests
             var esito = await Esegui(s => s.Handle(cmd));
 
             Assert.Equal("Assegnato come gruista senza patente gru", esito.AnomaliaDiRuolo);
+        }
+
+        [Fact]
+        public async Task Tutti_i_comandi_2_1_attendono_il_gate_e_aggiornano_la_versione_dello_slot()
+        {
+            var barcaId = Leggi(c => c.Barche.Single(b => b.Nome == "Barca A").Id);
+            var data = Oggi.AddDays(1);
+            const Slot slot = Slot.Dalle12Alle18;
+            var team3Id = Leggi(c => c.Team.Single(t => t.Nome == "Team 3").Id);
+            var primoMembro = Leggi(c => c.AssegnazioniPersone
+                .Where(p => p.AssegnazioneTeam.BarcaId == barcaId
+                    && p.AssegnazioneTeam.Data == data
+                    && p.AssegnazioneTeam.Slot == slot)
+                .Select(p => p.DipendenteId)
+                .First());
+            var aggiungi = new AggiungiPersonaCommand
+            {
+                BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
+                Oggi = Oggi, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1),
+                DipendenteId = Persona("Pini"), Ruolo = Ruolo.Operaio
+            };
+            var sostituisci = new SostituisciPersonaCommand
+            {
+                BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
+                Oggi = Oggi, Istante = aggiungi.Istante,
+                EsceId = primoMembro, EntraId = Persona("Conti")
+            };
+            var rimuovi = new RimuoviPersonaCommand
+            {
+                BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
+                Oggi = Oggi, Istante = aggiungi.Istante,
+                DipendenteId = Persona("Pini")
+            };
+
+            Task<EsitoPersonaDTO> inAttesa;
+            using (await _gate.EntraAsync())
+            {
+                inAttesa = Esegui(s => s.Handle(aggiungi));
+                Assert.False(inAttesa.IsCompleted);
+            }
+            await inAttesa;
+
+            using (await _gate.EntraAsync())
+            {
+                inAttesa = Esegui(s => s.Handle(sostituisci));
+                Assert.False(inAttesa.IsCompleted);
+            }
+            var esitoSostituzione = await inAttesa;
+
+            using (await _gate.EntraAsync())
+            {
+                inAttesa = Esegui(s => s.Handle(rimuovi));
+                Assert.False(inAttesa.IsCompleted);
+            }
+            await inAttesa;
+
+            var annulla = new AnnullaPersonaCommand
+            {
+                BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
+                Oggi = Oggi, Istante = aggiungi.Istante,
+                Entrato = esitoSostituzione.Entrato, Uscito = esitoSostituzione.Uscito
+            };
+            await Esegui(s => s.Handle(annulla));
+
+            // Errore prima della scrittura e annullamento vuoto non avanzano la versione.
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
+                Esegui(s => s.Handle(new AggiungiPersonaCommand
+                {
+                    BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
+                    Oggi = Oggi, Istante = aggiungi.Istante,
+                    DipendenteId = primoMembro, Ruolo = Ruolo.Operaio
+                })));
+            await Esegui(s => s.Handle(new AnnullaPersonaCommand
+            {
+                BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
+                Oggi = Oggi, Istante = aggiungi.Istante
+            }));
+
+            var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = aggiungi.Istante };
+            using (var contesto = new PortPlannerDbContext(_opzioni))
+                await new TeamService(contesto, _gate).Handle(elimina);
+            var versione = elimina.Ripristino.Assegnazioni
+                .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
+                .VersioneDopoEliminazione;
+            Assert.Equal(5L, versione);
+        }
+
+        [Theory]
+        [InlineData("prima della scrittura", 1L)]
+        [InlineData("scrittura parziale", 2L)]
+        [InlineData("indeterminato", 2L)]
+        public async Task La_versione_slot_2_1_riflette_lo_stato_persistito_dopo_errore(string scenario, long versioneAttesa)
+        {
+            var guasto = new GuastoPersona(scenario);
+            var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString()).AddInterceptors(guasto).Options;
+            guasto.Opzioni = opzioni;
+            using (var seed = new PortPlannerDbContext(opzioni))
+                DataGenerator.Initialize(seed, Oggi);
+
+            var gate = new TeamMutationGate();
+            var barcaId = new PortPlannerDbContext(opzioni).Barche.Single(b => b.Nome == "Barca A").Id;
+            var data = Oggi.AddDays(1);
+            const Slot slot = Slot.Dalle12Alle18;
+            var team3Id = new PortPlannerDbContext(opzioni).Team.Single(t => t.Nome == "Team 3").Id;
+            var esceId = new PortPlannerDbContext(opzioni).AssegnazioniPersone
+                .Where(p => p.AssegnazioneTeam.BarcaId == barcaId
+                    && p.AssegnazioneTeam.Data == data
+                    && p.AssegnazioneTeam.Slot == slot)
+                .Select(p => p.DipendenteId).First();
+            var entraId = new PortPlannerDbContext(opzioni).Dipendenti.Single(d => d.Utente.Cognome == "Pini").Id;
+
+            guasto.Attivo = true;
+            await using (var contesto = new PortPlannerDbContext(opzioni))
+            {
+                var servizio = new PianificazioneService(contesto, new ValidazioneService(contesto),
+                    new RichiesteService(contesto, gate), new AssenzeService(contesto), new AvvisiService(contesto), gate);
+                await Assert.ThrowsAsync<DbUpdateException>(() => servizio.Handle(new SostituisciPersonaCommand
+                {
+                    BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
+                    Oggi = Oggi, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1),
+                    EsceId = esceId, EntraId = entraId
+                }));
+            }
+
+            Assert.Equal(scenario == "indeterminato", guasto.VerificaFallita);
+            var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6) };
+            await using (var lettura = new PortPlannerDbContext(opzioni))
+                await new TeamService(lettura, gate).Handle(elimina);
+            var versione = elimina.Ripristino.Assegnazioni
+                .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
+                .VersioneDopoEliminazione;
+            Assert.Equal(versioneAttesa, versione);
+        }
+
+        private sealed class GuastoPersona(string scenario) : SaveChangesInterceptor, IQueryExpressionInterceptor
+        {
+            private bool _fallisciLettura;
+            private Guid _idContestoScrittura;
+            public DbContextOptions<PortPlannerDbContext> Opzioni { get; set; }
+            public bool Attivo { get; set; }
+            public bool VerificaFallita { get; private set; }
+
+            public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+                DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                if (!Attivo)
+                    return result;
+
+                Attivo = false;
+                if (scenario == "scrittura parziale")
+                {
+                    var rimosso = eventData.Context.ChangeTracker.Entries<AssegnazionePersona>()
+                        .Single(e => e.State == EntityState.Deleted).Entity;
+                    await using var parziale = new PortPlannerDbContext(Opzioni);
+                    parziale.AssegnazioniPersone.Remove(new AssegnazionePersona { Id = rimosso.Id });
+                    await parziale.SaveChangesAsync(cancellationToken);
+                }
+                if (scenario == "indeterminato")
+                {
+                    ((MemoryCache)eventData.Context.GetService<IMemoryCache>()).Compact(1);
+                    _idContestoScrittura = eventData.Context.ContextId.InstanceId;
+                    _fallisciLettura = true;
+                }
+                throw new DbUpdateException("Guasto di persistenza simulato.");
+            }
+
+            public Expression QueryCompilationStarting(Expression queryExpression, QueryExpressionEventData eventData)
+            {
+                if (_fallisciLettura)
+                {
+                    _fallisciLettura = false;
+                    VerificaFallita = eventData.Context.ContextId.InstanceId != _idContestoScrittura;
+                    throw new InvalidOperationException("Lettura dello store non disponibile.");
+                }
+                return queryExpression;
+            }
         }
     }
 }

@@ -316,6 +316,31 @@ namespace PortPlanner.Tests
             Assert.Equal(conAltriTeam, model.TeamSelezionato != null);
         }
 
+        [Fact]
+        public async Task Pagina_team_mostra_badge_assente_quando_capogruppo_ha_assenza_approvata_oggi()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.Include(t => t.Capogruppo).SingleAsync(t => t.Nome == "Team 2");
+            var oggi = DateOnly.FromDateTime(DateTime.Today);
+            db.Assenze.Add(new Assenza
+            {
+                DipendenteId = team.CapogruppoId,
+                Tipo = TipoAssenza.Malattia,
+                Stato = StatoAssenza.Approvata,
+                Dal = oggi,
+                Al = oggi.AddDays(1)
+            });
+            await db.SaveChangesAsync();
+
+            using var client = await Collegato(app, Supervisore);
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync($"{Pagina}?teamId={team.Id}"));
+            Assert.Contains("Assente", pagina);
+            Assert.Contains("Malattia", pagina);
+        }
+
         private sealed class TempDataVuoti : Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataProvider
         {
             public IDictionary<string, object> LoadTempData(HttpContext context) => new Dictionary<string, object>();
