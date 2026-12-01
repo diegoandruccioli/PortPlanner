@@ -391,6 +391,7 @@ Bozze: [76 non letti](<../03-mockup/svg/76-capogruppo-avvisi-non-letti-1440x900.
 - **Tipi (solo informativi, nessuna risposta/commento):** il supervisore inserisce un altro team in una barca gestita · membro spostato nel/dal team o rimosso · slot o giorno segnato non lavorativo dal supervisore. Anche l'esito delle richieste fatte dal capogruppo (accettata, rifiutata, scaduta) genera un avviso. Nello stesso elenco stanno le notifiche personali, con il filtro Del team / Personali.
 - **Azione:** link "Vedi la barca" (apre la 3.0 capogruppo) o "Vai alla home"; nessun Accetta/Rifiuta.
 - **Stati vuoti:** "Nessun avviso da leggere" (scheda Non letti) e "Nessun avviso" (mai ricevuti).
+- **Punto aperto:** definire i percorsi relativi dei link quando saranno disponibili le schermate di destinazione.
 
 # Parte 5 — Dipendente (mobile 390×844)
 
