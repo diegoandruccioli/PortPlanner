@@ -1,0 +1,251 @@
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Infrastructure;
+using PortPlanner.Services;
+using PortPlanner.Services.Pianificazione;
+
+namespace PortPlanner.Tests
+{
+    // I comandi della pagina 2.0: assegnare, sostituire, rimuovere e annullare un team in uno slot.
+    public class ComandiSlotTests : IDisposable
+    {
+        private static readonly DateOnly Oggi = new(2026, 11, 17);
+
+        private readonly DbContextOptions<PortPlannerDbContext> _options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        private readonly PortPlannerDbContext _contesto;
+
+        public ComandiSlotTests()
+        {
+            using (var seed = new PortPlannerDbContext(_options))
+                DataGenerator.Initialize(seed, Oggi);
+
+            _contesto = new PortPlannerDbContext(_options);
+        }
+
+        public void Dispose() => _contesto.Dispose();
+
+        private Guid Barca(string nome) => _contesto.Barche.Single(b => b.Nome == nome).Id;
+
+        private Guid Team(string nome) => _contesto.Team.Single(t => t.Nome == nome).Id;
+
+        // Un comando con un contesto nuovo, come una richiesta web.
+        private async Task<EsitoSlotDTO> Esegui(Func<PianificazioneService, Task<EsitoSlotDTO>> comando)
+        {
+            using var contesto = new PortPlannerDbContext(_options);
+            return await comando(new PianificazioneService(contesto));
+        }
+
+        private Task<EsitoSlotDTO> Assegna(string team, string teamAttuale, Slot slot, string barca = "Barca A", int daOggi = 0) =>
+            Esegui(s => s.Handle(new AssegnaTeamCommand
+            {
+                BarcaId = Barca(barca),
+                Data = Oggi.AddDays(daOggi),
+                Slot = slot,
+                TeamId = Team(team),
+                TeamAttualeId = teamAttuale == null ? null : Team(teamAttuale),
+                Oggi = Oggi
+            }));
+
+        private Task<EsitoSlotDTO> Rimuovi(string teamAttuale, Slot slot, int daOggi = 0) =>
+            Esegui(s => s.Handle(new RimuoviTeamCommand
+            {
+                BarcaId = Barca("Barca A"),
+                Data = Oggi.AddDays(daOggi),
+                Slot = slot,
+                TeamAttualeId = teamAttuale == null ? null : Team(teamAttuale),
+                Oggi = Oggi
+            }));
+
+        private Task<EsitoSlotDTO> Ripristina(TurnoSalvatoDTO precedente, string teamAttuale, Slot slot) =>
+            Esegui(s => s.Handle(new RipristinaSlotCommand
+            {
+                BarcaId = Barca("Barca A"),
+                Data = Oggi,
+                Slot = slot,
+                Precedente = precedente,
+                TeamAttualeId = teamAttuale == null ? null : Team(teamAttuale),
+                Oggi = Oggi
+            }));
+
+        // Il turno com'è salvato, riletto da zero.
+        private AssegnazioneTeam Turno(Slot slot, string barca = "Barca A", int daOggi = 0)
+        {
+            var barcaId = Barca(barca);
+            var data = Oggi.AddDays(daOggi);
+            using var contesto = new PortPlannerDbContext(_options);
+            return contesto.AssegnazioniTeam
+                .Include(a => a.Team)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
+                .SingleOrDefault(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot);
+        }
+
+        private static string[] Cognomi(AssegnazioneTeam turno) =>
+            turno.Persone.Select(p => p.Dipendente.Utente.Cognome).OrderBy(c => c).ToArray();
+
+        [Fact]
+        public async Task Assegnando_uno_slot_libero_entrano_i_membri_col_ruolo_principale_e_l_origine_e_il_supervisore()
+        {
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            var turno = Turno(Slot.Dalle12Alle18);
+            Assert.Equal("Team 3", turno.Team.Nome);
+            Assert.Equal(OrigineAssegnazione.Supervisore, turno.Origine);
+            Assert.Null(esito.Precedente);
+            Assert.Equal(turno.Persone.Count, esito.NumeroPersone);
+            Assert.NotEmpty(turno.Persone);
+            Assert.All(turno.Persone, p => Assert.Equal(p.Dipendente.RuoloPrincipale, p.Ruolo));
+        }
+
+        [Fact]
+        public async Task Chi_lavora_nello_stesso_slot_su_un_altro_sito_resta_fuori()
+        {
+            // Sulla Barca B alle 12-18 di oggi lavora già mezzo Team 4.
+            var altrove = Cognomi(Turno(Slot.Dalle12Alle18, "Barca B"));
+
+            var esito = await Assegna("Team 4", null, Slot.Dalle12Alle18);
+
+            var dentro = Cognomi(Turno(Slot.Dalle12Alle18));
+            Assert.Empty(dentro.Intersect(altrove));
+            Assert.NotEmpty(dentro);
+            Assert.Equal(altrove.Length, esito.Esclusi.Count);
+            Assert.All(esito.Esclusi, e => Assert.EndsWith("occupato su Sito 2", e));
+        }
+
+        [Fact]
+        public async Task Chi_ha_il_contratto_scaduto_o_non_iniziato_resta_fuori()
+        {
+            var esito = await Assegna("Team 5", null, Slot.Dalle12Alle18);
+
+            Assert.Equal(new[] { "Monti", "Vitale" }, Cognomi(Turno(Slot.Dalle12Alle18)));
+            Assert.Equal(new[] { "Laura Basile: contratto non ancora iniziato", "Andrea Pellegrini: contratto scaduto" }, esito.Esclusi);
+        }
+
+        [Fact]
+        public async Task Sostituendo_resta_un_solo_team_e_le_persone_di_prima_vengono_tolte()
+        {
+            var persone = _contesto.AssegnazioniPersone.Count();
+            var prima = Turno(Slot.Dalle0Alle6);
+
+            var esito = await Assegna("Team 3", "Team 1", Slot.Dalle0Alle6);
+
+            var dopo = Turno(Slot.Dalle0Alle6);
+            Assert.Equal("Team 3", dopo.Team.Nome);
+            Assert.Equal(prima.TeamId, esito.Precedente.TeamId);
+            Assert.Equal(prima.Persone.Count, esito.Precedente.Persone.Count);
+            Assert.Equal(persone - prima.Persone.Count + dopo.Persone.Count, _contesto.AssegnazioniPersone.Count());
+        }
+
+        [Fact]
+        public async Task In_uno_slot_bloccato_il_team_entra_e_il_blocco_resta()
+        {
+            await Assegna("Team 3", null, Slot.Dalle18Alle24);
+
+            Assert.NotNull(Turno(Slot.Dalle18Alle24));
+            var barcaId = Barca("Barca A");
+            Assert.True(_contesto.SlotNonLavorativi.Any(s => s.BarcaId == barcaId && s.Data == Oggi && s.Slot == Slot.Dalle18Alle24));
+        }
+
+        [Fact]
+        public async Task Rimuovendo_lo_slot_torna_libero_senza_persone_orfane()
+        {
+            var persone = _contesto.AssegnazioniPersone.Count();
+            var prima = Turno(Slot.Dalle6Alle12);
+
+            await Rimuovi("Team 2", Slot.Dalle6Alle12);
+
+            Assert.Null(Turno(Slot.Dalle6Alle12));
+            Assert.Equal(persone - prima.Persone.Count, _contesto.AssegnazioniPersone.Count());
+        }
+
+        [Fact]
+        public async Task Annullando_una_sostituzione_tornano_team_origine_e_persone()
+        {
+            var prima = Turno(Slot.Dalle6Alle12);
+            var esito = await Assegna("Team 3", "Team 2", Slot.Dalle6Alle12);
+
+            await Ripristina(esito.Precedente, "Team 3", Slot.Dalle6Alle12);
+
+            var dopo = Turno(Slot.Dalle6Alle12);
+            Assert.Equal("Team 2", dopo.Team.Nome);
+            Assert.Equal(OrigineAssegnazione.Capogruppo, dopo.Origine);
+            Assert.Equal(Cognomi(prima), Cognomi(dopo));
+        }
+
+        [Fact]
+        public async Task Annullando_un_inserimento_lo_slot_torna_libero()
+        {
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            await Ripristina(esito.Precedente, "Team 3", Slot.Dalle12Alle18);
+
+            Assert.Null(Turno(Slot.Dalle12Alle18));
+        }
+
+        [Fact]
+        public async Task Annullando_non_rientra_chi_nel_frattempo_e_su_un_altro_sito()
+        {
+            var esito = await Rimuovi("Team 2", Slot.Dalle6Alle12);
+            var spostato = esito.Precedente.Persone[0];
+            // Nello stesso slot finisce sulla Barca B.
+            var turnoB = Turno(Slot.Dalle6Alle12, "Barca B");
+            _contesto.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                AssegnazioneTeamId = turnoB.Id,
+                DipendenteId = spostato.DipendenteId,
+                Ruolo = spostato.Ruolo
+            });
+            _contesto.SaveChanges();
+
+            var annullo = await Ripristina(esito.Precedente, null, Slot.Dalle6Alle12);
+
+            Assert.Single(annullo.Esclusi);
+            Assert.DoesNotContain(Turno(Slot.Dalle6Alle12).Persone, p => p.DipendenteId == spostato.DipendenteId);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(4)]
+        public async Task Fuori_dai_giorni_della_barca_non_si_assegna(int daOggi)
+        {
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(
+                () => Assegna("Team 3", null, Slot.Dalle12Alle18, daOggi: daOggi));
+        }
+
+        [Fact]
+        public async Task Un_giorno_passato_non_si_modifica()
+        {
+            var comando = new RimuoviTeamCommand
+            {
+                BarcaId = Barca("Barca A"),
+                Data = Oggi,
+                Slot = Slot.Dalle6Alle12,
+                TeamAttualeId = Team("Team 2"),
+                Oggi = Oggi.AddDays(1)
+            };
+
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(comando)));
+
+            Assert.Equal("I giorni passati non si modificano.", errore.Message);
+            Assert.NotNull(Turno(Slot.Dalle6Alle12));
+        }
+
+        [Fact]
+        public async Task Se_lo_slot_e_cambiato_nel_frattempo_il_comando_viene_rifiutato()
+        {
+            // Chi comanda crede lo slot libero, ma c'è il Team 2.
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Assegna("Team 3", null, Slot.Dalle6Alle12));
+
+            Assert.Equal("Team 2", Turno(Slot.Dalle6Alle12).Team.Nome);
+        }
+
+        [Fact]
+        public async Task Non_si_riassegna_lo_stesso_team_e_non_si_rimuove_da_uno_slot_libero()
+        {
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Assegna("Team 2", "Team 2", Slot.Dalle6Alle12));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Rimuovi(null, Slot.Dalle12Alle18));
+        }
+    }
+}
