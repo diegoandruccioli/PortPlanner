@@ -1,5 +1,158 @@
+@using System.Globalization
+@using PortPlanner.Domain
+@using PortPlanner.Services.Pianificazione
+@model DettaglioGiornoDTO
 @{
-    ViewData["Title"] = "Dettaglio barca e giorno";
+    ViewData["Title"] = $"{Model.BarcaNome} · {Model.SitoNome}";
+
+    var italiano = CultureInfo.GetCultureInfo("it-IT");
+    var giorno = Model.Data.ToString("ddd d MMM yyyy", italiano);
+    giorno = char.ToUpper(giorno[0], italiano) + giorno.Substring(1);
+
+    string Iso(DateOnly data) => data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    string IndirizzoGiorno(DateOnly data) =>
+        Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(data) });
 }
+
 <a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
-<partial name="_InSviluppo" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h4 mb-0">@Model.BarcaNome · @Model.SitoNome</h1>
+        @if (Model.TeamGestoreNome != null)
+        {
+            <span class="badge text-bg-light border text-body"><i class="fa-solid fa-user-gear me-1" aria-hidden="true"></i>Barca gestita da @Model.TeamGestoreNome</span>
+        }
+    </div>
+    <nav class="d-flex align-items-center gap-2" aria-label="Cambia giorno">
+        @if (Model.Data > Model.Arrivo)
+        {
+            <a class="btn btn-outline-secondary btn-sm" href="@IndirizzoGiorno(Model.Data.AddDays(-1))" aria-label="Giorno precedente"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+        }
+        else
+        {
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled aria-label="Giorno precedente: la barca non è ancora arrivata"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+        }
+        <span class="fw-semibold">@giorno</span>
+        @if (Model.Data < Model.Partenza)
+        {
+            <a class="btn btn-outline-secondary btn-sm" href="@IndirizzoGiorno(Model.Data.AddDays(1))" aria-label="Giorno successivo"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        }
+        else
+        {
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled aria-label="Giorno successivo: la barca è partita"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+        }
+    </nav>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <section class="card" aria-labelledby="titoloSlot">
+            <div class="card-body">
+                <h2 class="h5" id="titoloSlot">Slot orari</h2>
+                @foreach (var slot in Model.Slot)
+                {
+                    <div class="d-flex gap-3 border-top py-2">
+                        @* L'orario sta in verticale: inizio sopra, fine sotto. *@
+                        <div class="pp-slot-orario d-flex flex-column align-items-center justify-content-center fw-semibold" role="group" aria-label="Dalle @slot.Slot.OraInizio() alle @slot.Slot.OraFine()">
+                            <span>@slot.Slot.OraInizio()</span>
+                            <span class="vr flex-grow-1 align-self-center my-1" aria-hidden="true"></span>
+                            <span>@slot.Slot.OraFine()</span>
+                        </div>
+                        <div class="flex-grow-1 align-self-center">
+                            @if (slot.Turno != null)
+                            {
+                                var turno = slot.Turno;
+                                var indirizzoSlot = Url.Action("Index", "GestioneSlot", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(Model.Data), slot = slot.Slot });
+                                var idPersone = $"persone-{(int)slot.Slot}";
+
+                                <div class="card">
+                                    <div class="card-body py-2">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                            <div>
+                                                <a class="fw-bold link-body-emphasis" href="@indirizzoSlot">@turno.Team.Nome</a>
+                                                <span class="small text-body-secondary ms-1">Capogruppo @turno.Team.Capogruppo · @turno.Team.Membri.Count membri</span>
+                                            </div>
+                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                @if (turno.Anomalie.Count > 0)
+                                                {
+                                                    <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                                                }
+                                                @if (turno.Origine == OrigineAssegnazione.Supervisore)
+                                                {
+                                                    <span class="badge text-bg-light border text-body"><i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Assegnato dal supervisore</span>
+                                                }
+                                                @foreach (var sito in turno.AltriSiti)
+                                                {
+                                                    <span class="badge text-bg-info"><i class="fa-solid fa-code-branch me-1" aria-hidden="true"></i>Anche su @sito</span>
+                                                }
+                                                <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#@idPersone" aria-expanded="false" aria-controls="@idPersone" aria-label="Persone di @turno.Team.Nome in questo slot">
+                                                    <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        @if (slot.NonLavorativo)
+                                        {
+                                            <div class="small text-body-secondary mt-1"><i class="fa-solid fa-ban me-1" aria-hidden="true"></i>Slot non lavorativo per il team gestore: l'inserimento del supervisore vale lo stesso.</div>
+                                        }
+                                        <div class="collapse" id="@idPersone">
+                                            @await Html.PartialAsync("_Persone", (turno.Persone, turno.Anomalie, "Nessuna persona in questo slot."))
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            else if (slot.NonLavorativo)
+                            {
+                                <div class="pp-slot-bloccato border rounded p-3 text-body-secondary">
+                                    <i class="fa-solid fa-ban me-1" aria-hidden="true"></i>
+                                    @(Model.TeamGestoreNome == null ? "Slot non lavorativo" : $"{Model.TeamGestoreNome} non lavora in questo slot")
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="pp-slot-vuoto rounded p-3 text-body-secondary">
+                                    <i class="fa-regular fa-square me-1" aria-hidden="true"></i>Nessun team assegnato
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-4">
+        <section class="card" aria-labelledby="titoloTeam">
+            <div class="card-body">
+                <h2 class="h5" id="titoloTeam">Team</h2>
+                @foreach (var team in Model.Team)
+                {
+                    var idMembri = $"team-{team.Id}";
+                    <div class="card mb-2">
+                        <div class="card-body py-2">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <span class="fw-bold">@team.Nome</span>
+                                    <div class="small text-body-secondary">@team.Capogruppo · @team.Membri.Count membri</div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (team.Anomalie.Count > 0)
+                                    {
+                                        <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                                    }
+                                    <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#@idMembri" aria-expanded="false" aria-controls="@idMembri" aria-label="Membri di @team.Nome">
+                                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="collapse" id="@idMembri">
+                                @await Html.PartialAsync("_Persone", (team.Membri, team.Anomalie, "Nessun membro."))
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+</div>

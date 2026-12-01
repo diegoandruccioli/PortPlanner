@@ -11965,3 +11965,16 @@ a.pp-griglia-cella:focus-visible {
   padding-left: 0.25rem;
   padding-right: 0.25rem;
 }
+
+.pp-slot-vuoto {
+  border: 1px dashed #adb5bd;
+}
+
+.pp-slot-bloccato {
+  background-image: repeating-linear-gradient(45deg, #e9ecef, #e9ecef 0.5rem, #f8f9fa 0.5rem, #f8f9fa 1rem);
+}
+
+.pp-slot-orario {
+  width: 2.5rem;
+  flex-shrink: 0;
+}
