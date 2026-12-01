@@ -252,6 +252,23 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Assegnare_il_team_gestore_alla_propria_barca_non_crea_avvisi()
+        {
+            using var contesto = ContestoConSeed();
+            var barca = contesto.Barche.Include(b => b.Gestione).First(b => b.Gestione.TeamGestoreId != null);
+            var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
+            var prima = contesto.Avvisi.Count();
+
+            await Pianificazione(contesto).AssegnaTeamConAvviso(new AssegnaTeamCommand
+            {
+                BarcaId = barca.Id, Data = data, Slot = slot, TeamId = barca.Gestione.TeamGestoreId.Value,
+                Oggi = Oggi, Istante = Istante
+            });
+
+            Assert.Equal(prima, contesto.Avvisi.Count());
+        }
+
+        [Fact]
         public async Task Bloccare_uno_slot_di_una_barca_gestita_crea_avviso()
         {
             using var contesto = ContestoConSeed();

@@ -15,13 +15,13 @@ namespace PortPlanner.Services.Pianificazione
         AvvisiService _avvisi;
 
         public PianificazioneService(PortPlannerDbContext dbContext, ValidazioneService validazione, RichiesteService richieste,
-            AssenzeService assenze, AvvisiService avvisi = null)
+            AssenzeService assenze, AvvisiService avvisi)
         {
             _dbContext = dbContext;
             _validazione = validazione;
             _richieste = richieste;
             _assenze = assenze;
-            _avvisi = avvisi ?? new AvvisiService(dbContext);
+            _avvisi = avvisi;
         }
     }
 }

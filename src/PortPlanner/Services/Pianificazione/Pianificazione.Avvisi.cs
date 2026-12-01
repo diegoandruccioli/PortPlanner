@@ -18,7 +18,8 @@ namespace PortPlanner.Services.Pianificazione
                 var team = await _dbContext.Team.SingleAsync(t => t.Id == cmd.TeamId);
                 await AvvisaGestore(cmd.BarcaId, cmd.Istante, TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                     "Team inserito in barca gestita",
-                    $"Il team {team.Nome} è stato inserito nello slot {cmd.Slot} del {cmd.Data:dd/MM/yyyy}.");
+                    $"Il team {team.Nome} è stato inserito nello slot {cmd.Slot} del {cmd.Data:dd/MM/yyyy}.",
+                    cmd.TeamId);
             }
 
             return esito;
@@ -33,13 +34,16 @@ namespace PortPlanner.Services.Pianificazione
             return esito;
         }
 
-        private async Task AvvisaGestore(Guid barcaId, DateTimeOffset istante, TipoAvvisoInformativo tipo, string titolo, string dettaglio)
+        private async Task AvvisaGestore(Guid barcaId, DateTimeOffset istante, TipoAvvisoInformativo tipo, string titolo,
+            string dettaglio, Guid? teamAssegnatoId = null)
         {
             var barca = await _dbContext.Barche
                 .Include(b => b.Gestione)
                 .ThenInclude(g => g.TeamGestore)
                 .SingleAsync(b => b.Id == barcaId);
             if (barca.Gestione?.TeamGestore == null)
+                return;
+            if (teamAssegnatoId == barca.Gestione.TeamGestoreId)
                 return;
 
             await _avvisi.Handle(new CreaAvvisoCommand

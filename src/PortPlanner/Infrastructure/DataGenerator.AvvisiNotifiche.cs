@@ -5,10 +5,12 @@ using PortPlanner.Services;
 
 namespace PortPlanner.Infrastructure
 {
+    // Seed di esempio per avvisi e notifiche, con date relative alla data di avvio.
     public partial class DataGenerator
     {
         private static void AggiungiAvvisiENotifiche(PortPlannerDbContext context, Organico organico, DateOnly oggi)
         {
+            // Usa due destinatari e stati diversi per mostrare messaggi letti e non letti.
             var team = organico.Team.Values.Take(2).ToArray();
             var persone = organico.Persone.Values.Take(2).ToArray();
 
@@ -49,6 +51,7 @@ namespace PortPlanner.Infrastructure
                 });
         }
 
+        // Calcola le date dal parametro del seed e non consulta l'orologio.
         private static DateTimeOffset IstanteSeed(DateOnly oggi, int giorni) =>
             new(oggi.AddDays(giorni).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
     }
