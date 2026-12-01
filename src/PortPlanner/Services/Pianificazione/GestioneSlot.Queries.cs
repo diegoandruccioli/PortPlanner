@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Pianificazione
@@ -28,6 +29,11 @@ namespace PortPlanner.Services.Pianificazione
         public Guid? TeamId { get; set; }
         public string TeamNome { get; set; }
 
+        public string CapogruppoNome { get; set; }
+
+        // Vuota se il capogruppo quel giorno c'è.
+        public AssenzaDelGiornoDTO AssenzaCapogruppo { get; set; }
+
         // Sempre tre: gruisti, mulettisti, operai.
         public List<SezioneRuoloDTO> Sezioni { get; set; } = new();
     }
@@ -46,6 +52,9 @@ namespace PortPlanner.Services.Pianificazione
         public bool NonSvolto { get; set; }
         public PatenteRuoloDTO Patente { get; set; }
         public List<string> Anomalie { get; set; }
+
+        // Se c'è, il turno è scoperto: la persona resta assegnata ma quel giorno non ci sarà.
+        public AssenzaDelGiornoDTO Assenza { get; set; }
     }
 
     // La patente che conta per il ruolo. Per l'operaio, che non ne ha bisogno, dice solo se ne ha una.
@@ -92,6 +101,9 @@ namespace PortPlanner.Services.Pianificazione
 
         public PatenteRuoloDTO Patente { get; set; }
 
+        // Chi è assente si può scegliere, ma va in fondo e chiede conferma.
+        public AssenzaDelGiornoDTO Assenza { get; set; }
+
         // Avvisi forti e avvisi sui vincoli: non bloccano la scelta.
         public List<string> AvvisiForti { get; set; } = new();
         public List<string> Avvisi { get; set; } = new();
@@ -129,7 +141,7 @@ namespace PortPlanner.Services.Pianificazione
             var assegnazione = await _dbContext.AssegnazioniTeam
                 .AsNoTracking()
                 .Where(a => a.BarcaId == qry.BarcaId && a.Data == qry.Data && a.Slot == qry.Slot)
-                .Include(a => a.Team)
+                .Include(a => a.Team).ThenInclude(t => t.Capogruppo).ThenInclude(c => c.Utente)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
                 .SingleOrDefaultAsync();
@@ -138,6 +150,9 @@ namespace PortPlanner.Services.Pianificazione
 
             dto.TeamId = assegnazione.TeamId;
             dto.TeamNome = assegnazione.Team.Nome;
+            dto.CapogruppoNome = $"{assegnazione.Team.Capogruppo.Utente.Nome} {assegnazione.Team.Capogruppo.Utente.Cognome}";
+            var assenti = await Assenti(qry.Data);
+            dto.AssenzaCapogruppo = assenti.GetValueOrDefault(assegnazione.Team.CapogruppoId);
             dto.Sezioni = OrdineSezioni.Select(ruolo => new SezioneRuoloDTO
             {
                 Ruolo = ruolo,
@@ -145,7 +160,7 @@ namespace PortPlanner.Services.Pianificazione
                     .Where(p => p.Ruolo == ruolo)
                     .OrderBy(p => GruppoPatente(PatentePer(p.Dipendente, ruolo, qry.Data)))
                     .ThenBy(p => p.Dipendente.Utente.Cognome).ThenBy(p => p.Dipendente.Utente.Nome)
-                    .Select(p => PersonaNelloSlot(p, assegnazione.Team, qry.Data))
+                    .Select(p => PersonaNelloSlot(p, assegnazione.Team, qry.Data, assenti.GetValueOrDefault(p.DipendenteId)))
                     .ToList()
             }).ToList();
 
@@ -176,6 +191,8 @@ namespace PortPlanner.Services.Pianificazione
             var nelloSlot = assegnazione.Persone.ToDictionary(p => p.DipendenteId, p => p.Ruolo);
             var occupati = await OccupatiAltrove(qry.BarcaId, qry.Data, qry.Slot);
 
+            var assenti = await Assenti(qry.Data);
+
             var candidati = new List<(Dipendente Dipendente, CandidatoDTO Candidato)>();
             foreach (var dipendente in dipendenti.Where(d => PuoFare(d, qry.Ruolo)))
             {
@@ -192,7 +209,10 @@ namespace PortPlanner.Services.Pianificazione
                 else if (occupati.TryGetValue(dipendente.Id, out var sito))
                     candidato.MotivoNonDisponibile = $"Occupato {sito}";
                 else
+                {
+                    candidato.Assenza = assenti.GetValueOrDefault(dipendente.Id);
                     await Valuta(candidato, dipendente, qry);
+                }
 
                 candidati.Add((dipendente, candidato));
             }
@@ -236,11 +256,15 @@ namespace PortPlanner.Services.Pianificazione
                 candidato.OreMancantiConRichieste = conRichieste;
         }
 
+        private async Task<Dictionary<Guid, AssenzaDelGiornoDTO>> Assenti(DateOnly data) =>
+            (await _assenze.Query(new AssenzeDelGiornoQuery { Data = data })).ToDictionary(a => a.DipendenteId);
+
         // L'ordine delle specifiche: libero, patente del ruolo, vincoli, ore da completare, alfabetico.
+        // Chi è assente va dopo tutti quelli che si possono scegliere, prima di chi è bloccato.
         // La preferenza di slot si aggiungerà quando ci saranno le preferenze.
         private static List<CandidatoDTO> Ordina(IEnumerable<(Dipendente Dipendente, CandidatoDTO Candidato)> candidati) =>
             candidati
-                .OrderBy(c => c.Candidato.Disponibile ? 0 : 1)
+                .OrderBy(c => !c.Candidato.Disponibile ? 2 : c.Candidato.Assenza != null ? 1 : 0)
                 .ThenBy(c => GruppoPatente(c.Candidato.Patente))
                 .ThenBy(c => c.Candidato.AvvisiForti.Count > 0 ? 2 : c.Candidato.Avvisi.Count > 0 ? 1 : 0)
                 .ThenByDescending(c => c.Candidato.OreMancanti ?? 0)
@@ -282,7 +306,8 @@ namespace PortPlanner.Services.Pianificazione
             || dipendente.RuoloPrincipale == ruolo
             || dipendente.Ruoli.Any(r => r.Ruolo == ruolo);
 
-        private static PersonaSlotDTO PersonaNelloSlot(AssegnazionePersona assegnazione, Team team, DateOnly data)
+        private static PersonaSlotDTO PersonaNelloSlot(AssegnazionePersona assegnazione, Team team, DateOnly data,
+            AssenzaDelGiornoDTO assenza)
         {
             var dipendente = assegnazione.Dipendente;
             var anomalie = dipendente.AnomalieAnagraficheAl(data);
@@ -297,7 +322,8 @@ namespace PortPlanner.Services.Pianificazione
                 Capogruppo = team.CapogruppoId == dipendente.Id,
                 NonSvolto = assegnazione.NonSvolto,
                 Patente = PatentePer(dipendente, assegnazione.Ruolo, data),
-                Anomalie = anomalie
+                Anomalie = anomalie,
+                Assenza = assenza
             };
         }
 

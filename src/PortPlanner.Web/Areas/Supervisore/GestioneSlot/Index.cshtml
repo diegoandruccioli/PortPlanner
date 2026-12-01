@@ -35,6 +35,13 @@
     <h1 class="h4 mb-1">@Model.TeamNome</h1>
     <p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @giorno · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
 
+    @if (Model.AssenzaCapogruppo != null)
+    {
+        <div class="alert alert-warning" role="status">
+            <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>@Model.CapogruppoNome (capogruppo) è assente: richieste e avvisi del team passano a te.
+        </div>
+    }
+
     @if (!modificabile)
     {
         <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
@@ -73,6 +80,10 @@
                                         @if (persona.Capogruppo)
                                         {
                                             <span class="badge rounded-pill text-bg-primary"><i class="fa-solid fa-user-tie me-1" aria-hidden="true"></i>Capogruppo</span>
+                                            @if (persona.Assenza != null)
+                                            {
+                                                <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente @persona.Assenza.Periodo</span>
+                                            }
                                         }
                                         <partial name="_Patente" model="persona.Patente" />
                                         @if (persona.NonSvolto)
@@ -80,6 +91,10 @@
                                             <span class="badge rounded-pill text-bg-light border"><i class="fa-solid fa-user-xmark me-1" aria-hidden="true"></i>Turno non svolto</span>
                                         }
                                     </div>
+                                    @if (persona.Assenza != null)
+                                    {
+                                        <div class="small text-danger-emphasis"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente: @persona.Assenza.Tipo.ToString().ToLowerInvariant() @persona.Assenza.Periodo · turno scoperto</div>
+                                    }
                                     @foreach (var anomalia in persona.Anomalie)
                                     {
                                         <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia: @anomalia</div>
@@ -132,7 +147,7 @@
                 <div class="modal-body"></div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
-                    <button type="button" class="btn btn-primary" data-conferma>Rimuovi</button>
+                    <button type="button" class="btn btn-primary" data-conferma></button>
                 </div>
             </div>
         </div>

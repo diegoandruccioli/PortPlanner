@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
@@ -24,7 +25,7 @@ namespace PortPlanner.Tests
         }
 
         private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto));
+            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto), new AssenzeService(contesto));
 
         private static Guid Barca(PortPlannerDbContext contesto, string nome) => contesto.Barche.Single(b => b.Nome == nome).Id;
 
@@ -164,7 +165,7 @@ namespace PortPlanner.Tests
 
             foreach (var elenco in new[] { candidati.Membri, candidati.AltriTeam })
             {
-                var gruppi = elenco.Where(c => c.Disponibile)
+                var gruppi = elenco.Where(c => c.Disponibile && c.Assenza == null)
                     .Select(c => !c.Patente.Posseduta ? 2 : c.Patente.Stato == StatoPatente.Scaduta ? 1 : 0)
                     .ToList();
                 Assert.Equal(gruppi.OrderBy(g => g), gruppi);
@@ -210,6 +211,104 @@ namespace PortPlanner.Tests
             var conti = candidati.Single(c => c.Nome == "Anna Conti");
             Assert.NotNull(conti.OreMancanti);
             Assert.Contains(conti.Avvisi, a => a.Contains("12 h"));
+        }
+
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(2, true)]
+        [InlineData(4, true)]
+        [InlineData(5, false)]
+        public async Task Le_assenze_del_giorno_comprendono_gli_estremi(int daOggi, bool assente)
+        {
+            using var contesto = ContestoConSeed();
+            var conti = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Conti").Id;
+
+            var assenze = await new AssenzeService(contesto).Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(daOggi) });
+
+            Assert.Equal(assente, assenze.Any(a => a.DipendenteId == conti));
+        }
+
+        [Fact]
+        public async Task Le_assenze_non_approvate_non_contano_e_la_malattia_prevale()
+        {
+            using var contesto = ContestoConSeed();
+            var fontana = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Fontana").Id;
+            var conti = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Conti").Id;
+            contesto.Assenze.Add(new Assenza
+            {
+                DipendenteId = conti, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata,
+                Dal = Oggi.AddDays(3), Al = Oggi.AddDays(3)
+            });
+            contesto.SaveChanges();
+            var servizio = new AssenzeService(contesto);
+
+            // Il permesso di Sara Fontana, nel seed, è ancora in attesa.
+            var inAttesa = await servizio.Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(6) });
+            var doppia = await servizio.Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(3) });
+
+            Assert.DoesNotContain(inAttesa, a => a.DipendenteId == fontana);
+            Assert.Equal(TipoAssenza.Malattia, doppia.Single(a => a.DipendenteId == conti).Tipo);
+        }
+
+        [Theory]
+        [InlineData("2026-11-18", "2026-11-18", "18 nov")]
+        [InlineData("2026-11-18", "2026-11-20", "18 – 20 nov")]
+        [InlineData("2026-11-29", "2026-12-02", "29 nov – 2 dic")]
+        public void Il_periodo_di_assenza_si_legge_in_breve(string dal, string al, string atteso)
+        {
+            var assenza = new AssenzaDelGiornoDTO { Dal = DateOnly.Parse(dal), Al = DateOnly.Parse(al) };
+
+            Assert.Equal(atteso, assenza.Periodo);
+        }
+
+        [Fact]
+        public async Task Il_capogruppo_assente_si_vede_anche_se_non_e_nel_turno()
+        {
+            using var contesto = ContestoConSeed();
+
+            var pagina = await Pagina(contesto, Slot.Dalle12Alle18, daOggi: 2);
+
+            Assert.Equal("Anna Conti", pagina.CapogruppoNome);
+            Assert.Equal(TipoAssenza.Ferie, pagina.AssenzaCapogruppo.Tipo);
+            Assert.DoesNotContain(pagina.Sezioni.SelectMany(s => s.Persone), p => p.Nome == "Anna Conti");
+        }
+
+        [Fact]
+        public async Task Chi_e_nel_turno_ed_e_assente_lascia_il_turno_scoperto()
+        {
+            using var contesto = ContestoConSeed();
+            var neri = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri").Id;
+            contesto.Assenze.Add(new Assenza
+            {
+                DipendenteId = neri, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = Oggi, Al = Oggi
+            });
+            contesto.SaveChanges();
+
+            var persone = (await Pagina(contesto, Slot.Dalle6Alle12)).Sezioni.SelectMany(s => s.Persone).ToList();
+
+            Assert.Equal(TipoAssenza.Malattia, persone.Single(p => p.Id == neri).Assenza.Tipo);
+            Assert.All(persone.Where(p => p.Id != neri), p => Assert.Null(p.Assenza));
+        }
+
+        [Fact]
+        public async Task Chi_e_assente_si_puo_scegliere_ma_va_dopo_gli_altri_e_prima_dei_bloccati()
+        {
+            using var contesto = ContestoConSeed();
+
+            var candidati = await Servizio(contesto).Query(new CandidatiSlotQuery
+            {
+                BarcaId = Barca(contesto, "Barca A"),
+                Data = Oggi.AddDays(2),
+                Slot = Slot.Dalle12Alle18,
+                Ruolo = Ruolo.Gruista,
+                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1)
+            });
+
+            var conti = candidati.Membri.Single(c => c.Nome == "Anna Conti");
+            Assert.True(conti.Disponibile);
+            Assert.NotNull(conti.Assenza);
+            var gruppi = candidati.Membri.Select(c => !c.Disponibile ? 2 : c.Assenza != null ? 1 : 0).ToList();
+            Assert.Equal(gruppi.OrderBy(x => x), gruppi);
         }
 
         [Fact]

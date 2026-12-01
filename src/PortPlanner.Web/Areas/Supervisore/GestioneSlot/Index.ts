@@ -134,7 +134,20 @@ namespace Supervisore.GestioneSlot {
         carica();
     }
 
-    async function scegli(id: string, nome: string) {
+    // Chi è assente si può inserire lo stesso, dopo una conferma. Il pannello si chiude per far posto alla finestra.
+    async function scegli(id: string, nome: string, assenza: string) {
+        if (assenza) {
+            const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(pannello);
+            offcanvas.hide();
+            const si = await conferma(`Inserire ${nome} anche se è assente?`,
+                `${nome} è ${assenza}. Il turno resta con l'avviso di assenza.`, "Inserisci comunque");
+            if (!si) {
+                offcanvas.show();
+                carica();
+                return;
+            }
+        }
+
         if (esce)
             await esegui("Sostituisci", { ...comando(), esceId: esce, entraId: id },
                 e => `Al posto di ${e.nomeUscito} ora c'è ${e.nomeEntrato}${dettagli(e)}`);
@@ -143,12 +156,13 @@ namespace Supervisore.GestioneSlot {
                 e => `${nome} ora è nel turno${dettagli(e)}`);
     }
 
-    function conferma(nome: string): Promise<boolean> {
+    function conferma(titolo: string, testo: string, pulsante: string): Promise<boolean> {
         const finestra = document.getElementById("conferma");
-        finestra.querySelector(".modal-title").textContent = `Rimuovere ${nome} dallo slot?`;
-        finestra.querySelector(".modal-body").textContent = `${nome} non lavorerà più in questo turno.`;
+        finestra.querySelector(".modal-title").textContent = titolo;
+        finestra.querySelector(".modal-body").textContent = testo;
 
         const si = <HTMLButtonElement>finestra.querySelector("[data-conferma]");
+        si.textContent = pulsante;
         const modale = bootstrap.Modal.getOrCreateInstance(finestra);
         return new Promise(risolvi => {
             let risposta = false;
@@ -159,7 +173,7 @@ namespace Supervisore.GestioneSlot {
     }
 
     async function rimuovi(id: string, nome: string) {
-        if (await conferma(nome))
+        if (await conferma(`Rimuovere ${nome} dallo slot?`, `${nome} non lavorerà più in questo turno.`, "Rimuovi"))
             await esegui("Rimuovi", { ...comando(), dipendenteId: id }, () => `${nome} non è più nel turno`);
     }
 
@@ -201,7 +215,7 @@ namespace Supervisore.GestioneSlot {
         else if (dati.scegli) {
             // Un secondo clic mentre il comando è in corso non deve ripeterlo.
             pulsante.disabled = true;
-            scegli(dati.scegli, dati.scelto);
+            scegli(dati.scegli, dati.scelto, dati.assenza);
         }
     });
 
