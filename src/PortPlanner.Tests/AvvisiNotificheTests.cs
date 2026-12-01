@@ -213,6 +213,74 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Un_altro_destinatario_non_puo_segnare_come_letti_avviso_e_notifica()
+        {
+            using var contesto = ContestoConSeed();
+            var capogruppoId = CapogruppoId(contesto);
+            var altroCapogruppoId = contesto.Team.Select(t => t.CapogruppoId).First(id => id != capogruppoId);
+            var dipendenteId = DipendenteId(contesto);
+            var altroDipendenteId = contesto.Dipendenti.Select(d => d.Id).First(id => id != dipendenteId);
+            var servizioAvvisi = new AvvisiService(contesto);
+            var servizioNotifiche = new NotificheService(contesto);
+            var avviso = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId));
+            var notifica = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizioAvvisi.SegnaComeLetto(avviso.Id, altroCapogruppoId));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizioNotifiche.SegnaComeLetto(notifica.Id, altroDipendenteId));
+
+            Assert.False(contesto.Avvisi.Single(a => a.Id == avviso.Id).Letto);
+            Assert.False(contesto.Notifiche.Single(n => n.Id == notifica.Id).Letto);
+        }
+
+        [Fact]
+        public async Task Il_filtro_solo_non_letti_separa_avvisi_e_notifiche_letti()
+        {
+            using var contesto = ContestoConSeed();
+            var capogruppoId = contesto.Team.Select(t => t.CapogruppoId)
+                .First(id => contesto.Avvisi.Any(a => a.CapogruppoId == id) == false);
+            var dipendenteId = contesto.Dipendenti.Select(d => d.Id)
+                .First(id => contesto.Notifiche.Any(n => n.DipendenteId == id) == false);
+            var servizioAvvisi = new AvvisiService(contesto);
+            var servizioNotifiche = new NotificheService(contesto);
+            var avvisoLetto = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId));
+            var avvisoNonLetto = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId));
+            var notificaLetta = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
+            var notificaNonLetta = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
+            await servizioAvvisi.SegnaComeLetto(avvisoLetto.Id, capogruppoId);
+            await servizioNotifiche.SegnaComeLetto(notificaLetta.Id, dipendenteId);
+
+            var avvisiNonLetti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId, SoloNonLetti = true });
+            var avvisiTutti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId, SoloNonLetti = false });
+            var avvisiDefault = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId });
+            var notificheNonLette = await servizioNotifiche.Query(new NotificheQuery { DipendenteId = dipendenteId, SoloNonLetti = true });
+            var notificheTutte = await servizioNotifiche.Query(new NotificheQuery { DipendenteId = dipendenteId, SoloNonLetti = false });
+            var notificheDefault = await servizioNotifiche.Query(new NotificheQuery { DipendenteId = dipendenteId });
+
+            Assert.Equal(avvisoNonLetto.Id, Assert.Single(avvisiNonLetti).Id);
+            Assert.Equal(2, avvisiTutti.Count);
+            Assert.Equal(2, avvisiDefault.Count);
+            Assert.Equal(notificaNonLetta.Id, Assert.Single(notificheNonLette).Id);
+            Assert.Equal(2, notificheTutte.Count);
+            Assert.Equal(2, notificheDefault.Count);
+        }
+
+        [Fact]
+        public async Task Notifica_rifiuta_dettaglio_di_501_caratteri_e_accetta_500()
+        {
+            using var contesto = ContestoConSeed();
+            var comando = NuovaNotifica(DipendenteId(contesto));
+            comando.Dettaglio = new string('d', 501);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => new NotificheService(contesto).Handle(comando));
+
+            comando.Dettaglio = new string('d', 500);
+            var notifica = await new NotificheService(contesto).Handle(comando);
+            Assert.Equal(500, notifica.Dettaglio.Length);
+        }
+
+        [Fact]
         public void Seed_contiene_date_relative_a_oggi_per_avvisi_e_notifiche()
         {
             using var contesto = ContestoConSeed();
