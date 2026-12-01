@@ -142,6 +142,32 @@ namespace PortPlanner.Tests
             Origine = OrigineAssegnazione.Supervisore
         };
 
+        private static async Task AggiungiTurnoConfermato(Ambiente ambiente, Slot slot)
+        {
+            var assegnazioneTeam = new AssegnazioneTeam
+            {
+                Id = Guid.NewGuid(),
+                Barca = ambiente.Barca,
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = slot,
+                Team = ambiente.TeamDestinatario,
+                TeamId = ambiente.TeamDestinatario.Id,
+                Origine = OrigineAssegnazione.Supervisore
+            };
+            ambiente.Db.AssegnazioniTeam.Add(assegnazioneTeam);
+            ambiente.Db.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                Id = Guid.NewGuid(),
+                AssegnazioneTeam = assegnazioneTeam,
+                AssegnazioneTeamId = assegnazioneTeam.Id,
+                Dipendente = ambiente.Persona,
+                DipendenteId = ambiente.Persona.Id,
+                Ruolo = Ruolo.Operaio
+            });
+            await ambiente.Db.SaveChangesAsync();
+        }
+
         private static CreaRichiestaCommand NuovoComando(Ambiente ambiente, Guid? dipendenteId = null,
             Guid? teamRichiedenteId = null, Guid? richiedenteId = null) => new()
         {
@@ -281,6 +307,47 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
             Assert.Single(richiesta.Avvisi);
             Assert.Equal(2, ambiente.Db.Richieste.Count());
+        }
+
+        [Fact]
+        public async Task Valuta_turno_restituisce_separatamente_gli_avvisi_dipendenti_dalle_richieste()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
+
+            var esito = await new ValidazioneService(ambiente.Db).Query(new ValutaTurnoQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = DataRichiesta,
+                Slot = Slot.Dalle18Alle24,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(TipoAvviso.RiposoGiornaliero, Assert.Single(esito.Avvisi).Tipo);
+            Assert.Contains(esito.AvvisiConRichieste, avviso => avviso.Tipo == TipoAvviso.TurniConsecutivi);
+            Assert.NotEmpty(esito.AvvisiConRichieste);
+            Assert.All(esito.AvvisiConRichieste, avviso =>
+                Assert.StartsWith("Se accetti la richiesta in attesa: ", avviso.Testo));
+        }
+
+        [Fact]
+        public async Task La_richiesta_nello_slot_valutato_non_viene_contata_due_volte()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
+
+            var esito = await new ValidazioneService(ambiente.Db).Query(new ValutaTurnoQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Single(esito.Avvisi);
+            Assert.Empty(esito.AvvisiConRichieste);
         }
 
         [Fact]

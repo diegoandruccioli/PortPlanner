@@ -454,6 +454,5 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Turni consecutivi oltre 12 h:** 18 h (3 slot) e 24 h (4 slot) di fila danno oggi lo stesso avviso normale delle 12 h; se debbano diventare "forti" va deciso col docente (D21).
 - **Esempio di Marco Bruno nel prototipo:** il prototipo mostra per 18–24 seguito da 0–6 un avviso di riposo; con i blocchi continui (D19) è invece "12 h di lavoro consecutive". Il prototipo non si cambia, lo scostamento è annotato nella PR.
 - **Orario massimo CCNL:** 50 h settimanali e media di 48 h su 6 mesi sono nelle fonti verificate ma non negli avvisi.
-- **Avviso "se accetti la richiesta in attesa":** da aggiungere insieme all'entità Richiesta.
 - **Marcatore "capogruppo assente" nella home (bozza 01):** da aggiungere quando esiste l'entità Assenza; oggi la griglia non lo mostra.
 - **Parti realtime con SignalR:** da decidere quali schermate aggiornare in diretta (es. Live page, avvisi).

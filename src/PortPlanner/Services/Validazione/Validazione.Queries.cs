@@ -31,6 +31,7 @@ namespace PortPlanner.Services.Validazione
     public class ValutaTurnoDTO
     {
         public List<AvvisoContrattualeDTO> Avvisi { get; set; }
+        public List<AvvisoContrattualeDTO> AvvisiConRichieste { get; set; } = new();
     }
 
     public class ConteggioAvvisiTurniQuery
@@ -127,9 +128,27 @@ namespace PortPlanner.Services.Validazione
         {
             var contratto = await Contratto(qry.DipendenteId);
             var turni = await TurniAssegnati(qry.DipendenteId);
-            await TurniInAttesa(qry.DipendenteId, qry.Istante);
+            var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
+            var avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot);
+            var turniConRichieste = turni
+                .Concat(inAttesa)
+                .Append((qry.Data, qry.Slot))
+                .Distinct()
+                .ToList();
+            var avvisiConRichieste = TuttiGliAvvisi(contratto, turniConRichieste, qry.Data, qry.Slot)
+                .Where(avviso => avvisi.Any(confermato =>
+                    confermato.Tipo == avviso.Tipo
+                    && confermato.Gravita == avviso.Gravita
+                    && confermato.Testo == avviso.Testo) == false)
+                .Select(avviso => new AvvisoContrattualeDTO
+                {
+                    Tipo = avviso.Tipo,
+                    Gravita = avviso.Gravita,
+                    Testo = $"Se accetti la richiesta in attesa: {avviso.Testo}"
+                })
+                .ToList();
 
-            return new ValutaTurnoDTO { Avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot) };
+            return new ValutaTurnoDTO { Avvisi = avvisi, AvvisiConRichieste = avvisiConRichieste };
         }
 
         // Valuta gli avvisi di più lavoratori caricando contratti e turni una sola volta per l'elenco.
