@@ -67,6 +67,7 @@ namespace Supervisore.DettaglioGiorno {
         const attuale = slot.dataset.teamNome;
         const gestoreId = pagina.dataset.gestoreId;
         const gestore = pagina.dataset.gestoreNome;
+        const gestita = !!gestoreId;
         const barcaDiAltri = !!gestoreId && gestoreId !== teamId;
         const bloccato = slot.dataset.bloccato === "true";
 
@@ -75,7 +76,7 @@ namespace Supervisore.DettaglioGiorno {
             return;
         }
 
-        if (attuale || barcaDiAltri) {
+        if (attuale || gestita) {
             const righe: string[] = [pagina.dataset.sottotitolo];
             if (attuale) {
                 righe.push(`Team attuale: ${attuale}${slot.dataset.anomalia === "true" ? " (con anomalia)" : ""} → nuovo team: ${nome}.`);
@@ -84,6 +85,8 @@ namespace Supervisore.DettaglioGiorno {
             }
             if (barcaDiAltri)
                 righe.push(`Questa barca è gestita dal ${gestore}.`);
+            if (gestita)
+                righe.push("Il capogruppo gestore della barca riceverà un avviso informativo.");
 
             const si = await azioni.chiedi({
                 titolo: attuale ? `Sostituire il team nello slot ${intervallo(slot)}?` : `Inserire ${nome} nello slot ${intervallo(slot)}?`,
@@ -121,12 +124,17 @@ namespace Supervisore.DettaglioGiorno {
     async function blocca(slot: HTMLElement) {
         const nome = slot.dataset.teamNome;
         const delCapogruppo = !!nome && slot.dataset.origine === "Capogruppo";
+        const gestita = !!pagina.dataset.gestoreId;
 
-        if (delCapogruppo) {
+        if (delCapogruppo || gestita) {
+            const righe: string[] = [pagina.dataset.sottotitolo];
+            if (delCapogruppo)
+                righe.push(`Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`);
+            if (gestita)
+                righe.push("Il capogruppo gestore della barca riceverà un avviso informativo.");
             const si = await azioni.chiedi({
                 titolo: `Segnare lo slot ${intervallo(slot)} come non lavorativo?`,
-                righe: [pagina.dataset.sottotitolo, `Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`,
-                    ...sulleRichieste(slot)],
+                righe: [...righe, ...sulleRichieste(slot)],
                 pulsante: "Blocca comunque"
             });
             if (!si)

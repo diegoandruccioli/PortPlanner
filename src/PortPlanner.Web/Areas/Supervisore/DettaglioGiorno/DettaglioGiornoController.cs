@@ -28,7 +28,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => _pianificazione.AssegnaTeamConAvviso(cmd));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -38,7 +38,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Blocca([FromBody] BloccaSlotCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => _pianificazione.BloccaSlotConAvviso(cmd));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
