@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Pianificazione
 {
@@ -12,6 +13,9 @@ namespace PortPlanner.Services.Pianificazione
     {
         public Guid BarcaId { get; set; }
         public DateOnly Data { get; set; }
+
+        // Serve per contare solo le richieste di slot non ancora iniziati.
+        public DateTimeOffset Istante { get; set; }
     }
 
     public class DettaglioGiornoDTO
@@ -43,6 +47,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Vuoto se nello slot non c'è nessun team.
         public TurnoDTO Turno { get; set; }
+
+        // Le richieste in attesa del team dello slot, che si annullano se il turno viene tolto.
+        public int RichiesteInAttesa { get; set; }
     }
 
     // Il team che lavora in uno slot, con le persone che ci lavorano davvero.
@@ -120,6 +127,12 @@ namespace PortPlanner.Services.Pianificazione
 
             var teamDto = team.Select(t => DettaglioTeam(t, qry.Data)).ToList();
 
+            var inAttesa = await _dbContext.Richieste
+                .AsNoTracking()
+                .Where(r => r.BarcaId == barca.Id && r.Data == qry.Data && r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.Slot, r.TeamRichiedenteId })
+                .ToListAsync();
+
             return new DettaglioGiornoDTO
             {
                 BarcaId = barca.Id,
@@ -139,6 +152,9 @@ namespace PortPlanner.Services.Pianificazione
                     {
                         Slot = slot,
                         NonLavorativo = bloccati.Contains(slot),
+                        RichiesteInAttesa = assegnazione == null || RichiesteTempo.InizioSlot(qry.Data, slot) <= qry.Istante
+                            ? 0
+                            : inAttesa.Count(r => r.Slot == slot && r.TeamRichiedenteId == assegnazione.TeamId),
                         Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamDto, assegnazioni)
                     };
                 }).ToList()

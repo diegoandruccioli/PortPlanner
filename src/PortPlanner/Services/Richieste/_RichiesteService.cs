@@ -351,6 +351,17 @@ namespace PortPlanner.Services.Richieste
                 if (richiesta.Stato == StatoRichiesta.Annullata
                     && RichiesteTempo.InizioSlot(richiesta.Data, richiesta.Slot) > cmd.Istante)
                 {
+                    // Se nel frattempo ne è nata una uguale, questa resta annullata: non devono essercene due.
+                    var doppione = await _dbContext.Richieste.AnyAsync(r =>
+                        r.Id != richiesta.Id
+                        && r.DipendenteId == richiesta.DipendenteId
+                        && r.Data == richiesta.Data
+                        && r.Slot == richiesta.Slot
+                        && r.TeamRichiedenteId == richiesta.TeamRichiedenteId
+                        && r.Stato == StatoRichiesta.InAttesa);
+                    if (doppione)
+                        continue;
+
                     richiesta.Stato = StatoRichiesta.InAttesa;
                     toccate.Add(richiesta.Id);
                     continue;

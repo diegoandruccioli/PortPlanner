@@ -77,7 +77,8 @@ else
                     <div class="d-flex gap-3 border-top py-2" data-slot="@((int)slot.Slot)" data-modificabile="@(modificabile ? "si" : null)"
                          data-orario="@slot.Slot.OraInizio() - @slot.Slot.OraFine()" data-bloccato="@(slot.NonLavorativo ? "true" : "false")"
                          data-team-id="@slot.Turno?.Team.Id" data-team-nome="@slot.Turno?.Team.Nome" data-origine="@slot.Turno?.Origine.ToString()"
-                         data-anomalia="@(slot.Turno?.Anomalie.Count > 0 ? "true" : "false")">
+                         data-anomalia="@(slot.Turno?.Anomalie.Count > 0 ? "true" : "false")"
+                         data-richieste="@slot.RichiesteInAttesa">
                         @* L'orario sta in verticale: inizio sopra, fine sotto. *@
                         <div class="pp-slot-orario d-flex flex-column align-items-center justify-content-center fw-semibold" role="group" aria-label="Dalle @slot.Slot.OraInizio() alle @slot.Slot.OraFine()">
                             <span>@slot.Slot.OraInizio()</span>
