@@ -149,6 +149,34 @@ namespace PortPlanner.Tests
             Assert.Equal(Oggi.AddDays(7), primo.Barche.Single(b => b.Nome == "Barca D").Arrivo);
         }
 
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public void La_richiesta_seed_ha_date_relative_a_oggi(DateOnly oggi)
+        {
+            using var contesto = ContestoConSeed(oggi);
+            var richiesta = contesto.Richieste
+                .Include(r => r.Dipendente).ThenInclude(d => d.Utente)
+                .Single();
+
+            Assert.Equal(oggi.AddDays(7), richiesta.Data);
+            Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
+            Assert.Equal("Luigi", richiesta.Dipendente.Utente.Nome);
+        }
+
+        [Fact]
+        public async Task Una_richiesta_in_attesa_aumenta_le_ore_con_richieste_ma_non_le_confermate()
+        {
+            var oggi = DateOnly.FromDateTime(DateTime.Today);
+            using var contesto = ContestoConSeed(oggi);
+            var luigi = contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Nome == "Luigi");
+            var servizio = new ValidazioneService(contesto);
+
+            var ore = await servizio.Query(new RiepilogoOreQuery { DipendenteId = luigi.Id, Data = oggi.AddDays(7) });
+
+            Assert.Equal(6, ore.OreSettimana);
+            Assert.Equal(12, ore.OreSettimanaConRichieste);
+        }
+
         [Fact]
         public void Gli_utenti_hanno_email_uniche_e_la_stessa_password_di_prova()
         {

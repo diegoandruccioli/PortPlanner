@@ -220,7 +220,7 @@ namespace PortPlanner.Services.Validazione
                     riga.Valore = $"{ore} di {contratto.OreSettimanali} h confermate";
                     riga.Dettaglio = oreConRichieste == ore
                         ? $"Nessuna richiesta in attesa: con le richieste resterebbero {ore} h."
-                        : $"Con le richieste in attesa sarebbero {oreConRichieste} h.";
+                        : $"Se accetti le richieste in attesa: {oreConRichieste} h.";
                     break;
                 case TipoAvviso.RiposoGiornaliero:
                     riga.Dettaglio = RegoleContrattuali.FraseRiposoGiornaliero(turni, data);
@@ -272,9 +272,20 @@ namespace PortPlanner.Services.Validazione
             .Distinct()
             .ToList();
 
-        // Gli slot delle richieste in attesa. L'entità Richiesta non c'è ancora: quando arriva,
-        // qui si leggono quelle in attesa del lavoratore.
-        private Task<List<(DateOnly Data, Slot Slot)>> TurniInAttesa(Guid dipendenteId) =>
-            Task.FromResult(new List<(DateOnly Data, Slot Slot)>());
+        // Gli slot delle richieste ancora in attesa; gli slot già iniziati non aumentano le ore stimate.
+        private async Task<List<(DateOnly Data, Slot Slot)>> TurniInAttesa(Guid dipendenteId)
+        {
+            var adesso = DateTime.Now;
+            var richieste = await _dbContext.Richieste
+                .Where(r => r.DipendenteId == dipendenteId && r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.Data, r.Slot })
+                .ToListAsync();
+
+            return richieste
+                .Where(r => r.Data.ToDateTime(TimeOnly.MinValue).AddHours(r.Slot.OraInizio()) > adesso)
+                .Select(r => (r.Data, r.Slot))
+                .Distinct()
+                .ToList();
+        }
     }
 }

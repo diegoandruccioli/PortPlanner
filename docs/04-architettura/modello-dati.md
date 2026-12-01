@@ -33,7 +33,7 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D25 | Un riposo settimanale dura 35 h (24 più le 11 giornaliere) e può cadere in qualunque giorno: al porto si lavora anche il sabato e la domenica. Una pausa più lunga ne vale uno ogni 35 h. In ogni finestra di 14 giorni che contiene il turno ne servono 2: una pausa a cavallo del bordo conta se almeno 24 h per riposo cadono nella finestra. Avviso anche oltre 10 giorni lavorati di fila. |
 | D26 | Lavoratore notturno è chi ha un turno 0–6 nella finestra di 14 giorni; la media si calcola sui soli giorni lavorati. Basta una finestra oltre le 8 h per l'avviso. |
 | D27 | Ai chiamati non si applicano monte ore, straordinari, riposo settimanale e lavoro notturno. |
-| D28 | Le ore con richiesta in attesa sono un valore separato da quelle confermate. Finché non esiste `Richiesta` l'elenco dei turni in attesa è vuoto. |
+| D28 | Le ore con richieste in attesa sono un valore separato da quelle confermate; l'accettazione aggiunge la persona allo slot. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -101,9 +101,13 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 - La stessa persona non può stare in due siti nello stesso slot: è un blocco vero, da controllare nel servizio.
 - Un lavoratore fa un solo ruolo per slot.
 
+**`Richiesta`**: `Id`, `DipendenteId`, `BarcaId`, `Data`, `Slot`, `Ruolo`, `TeamRichiedenteId`, `TeamDestinatarioId` (vuoto se la persona non ha team e decide il supervisore), `RichiedenteId`, `Stato` (`InAttesa`, `Accettata`, `Rifiutata`, `Scaduta`), `DecisaDaId`, `DecisaIl`.
+- Una richiesta in attesa scade all'inizio dello slot. Accettandola la persona entra nell'assegnazione dello slot; se una richiesta di un altro team è già in attesa per lo stesso slot, si mostra un avviso senza bloccare la nuova richiesta.
+- Le ore con richieste in attesa sono mostrate separatamente da quelle confermate.
+
 ### Rimandate alle loro schermate
 
-`Richiesta`, `Assenza`, `DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
+`Assenza`, `DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto.
 
 ## Relazioni in breve
 
@@ -148,4 +152,4 @@ Cinque PR in sequenza: la successiva parte da `main` dopo il merge della precede
 4. `test/seed`: i test sul seed (un solo team per slot, nessuna persona in due siti nello stesso slot, ogni capogruppo è membro del suo team, barche senza sovrapposizioni sullo stesso sito).
 5. `feat/login-profilo`: login agganciato a `Utente`, profilo nel claim (D15), test di login.
 
-Fuori da queste PR: Richiesta, Assenza, Avviso, Notifica, disponibilità e preferenze, servizio di validazione degli avvisi, schermate.
+Fuori da queste PR: Assenza, Avviso, Notifica, disponibilità e preferenze, servizio di validazione degli avvisi, schermate.

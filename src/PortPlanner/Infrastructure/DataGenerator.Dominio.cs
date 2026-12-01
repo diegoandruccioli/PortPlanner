@@ -33,11 +33,23 @@ namespace PortPlanner.Infrastructure
 
             var organico = CreaOrganico(oggi);
             var siti = CreaPianificazione(organico, oggi);
+            var barcaD = siti.SelectMany(s => s.Barche).Single(b => b.Nome == "Barca D");
 
             context.Utenti.Add(organico.Supervisore);
             context.Team.AddRange(organico.Team.Values);
             context.Dipendenti.AddRange(organico.Persone.Values);
             context.Siti.AddRange(siti);
+            context.Richieste.Add(new Richiesta
+            {
+                Dipendente = organico.Persone["Luigi Marini"],
+                Barca = barcaD,
+                Data = oggi.AddDays(7),
+                Slot = Slot.Dalle12Alle18,
+                Ruolo = Ruolo.Muletista,
+                TeamRichiedente = organico.Team["Team 2"],
+                TeamDestinatario = organico.Team["Team 3"],
+                Richiedente = organico.Persone["Anna Conti"].Utente
+            });
 
             context.SaveChanges();
         }
