@@ -13,7 +13,19 @@
 
     string IndirizzoGiorno(DateOnly data) =>
         Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(data) });
+
+    string Azione(string nome) => Url.Action(nome, "DettaglioGiorno", new { area = "Supervisore" });
+
+    // I giorni passati si guardano e basta.
+    var modificabile = Model.Data >= DateOnly.FromDateTime(DateTime.Today);
 }
+
+<div id="dettaglioGiorno" data-barca-id="@Model.BarcaId" data-data="@Iso(Model.Data)"
+     data-gestore-id="@Model.TeamGestoreId" data-gestore-nome="@Model.TeamGestoreNome"
+     data-sottotitolo="@Model.BarcaNome · @Model.SitoNome · @giorno"
+     data-url-assegna="@Azione("Assegna")" data-url-rimuovi="@Azione("Rimuovi")" data-url-blocca="@Azione("Blocca")"
+     data-url-sblocca="@Azione("Sblocca")" data-url-ripristina="@Azione("Ripristina")">
+@Html.AntiForgeryToken()
 
 <a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
 
@@ -46,6 +58,15 @@
     </nav>
 </div>
 
+@if (modificabile)
+{
+    <p class="text-body-secondary small mb-2"><i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>Trascina un team su uno slot, oppure selezionalo e premi "Metti qui".</p>
+}
+else
+{
+    <p class="text-body-secondary small mb-2"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
+}
+
 <div class="row g-3">
     <div class="col-lg-8">
         <section class="card" aria-labelledby="titoloSlot">
@@ -53,7 +74,10 @@
                 <h2 class="h5" id="titoloSlot">Slot orari</h2>
                 @foreach (var slot in Model.Slot)
                 {
-                    <div class="d-flex gap-3 border-top py-2">
+                    <div class="d-flex gap-3 border-top py-2" data-slot="@((int)slot.Slot)" data-modificabile="@(modificabile ? "si" : null)"
+                         data-orario="@slot.Slot.OraInizio() - @slot.Slot.OraFine()" data-bloccato="@(slot.NonLavorativo ? "true" : "false")"
+                         data-team-id="@slot.Turno?.Team.Id" data-team-nome="@slot.Turno?.Team.Nome" data-origine="@slot.Turno?.Origine.ToString()"
+                         data-anomalia="@(slot.Turno?.Anomalie.Count > 0 ? "true" : "false")">
                         @* L'orario sta in verticale: inizio sopra, fine sotto. *@
                         <div class="pp-slot-orario d-flex flex-column align-items-center justify-content-center fw-semibold" role="group" aria-label="Dalle @slot.Slot.OraInizio() alle @slot.Slot.OraFine()">
                             <span>@slot.Slot.OraInizio()</span>
@@ -90,6 +114,12 @@
                                                 <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#@idPersone" aria-expanded="false" aria-controls="@idPersone" aria-label="Persone di @turno.Team.Nome in questo slot">
                                                     <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                                                 </button>
+                                                @if (modificabile)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-link text-danger" data-rimuovi aria-label="Rimuovi @turno.Team.Nome dallo slot">
+                                                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                                    </button>
+                                                }
                                             </div>
                                         </div>
                                         @if (slot.NonLavorativo)
@@ -112,10 +142,36 @@
                             else
                             {
                                 <div class="pp-slot-vuoto rounded p-3 text-body-secondary">
-                                    <i class="fa-regular fa-square me-1" aria-hidden="true"></i>Nessun team assegnato
+                                    <i class="fa-regular fa-square me-1" aria-hidden="true"></i>@(modificabile ? "Trascina qui un team" : "Nessun team assegnato")
                                 </div>
                             }
+                            @if (modificabile)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-metti hidden>
+                                    <i class="fa-solid fa-arrow-down me-1" aria-hidden="true"></i><span>Metti qui</span>
+                                </button>
+                            }
                         </div>
+                        @if (modificabile)
+                        {
+                            <div class="dropdown align-self-center">
+                                <button type="button" class="btn btn-sm btn-link text-body-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Azioni dello slot @slot.Slot.OraInizio() - @slot.Slot.OraFine()">
+                                    <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        @if (slot.NonLavorativo)
+                                        {
+                                            <button type="button" class="dropdown-item" data-sblocca><i class="fa-solid fa-rotate-left me-2" aria-hidden="true"></i>Ripristina slot lavorabile</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="dropdown-item" data-blocca><i class="fa-solid fa-ban me-2" aria-hidden="true"></i>Segna non lavorativo</button>
+                                        }
+                                    </li>
+                                </ul>
+                            </div>
+                        }
                     </div>
                 }
             </div>
@@ -129,13 +185,24 @@
                 @foreach (var team in Model.Team)
                 {
                     var idMembri = $"team-{team.Id}";
-                    <div class="card mb-2">
+                    <div class="card mb-2" data-team-card="@team.Id" data-nome="@team.Nome" draggable="@(modificabile ? "true" : "false")">
                         <div class="card-body py-2">
                             <div class="d-flex justify-content-between align-items-center gap-2">
-                                <div>
-                                    <span class="fw-bold">@team.Nome</span>
-                                    <div class="small text-body-secondary">@team.Capogruppo · @team.Membri.Count membri</div>
-                                </div>
+                                @if (modificabile)
+                                {
+                                    <i class="fa-solid fa-grip-vertical text-body-secondary" aria-hidden="true"></i>
+                                    <button type="button" class="btn btn-link link-body-emphasis text-decoration-none text-start p-0 flex-grow-1" data-scegli aria-pressed="false">
+                                        <span class="fw-bold d-block">@team.Nome</span>
+                                        <span class="small text-body-secondary">@team.Capogruppo · @team.Membri.Count membri</span>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <div class="flex-grow-1">
+                                        <span class="fw-bold">@team.Nome</span>
+                                        <div class="small text-body-secondary">@team.Capogruppo · @team.Membri.Count membri</div>
+                                    </div>
+                                }
                                 <div class="d-flex align-items-center gap-2">
                                     @if (team.Anomalie.Count > 0)
                                     {
@@ -156,3 +223,34 @@
         </section>
     </div>
 </div>
+
+<div class="modal fade" id="conferma" tabindex="-1" aria-labelledby="titoloConferma" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="titoloConferma"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+                <button type="button" class="btn btn-primary" data-conferma></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div class="toast text-bg-success border-0" id="avviso" role="status" aria-live="polite" aria-atomic="true">
+        <div class="d-flex align-items-center">
+            <div class="toast-body flex-grow-1"><i class="fa-solid fa-check me-2" data-icona aria-hidden="true"></i><span data-testo></span></div>
+            <button type="button" class="btn btn-link link-light" data-annulla>Annulla</button>
+            <button type="button" class="btn-close btn-close-white me-2" data-bs-dismiss="toast" aria-label="Chiudi"></button>
+        </div>
+    </div>
+</div>
+</div>
+
+@section scripts{
+    <script src="~/Areas/Supervisore/DettaglioGiorno/Index.js" asp-append-version="true"></script>
+}

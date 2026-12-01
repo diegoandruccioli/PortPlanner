@@ -32,11 +32,24 @@ namespace PortPlanner.Services.Pianificazione
     {
     }
 
+    // Segna lo slot della barca come non lavorativo. Un turno scelto dal capogruppo viene tolto,
+    // uno inserito dal supervisore resta.
+    public class BloccaSlotCommand : ComandoSlot
+    {
+    }
+
+    public class SbloccaSlotCommand : ComandoSlot
+    {
+    }
+
     // Rimette lo slot com'era prima di un'azione: è l'"Annulla" del toast.
     public class RipristinaSlotCommand : ComandoSlot
     {
         // Vuoto se prima lo slot era libero.
         public TurnoSalvatoDTO Precedente { get; set; }
+
+        // Com'era il blocco dello slot; se non si indica, il blocco non si tocca.
+        public bool? NonLavorativo { get; set; }
     }
 
     // La fotografia di un turno, quanto basta per ricrearlo.
@@ -58,6 +71,9 @@ namespace PortPlanner.Services.Pianificazione
     {
         // Com'era lo slot prima del comando, vuoto se era libero.
         public TurnoSalvatoDTO Precedente { get; set; }
+
+        // Se lo slot era segnato non lavorativo prima del comando.
+        public bool EraNonLavorativo { get; set; }
 
         // Le persone che sono nello slot dopo il comando.
         public int NumeroPersone { get; set; }
@@ -119,7 +135,13 @@ namespace PortPlanner.Services.Pianificazione
             });
             await _dbContext.SaveChangesAsync();
 
-            return new EsitoSlotDTO { Precedente = precedente, NumeroPersone = persone.Count, Esclusi = esclusi };
+            return new EsitoSlotDTO
+            {
+                Precedente = precedente,
+                EraNonLavorativo = await Blocco(cmd) != null,
+                NumeroPersone = persone.Count,
+                Esclusi = esclusi
+            };
         }
 
         public async Task<EsitoSlotDTO> Handle(RimuoviTeamCommand cmd)
@@ -132,7 +154,46 @@ namespace PortPlanner.Services.Pianificazione
             Sostituisci(cmd, attuale, null);
             await _dbContext.SaveChangesAsync();
 
-            return new EsitoSlotDTO { Precedente = precedente };
+            return new EsitoSlotDTO { Precedente = precedente, EraNonLavorativo = await Blocco(cmd) != null };
+        }
+
+        public async Task<EsitoSlotDTO> Handle(BloccaSlotCommand cmd)
+        {
+            var attuale = await SlotModificabile(cmd);
+            if (await Blocco(cmd) != null)
+                throw new OperazioneNonConsentitaException("Lo slot è già non lavorativo.");
+
+            var precedente = Fotografia(attuale);
+            var personeRimaste = attuale?.Persone.Count ?? 0;
+            _dbContext.SlotNonLavorativi.Add(new SlotNonLavorativo { BarcaId = cmd.BarcaId, Data = cmd.Data, Slot = cmd.Slot });
+
+            if (attuale?.Origine == OrigineAssegnazione.Capogruppo)
+            {
+                Sostituisci(cmd, attuale, null);
+                personeRimaste = 0;
+            }
+
+            await _dbContext.SaveChangesAsync();
+
+            return new EsitoSlotDTO { Precedente = precedente, EraNonLavorativo = false, NumeroPersone = personeRimaste };
+        }
+
+        public async Task<EsitoSlotDTO> Handle(SbloccaSlotCommand cmd)
+        {
+            var attuale = await SlotModificabile(cmd);
+            var blocco = await Blocco(cmd);
+            if (blocco == null)
+                throw new OperazioneNonConsentitaException("Lo slot è già lavorabile.");
+
+            _dbContext.SlotNonLavorativi.Remove(blocco);
+            await _dbContext.SaveChangesAsync();
+
+            return new EsitoSlotDTO
+            {
+                Precedente = Fotografia(attuale),
+                EraNonLavorativo = true,
+                NumeroPersone = attuale?.Persone.Count ?? 0
+            };
         }
 
         // La fotografia arriva da fuori, quindi le regole si ricontrollano: chi nel frattempo è finito
@@ -171,10 +232,24 @@ namespace PortPlanner.Services.Pianificazione
                 }
             }
 
+            var blocco = await Blocco(cmd);
+            var eraNonLavorativo = blocco != null;
+
+            if (cmd.NonLavorativo == true && blocco == null)
+                _dbContext.SlotNonLavorativi.Add(new SlotNonLavorativo { BarcaId = cmd.BarcaId, Data = cmd.Data, Slot = cmd.Slot });
+            else if (cmd.NonLavorativo == false && blocco != null)
+                _dbContext.SlotNonLavorativi.Remove(blocco);
+
             Sostituisci(cmd, attuale, turno);
             await _dbContext.SaveChangesAsync();
 
-            return new EsitoSlotDTO { Precedente = precedente, NumeroPersone = turno?.Persone.Count ?? 0, Esclusi = esclusi };
+            return new EsitoSlotDTO
+            {
+                Precedente = precedente,
+                EraNonLavorativo = eraNonLavorativo,
+                NumeroPersone = turno?.Persone.Count ?? 0,
+                Esclusi = esclusi
+            };
         }
 
         // Controlla barca, giorno e che lo slot sia come lo vede chi comanda; restituisce il turno presente.
@@ -200,6 +275,10 @@ namespace PortPlanner.Services.Pianificazione
 
             return attuale;
         }
+
+        private Task<SlotNonLavorativo> Blocco(ComandoSlot cmd) =>
+            _dbContext.SlotNonLavorativi
+                .SingleOrDefaultAsync(s => s.BarcaId == cmd.BarcaId && s.Data == cmd.Data && s.Slot == cmd.Slot);
 
         // Chi in quel giorno e slot lavora su un'altra barca, con il nome del sito.
         private async Task<Dictionary<Guid, string>> OccupatiAltrove(ComandoSlot cmd)

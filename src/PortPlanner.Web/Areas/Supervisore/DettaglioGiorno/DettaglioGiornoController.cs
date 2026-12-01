@@ -24,5 +24,48 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             return View(dettaglio);
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamCommand cmd) =>
+            Esegui(cmd, () => _pianificazione.Handle(cmd));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviTeamCommand cmd) =>
+            Esegui(cmd, () => _pianificazione.Handle(cmd));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> Blocca([FromBody] BloccaSlotCommand cmd) =>
+            Esegui(cmd, () => _pianificazione.Handle(cmd));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> Sblocca([FromBody] SbloccaSlotCommand cmd) =>
+            Esegui(cmd, () => _pianificazione.Handle(cmd));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> Ripristina([FromBody] RipristinaSlotCommand cmd) =>
+            Esegui(cmd, () => _pianificazione.Handle(cmd));
+
+        // La data di oggi la decide il server, non il browser.
+        private async Task<IActionResult> Esegui(ComandoSlot cmd, Func<Task<EsitoSlotDTO>> comando)
+        {
+            if (cmd == null)
+                return BadRequest(new { errore = "Richiesta non valida." });
+
+            cmd.Oggi = DateOnly.FromDateTime(DateTime.Today);
+
+            try
+            {
+                return Json(await comando());
+            }
+            catch (OperazioneNonConsentitaException ex)
+            {
+                return BadRequest(new { errore = ex.Message });
+            }
+        }
     }
 }

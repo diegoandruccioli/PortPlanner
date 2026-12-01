@@ -27,6 +27,7 @@ namespace PortPlanner.Services.Pianificazione
 
         // Vuoto se nessun team gestisce la barca.
         public string TeamGestoreNome { get; set; }
+        public Guid? TeamGestoreId { get; set; }
 
         // Sempre quattro, nell'ordine della giornata.
         public List<SlotDettaglioDTO> Slot { get; set; }
@@ -126,6 +127,7 @@ namespace PortPlanner.Services.Pianificazione
                 Arrivo = barca.Arrivo,
                 Partenza = barca.Partenza,
                 TeamGestoreNome = barca.Gestione?.TeamGestore?.Nome,
+                TeamGestoreId = barca.Gestione?.TeamGestoreId,
                 Team = teamDto,
                 Slot = Enum.GetValues<Slot>().Select(slot =>
                 {
