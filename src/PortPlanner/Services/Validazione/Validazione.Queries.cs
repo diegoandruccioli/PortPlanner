@@ -14,7 +14,7 @@ namespace PortPlanner.Services.Validazione
         public Guid DipendenteId { get; set; }
         public DateOnly Data { get; set; }
         public Slot Slot { get; set; }
-        public DateTimeOffset Istante { get; set; }
+        public required DateTimeOffset Istante { get; set; }
     }
 
     public class AvvisoContrattualeDTO
@@ -53,7 +53,7 @@ namespace PortPlanner.Services.Validazione
     {
         public Guid DipendenteId { get; set; }
         public DateOnly Data { get; set; }
-        public DateTimeOffset Istante { get; set; }
+        public required DateTimeOffset Istante { get; set; }
     }
 
     public enum StatoVincolo
@@ -95,7 +95,7 @@ namespace PortPlanner.Services.Validazione
     {
         public Guid DipendenteId { get; set; }
         public DateOnly Data { get; set; }
-        public DateTimeOffset Istante { get; set; }
+        public required DateTimeOffset Istante { get; set; }
     }
 
     public class RiepilogoOreDTO
