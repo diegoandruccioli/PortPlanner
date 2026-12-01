@@ -109,6 +109,7 @@ namespace PortPlanner.Services.Pianificazione
                 .Include(a => a.Barca).ThenInclude(b => b.Sito)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli)
                 .ToListAsync();
 
             var bloccati = await _dbContext.SlotNonLavorativi
@@ -172,6 +173,9 @@ namespace PortPlanner.Services.Pianificazione
                     var diRuolo = p.Dipendente.AnomaliaDiRuolo(p.Ruolo);
                     if (diRuolo != null)
                         anomalie.Add(diRuolo);
+                    var diCompetenza = p.Dipendente.AnomaliaDiCompetenza(p.Ruolo);
+                    if (diCompetenza != null)
+                        anomalie.Add(diCompetenza);
 
                     return (p.Dipendente, p.Ruolo, Anomalie: anomalie);
                 })

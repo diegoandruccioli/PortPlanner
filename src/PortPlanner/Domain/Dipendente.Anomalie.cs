@@ -51,6 +51,16 @@ namespace PortPlanner.Domain
             return $"Assegnato come {ruolo.ToString().ToLowerInvariant()} senza patente {Nome(richiesta.Value)}";
         }
 
+        // L'operaio lo può fare chiunque. Servono i Ruoli caricati.
+        public static bool PuoFare(this Dipendente dipendente, Ruolo ruolo) =>
+            ruolo == Ruolo.Operaio
+            || dipendente.RuoloPrincipale == ruolo
+            || dipendente.Ruoli.Any(r => r.Ruolo == ruolo);
+
+        // Chi è stato messo in un ruolo che non è tra le sue competenze. Vuoto se va tutto bene.
+        public static string AnomaliaDiCompetenza(this Dipendente dipendente, Ruolo ruolo) =>
+            dipendente.PuoFare(ruolo) ? null : $"Il ruolo di {ruolo.ToString().ToLowerInvariant()} non è tra le sue competenze";
+
         private static string Nome(TipoPatente tipo) => tipo.ToString().ToLowerInvariant();
 
         private static string Giorno(DateOnly data) => data.ToString("dd/MM", CultureInfo.InvariantCulture);

@@ -14,7 +14,7 @@ var Supervisore;
         // Chi si sta sostituendo, vuoto se si sta aggiungendo.
         let esce = null;
         // Vero se il pannello è stato aperto per cercare in altri team.
-        let altriPrima = false;
+        let altriTeam = false;
         function comando() {
             return {
                 barcaId: pagina.dataset.barcaId,
@@ -82,7 +82,7 @@ var Supervisore;
                 slot: pagina.dataset.slot,
                 ruolo: ruolo.value,
                 sostituzione: String(!!esce),
-                altriPrima: String(altriPrima)
+                altriTeam: String(altriTeam)
             });
             elenco.textContent = "Caricamento…";
             const risposta = await fetch(`${pagina.dataset.urlCandidati}?${parametri}`, { credentials: "same-origin" });
@@ -97,7 +97,7 @@ var Supervisore;
         // Lo stesso pannello serve per aggiungere, sostituire e cercare in altri team: cambiano titolo e ordine.
         function apri(ruoloScelto, titolo, sostituito, daAltri = false) {
             esce = sostituito;
-            altriPrima = daAltri;
+            altriTeam = daAltri;
             ruolo.value = ruoloScelto;
             cerca.value = "";
             // Chi entra al posto di un altro ne prende il ruolo, quindi non si sceglie.
@@ -106,12 +106,13 @@ var Supervisore;
             bootstrap.Offcanvas.getOrCreateInstance(pannello).show();
             carica();
         }
-        // Chi è assente si può inserire lo stesso, dopo una conferma. Il pannello si chiude per far posto alla finestra.
-        async function scegli(id, nome, assenza) {
-            if (assenza) {
+        // Chi è assente o fuori competenza si inserisce solo dopo una conferma. Il pannello si chiude per far posto
+        // alla finestra.
+        async function scegli(id, nome, motivo) {
+            if (motivo) {
                 const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(pannello);
                 offcanvas.hide();
-                const si = await conferma(`Inserire ${nome} anche se è assente?`, `${nome} è ${assenza}. Il turno resta con l'avviso di assenza.`, "Inserisci comunque");
+                const si = await conferma(`Inserire comunque ${nome}?`, `${motivo} Il turno resta con l'avviso.`, "Inserisci comunque");
                 if (!si) {
                     offcanvas.show();
                     carica();
@@ -178,7 +179,7 @@ var Supervisore;
             else if (dati.scegli) {
                 // Un secondo clic mentre il comando è in corso non deve ripeterlo.
                 pulsante.disabled = true;
-                scegli(dati.scegli, dati.scelto, dati.assenza);
+                scegli(dati.scegli, dati.scelto, dati.motivo);
             }
         });
         cerca.addEventListener("input", filtra);

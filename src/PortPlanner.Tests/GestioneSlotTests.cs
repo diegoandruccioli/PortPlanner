@@ -93,20 +93,45 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task I_membri_sono_quelli_del_team_dello_slot_e_solo_chi_fa_il_ruolo()
+        public async Task I_membri_sono_quelli_del_team_dello_slot_e_gli_altri_stanno_a_parte()
         {
             using var contesto = ContestoConSeed();
             var team = contesto.Team.Single(t => t.Nome == "Team 2").Id;
 
             var candidati = await Candidati(contesto, Ruolo.Gruista);
 
-            var abilitati = contesto.Dipendenti
-                .Where(d => d.RuoloPrincipale == Ruolo.Gruista || d.Ruoli.Any(r => r.Ruolo == Ruolo.Gruista))
-                .Select(d => new { d.Id, d.TeamId })
-                .ToList();
-            Assert.Equal(abilitati.Where(d => d.TeamId == team).Select(d => d.Id).OrderBy(id => id),
-                candidati.Membri.Select(c => c.Id).OrderBy(id => id));
-            Assert.Equal(abilitati.Count, Tutti(candidati).Count());
+            var membri = contesto.Dipendenti.Where(d => d.TeamId == team).Select(d => d.Id).ToList();
+            Assert.Equal(membri.OrderBy(id => id), candidati.Membri.Select(c => c.Id).OrderBy(id => id));
+            Assert.Equal(contesto.Dipendenti.Count() - membri.Count, candidati.AltriTeam.Count);
+        }
+
+        [Fact]
+        public async Task Fuori_competenza_senza_patente_o_con_avvisi_si_finisce_tra_i_meno_adatti()
+        {
+            using var contesto = ContestoConSeed();
+
+            var candidati = Tutti(await Candidati(contesto, Ruolo.Gruista)).Where(c => c.Disponibile && c.Assenza == null).ToList();
+
+            Assert.All(candidati.Where(c => c.Gruppo == GruppoCandidato.Adatto), c =>
+            {
+                Assert.Null(c.FuoriCompetenza);
+                Assert.True(c.Patente.Posseduta && c.Patente.Stato != StatoPatente.Scaduta);
+                Assert.Empty(c.Avvisi);
+                Assert.Empty(c.AvvisiForti);
+            });
+            Assert.Contains(candidati, c => c.FuoriCompetenza != null && c.Gruppo == GruppoCandidato.MenoAdatto);
+            Assert.Contains(candidati, c => c.Gruppo == GruppoCandidato.Adatto);
+        }
+
+        [Fact]
+        public async Task Le_sezioni_dell_elenco_seguono_l_ordine_adatti_meno_adatti_assenti_non_disponibili()
+        {
+            using var contesto = ContestoConSeed();
+
+            var candidati = await Candidati(contesto, Ruolo.Muletista);
+
+            foreach (var elenco in new[] { candidati.Membri, candidati.AltriTeam })
+                Assert.Equal(elenco.Select(c => c.Gruppo).OrderBy(g => g), elenco.Select(c => c.Gruppo));
         }
 
         [Fact]
@@ -165,10 +190,13 @@ namespace PortPlanner.Tests
 
             foreach (var elenco in new[] { candidati.Membri, candidati.AltriTeam })
             {
-                var gruppi = elenco.Where(c => c.Disponibile && c.Assenza == null)
-                    .Select(c => !c.Patente.Posseduta ? 2 : c.Patente.Stato == StatoPatente.Scaduta ? 1 : 0)
-                    .ToList();
-                Assert.Equal(gruppi.OrderBy(g => g), gruppi);
+                foreach (var sezione in elenco.GroupBy(c => c.Gruppo))
+                {
+                    var patenti = sezione
+                        .Select(c => !c.Patente.Posseduta ? 2 : c.Patente.Stato == StatoPatente.Scaduta ? 1 : 0)
+                        .ToList();
+                    Assert.Equal(patenti.OrderBy(g => g), patenti);
+                }
             }
         }
 
@@ -179,8 +207,11 @@ namespace PortPlanner.Tests
 
             var candidati = await Candidati(contesto, Ruolo.Operaio);
 
-            var patentati = candidati.AltriTeam.Where(c => c.Disponibile).Select(c => c.Patente.Posseduta).ToList();
-            Assert.Equal(patentati.OrderBy(p => p), patentati);
+            foreach (var sezione in candidati.AltriTeam.GroupBy(c => c.Gruppo))
+            {
+                var patentati = sezione.Select(c => c.Patente.Posseduta).ToList();
+                Assert.Equal(patentati.OrderBy(p => p), patentati);
+            }
         }
 
         [Fact]
@@ -190,7 +221,7 @@ namespace PortPlanner.Tests
 
             var candidati = await Candidati(contesto, Ruolo.Operaio);
 
-            foreach (var gruppo in candidati.AltriTeam.Where(c => c.Disponibile).GroupBy(c => c.Patente.Posseduta))
+            foreach (var gruppo in candidati.AltriTeam.Where(c => c.Disponibile).GroupBy(c => (c.Gruppo, c.Patente.Posseduta)))
             {
                 var chiavi = gruppo
                     .Select(c => (Avvisi: c.AvvisiForti.Count > 0 ? 2 : c.Avvisi.Count > 0 ? 1 : 0, Ore: -(c.OreMancanti ?? 0)))
@@ -307,8 +338,8 @@ namespace PortPlanner.Tests
             var conti = candidati.Membri.Single(c => c.Nome == "Anna Conti");
             Assert.True(conti.Disponibile);
             Assert.NotNull(conti.Assenza);
-            var gruppi = candidati.Membri.Select(c => !c.Disponibile ? 2 : c.Assenza != null ? 1 : 0).ToList();
-            Assert.Equal(gruppi.OrderBy(x => x), gruppi);
+            Assert.Equal(GruppoCandidato.Assente, conti.Gruppo);
+            Assert.Equal(candidati.Membri.Select(c => c.Gruppo).OrderBy(g => g), candidati.Membri.Select(c => c.Gruppo));
         }
 
         [Fact]

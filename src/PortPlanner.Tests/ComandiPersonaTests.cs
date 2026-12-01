@@ -112,11 +112,14 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Un_ruolo_che_non_sa_fare_e_rifiutato()
+        public async Task Un_ruolo_fuori_competenza_si_inserisce_con_anomalia()
         {
             var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Gruista });
 
-            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            Assert.Contains((cmd.DipendenteId, Ruolo.Gruista), NelloSlot(cmd));
+            Assert.Contains("non è tra le sue competenze", esito.AnomaliaDiRuolo);
         }
 
         [Fact]

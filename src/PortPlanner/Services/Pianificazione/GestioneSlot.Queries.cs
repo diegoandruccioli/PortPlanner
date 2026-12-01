@@ -87,6 +87,15 @@ namespace PortPlanner.Services.Pianificazione
         public List<CandidatoDTO> AltriTeam { get; set; }
     }
 
+    // La sezione del pannello in cui compare un candidato, nell'ordine in cui si mostrano.
+    public enum GruppoCandidato
+    {
+        Adatto,
+        MenoAdatto,
+        Assente,
+        NonDisponibile
+    }
+
     public class CandidatoDTO
     {
         public Guid Id { get; set; }
@@ -98,6 +107,17 @@ namespace PortPlanner.Services.Pianificazione
         // Se c'è, la persona non si può scegliere: è un blocco vero.
         public string MotivoNonDisponibile { get; set; }
         public bool Disponibile => MotivoNonDisponibile == null;
+
+        // Vuoto se il ruolo è tra le sue competenze. Si può scegliere lo stesso, con conferma.
+        public string FuoriCompetenza { get; set; }
+
+        // Patente del ruolo mancante o scaduta, contratto, avvisi sui turni e competenze rendono meno adatti.
+        public GruppoCandidato Gruppo =>
+            !Disponibile ? GruppoCandidato.NonDisponibile
+            : Assenza != null ? GruppoCandidato.Assente
+            : FuoriCompetenza != null || AvvisiForti.Count > 0 || Avvisi.Count > 0
+                || Patente.Tipo != null && (!Patente.Posseduta || Patente.Stato == StatoPatente.Scaduta) ? GruppoCandidato.MenoAdatto
+            : GruppoCandidato.Adatto;
 
         public PatenteRuoloDTO Patente { get; set; }
 
@@ -144,6 +164,7 @@ namespace PortPlanner.Services.Pianificazione
                 .Include(a => a.Team).ThenInclude(t => t.Capogruppo).ThenInclude(c => c.Utente)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli)
                 .SingleOrDefaultAsync();
             if (assegnazione == null)
                 return dto;
@@ -194,14 +215,15 @@ namespace PortPlanner.Services.Pianificazione
             var assenti = await Assenti(qry.Data);
 
             var candidati = new List<(Dipendente Dipendente, CandidatoDTO Candidato)>();
-            foreach (var dipendente in dipendenti.Where(d => PuoFare(d, qry.Ruolo)))
+            foreach (var dipendente in dipendenti)
             {
                 var candidato = new CandidatoDTO
                 {
                     Id = dipendente.Id,
                     Nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}",
                     TeamNome = dipendente.Team?.Nome,
-                    Patente = PatentePer(dipendente, qry.Ruolo, qry.Data)
+                    Patente = PatentePer(dipendente, qry.Ruolo, qry.Data),
+                    FuoriCompetenza = dipendente.AnomaliaDiCompetenza(qry.Ruolo)
                 };
 
                 if (nelloSlot.TryGetValue(dipendente.Id, out var ruolo))
@@ -259,12 +281,11 @@ namespace PortPlanner.Services.Pianificazione
         private async Task<Dictionary<Guid, AssenzaDelGiornoDTO>> Assenti(DateOnly data) =>
             (await _assenze.Query(new AssenzeDelGiornoQuery { Data = data })).ToDictionary(a => a.DipendenteId);
 
-        // L'ordine delle specifiche: libero, patente del ruolo, vincoli, ore da completare, alfabetico.
-        // Chi è assente va dopo tutti quelli che si possono scegliere, prima di chi è bloccato.
-        // La preferenza di slot si aggiungerà quando ci saranno le preferenze.
+        // Prima la sezione, poi l'ordine delle specifiche: patente del ruolo, vincoli, ore da completare,
+        // alfabetico. La preferenza di slot si aggiungerà quando ci saranno le preferenze.
         private static List<CandidatoDTO> Ordina(IEnumerable<(Dipendente Dipendente, CandidatoDTO Candidato)> candidati) =>
             candidati
-                .OrderBy(c => !c.Candidato.Disponibile ? 2 : c.Candidato.Assenza != null ? 1 : 0)
+                .OrderBy(c => c.Candidato.Gruppo)
                 .ThenBy(c => GruppoPatente(c.Candidato.Patente))
                 .ThenBy(c => c.Candidato.AvvisiForti.Count > 0 ? 2 : c.Candidato.Avvisi.Count > 0 ? 1 : 0)
                 .ThenByDescending(c => c.Candidato.OreMancanti ?? 0)
@@ -300,12 +321,6 @@ namespace PortPlanner.Services.Pianificazione
             return new PatenteRuoloDTO { Tipo = tipo, Posseduta = patente != null, Stato = patente?.StatoAl(data) };
         }
 
-        // L'operaio lo può fare chiunque.
-        private static bool PuoFare(Dipendente dipendente, Ruolo ruolo) =>
-            ruolo == Ruolo.Operaio
-            || dipendente.RuoloPrincipale == ruolo
-            || dipendente.Ruoli.Any(r => r.Ruolo == ruolo);
-
         private static PersonaSlotDTO PersonaNelloSlot(AssegnazionePersona assegnazione, Team team, DateOnly data,
             AssenzaDelGiornoDTO assenza)
         {
@@ -314,6 +329,9 @@ namespace PortPlanner.Services.Pianificazione
             var diRuolo = dipendente.AnomaliaDiRuolo(assegnazione.Ruolo);
             if (diRuolo != null)
                 anomalie.Add(diRuolo);
+            var diCompetenza = dipendente.AnomaliaDiCompetenza(assegnazione.Ruolo);
+            if (diCompetenza != null)
+                anomalie.Add(diCompetenza);
 
             return new PersonaSlotDTO
             {

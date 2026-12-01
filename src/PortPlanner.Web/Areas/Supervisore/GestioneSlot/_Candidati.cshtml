@@ -1,38 +1,61 @@
 @using PortPlanner.Services.Pianificazione
 @model PortPlanner.Web.Areas.Supervisore.CandidatiViewModel
 @{
-    var ruolo = Model.Ruolo.ToString().ToLowerInvariant();
     var azione = Model.Sostituzione ? "Scegli" : "Aggiungi";
 
-    var sezioni = new (string Titolo, List<CandidatoDTO> Persone, string Nessuno)[]
+    // "Aggiungi" e "Sostituisci" guardano solo nel team; "Richiedi" solo fuori.
+    var persone = Model.AltriTeam ? Model.Candidati.AltriTeam : Model.Candidati.Membri;
+    var dove = Model.AltriTeam ? "di altri team o senza team" : $"del {Model.TeamNome}";
+
+    var sezioni = new (GruppoCandidato Gruppo, string Titolo, string Icona)[]
     {
-        ($"Membri del {Model.TeamNome}", Model.Candidati.Membri, $"Nessun membro del {Model.TeamNome} può fare il ruolo di {ruolo} in questo slot."),
-        ("Altri team", Model.Candidati.AltriTeam, $"Nessuna persona di altri team può fare il ruolo di {ruolo} in questo slot.")
+        (GruppoCandidato.Adatto, "Adatti", "fa-circle-check text-success"),
+        (GruppoCandidato.MenoAdatto, "Meno adatti", "fa-triangle-exclamation text-warning"),
+        (GruppoCandidato.Assente, "Assenti", "fa-calendar-xmark text-danger"),
+        (GruppoCandidato.NonDisponibile, "Non disponibili", "fa-lock text-secondary")
     };
-    if (Model.AltriPrima)
-        Array.Reverse(sezioni);
+}
+
+@if (!persone.Any(p => p.Gruppo == GruppoCandidato.Adatto))
+{
+    <div class="small text-body-secondary mt-3"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>Nessuna persona adatta tra quelle @dove.</div>
 }
 
 @foreach (var sezione in sezioni)
 {
-    <h3 class="h6 mt-3">@sezione.Titolo</h3>
-
-    @if (!sezione.Persone.Any(p => p.Disponibile))
+    var voci = persone.Where(p => p.Gruppo == sezione.Gruppo).ToList();
+    if (voci.Count == 0)
     {
-        <div class="small text-body-secondary mb-2"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>@sezione.Nessuno</div>
+        continue;
     }
 
+    <h3 class="h6 mt-3"><i class="fa-solid @sezione.Icona me-1" aria-hidden="true"></i>@sezione.Titolo <span class="text-body-secondary">(@voci.Count)</span></h3>
+
     <ul class="list-group">
-        @foreach (var persona in sezione.Persone)
+        @foreach (var persona in voci)
         {
+            // Assenze e competenze chiedono conferma; gli altri avvisi si leggono qui e basta.
+            var motivi = new List<string>();
+            if (persona.Assenza != null)
+            {
+                motivi.Add($"È in {persona.Assenza.Tipo.ToString().ToLowerInvariant()} · {persona.Assenza.Periodo}.");
+            }
+            if (persona.FuoriCompetenza != null)
+            {
+                motivi.Add($"{persona.FuoriCompetenza}.");
+            }
+
             <li class="list-group-item @(persona.Disponibile ? null : "bg-body-secondary text-body-secondary")" data-candidato data-nome="@persona.Nome">
                 <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
                         <div class="fw-semibold">@persona.Nome</div>
-                        <div class="small text-body-secondary">@(persona.TeamNome ?? "Senza team")</div>
+                        @if (Model.AltriTeam)
+                        {
+                            <div class="small text-body-secondary">@(persona.TeamNome ?? "Senza team")</div>
+                        }
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-scegli="@persona.Id" data-scelto="@persona.Nome"
-                            data-assenza="@(persona.Assenza == null ? null : $"in {persona.Assenza.Tipo.ToString().ToLowerInvariant()} · {persona.Assenza.Periodo}")"
+                            data-motivo="@(motivi.Count == 0 || !persona.Disponibile ? null : string.Join(" ", motivi))"
                             disabled="@(!persona.Disponibile)" aria-label="@azione @persona.Nome">@azione</button>
                 </div>
                 @if (!persona.Disponibile)
@@ -56,6 +79,10 @@
                             <span class="badge rounded-pill text-bg-info"><i class="fa-solid fa-hourglass-half me-1" aria-hidden="true"></i>Mancano @persona.OreMancanti h@(persona.OreMancantiConRichieste == null ? "" : $" · {persona.OreMancantiConRichieste} h con richiesta in attesa")</span>
                         }
                     </div>
+                    @if (persona.FuoriCompetenza != null)
+                    {
+                        <div class="small text-warning-emphasis mt-1"><i class="fa-solid fa-user-gear me-1" aria-hidden="true"></i>@persona.FuoriCompetenza</div>
+                    }
                     @foreach (var avviso in persona.AvvisiForti)
                     {
                         <div class="small text-danger-emphasis mt-1"><i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i>@avviso</div>
@@ -74,4 +101,4 @@
     </ul>
 }
 
-<p class="small text-body-secondary mt-3 mb-0">Ordine: libero, patente del ruolo, vincoli contrattuali, ore da completare, poi alfabetico. Chi è assente è in fondo.</p>
+<p class="small text-body-secondary mt-3 mb-0">In ogni sezione: patente del ruolo, vincoli contrattuali, ore da completare, poi alfabetico.</p>
