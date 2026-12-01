@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
+
+namespace PortPlanner.Services.Disponibilita
+{
+    // Comando per salvare tutti i giorni di una settimana.
+    public class SalvaDisponibilitaCommand
+    {
+        public Guid DipendenteId { get; set; }
+        public DateOnly InizioSettimana { get; set; }
+        public DateOnly Oggi { get; set; }
+        public List<DisponibilitaGiornoDTO> Giorni { get; set; } = new();
+    }
+
+    // Comando per sostituire le preferenze di slot di un dipendente.
+    public class SalvaPreferenzeSlotCommand
+    {
+        public Guid DipendenteId { get; set; }
+        public List<Slot> Slot { get; set; } = new();
+    }
+
+    // Gestisce disponibilità settimanali e preferenze di slot dei dipendenti.
+    public partial class DisponibilitaService
+    {
+        private readonly PortPlannerDbContext _dbContext;
+        private readonly AssenzeService _assenzeService;
+
+        public DisponibilitaService(PortPlannerDbContext dbContext, AssenzeService assenzeService)
+        {
+            _dbContext = dbContext;
+            _assenzeService = assenzeService;
+        }
+
+        public async Task<DisponibilitaSettimanaDTO> Handle(SalvaDisponibilitaCommand cmd)
+        {
+            if (cmd.InizioSettimana.DayOfWeek != DayOfWeek.Monday)
+                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+
+            var inizioSettimanaOggi = InizioSettimana(cmd.Oggi);
+            if (cmd.InizioSettimana < inizioSettimanaOggi)
+                throw new InvalidOperationException("Non è possibile modificare una settimana passata.");
+
+            var dipendente = await _dbContext.Dipendenti
+                .SingleOrDefaultAsync(d => d.Id == cmd.DipendenteId);
+            if (dipendente == null)
+                throw new InvalidOperationException("Il dipendente non esiste.");
+            VerificaContrattoAChiamata(dipendente);
+            VerificaGiorni(cmd.InizioSettimana, cmd.Giorni);
+
+            var fineSettimana = cmd.InizioSettimana.AddDays(6);
+            var righe = await _dbContext.DisponibilitaGiorni
+                .Where(d => d.DipendenteId == cmd.DipendenteId
+                    && d.Data >= cmd.InizioSettimana && d.Data <= fineSettimana)
+                .ToListAsync();
+            VerificaUnicitaDisponibilita(righe);
+
+            var giorniConTurno = await _dbContext.AssegnazioniPersone
+                .Where(a => a.DipendenteId == cmd.DipendenteId && !a.NonSvolto
+                    && a.AssegnazioneTeam.Data >= cmd.InizioSettimana
+                    && a.AssegnazioneTeam.Data <= fineSettimana)
+                .Select(a => a.AssegnazioneTeam.Data)
+                .Distinct()
+                .ToListAsync();
+
+            var protetti = new Dictionary<DateOnly, bool>();
+            foreach (var giorno in cmd.Giorni)
+            {
+                var assenze = await _assenzeService.Query(new AssenzeDelGiornoQuery { Data = giorno.Data });
+                var haAssenza = assenze.Any(a =>
+                    a.DipendenteId == cmd.DipendenteId && a.Dal <= giorno.Data && a.Al >= giorno.Data);
+                var haTurno = giorniConTurno.Contains(giorno.Data);
+                if (haAssenza || haTurno)
+                {
+                    var valoreBloccato = haAssenza ? false : true;
+                    if (giorno.Disponibile != valoreBloccato)
+                        throw new InvalidOperationException(
+                            haAssenza
+                                ? $"Il giorno {giorno.Data:yyyy-MM-dd} è coperto da un'assenza approvata."
+                                : $"Il giorno {giorno.Data:yyyy-MM-dd} ha già un turno assegnato.");
+                    protetti.Add(giorno.Data, valoreBloccato);
+                }
+            }
+
+            foreach (var giorno in cmd.Giorni.Where(g => !protetti.ContainsKey(g.Data)))
+            {
+                var riga = righe.SingleOrDefault(r => r.Data == giorno.Data);
+                if (riga == null)
+                {
+                    _dbContext.DisponibilitaGiorni.Add(new DisponibilitaGiorno
+                    {
+                        DipendenteId = cmd.DipendenteId,
+                        Data = giorno.Data,
+                        Disponibile = giorno.Disponibile
+                    });
+                }
+                else
+                {
+                    riga.Disponibile = giorno.Disponibile;
+                }
+            }
+
+            await _dbContext.SaveChangesAsync();
+            return await Query(new DisponibilitaSettimanaQuery
+            {
+                DipendenteId = cmd.DipendenteId,
+                InizioSettimana = cmd.InizioSettimana
+            });
+        }
+
+        public async Task<PreferenzeSlotDTO> Handle(SalvaPreferenzeSlotCommand cmd)
+        {
+            if (!await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId))
+                throw new InvalidOperationException("Il dipendente non esiste.");
+            if (cmd.Slot.Any(slot => !Enum.IsDefined(typeof(Slot), slot)))
+                throw new InvalidOperationException("Una preferenza contiene uno slot non valido.");
+            if (cmd.Slot.Distinct().Count() != cmd.Slot.Count)
+                throw new InvalidOperationException("Uno slot preferito non può essere ripetuto.");
+
+            var esistenti = await _dbContext.PreferenzeSlot
+                .Where(p => p.DipendenteId == cmd.DipendenteId)
+                .ToListAsync();
+            _dbContext.PreferenzeSlot.RemoveRange(esistenti);
+            _dbContext.PreferenzeSlot.AddRange(cmd.Slot.Select(slot => new PreferenzaSlot
+            {
+                DipendenteId = cmd.DipendenteId,
+                Slot = slot
+            }));
+
+            await _dbContext.SaveChangesAsync();
+            return await Query(new PreferenzeSlotQuery { DipendenteId = cmd.DipendenteId });
+        }
+
+        private static void VerificaContrattoAChiamata(Dipendente dipendente)
+        {
+            if (dipendente.TipoContratto != TipoContratto.AChiamata)
+                throw new InvalidOperationException("La disponibilità è prevista solo per i lavoratori a chiamata.");
+        }
+
+        private static void VerificaGiorni(DateOnly inizioSettimana, List<DisponibilitaGiornoDTO> giorni)
+        {
+            if (giorni == null || giorni.Count != 7
+                || giorni.Select(g => g.Data).Distinct().Count() != 7
+                || giorni.Any(g => g.Data < inizioSettimana || g.Data > inizioSettimana.AddDays(6))
+                || Enumerable.Range(0, 7).Any(giorno =>
+                    !giorni.Any(g => g.Data == inizioSettimana.AddDays(giorno))))
+                throw new InvalidOperationException("La disponibilità deve contenere una sola voce per ciascuno dei sette giorni.");
+        }
+
+        private static DateOnly InizioSettimana(DateOnly data)
+        {
+            var giorniDaLunedi = ((int)data.DayOfWeek + 6) % 7;
+            return data.AddDays(-giorniDaLunedi);
+        }
+
+        private static void VerificaUnicitaDisponibilita(List<DisponibilitaGiorno> righe)
+        {
+            if (righe.GroupBy(r => new { r.DipendenteId, r.Data }).Any(gruppo => gruppo.Count() > 1))
+                throw new InvalidOperationException("Esiste più di una disponibilità per lo stesso dipendente e giorno.");
+        }
+    }
+}

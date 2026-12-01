@@ -17,6 +17,7 @@ namespace PortPlanner.Web
             RegistraPianificazione(container);
             RegistraRichieste(container);
             RegistraAssenze(container);
+            RegistraDisponibilita(container);
             RegistraAvvisi(container);
             RegistraNotifiche(container);
             RegistraOre(container);
