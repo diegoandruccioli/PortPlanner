@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PortPlanner.Services.Avvisi;
 
 namespace PortPlanner.Web
 {
@@ -6,7 +7,7 @@ namespace PortPlanner.Web
     {
         private static void RegistraAvvisi(IServiceCollection container)
         {
-            // Ancora nessun servizio.
+            container.AddScoped<AvvisiService>();
         }
     }
 }
