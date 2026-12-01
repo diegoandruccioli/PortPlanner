@@ -76,7 +76,8 @@ namespace PortPlanner.Services.Pianificazione
         public Guid Id { get; set; }
         public string Nome { get; set; }
         public Ruolo Ruolo { get; set; }
-        public bool HaAnomalia { get; set; }
+        public List<string> Anomalie { get; set; }
+        public bool HaAnomalia => Anomalie.Count > 0;
     }
 
     public partial class PianificazioneService
@@ -155,7 +156,7 @@ namespace PortPlanner.Services.Pianificazione
                 Id = team.Id,
                 Nome = team.Nome,
                 Capogruppo = NomeBreve(team.Capogruppo.Utente),
-                Membri = membri.Select(m => Persona(m.Dipendente, m.Dipendente.RuoloPrincipale, m.Anomalie.Count > 0)).ToList(),
+                Membri = membri.Select(m => Persona(m.Dipendente, m.Dipendente.RuoloPrincipale, m.Anomalie)).ToList(),
                 Anomalie = membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({NomeBreve(m.Dipendente.Utente)})")).ToList()
             };
         }
@@ -185,17 +186,17 @@ namespace PortPlanner.Services.Pianificazione
                     .OrderBy(a => a.Barca.Sito.Ordine)
                     .Select(a => a.Barca.Sito.Nome)
                     .ToList(),
-                Persone = persone.Select(p => Persona(p.Dipendente, p.Ruolo, p.Anomalie.Count > 0)).ToList(),
+                Persone = persone.Select(p => Persona(p.Dipendente, p.Ruolo, p.Anomalie)).ToList(),
                 Anomalie = persone.SelectMany(p => p.Anomalie.Select(a => $"{a} ({NomeBreve(p.Dipendente.Utente)})")).ToList()
             };
         }
 
-        private static PersonaDettaglioDTO Persona(Dipendente dipendente, Ruolo ruolo, bool haAnomalia) => new()
+        private static PersonaDettaglioDTO Persona(Dipendente dipendente, Ruolo ruolo, List<string> anomalie) => new()
         {
             Id = dipendente.Id,
             Nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}",
             Ruolo = ruolo,
-            HaAnomalia = haAnomalia
+            Anomalie = anomalie
         };
 
         private static string NomeBreve(Utente utente) => $"{utente.Nome[0]}. {utente.Cognome}";

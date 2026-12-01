@@ -1,0 +1,7 @@
+@* Icona con nota: il testo compare al clic e sparisce cliccando altrove. *@
+@model (string Icona, string Colore, string Nome, string Testo)
+
+<button type="button" class="btn btn-sm @Model.Colore" tabindex="0" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-placement="top"
+        data-bs-content="@Model.Testo" aria-label="@(Model.Nome == Model.Testo ? Model.Testo : $"{Model.Nome}: {Model.Testo}")">
+    <i class="fa-solid @Model.Icona" aria-hidden="true"></i>
+</button>

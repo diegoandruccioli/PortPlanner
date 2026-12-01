@@ -34,7 +34,7 @@
         <h1 class="h4 mb-0">@Model.BarcaNome · @Model.SitoNome</h1>
         @if (Model.TeamGestoreNome != null)
         {
-            <span class="badge text-bg-light border text-body"><i class="fa-solid fa-user-gear me-1" aria-hidden="true"></i>Barca gestita da @Model.TeamGestoreNome</span>
+            @await Html.PartialAsync("_Nota", ("fa-user-gear", "btn-light border", $"Barca gestita da {Model.TeamGestoreNome}", $"Barca gestita da {Model.TeamGestoreNome}"))
         }
     </div>
     <nav class="d-flex align-items-center gap-2" aria-label="Cambia giorno">
@@ -101,15 +101,15 @@ else
                                             <div class="d-flex flex-wrap justify-content-end align-items-center gap-2">
                                                 @if (turno.Anomalie.Count > 0)
                                                 {
-                                                    <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                                                    @await Html.PartialAsync("_Nota", ("fa-triangle-exclamation", "btn-warning", "Anomalia", string.Join("; ", turno.Anomalie)))
                                                 }
                                                 @if (turno.Origine == OrigineAssegnazione.Supervisore)
                                                 {
-                                                    <span class="badge text-bg-light border text-body"><i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Assegnato dal supervisore</span>
+                                                    @await Html.PartialAsync("_Nota", ("fa-shield-halved", "btn-light border", "Assegnato dal supervisore", "Assegnato dal supervisore"))
                                                 }
                                                 @foreach (var sito in turno.AltriSiti)
                                                 {
-                                                    <span class="badge text-bg-info"><i class="fa-solid fa-code-branch me-1" aria-hidden="true"></i>Anche su @sito</span>
+                                                    @await Html.PartialAsync("_Nota", ("fa-code-branch", "btn-info", $"Anche su {sito}", $"Anche su {sito}"))
                                                 }
                                             </div>
                                             <div class="d-flex flex-shrink-0 align-items-center">
@@ -208,7 +208,7 @@ else
                                 <div class="d-flex align-items-center gap-2">
                                     @if (team.Anomalie.Count > 0)
                                     {
-                                        <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                                        @await Html.PartialAsync("_Nota", ("fa-triangle-exclamation", "btn-warning", "Anomalia", string.Join("; ", team.Anomalie)))
                                     }
                                     <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#@idMembri" aria-expanded="false" aria-controls="@idMembri" aria-label="Membri di @team.Nome">
                                         <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
