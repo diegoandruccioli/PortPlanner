@@ -142,6 +142,81 @@ namespace PortPlanner.Tests
             Origine = OrigineAssegnazione.Supervisore
         };
 
+        private static async Task AggiungiTurnoConfermato(Ambiente ambiente, Slot slot)
+        {
+            var assegnazioneTeam = new AssegnazioneTeam
+            {
+                Id = Guid.NewGuid(),
+                Barca = ambiente.Barca,
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = slot,
+                Team = ambiente.TeamDestinatario,
+                TeamId = ambiente.TeamDestinatario.Id,
+                Origine = OrigineAssegnazione.Supervisore
+            };
+            ambiente.Db.AssegnazioniTeam.Add(assegnazioneTeam);
+            ambiente.Db.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                Id = Guid.NewGuid(),
+                AssegnazioneTeam = assegnazioneTeam,
+                AssegnazioneTeamId = assegnazioneTeam.Id,
+                Dipendente = ambiente.Persona,
+                DipendenteId = ambiente.Persona.Id,
+                Ruolo = Ruolo.Operaio
+            });
+            await ambiente.Db.SaveChangesAsync();
+        }
+
+        private static async Task<Barca> AggiungiAltraBarcaConTeamRichiedente(Ambiente ambiente)
+        {
+            var barca = new Barca
+            {
+                Id = Guid.NewGuid(),
+                Nome = "Barca B",
+                Sito = ambiente.Barca.Sito,
+                SitoId = ambiente.Barca.SitoId,
+                Arrivo = Oggi,
+                Partenza = Oggi.AddDays(10),
+                TipoMerce = TipoMerce.Container,
+                QuantitaMerce = 100
+            };
+            barca.AssegnazioniTeam.Add(new AssegnazioneTeam
+            {
+                Id = Guid.NewGuid(),
+                Barca = barca,
+                BarcaId = barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                Team = ambiente.TeamRichiedente,
+                TeamId = ambiente.TeamRichiedente.Id,
+                Origine = OrigineAssegnazione.Supervisore
+            });
+            ambiente.Db.Barche.Add(barca);
+            await ambiente.Db.SaveChangesAsync();
+            return barca;
+        }
+
+        private static async Task<AssegnazionePersona> AggiungiPersonaAlTeamRichiedente(Ambiente ambiente, Dipendente persona)
+        {
+            var assegnazioneTeam = ambiente.Barca.AssegnazioniTeam.Single(a =>
+                a.TeamId == ambiente.TeamRichiedente.Id
+                && a.Data == DataRichiesta
+                && a.Slot == SlotRichiesto);
+            var assegnazionePersona = new AssegnazionePersona
+            {
+                Id = Guid.NewGuid(),
+                AssegnazioneTeam = assegnazioneTeam,
+                AssegnazioneTeamId = assegnazioneTeam.Id,
+                Dipendente = persona,
+                DipendenteId = persona.Id,
+                Ruolo = Ruolo.Operaio
+            };
+            ambiente.Db.AssegnazioniPersone.Add(assegnazionePersona);
+            await ambiente.Db.SaveChangesAsync();
+            return assegnazionePersona;
+        }
+
         private static CreaRichiestaCommand NuovoComando(Ambiente ambiente, Guid? dipendenteId = null,
             Guid? teamRichiedenteId = null, Guid? richiedenteId = null) => new()
         {
@@ -157,6 +232,14 @@ namespace PortPlanner.Tests
 
         private static async Task<RichiestaDTO> Crea(Ambiente ambiente, CreaRichiestaCommand comando = null) =>
             await new RichiesteService(ambiente.Db).Handle(comando ?? NuovoComando(ambiente));
+
+        private static async Task AssertCreazioneNonValida(Ambiente ambiente, CreaRichiestaCommand comando, string messaggio)
+        {
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente, comando));
+
+            Assert.Equal(messaggio, errore.Message);
+            Assert.Empty(ambiente.Db.Richieste);
+        }
 
         private static Task<RichiestaDTO> Accetta(Ambiente ambiente, Guid id, Guid? decisoreId = null,
             DateTimeOffset? istante = null) =>
@@ -178,6 +261,97 @@ namespace PortPlanner.Tests
             Assert.Equal(ambiente.Richiedente.Id, richiesta.RichiedenteId);
             Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
             Assert.Empty(richiesta.Avvisi);
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_lo_slot_e_gia_iniziato()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Istante = InizioSlot;
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Non è possibile creare una richiesta per uno slot già iniziato.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_il_richiedente_non_e_autorizzato()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente, richiedenteId: ambiente.AltroCapogruppo.Id);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Solo il capogruppo del team o il supervisore può creare la richiesta.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_la_persona_appartiene_al_team_richiedente()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente, dipendenteId: ambiente.TeamRichiedente.CapogruppoId);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Una persona del team richiedente non va richiesta da un altro team.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_la_data_e_fuori_dal_periodo_della_barca()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Data = ambiente.Barca.Partenza.AddDays(1);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "La data richiesta non rientra nel periodo della barca.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_il_ruolo_non_e_abilitato()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Ruolo = Ruolo.Gruista;
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "La persona non è abilitata al ruolo richiesto.");
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_il_team_non_e_assegnato_allo_slot()
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Data = DataRichiesta.AddDays(2);
+
+            await AssertCreazioneNonValida(
+                ambiente,
+                comando,
+                "Il team richiedente non è assegnato allo slot richiesto.");
+        }
+
+        [Fact]
+        public void Inizio_slot_rispetta_ora_legale_e_solare_di_Europe_Rome()
+        {
+            var casi = new[]
+            {
+                (new DateOnly(2026, 3, 29), Slot.Dalle0Alle6, new DateTimeOffset(2026, 3, 28, 23, 0, 0, TimeSpan.Zero)),
+                (new DateOnly(2026, 3, 29), Slot.Dalle6Alle12, new DateTimeOffset(2026, 3, 29, 4, 0, 0, TimeSpan.Zero)),
+                (new DateOnly(2026, 10, 25), Slot.Dalle0Alle6, new DateTimeOffset(2026, 10, 24, 22, 0, 0, TimeSpan.Zero)),
+                (new DateOnly(2026, 10, 25), Slot.Dalle18Alle24, new DateTimeOffset(2026, 10, 25, 17, 0, 0, TimeSpan.Zero))
+            };
+
+            foreach (var (data, slot, atteso) in casi)
+                Assert.Equal(atteso, RichiesteTempo.InizioSlot(data, slot));
         }
 
         [Fact]
@@ -281,6 +455,74 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
             Assert.Single(richiesta.Avvisi);
             Assert.Equal(2, ambiente.Db.Richieste.Count());
+        }
+
+        [Fact]
+        public async Task Non_si_puo_creare_una_richiesta_duplicata_dello_stesso_team_su_un_altra_barca()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            var altraBarca = await AggiungiAltraBarcaConTeamRichiedente(ambiente);
+            var comando = NuovoComando(ambiente);
+            comando.BarcaId = altraBarca.Id;
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente, comando));
+
+            Assert.Contains("Esiste già una richiesta in attesa", errore.Message);
+            Assert.Single(ambiente.Db.Richieste);
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_la_persona_e_gia_assegnata_nello_slot()
+        {
+            using var ambiente = new Ambiente();
+            await AggiungiTurnoConfermato(ambiente, SlotRichiesto);
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente));
+
+            Assert.Contains("La persona è già assegnata", errore.Message);
+            Assert.Empty(ambiente.Db.Richieste);
+        }
+
+        [Fact]
+        public async Task Valuta_turno_restituisce_separatamente_gli_avvisi_dipendenti_dalle_richieste()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
+
+            var esito = await new ValidazioneService(ambiente.Db).Query(new ValutaTurnoQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = DataRichiesta,
+                Slot = Slot.Dalle18Alle24,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(TipoAvviso.RiposoGiornaliero, Assert.Single(esito.Avvisi).Tipo);
+            Assert.Contains(esito.AvvisiConRichieste, avviso => avviso.Tipo == TipoAvviso.TurniConsecutivi);
+            Assert.NotEmpty(esito.AvvisiConRichieste);
+            Assert.All(esito.AvvisiConRichieste, avviso =>
+                Assert.StartsWith("Se accetti la richiesta in attesa: ", avviso.Testo));
+        }
+
+        [Fact]
+        public async Task La_richiesta_nello_slot_valutato_non_viene_contata_due_volte()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
+
+            var esito = await new ValidazioneService(ambiente.Db).Query(new ValutaTurnoQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Single(esito.Avvisi);
+            Assert.Empty(esito.AvvisiConRichieste);
         }
 
         [Fact]
@@ -390,6 +632,7 @@ namespace PortPlanner.Tests
             var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
             {
                 RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Supervisore.Id,
                 Istante = PrimaDelloSlot
             });
 
@@ -398,6 +641,200 @@ namespace PortPlanner.Tests
             Assert.Null(annullata.DecisaIl);
             Assert.Null(annullata.AssegnazionePersonaId);
             Assert.Empty(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Annulla_slot_annulla_le_pendenti_e_scollega_le_accettate_senza_cambiarne_lo_stato()
+        {
+            using var ambiente = new Ambiente();
+            var pendente = await Crea(ambiente);
+            var accettata = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+            await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
+
+            var ids = await new RichiesteService(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                TeamRichiedenteId = ambiente.TeamRichiedente.Id
+            });
+
+            Assert.Contains(pendente.Id, ids);
+            Assert.Contains(accettata.Id, ids);
+            Assert.Equal(StatoRichiesta.Annullata, ambiente.Db.Richieste.Single(r => r.Id == pendente.Id).Stato);
+            var richiestaAccettata = ambiente.Db.Richieste.Single(r => r.Id == accettata.Id);
+            Assert.Equal(StatoRichiesta.Accettata, richiestaAccettata.Stato);
+            Assert.Null(richiestaAccettata.AssegnazionePersona);
+            Assert.Null(richiestaAccettata.AssegnazionePersonaId);
+
+            var ore = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = Oggi,
+                Istante = PrimaDellOggi
+            });
+            Assert.Equal(0, ore.OreSettimanaConRichieste);
+        }
+
+        [Fact]
+        public async Task Togliendo_una_persona_cambia_solo_la_sua_richiesta()
+        {
+            using var ambiente = new Ambiente();
+            var pendente = await Crea(ambiente);
+            var accettata = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+            await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
+            var assegnazioneAccettata = ambiente.Db.AssegnazioniPersone.Single();
+
+            var ids = await new RichiesteService(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                TeamRichiedenteId = ambiente.TeamRichiedente.Id,
+                DipendenteId = ambiente.Persona.Id
+            });
+
+            Assert.Equal(new[] { pendente.Id }, ids);
+            Assert.Equal(StatoRichiesta.Annullata, ambiente.Db.Richieste.Single(r => r.Id == pendente.Id).Stato);
+            var richiestaAccettata = ambiente.Db.Richieste.Single(r => r.Id == accettata.Id);
+            Assert.Equal(StatoRichiesta.Accettata, richiestaAccettata.Stato);
+            Assert.Equal(assegnazioneAccettata.Id, richiestaAccettata.AssegnazionePersonaId);
+            Assert.Same(assegnazioneAccettata, richiestaAccettata.AssegnazionePersona);
+        }
+
+        [Fact]
+        public async Task Dopo_il_ripristino_la_sua_accettazione_si_puo_ancora_annullare()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+            var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+            var servizio = new RichiesteService(ambiente.Db);
+            var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                TeamRichiedenteId = ambiente.TeamRichiedente.Id,
+                DipendenteId = ambiente.PersonaSenzaTeam.Id
+            });
+            ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
+            await ambiente.Db.SaveChangesAsync();
+            var nuovaAssegnazione = await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
+
+            var ripristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            {
+                RichiestaIds = ids,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(new[] { richiesta.Id }, ripristinate);
+            var ricollegata = ambiente.Db.Richieste.Single();
+            Assert.Equal(StatoRichiesta.Accettata, ricollegata.Stato);
+            Assert.Equal(nuovaAssegnazione.Id, ricollegata.AssegnazionePersonaId);
+
+            var annullata = await servizio.Handle(new AnnullaAccettazioneCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = accettata.DecisoreId.Value,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(StatoRichiesta.InAttesa, annullata.Stato);
+            Assert.Null(annullata.AssegnazionePersonaId);
+            Assert.Empty(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Ripristina_slot_riapre_le_annullate_solo_se_lo_slot_non_e_iniziato()
+        {
+            using var ambiente = new Ambiente();
+            var prima = await Crea(ambiente);
+            var seconda = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+            var servizio = new RichiesteService(ambiente.Db);
+            var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                TeamRichiedenteId = ambiente.TeamRichiedente.Id
+            });
+
+            var nonRipristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            {
+                RichiestaIds = ids,
+                Istante = InizioSlot
+            });
+
+            Assert.Empty(nonRipristinate);
+            Assert.All(ambiente.Db.Richieste, r => Assert.Equal(StatoRichiesta.Annullata, r.Stato));
+
+            var ripristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            {
+                RichiestaIds = ids,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(2, ripristinate.Count);
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single(r => r.Id == prima.Id).Stato);
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single(r => r.Id == seconda.Id).Stato);
+        }
+
+        [Fact]
+        public async Task Ripristina_slot_ricollega_una_richiesta_accettata_quando_la_persona_rientra()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+            await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+            var servizio = new RichiesteService(ambiente.Db);
+            var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                TeamRichiedenteId = ambiente.TeamRichiedente.Id
+            });
+            ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
+            await ambiente.Db.SaveChangesAsync();
+
+            var senzaPersonaRientrata = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            {
+                RichiestaIds = ids,
+                Istante = PrimaDelloSlot
+            });
+            Assert.Empty(senzaPersonaRientrata);
+            Assert.Null(ambiente.Db.Richieste.Single().AssegnazionePersonaId);
+
+            var nuovaAssegnazione = await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
+            var ripristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            {
+                RichiestaIds = ids,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Contains(richiesta.Id, ripristinate);
+            var accettata = ambiente.Db.Richieste.Single();
+            Assert.Equal(StatoRichiesta.Accettata, accettata.Stato);
+            Assert.Equal(nuovaAssegnazione.Id, accettata.AssegnazionePersonaId);
+        }
+
+        [Fact]
+        public async Task Un_altro_capogruppo_non_puo_annullare_un_accoglimento()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await Accetta(ambiente, richiesta.Id);
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.AltroCapogruppo.Id,
+                    Istante = PrimaDelloSlot
+                }));
+
+            Assert.Contains("Solo chi ha preso la decisione o un supervisore", errore.Message);
+            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
+            Assert.Single(ambiente.Db.AssegnazioniPersone);
         }
 
         [Fact]
@@ -411,6 +848,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = InizioSlot
                 }));
             Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
@@ -430,6 +868,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
             Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
@@ -450,6 +889,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
             Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
@@ -471,12 +911,76 @@ namespace PortPlanner.Tests
             var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
             {
                 RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
                 Istante = PrimaDelloSlot
             });
 
             Assert.Equal(StatoRichiesta.InAttesa, annullata.Stato);
             Assert.Null(annullata.DecisoreId);
             Assert.Null(annullata.DecisaIl);
+        }
+
+        [Fact]
+        public async Task Annullare_un_rifiuto_non_riapre_una_richiesta_duplicata_ancora_in_attesa()
+        {
+            using var ambiente = new Ambiente();
+            var rifiutata = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = rifiutata.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+            var altraBarca = await AggiungiAltraBarcaConTeamRichiedente(ambiente);
+            ambiente.Db.Richieste.Add(new Richiesta
+            {
+                Id = Guid.NewGuid(),
+                Dipendente = ambiente.Persona,
+                Barca = altraBarca,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                Ruolo = Ruolo.Operaio,
+                TeamRichiedente = ambiente.TeamRichiedente,
+                Richiedente = ambiente.Richiedente,
+                Destinatario = ambiente.Destinatario,
+                Stato = StatoRichiesta.InAttesa
+            });
+            await ambiente.Db.SaveChangesAsync();
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                {
+                    RichiestaId = rifiutata.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
+                    Istante = PrimaDelloSlot
+                }));
+
+            Assert.Contains("Esiste già una richiesta in attesa", errore.Message);
+            Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single(r => r.Id == rifiutata.Id).Stato);
+        }
+
+        [Fact]
+        public async Task Un_altro_capogruppo_non_puo_annullare_un_rifiuto()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.AltroCapogruppo.Id,
+                    Istante = PrimaDelloSlot
+                }));
+
+            Assert.Contains("Solo chi ha preso la decisione o un supervisore", errore.Message);
+            Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single().Stato);
         }
 
         [Fact]
@@ -495,6 +999,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = InizioSlot
                 }));
             Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single().Stato);
@@ -511,6 +1016,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
             Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single().Stato);
@@ -655,11 +1161,13 @@ namespace PortPlanner.Tests
             DataGenerator.Initialize(db, Oggi);
 
             var richieste = db.Richieste.ToList();
-            Assert.Equal(5, richieste.Count);
+            Assert.Equal(6, richieste.Count);
             Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), richieste.Select(r => r.Stato).OrderBy(s => s));
 
             var richiesta = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa);
             Assert.Equal(Oggi.AddDays(2), richiesta.Data);
+            var annullata = richieste.Single(r => r.Stato == StatoRichiesta.Annullata);
+            Assert.Equal(Oggi.AddDays(4), annullata.Data);
         }
     }
 }

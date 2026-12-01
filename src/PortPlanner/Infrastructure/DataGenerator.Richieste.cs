@@ -20,6 +20,7 @@ namespace PortPlanner.Infrastructure
                 && a.Slot == Slot.Dalle6Alle12);
             var dataAccettata = oggi.AddDays(3);
             var dataScaduta = oggi;
+            var dataAnnullata = oggi.AddDays(4);
 
             return new List<Richiesta>
             {
@@ -92,6 +93,18 @@ namespace PortPlanner.Infrastructure
                     Richiedente = organico.Persone["Anna Conti"].Utente,
                     Destinatario = organico.Supervisore,
                     Stato = StatoRichiesta.Ritirata
+                },
+                new()
+                {
+                    Dipendente = organico.Persone["Luigi Marini"],
+                    Barca = barca,
+                    Data = dataAnnullata,
+                    Slot = Slot.Dalle12Alle18,
+                    Ruolo = Ruolo.Muletista,
+                    TeamRichiedente = team1,
+                    Richiedente = team1.Capogruppo.Utente,
+                    Destinatario = team3.Capogruppo.Utente,
+                    Stato = StatoRichiesta.Annullata
                 }
             };
         }

@@ -35,6 +35,7 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D27 | Ai chiamati non si applicano monte ore, straordinari, riposo settimanale e lavoro notturno. |
 | D28 | Le ore con richiesta in attesa sono un valore separato da quelle confermate. Finché non esiste `Richiesta` l'elenco dei turni in attesa è vuoto. |
 | D29 | Una `Richiesta` conserva richiedente, destinatario, decisore e stato. Gli slot si interpretano nel fuso `Europe/Rome`; è effettivamente in attesa solo prima dell'inizio dello slot. La scadenza persistita viene aggiornata dal comando esplicito, non da un worker né da una Query. |
+| D30 | `Annullata` distingue una richiesta in attesa resa inutile dalla rimozione dello slot da `Ritirata`, scelta del richiedente. Le annullate non contano nelle ore con richieste; il ripristino riapre le pendenti solo prima dell'inizio e ricollega le accettate solo se la persona è nuovamente assegnata. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -104,9 +105,11 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 
 **`Richiesta`**: `Id`, `DipendenteId`, `BarcaId`, `Data`, `Slot`, `Ruolo`, `TeamRichiedenteId`, `RichiedenteId`, `DestinatarioId`, `Stato`, `DecisoreId`, `DecisaIl`, `AssegnazionePersonaId` (solo quando accettata).
 - Il richiedente è un `Utente` (capogruppo o supervisore); il destinatario è il capogruppo del team attuale della persona, oppure il supervisore se non ha team. Il supervisore può decidere al posto del destinatario.
-- Gli stati sono `InAttesa`, `Accettata`, `Rifiutata`, `Scaduta` e `Ritirata`. Accettare crea l'`AssegnazionePersona` nello slot e nel team richiedente; annullare l'accettazione la rimuove e riporta la richiesta in attesa finché lo slot non è iniziato.
+- Gli stati sono `InAttesa`, `Accettata`, `Rifiutata`, `Scaduta`, `Ritirata` e `Annullata`. Accettare crea l'`AssegnazionePersona` nello slot e nel team richiedente; annullare l'accettazione la rimuove e riporta la richiesta in attesa finché lo slot non è iniziato. Annullare una decisione è consentito solo al decisore registrato o a un supervisore.
 - L'inizio è `Data` più `Slot.OraInizio()`, interpretato nel fuso `Europe/Rome`. Se l'istante corrente è uguale o successivo all'inizio, la richiesta non è effettivamente in attesa: non si può decidere o ritirare e non conta nelle ore con richieste. `ScadiRichiesteCommand` persiste lo stato `Scaduta`, senza decisore e senza data di decisione; il comando è idempotente.
-- Una richiesta pendente per la stessa persona e slot di un altro team genera un avviso, non un blocco.
+- Una richiesta pendente dello stesso team per la stessa persona, data e slot è un doppione anche se riguarda un'altra barca; non si crea se la persona è già assegnata nello slot. La richiesta pendente di un altro team per la stessa persona e slot genera invece un avviso, non un blocco.
+- `AnnullaRichiesteSlotCommand` riceve barca, data, slot e team richiedente e, facoltativamente, `DipendenteId` per limitare l'operazione a una persona: porta le richieste in attesa selezionate a `Annullata`, scollega le accettate lasciandole `Accettata` e restituisce gli ID toccati. Lo scollegamento azzera esplicitamente navigazione `AssegnazionePersona` e FK `AssegnazionePersonaId`, perché il database in memoria non applica `SetNull`.
+- `RipristinaRichiesteSlotCommand` riceve gli ID e l'istante: riporta in attesa le annullate solo prima dell'inizio dello slot e ricollega le accettate a una nuova `AssegnazionePersona` solo se la persona è tornata nello stesso slot del team richiedente.
 
 ### Rimandate alle loro schermate
 
