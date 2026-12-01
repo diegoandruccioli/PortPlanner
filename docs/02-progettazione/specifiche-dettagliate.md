@@ -461,6 +461,8 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Pianificazione:** assegnazione diretta dalla griglia (oggi solo lettura + pagina 2.0), stampa/esportazione, intervallo di date libero.
 - **Turni consecutivi oltre 12 h:** 18 h (3 slot) e 24 h (4 slot) di fila danno oggi lo stesso avviso normale delle 12 h; se debbano diventare "forti" va deciso col docente (D21).
 - **Esempio di Marco Bruno nel prototipo:** il prototipo mostra per 18–24 seguito da 0–6 un avviso di riposo; con i blocchi continui (D19) è invece "12 h di lavoro consecutive". Il prototipo non si cambia, lo scostamento è annotato nella PR.
+- **Sovrapposizione malattia/ferie:** la malattia può essere registrata anche sopra ferie o permesso e le assenze restano entrambe visibili; come rappresentarle nello stesso giorno nel calendario è da definire.
+- **Etichette settimanali del seed:** l'assenza di Anna Conti usa gli offset oggi + 2 … oggi + 4, non i giorni fissi da mercoledì a venerdì. La corrispondenza tra le etichette della bozza 01 e le date relative del seed è da chiarire.
 - **Orario massimo CCNL:** 50 h settimanali e media di 48 h su 6 mesi sono nelle fonti verificate ma non negli avvisi.
 - **Marcatore "capogruppo assente" nella home (bozza 01):** da aggiungere quando esiste l'entità Assenza; oggi la griglia non lo mostra.
 - **Parti realtime con SignalR:** da decidere quali schermate aggiornare in diretta (es. Live page, avvisi).

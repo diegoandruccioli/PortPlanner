@@ -151,6 +151,28 @@ namespace PortPlanner.Tests
             Assert.Null(annullata.AssegnazionePersonaId);
         }
 
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public void Seed_assenze_contiene_tipi_stati_e_periodo_di_Anna(DateOnly oggi)
+        {
+            using var contesto = ContestoConSeed(oggi);
+
+            var assenze = contesto.Assenze
+                .Include(a => a.Dipendente).ThenInclude(d => d.Utente)
+                .ToList();
+            var anna = assenze.Single(a => a.Dipendente.Utente.Nome == "Anna");
+
+            Assert.Equal(4, assenze.Count);
+            Assert.All(Enum.GetValues<TipoAssenza>(), tipo =>
+                Assert.Contains(assenze, a => a.Tipo == tipo));
+            Assert.Contains(assenze, a => a.Stato == StatoAssenza.InAttesa);
+            Assert.Contains(assenze, a => a.Stato == StatoAssenza.Rifiutata);
+            Assert.Equal(TipoAssenza.Ferie, anna.Tipo);
+            Assert.Equal(StatoAssenza.Approvata, anna.Stato);
+            Assert.Equal(oggi.AddDays(2), anna.Dal);
+            Assert.Equal(oggi.AddDays(4), anna.Al);
+        }
+
         // --- Coerenza dei dati ---
 
         [Fact]
@@ -159,11 +181,13 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed(Oggi);
             var lavoratori = contesto.Dipendenti.Count();
             var assegnazioni = contesto.AssegnazioniTeam.Count();
+            var assenze = contesto.Assenze.Count();
 
             DataGenerator.Initialize(contesto, Oggi);
 
             Assert.Equal(lavoratori, contesto.Dipendenti.Count());
             Assert.Equal(assegnazioni, contesto.AssegnazioniTeam.Count());
+            Assert.Equal(assenze, contesto.Assenze.Count());
         }
 
         [Fact]
