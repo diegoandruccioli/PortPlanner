@@ -53,9 +53,14 @@
                 <h2 class="h5" id="titoloSlot">Slot orari</h2>
                 @foreach (var slot in Model.Slot)
                 {
-                    <div class="row g-2 align-items-center border-top py-2">
-                        <div class="col-sm-2 fw-semibold">@slot.Slot.OraInizio() - @slot.Slot.OraFine()</div>
-                        <div class="col-sm-10">
+                    <div class="d-flex gap-3 border-top py-2">
+                        @* L'orario sta in verticale: inizio sopra, fine sotto. *@
+                        <div class="d-flex flex-column align-items-center justify-content-center fw-semibold px-2" role="group" aria-label="Dalle @slot.Slot.OraInizio() alle @slot.Slot.OraFine()">
+                            <span>@slot.Slot.OraInizio()</span>
+                            <span class="vr flex-grow-1 align-self-center my-1" aria-hidden="true"></span>
+                            <span>@slot.Slot.OraFine()</span>
+                        </div>
+                        <div class="flex-grow-1 align-self-center">
                             @if (slot.Turno != null)
                             {
                                 var turno = slot.Turno;
