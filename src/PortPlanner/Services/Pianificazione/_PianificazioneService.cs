@@ -1,3 +1,4 @@
+using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Pianificazione
@@ -7,11 +8,13 @@ namespace PortPlanner.Services.Pianificazione
     {
         PortPlannerDbContext _dbContext;
         ValidazioneService _validazione;
+        RichiesteService _richieste;
 
-        public PianificazioneService(PortPlannerDbContext dbContext, ValidazioneService validazione)
+        public PianificazioneService(PortPlannerDbContext dbContext, ValidazioneService validazione, RichiesteService richieste)
         {
             _dbContext = dbContext;
             _validazione = validazione;
+            _richieste = richieste;
         }
     }
 }

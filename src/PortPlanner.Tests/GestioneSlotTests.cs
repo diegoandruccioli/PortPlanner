@@ -24,7 +24,7 @@ namespace PortPlanner.Tests
         }
 
         private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto));
+            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto));
 
         private static Guid Barca(PortPlannerDbContext contesto, string nome) => contesto.Barche.Single(b => b.Nome == nome).Id;
 

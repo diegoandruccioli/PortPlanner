@@ -256,6 +256,9 @@ Raggiunta dal click su una card team in uno slot della 2.0. Bozze: [06 pagina](<
 - **Patente "In scadenza":** nell'ordine delle righe e dei candidati sta **insieme alle valide**; cambia solo la pill ("Patente gru in scadenza").
 - **Ordine dei candidati:** la cascata completa vale per entrambe le sezioni, "Membri del Team" e "Altri team". La preferenza di slot si aggiunge quando ci saranno le preferenze.
 - **Slot senza team:** la 2.1 non ha niente da comporre e riporta alla 2.0.
+- **Origine del turno:** cambiando le persone, un turno scelto dal capogruppo **resta del capogruppo**; l'origine dice chi ha scelto team e slot, non chi ha scelto le persone.
+- **Blocchi nella 2.1:** persona già nello slot, persona su un altro sito nello stesso slot, ruolo che la persona non sa fare, giorno passato, team dello slot cambiato nel frattempo. Patente mancante e contratto scaduto sono avvisi.
+- **Richieste:** rimuovendo o sostituendo una persona, la sua richiesta accettata per quel turno viene scollegata; "Annulla" rimette la persona e ricollega la richiesta, senza ricreare il turno.
 - **Ordine dei lavori:** prima la pagina del supervisore; quella del capogruppo arriva con la sua home. Finché manca l'entità Avviso, il supervisore aggiunge le persone di altri team senza che i messaggi dicano che i capigruppo sono avvisati.
 
 ## Maschera 3.0 — Dettaglio totale barca, supervisore
