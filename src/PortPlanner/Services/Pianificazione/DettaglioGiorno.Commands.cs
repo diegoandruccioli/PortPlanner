@@ -118,9 +118,9 @@ namespace PortPlanner.Services.Pianificazione
 
                 if (occupati.TryGetValue(membro.Id, out var sito))
                     esclusi.Add($"{nome}: occupato su {sito}");
-                else if (membro.DataFineContratto < cmd.Data)
+                else if (membro.ContrattoScadutoAl(cmd.Data))
                     esclusi.Add($"{nome}: contratto scaduto");
-                else if (membro.DataInizioContratto > cmd.Data)
+                else if (membro.ContrattoNonIniziatoAl(cmd.Data))
                     esclusi.Add($"{nome}: contratto non ancora iniziato");
                 else
                     persone.Add(new PersonaSalvataDTO { DipendenteId = membro.Id, Ruolo = membro.RuoloPrincipale });

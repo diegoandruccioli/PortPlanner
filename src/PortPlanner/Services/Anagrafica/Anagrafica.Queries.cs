@@ -72,7 +72,8 @@ namespace PortPlanner.Services.Anagrafica
         public bool IsCapogruppo { get; set; }
         public TipoContratto TipoContratto { get; set; }
         public List<PatenteElencoDTO> Patenti { get; set; }
-        public bool HaAnomaliaAnagrafica { get; set; }
+        public List<string> AnomalieAnagrafiche { get; set; }
+        public bool HaAnomaliaAnagrafica => AnomalieAnagrafiche.Count > 0;
         public int NumeroAvvisiTurni { get; set; }
     }
 
@@ -125,11 +126,9 @@ namespace PortPlanner.Services.Anagrafica
                 if (!SoddisfaFiltroPatente(patenti, qry.TipoPatente, qry.StatoPatente))
                     continue;
 
-                var anomaliaAnagrafica = patenti.Any(p => p.Stato is StatoPatente.Scaduta or StatoPatente.InScadenza)
-                    || dipendente.DataFineContratto < qry.Oggi
-                    || dipendente.DataInizioContratto > qry.Oggi;
+                var anomalie = dipendente.AnomalieAnagraficheAl(qry.Oggi);
 
-                if (qry.SoloConAvvisi && !anomaliaAnagrafica)
+                if (qry.SoloConAvvisi && anomalie.Count == 0)
                     continue;
 
                 righe.Add(new DipendenteElencoDTO
@@ -143,7 +142,7 @@ namespace PortPlanner.Services.Anagrafica
                     IsCapogruppo = idCapigruppo.Contains(dipendente.Id),
                     TipoContratto = dipendente.TipoContratto,
                     Patenti = patenti,
-                    HaAnomaliaAnagrafica = anomaliaAnagrafica
+                    AnomalieAnagrafiche = anomalie
                 });
             }
 
