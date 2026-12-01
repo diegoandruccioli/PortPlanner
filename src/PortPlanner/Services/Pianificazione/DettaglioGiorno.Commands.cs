@@ -97,6 +97,7 @@ namespace PortPlanner.Services.Pianificazione
         // si può aggiungere a mano dalla gestione dello slot. La riga di blocco dello slot non si tocca.
         public async Task<EsitoSlotDTO> Handle(AssegnaTeamCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var attuale = await SlotModificabile(cmd);
 
             if (cmd.TeamAttualeId == cmd.TeamId)
@@ -146,6 +147,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoSlotDTO> Handle(RimuoviTeamCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             if (attuale == null)
                 throw new OperazioneNonConsentitaException("Lo slot è già libero.");
@@ -159,6 +161,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoSlotDTO> Handle(BloccaSlotCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             if (await Blocco(cmd) != null)
                 throw new OperazioneNonConsentitaException("Lo slot è già non lavorativo.");
@@ -180,6 +183,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoSlotDTO> Handle(SbloccaSlotCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             var blocco = await Blocco(cmd);
             if (blocco == null)
@@ -200,6 +204,7 @@ namespace PortPlanner.Services.Pianificazione
         // su un altro sito non rientra.
         public async Task<EsitoSlotDTO> Handle(RipristinaSlotCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             var precedente = Fotografia(attuale);
             var esclusi = new List<string>();

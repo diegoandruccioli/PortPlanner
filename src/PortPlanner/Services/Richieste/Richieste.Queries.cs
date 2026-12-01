@@ -20,7 +20,9 @@ namespace PortPlanner.Services.Richieste
         public DateOnly Data { get; set; }
         public Slot Slot { get; set; }
         public Ruolo Ruolo { get; set; }
-        public Guid TeamRichiedenteId { get; set; }
+        public Guid? TeamRichiedenteId { get; set; }
+        public Guid TeamRichiedenteIdStorico { get; set; }
+        public string TeamRichiedenteNomeStorico { get; set; }
         public Guid RichiedenteId { get; set; }
         public Guid DestinatarioId { get; set; }
         public StatoRichiesta Stato { get; set; }
@@ -58,6 +60,10 @@ namespace PortPlanner.Services.Richieste
 
             return new DateTimeOffset(utc, TimeSpan.Zero);
         }
+
+        public static bool DeveScadere(Richiesta richiesta, DateTimeOffset istante) =>
+            richiesta.Stato == StatoRichiesta.InAttesa
+            && InizioSlot(richiesta.Data, richiesta.Slot) <= istante;
     }
 
     public partial class RichiesteService
@@ -75,6 +81,10 @@ namespace PortPlanner.Services.Richieste
                     Slot = r.Slot,
                     Ruolo = r.Ruolo,
                     TeamRichiedenteId = r.TeamRichiedenteId,
+                    TeamRichiedenteIdStorico = r.TeamRichiedenteIdStorico == Guid.Empty
+                        ? (r.TeamRichiedenteId ?? Guid.Empty)
+                        : r.TeamRichiedenteIdStorico,
+                    TeamRichiedenteNomeStorico = r.TeamRichiedenteNomeStorico ?? (r.TeamRichiedente == null ? null : r.TeamRichiedente.Nome),
                     RichiedenteId = r.RichiedenteId,
                     DestinatarioId = r.DestinatarioId,
                     Stato = r.Stato,

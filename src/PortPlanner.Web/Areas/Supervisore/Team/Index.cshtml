@@ -1,4 +1,203 @@
+@using PortPlanner.Domain
+@using PortPlanner.Web.Areas.Supervisore
+@model PortPlanner.Web.Areas.Supervisore.TeamIndexViewModel
 @{
     ViewData["Title"] = "Gestione team";
 }
-<partial name="_InSviluppo" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h4 mb-1">Team</h1>
+        <p class="text-body-secondary mb-0">Gestisci i team e i relativi capigruppo.</p>
+    </div>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#creaTeamModal">
+        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Nuovo team
+    </button>
+</div>
+
+<div class="row g-4">
+    <aside class="col-12 col-lg-5" aria-label="Elenco team">
+        <section class="card h-100">
+            <div class="card-header bg-body d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0">Team (@Model.Teams.Count)</h2>
+            </div>
+            @if (Model.Teams.Count == 0)
+            {
+                <div class="card-body text-center py-5">
+                    <i class="fa-solid fa-people-group fa-2x text-body-secondary mb-3" aria-hidden="true"></i>
+                    <h3 class="h6">Nessun team</h3>
+                    <p class="text-body-secondary">Crea il primo team per iniziare.</p>
+                    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#creaTeamModal">Nuovo team</button>
+                </div>
+            }
+            else
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var team in Model.Teams)
+                    {
+                        <a class="list-group-item list-group-item-action @(team.Id == Model.TeamSelezionatoId ? "active" : "") py-3" asp-area="Supervisore" asp-controller="Team" asp-action="Index" asp-route-teamId="@team.Id" aria-current="@(team.Id == Model.TeamSelezionatoId ? "true" : null)">
+                            <div class="d-flex justify-content-between gap-2">
+                                <span class="fw-semibold">@team.Nome</span>
+                                @if (team.Anomalie.Count > 0)
+                                {
+                                    <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                                }
+                            </div>
+                            <span class="d-block small mt-1">Capogruppo: @team.Capogruppo</span>
+                            <span class="d-block small opacity-75">@team.NumeroMembri membri · @team.NumeroGruisti gruisti · @team.NumeroMulettisti mulettisti · @team.NumeroOperai operai</span>
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    </aside>
+
+    <section class="col-12 col-lg-7" aria-label="Dettaglio team">
+        @if (Model.TeamSelezionato == null)
+        {
+            <div class="card h-100"><div class="card-body d-flex align-items-center justify-content-center text-center text-body-secondary py-5">Seleziona o crea un team per vedere il dettaglio.</div></div>
+        }
+        else
+        {
+            var team = Model.TeamSelezionato;
+            <article class="card">
+                <div class="card-header bg-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="h5 mb-0">@team.Nome</h2>
+                        @if (team.Anomalie.Count > 0)
+                        {
+                            <span class="badge text-bg-warning mt-2"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                        }
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#modificaTeamModal">
+                            <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Modifica
+                        </button>
+                        <button class="btn btn-outline-danger btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#eliminaTeamModal">
+                            <i class="fa-solid fa-trash me-1" aria-hidden="true"></i>Elimina
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @team.Capogruppo</p>
+                    @if (team.Anomalie.Count > 0)
+                    {
+                        <div class="alert alert-warning" role="status">
+                            <strong><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalie anagrafiche</strong>
+                            <ul class="mb-0 mt-2">@foreach (var anomalia in team.Anomalie) { <li>@anomalia</li> }</ul>
+                        </div>
+                    }
+                    @foreach (var ruolo in Model.Ruoli)
+                    {
+                        var membri = team.Membri.Where(m => m.Ruoli.Contains(ruolo)).ToList();
+                        <section class="mb-4" aria-label="@TeamIndexViewModel.NomeRuolo(ruolo)">
+                            <h3 class="h6 border-bottom pb-2">@TeamIndexViewModel.NomeRuolo(ruolo) <span class="text-body-secondary fw-normal">(@membri.Count)</span></h3>
+                            @if (membri.Count == 0)
+                            {
+                                <p class="small text-body-secondary mb-0">Nessun membro in questa sezione.</p>
+                            }
+                            else
+                            {
+                                <ul class="list-group list-group-flush">
+                                    @foreach (var membro in membri)
+                                    {
+                                        <li class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                            <span>
+                                                <i class="fa-solid @(ruolo == Ruolo.Gruista ? "fa-helmet-safety" : ruolo == Ruolo.Muletista ? "fa-truck" : "fa-user") me-2 text-body-secondary" aria-hidden="true"></i>
+                                                <strong>@membro.Nome</strong>
+                                                @if (membro.IsCapogruppo) { <span class="badge text-bg-primary ms-1">Capogruppo</span> }
+                                                @if (!string.IsNullOrWhiteSpace(membro.Patenti)) { <span class="small text-body-secondary ms-1">@membro.Patenti</span> }
+                                                @if (membro.Anomalie.Count > 0) { <span class="badge text-bg-warning ms-1">Anomalia</span> }
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+                    }
+                    <p class="small text-body-secondary mb-0">L’aggiunta e lo spostamento dei membri saranno disponibili nella Gestione team R3.</p>
+                </div>
+            </article>
+
+            <div class="modal fade" id="modificaTeamModal" tabindex="-1" aria-labelledby="modificaTeamTitolo" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <form class="modal-content" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Modifica">
+                        <input type="hidden" name="teamId" value="@team.Id" />
+                        <div class="modal-header"><h2 class="modal-title h5" id="modificaTeamTitolo">Modifica @team.Nome</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+                        <div class="modal-body">
+                            <div class="mb-3"><label class="form-label" for="nomeTeamModifica">Nome del team</label><input class="form-control" id="nomeTeamModifica" name="nome" value="@team.Nome" required maxlength="80" /></div>
+                            <div><label class="form-label" for="capogruppoModifica">Capogruppo</label><select class="form-select" id="capogruppoModifica" name="capogruppoId" required>
+                                @foreach (var membro in team.Membri) { <option value="@membro.Id" selected="@(membro.Id == team.CapogruppoId)">@membro.Nome · @membro.RuoloPrincipale</option> }
+                            </select><div class="form-text">Il capogruppo deve essere un membro del team.</div></div>
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annulla</button><button class="btn btn-primary" type="submit">Salva modifiche</button></div>
+                    </form>
+                </div>
+            </div>
+            <div class="modal fade" id="eliminaTeamModal" tabindex="-1" aria-labelledby="eliminaTeamTitolo" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <form class="modal-content" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Elimina">
+                        <input type="hidden" name="teamId" value="@team.Id" />
+                        <div class="modal-header"><h2 class="modal-title h5" id="eliminaTeamTitolo">Eliminare @team.Nome?</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+                        <div class="modal-body">
+                            <p>Confermando l’eliminazione:</p>
+                            <ul><li>@team.NumeroMembri membri resteranno nell’anagrafica senza team.</li><li>@team.NumeroBarcheGestite barche gestite resteranno senza team.</li><li>@team.NumeroAssegnazioni assegnazioni nella pagina 2.0 verranno liberate.</li></ul>
+                            @if (team.NumeroRichiesteStoriche > 0)
+                            {
+                                <div class="alert alert-warning mb-0" role="alert">Il team compare in @team.NumeroRichiesteStoriche richieste. Le richieste verranno conservate nello storico senza il riferimento operativo al team.</div>
+                            }
+                        </div>
+                        <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annulla</button><button class="btn btn-danger" type="submit">Elimina team</button></div>
+                    </form>
+                </div>
+            </div>
+        }
+    </section>
+</div>
+
+<div class="modal fade" id="creaTeamModal" tabindex="-1" aria-labelledby="creaTeamTitolo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Crea">
+            <div class="modal-header"><h2 class="modal-title h5" id="creaTeamTitolo">Nuovo team</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label" for="nomeTeamNuovo">Nome del team</label><input class="form-control" id="nomeTeamNuovo" name="nome" required maxlength="80" /></div>
+                <div><label class="form-label" for="capogruppoNuovo">Capogruppo</label><select class="form-select" id="capogruppoNuovo" name="capogruppoId" required><option value="">Seleziona un lavoratore senza team</option>
+                    @foreach (var persona in Model.PersoneSenzaTeam) { <option value="@persona.Id">@persona.Nome · @persona.Ruolo</option> }
+                </select><div class="form-text">Il capogruppo diventa il primo membro del team.</div></div>
+                @if (Model.PersoneSenzaTeam.Count == 0) { <div class="alert alert-info mt-3 mb-0">Non ci sono lavoratori senza team da assegnare come capogruppo.</div> }
+            </div>
+            <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annulla</button><button class="btn btn-primary" type="submit" disabled="@(Model.PersoneSenzaTeam.Count == 0)">Crea team</button></div>
+        </form>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.ToastAnnullabile) && !string.IsNullOrEmpty(Model.TokenAnnullamento))
+{
+    <div id="teamUndoToastData" class="d-none" data-message="@Model.ToastAnnullabile" data-token="@Model.TokenAnnullamento"></div>
+    <form id="teamUndoForm" class="d-none" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Annulla">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="token" />
+    </form>
+    <script>
+        (() => {
+            const data = document.getElementById('teamUndoToastData');
+            const form = document.getElementById('teamUndoForm');
+            if (!data || !form || typeof Toastify !== 'function') return;
+
+            const node = document.createElement('div');
+            node.className = 'd-flex align-items-center gap-4';
+            const message = document.createElement('span');
+            message.textContent = data.dataset.message;
+            const undo = document.createElement('button');
+            undo.type = 'button';
+            undo.className = 'btn btn-link btn-sm p-0 text-success fw-bold';
+            undo.textContent = 'Annulla';
+            undo.addEventListener('click', () => {
+                form.querySelector('[name="token"]').value = data.dataset.token;
+                form.requestSubmit();
+            });
+            node.append(message, undo);
+            Toastify({ node, close: true, gravity: 'bottom', position: 'left', className: 'onit-toastify onit-toastify-success', duration: 5000 }).showToast();
+        })();
+    </script>
+}

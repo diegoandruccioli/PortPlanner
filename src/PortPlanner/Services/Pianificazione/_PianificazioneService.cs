@@ -4,10 +4,13 @@ namespace PortPlanner.Services.Pianificazione
     public partial class PianificazioneService
     {
         PortPlannerDbContext _dbContext;
+        private readonly PortPlanner.Services.GestioneTeam.TeamMutationGate _mutationGate;
 
-        public PianificazioneService(PortPlannerDbContext dbContext)
+        public PianificazioneService(PortPlannerDbContext dbContext,
+            PortPlanner.Services.GestioneTeam.TeamMutationGate mutationGate = null)
         {
             _dbContext = dbContext;
+            _mutationGate = mutationGate ?? PortPlanner.Services.GestioneTeam.TeamMutationGate.Shared;
         }
     }
 }

@@ -38,7 +38,13 @@ namespace PortPlanner.Infrastructure
             context.Team.AddRange(organico.Team.Values);
             context.Dipendenti.AddRange(organico.Persone.Values);
             context.Siti.AddRange(siti);
-            context.Richieste.AddRange(CreaRichieste(organico, siti, oggi));
+            var richieste = CreaRichieste(organico, siti, oggi);
+            foreach (var richiesta in richieste)
+            {
+                richiesta.TeamRichiedenteIdStorico = richiesta.TeamRichiedente.Id;
+                richiesta.TeamRichiedenteNomeStorico = richiesta.TeamRichiedente.Nome;
+            }
+            context.Richieste.AddRange(richieste);
 
             context.SaveChanges();
         }
