@@ -677,6 +677,74 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Togliendo_una_persona_cambia_solo_la_sua_richiesta()
+        {
+            using var ambiente = new Ambiente();
+            var pendente = await Crea(ambiente);
+            var accettata = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+            await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
+            var assegnazioneAccettata = ambiente.Db.AssegnazioniPersone.Single();
+
+            var ids = await new RichiesteService(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                TeamRichiedenteId = ambiente.TeamRichiedente.Id,
+                DipendenteId = ambiente.Persona.Id
+            });
+
+            Assert.Equal(new[] { pendente.Id }, ids);
+            Assert.Equal(StatoRichiesta.Annullata, ambiente.Db.Richieste.Single(r => r.Id == pendente.Id).Stato);
+            var richiestaAccettata = ambiente.Db.Richieste.Single(r => r.Id == accettata.Id);
+            Assert.Equal(StatoRichiesta.Accettata, richiestaAccettata.Stato);
+            Assert.Equal(assegnazioneAccettata.Id, richiestaAccettata.AssegnazionePersonaId);
+            Assert.Same(assegnazioneAccettata, richiestaAccettata.AssegnazionePersona);
+        }
+
+        [Fact]
+        public async Task Dopo_il_ripristino_la_sua_accettazione_si_puo_ancora_annullare()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+            var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+            var servizio = new RichiesteService(ambiente.Db);
+            var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = ambiente.Barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                TeamRichiedenteId = ambiente.TeamRichiedente.Id,
+                DipendenteId = ambiente.PersonaSenzaTeam.Id
+            });
+            ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
+            await ambiente.Db.SaveChangesAsync();
+            var nuovaAssegnazione = await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
+
+            var ripristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            {
+                RichiestaIds = ids,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(new[] { richiesta.Id }, ripristinate);
+            var ricollegata = ambiente.Db.Richieste.Single();
+            Assert.Equal(StatoRichiesta.Accettata, ricollegata.Stato);
+            Assert.Equal(nuovaAssegnazione.Id, ricollegata.AssegnazionePersonaId);
+
+            var annullata = await servizio.Handle(new AnnullaAccettazioneCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = accettata.DecisoreId.Value,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(StatoRichiesta.InAttesa, annullata.Stato);
+            Assert.Null(annullata.AssegnazionePersonaId);
+            Assert.Empty(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
         public async Task Ripristina_slot_riapre_le_annullate_solo_se_lo_slot_non_e_iniziato()
         {
             using var ambiente = new Ambiente();
