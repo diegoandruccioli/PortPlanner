@@ -150,7 +150,7 @@ var Supervisore;
         // Solo gli slot modificabili accettano il rilascio.
         function destinazione(evento) {
             var _a, _b;
-            return (_b = (_a = evento.target).closest) === null || _b === void 0 ? void 0 : _b.call(_a, "[data-slot][data-modificabile]");
+            return (_b = (_a = evento.target).closest) === null || _b === void 0 ? void 0 : _b.call(_a, "[data-slot][data-modificabile='si']");
         }
         pagina.addEventListener("dragover", evento => {
             const slot = destinazione(evento);

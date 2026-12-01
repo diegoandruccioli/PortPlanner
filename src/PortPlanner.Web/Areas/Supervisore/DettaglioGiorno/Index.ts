@@ -183,7 +183,7 @@ namespace Supervisore.DettaglioGiorno {
 
     // Solo gli slot modificabili accettano il rilascio.
     function destinazione(evento: DragEvent): HTMLElement {
-        return <HTMLElement>(<HTMLElement>evento.target).closest?.("[data-slot][data-modificabile]");
+        return <HTMLElement>(<HTMLElement>evento.target).closest?.("[data-slot][data-modificabile='si']");
     }
 
     pagina.addEventListener("dragover", evento => {
