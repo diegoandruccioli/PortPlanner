@@ -65,6 +65,7 @@ namespace PortPlanner.Services.Richieste
         public DateOnly Data { get; set; }
         public Slot Slot { get; set; }
         public Guid TeamRichiedenteId { get; set; }
+        public Guid? DipendenteId { get; set; }
     }
 
     public class RipristinaRichiesteSlotCommand
@@ -305,6 +306,7 @@ namespace PortPlanner.Services.Richieste
                     && r.Data == cmd.Data
                     && r.Slot == cmd.Slot
                     && r.TeamRichiedenteId == cmd.TeamRichiedenteId
+                    && (cmd.DipendenteId == null || r.DipendenteId == cmd.DipendenteId.Value)
                     && (r.Stato == StatoRichiesta.InAttesa
                         || r.Stato == StatoRichiesta.Accettata && r.AssegnazionePersonaId != null))
                 .ToListAsync();
