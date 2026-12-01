@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
@@ -275,7 +276,13 @@ namespace PortPlanner.Tests
                 var data = p.AssegnazioneTeam.Data;
                 var chi = $"{p.Dipendente.Utente.Cognome} il {data}";
 
-                var esito = await validazione.Query(new ValutaTurnoQuery { DipendenteId = p.DipendenteId, Data = data, Slot = p.AssegnazioneTeam.Slot });
+                var esito = await validazione.Query(new ValutaTurnoQuery
+                {
+                    DipendenteId = p.DipendenteId,
+                    Data = data,
+                    Slot = p.AssegnazioneTeam.Slot,
+                    Istante = RichiesteTempo.InizioSlot(data, p.AssegnazioneTeam.Slot).AddHours(-1)
+                });
                 Assert.True(esito.Avvisi.Count == 0, $"{chi}: {string.Join("; ", esito.Avvisi.Select(a => a.Testo))}");
 
                 Assert.Equal(p.AssegnazioneTeam.TeamId, p.Dipendente.TeamId);

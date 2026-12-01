@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Validazione
 {
@@ -13,6 +14,7 @@ namespace PortPlanner.Services.Validazione
         public Guid DipendenteId { get; set; }
         public DateOnly Data { get; set; }
         public Slot Slot { get; set; }
+        public DateTimeOffset Istante { get; set; }
     }
 
     public class AvvisoContrattualeDTO
@@ -50,6 +52,7 @@ namespace PortPlanner.Services.Validazione
     {
         public Guid DipendenteId { get; set; }
         public DateOnly Data { get; set; }
+        public DateTimeOffset Istante { get; set; }
     }
 
     public enum StatoVincolo
@@ -91,6 +94,7 @@ namespace PortPlanner.Services.Validazione
     {
         public Guid DipendenteId { get; set; }
         public DateOnly Data { get; set; }
+        public DateTimeOffset Istante { get; set; }
     }
 
     public class RiepilogoOreDTO
@@ -123,6 +127,7 @@ namespace PortPlanner.Services.Validazione
         {
             var contratto = await Contratto(qry.DipendenteId);
             var turni = await TurniAssegnati(qry.DipendenteId);
+            await TurniInAttesa(qry.DipendenteId, qry.Istante);
 
             return new ValutaTurnoDTO { Avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot) };
         }
@@ -216,7 +221,7 @@ namespace PortPlanner.Services.Validazione
                     righe.Single(r => r.Tipo == TipoAvviso.LavoroNotturno).Stato = StatoVincolo.NonApplicabile;
             }
 
-            var inAttesa = await TurniInAttesa(qry.DipendenteId);
+            var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
             foreach (var riga in righe)
                 Descrivi(riga, contratto, turni, inAttesa, qry.Data);
 
@@ -227,7 +232,7 @@ namespace PortPlanner.Services.Validazione
         {
             var contratto = await Contratto(qry.DipendenteId);
             var turni = await TurniAssegnati(qry.DipendenteId);
-            var inAttesa = await TurniInAttesa(qry.DipendenteId);
+            var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
             var aContratto = contratto.Tipo == TipoContratto.AContratto;
 
             var perMese = new int[12];
@@ -346,9 +351,18 @@ namespace PortPlanner.Services.Validazione
             .Distinct()
             .ToList();
 
-        // Gli slot delle richieste in attesa. L'entità Richiesta non c'è ancora: quando arriva,
-        // qui si leggono quelle in attesa del lavoratore.
-        private Task<List<(DateOnly Data, Slot Slot)>> TurniInAttesa(Guid dipendenteId) =>
-            Task.FromResult(new List<(DateOnly Data, Slot Slot)>());
+        private async Task<List<(DateOnly Data, Slot Slot)>> TurniInAttesa(Guid dipendenteId, DateTimeOffset istante)
+        {
+            var richieste = await _dbContext.Richieste
+                .Where(r => r.DipendenteId == dipendenteId && r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.Data, r.Slot })
+                .ToListAsync();
+
+            return richieste
+                .Where(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) > istante)
+                .Select(r => (r.Data, r.Slot))
+                .Distinct()
+                .ToList();
+        }
     }
 }

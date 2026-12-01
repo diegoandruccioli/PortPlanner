@@ -13,6 +13,7 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = new(2026, 11, 17);
         private static readonly DateOnly Venerdi = new(2026, 11, 20);
         private static readonly DateOnly Sabato = new(2026, 11, 21);
+        private static readonly DateTimeOffset IstanteDiProva = new(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
 
         private static (DateOnly Data, Slot Slot) Turno(DateOnly data, Slot slot) => (data, slot);
 
@@ -144,7 +145,8 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = IdDi(contesto, "Bruno"),
                 Data = Oggi.AddDays(1),
-                Slot = Slot.Dalle18Alle24
+                Slot = Slot.Dalle18Alle24,
+                Istante = IstanteDiProva
             });
 
             var avviso = Assert.Single(risposta.Avvisi);
@@ -162,7 +164,8 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = IdDi(contesto, "Neri"),
                 Data = Oggi.AddDays(3),
-                Slot = Slot.Dalle12Alle18
+                Slot = Slot.Dalle12Alle18,
+                Istante = IstanteDiProva
             });
 
             var avviso = Assert.Single(risposta.Avvisi);
@@ -181,7 +184,8 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = IdDi(contesto, "Conti"),
                 Data = Oggi,
-                Slot = Slot.Dalle12Alle18
+                Slot = Slot.Dalle12Alle18,
+                Istante = IstanteDiProva
             });
 
             Assert.Equal(TipoAvviso.TurniConsecutivi, Assert.Single(risposta.Avvisi).Tipo);
@@ -205,7 +209,8 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = marco,
                 Data = Oggi.AddDays(1),
-                Slot = Slot.Dalle18Alle24
+                Slot = Slot.Dalle18Alle24,
+                Istante = IstanteDiProva
             });
 
             Assert.Empty(risposta.Avvisi);
@@ -223,7 +228,8 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = IdDi(contesto, "Marini"),
                 Data = Oggi.AddDays(3),
-                Slot = Slot.Dalle6Alle12
+                Slot = Slot.Dalle6Alle12,
+                Istante = IstanteDiProva
             });
 
             Assert.Equal(TipoAvviso.TurniConsecutivi, Assert.Single(risposta.Avvisi).Tipo);
