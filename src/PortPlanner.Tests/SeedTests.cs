@@ -182,12 +182,16 @@ namespace PortPlanner.Tests
             var lavoratori = contesto.Dipendenti.Count();
             var assegnazioni = contesto.AssegnazioniTeam.Count();
             var assenze = contesto.Assenze.Count();
+            var avvisi = contesto.Avvisi.Count();
+            var notifiche = contesto.Notifiche.Count();
 
             DataGenerator.Initialize(contesto, Oggi);
 
             Assert.Equal(lavoratori, contesto.Dipendenti.Count());
             Assert.Equal(assegnazioni, contesto.AssegnazioniTeam.Count());
             Assert.Equal(assenze, contesto.Assenze.Count());
+            Assert.Equal(avvisi, contesto.Avvisi.Count());
+            Assert.Equal(notifiche, contesto.Notifiche.Count());
         }
 
         [Fact]
