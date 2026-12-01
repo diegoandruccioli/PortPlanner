@@ -143,6 +143,12 @@ namespace PortPlanner.Tests
             Assert.Equal(oggi, scaduta.Data);
             Assert.Null(scaduta.DecisoreId);
             Assert.Null(scaduta.DecisaIl);
+
+            var annullata = richieste.Single(r => r.Stato == StatoRichiesta.Annullata);
+            Assert.Equal(oggi.AddDays(4), annullata.Data);
+            Assert.Null(annullata.DecisoreId);
+            Assert.Null(annullata.DecisaIl);
+            Assert.Null(annullata.AssegnazionePersonaId);
         }
 
         // --- Coerenza dei dati ---
