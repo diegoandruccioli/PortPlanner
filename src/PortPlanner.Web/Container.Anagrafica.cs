@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PortPlanner.Services.Anagrafica;
 
 namespace PortPlanner.Web
 {
@@ -6,7 +7,7 @@ namespace PortPlanner.Web
     {
         private static void RegistraAnagrafica(IServiceCollection container)
         {
-            // Ancora nessun servizio.
+            container.AddScoped<AnagraficaService>();
         }
     }
 }

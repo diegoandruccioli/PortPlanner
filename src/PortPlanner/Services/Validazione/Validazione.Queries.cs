@@ -31,6 +31,20 @@ namespace PortPlanner.Services.Validazione
         public List<AvvisoContrattualeDTO> Avvisi { get; set; }
     }
 
+    public class ConteggioAvvisiTurniQuery
+    {
+        public List<Guid> DipendenteIds { get; set; } = new();
+        public DateOnly Dal { get; set; }
+        public DateOnly FinoEsclusa { get; set; }
+        public DateOnly DataRiepilogo { get; set; }
+    }
+
+    public class ConteggioAvvisiTurniDTO
+    {
+        public Guid DipendenteId { get; set; }
+        public int NumeroAvvisi { get; set; }
+    }
+
     // Le righe del modal "Vincoli contrattuali" per la settimana che contiene la data.
     public class RiepilogoVincoliQuery
     {
@@ -113,6 +127,49 @@ namespace PortPlanner.Services.Validazione
             return new ValutaTurnoDTO { Avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot) };
         }
 
+        // Valuta gli avvisi di più lavoratori caricando contratti e turni una sola volta per l'elenco.
+        public async Task<List<ConteggioAvvisiTurniDTO>> Query(ConteggioAvvisiTurniQuery qry)
+        {
+            var ids = qry.DipendenteIds.Distinct().ToList();
+            if (ids.Count == 0)
+                return new List<ConteggioAvvisiTurniDTO>();
+
+            var contratti = await _dbContext.Dipendenti.AsNoTracking()
+                .Where(d => ids.Contains(d.Id))
+                .Select(d => new
+                {
+                    d.Id,
+                    Dati = new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi, d.AnnoStraordinariPregressi)
+                })
+                .ToDictionaryAsync(d => d.Id, d => d.Dati);
+
+            var turniPerDipendente = (await _dbContext.AssegnazioniPersone.AsNoTracking()
+                    .Where(p => ids.Contains(p.DipendenteId) && p.NonSvolto == false)
+                    .Select(p => new { p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
+                    .ToListAsync())
+                .GroupBy(t => t.DipendenteId)
+                .ToDictionary(g => g.Key, g => g.Select(t => (t.Data, t.Slot)).Distinct().ToList());
+
+            return ids.Select(id =>
+            {
+                var contratto = contratti[id];
+                var turni = turniPerDipendente.GetValueOrDefault(id) ?? new List<(DateOnly Data, Slot Slot)>();
+                var avvisi = turni
+                    .Where(t => t.Data >= qry.Dal && t.Data < qry.FinoEsclusa)
+                    .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot))
+                    .Select(a => a.Tipo)
+                    .ToHashSet();
+
+                if (turni.Any(t => t.Data >= qry.Dal && t.Data < qry.FinoEsclusa))
+                {
+                    foreach (var testo in AvvisiStraordinariAnnui(contratto, turni, qry.DataRiepilogo))
+                        avvisi.Add(TipoAvviso.StraordinariAnnui);
+                }
+
+                return new ConteggioAvvisiTurniDTO { DipendenteId = id, NumeroAvvisi = avvisi.Count };
+            }).ToList();
+        }
+
         public async Task<RiepilogoVincoliDTO> Query(RiepilogoVincoliQuery qry)
         {
             var contratto = await Contratto(qry.DipendenteId);
@@ -149,14 +206,9 @@ namespace PortPlanner.Services.Validazione
             if (aContratto)
             {
                 // Gli straordinari annui si controllano anche se questa settimana non ne produce.
-                var straordinari = RegoleContrattuali.StraordinariNellAnno(contratto, turni, qry.Data.Year);
-                var limite = RegoleContrattuali.LimiteStraordinari(contratto.OreSettimanali.Value);
                 var rigaStraordinari = righe.Single(r => r.Tipo == TipoAvviso.StraordinariAnnui);
-                if (straordinari > limite && rigaStraordinari.Avvisi.Count == 0)
-                {
-                    rigaStraordinari.Stato = StatoVincolo.ConAvviso;
-                    rigaStraordinari.Avvisi.Add(RegoleContrattuali.TestoStraordinari(straordinari, qry.Data.Year, limite));
-                }
+                rigaStraordinari.Avvisi = AvvisiStraordinariAnnui(contratto, turni, qry.Data);
+                rigaStraordinari.Stato = rigaStraordinari.Avvisi.Count > 0 ? StatoVincolo.ConAvviso : StatoVincolo.NeiLimiti;
 
                 // Il lavoro notturno riguarda solo chi ha turni 0-6 nelle finestre che toccano la settimana.
                 var notturno = turni.Any(t => t.Slot == Slot.Dalle0Alle6
@@ -254,6 +306,30 @@ namespace PortPlanner.Services.Validazione
             RegoleContrattuali.Valuta(turni, data, slot)
                 .Concat(RegoleContrattuali.ValutaOreERiposi(contratto, turni, data, slot))
                 .ToList();
+
+        private static List<string> AvvisiStraordinariAnnui(DatiContratto contratto,
+            List<(DateOnly Data, Slot Slot)> turni, DateOnly data)
+        {
+            if (contratto.Tipo != TipoContratto.AContratto)
+                return new List<string>();
+
+            var lunedi = RegoleContrattuali.InizioSettimana(data);
+            var domenica = lunedi.AddDays(6);
+            var avvisi = turni
+                .Where(t => t.Data >= lunedi && t.Data <= domenica)
+                .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot))
+                .Where(a => a.Tipo == TipoAvviso.StraordinariAnnui)
+                .Select(a => a.Testo)
+                .Distinct()
+                .ToList();
+
+            var straordinari = RegoleContrattuali.StraordinariNellAnno(contratto, turni, data.Year);
+            var limite = RegoleContrattuali.LimiteStraordinari(contratto.OreSettimanali.Value);
+            if (straordinari > limite && avvisi.Count == 0)
+                avvisi.Add(RegoleContrattuali.TestoStraordinari(straordinari, data.Year, limite));
+
+            return avvisi;
+        }
 
         private Task<DatiContratto> Contratto(Guid dipendenteId) =>
             _dbContext.Dipendenti
