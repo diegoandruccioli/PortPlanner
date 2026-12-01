@@ -109,6 +109,14 @@ namespace PortPlanner.Services.Richieste
             if (assegnazione == null)
                 throw new InvalidOperationException("Il team richiedente non è assegnato allo slot richiesto.");
 
+            var giaAssegnata = await _dbContext.AssegnazioniPersone.AnyAsync(p =>
+                p.DipendenteId == cmd.DipendenteId
+                && p.NonSvolto == false
+                && p.AssegnazioneTeam.Data == cmd.Data
+                && p.AssegnazioneTeam.Slot == cmd.Slot);
+            if (giaAssegnata)
+                throw new InvalidOperationException("La persona è già assegnata a un team nello slot richiesto.");
+
             var destinatario = persona.Team == null
                 ? await _dbContext.Utenti.SingleAsync(u => u.IsSupervisore)
                 : persona.Team.Capogruppo.Utente;
@@ -117,13 +125,18 @@ namespace PortPlanner.Services.Richieste
                 .Where(r => r.DipendenteId == cmd.DipendenteId
                     && r.Data == cmd.Data
                     && r.Slot == cmd.Slot
-                    && r.TeamRichiedenteId != cmd.TeamRichiedenteId
                     && r.Stato == StatoRichiesta.InAttesa)
-                .Select(r => new { r.Data, r.Slot })
+                .Select(r => new { r.TeamRichiedenteId, r.Data, r.Slot })
                 .ToListAsync();
 
-            var avvisi = richiesteConcorrenti
+            var richiesteEffettive = richiesteConcorrenti
                 .Where(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) > cmd.Istante)
+                .ToList();
+            if (richiesteEffettive.Any(r => r.TeamRichiedenteId == cmd.TeamRichiedenteId))
+                throw new InvalidOperationException("Esiste già una richiesta in attesa dello stesso team per la persona e lo slot richiesti.");
+
+            var avvisi = richiesteEffettive
+                .Where(r => r.TeamRichiedenteId != cmd.TeamRichiedenteId)
                 .Select(_ => "Esiste già una richiesta in attesa per la stessa persona e lo stesso slot da un altro team.")
                 .Distinct()
                 .ToList();
@@ -250,6 +263,16 @@ namespace PortPlanner.Services.Richieste
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Rifiutata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+
+            var richiestaUgualeInAttesa = await _dbContext.Richieste.AnyAsync(r =>
+                r.Id != richiesta.Id
+                && r.DipendenteId == richiesta.DipendenteId
+                && r.Data == richiesta.Data
+                && r.Slot == richiesta.Slot
+                && r.TeamRichiedenteId == richiesta.TeamRichiedenteId
+                && r.Stato == StatoRichiesta.InAttesa);
+            if (richiestaUgualeInAttesa)
+                throw new InvalidOperationException("Esiste già una richiesta in attesa per la stessa persona, data, slot e team.");
 
             AnnullaDecisione(richiesta);
             await _dbContext.SaveChangesAsync();

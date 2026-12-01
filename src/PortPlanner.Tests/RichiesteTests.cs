@@ -168,6 +168,35 @@ namespace PortPlanner.Tests
             await ambiente.Db.SaveChangesAsync();
         }
 
+        private static async Task<Barca> AggiungiAltraBarcaConTeamRichiedente(Ambiente ambiente)
+        {
+            var barca = new Barca
+            {
+                Id = Guid.NewGuid(),
+                Nome = "Barca B",
+                Sito = ambiente.Barca.Sito,
+                SitoId = ambiente.Barca.SitoId,
+                Arrivo = Oggi,
+                Partenza = Oggi.AddDays(10),
+                TipoMerce = TipoMerce.Container,
+                QuantitaMerce = 100
+            };
+            barca.AssegnazioniTeam.Add(new AssegnazioneTeam
+            {
+                Id = Guid.NewGuid(),
+                Barca = barca,
+                BarcaId = barca.Id,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                Team = ambiente.TeamRichiedente,
+                TeamId = ambiente.TeamRichiedente.Id,
+                Origine = OrigineAssegnazione.Supervisore
+            });
+            ambiente.Db.Barche.Add(barca);
+            await ambiente.Db.SaveChangesAsync();
+            return barca;
+        }
+
         private static CreaRichiestaCommand NuovoComando(Ambiente ambiente, Guid? dipendenteId = null,
             Guid? teamRichiedenteId = null, Guid? richiedenteId = null) => new()
         {
@@ -307,6 +336,33 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
             Assert.Single(richiesta.Avvisi);
             Assert.Equal(2, ambiente.Db.Richieste.Count());
+        }
+
+        [Fact]
+        public async Task Non_si_puo_creare_una_richiesta_duplicata_dello_stesso_team_su_un_altra_barca()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            var altraBarca = await AggiungiAltraBarcaConTeamRichiedente(ambiente);
+            var comando = NuovoComando(ambiente);
+            comando.BarcaId = altraBarca.Id;
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente, comando));
+
+            Assert.Contains("Esiste già una richiesta in attesa", errore.Message);
+            Assert.Single(ambiente.Db.Richieste);
+        }
+
+        [Fact]
+        public async Task Creazione_rifiutata_se_la_persona_e_gia_assegnata_nello_slot()
+        {
+            using var ambiente = new Ambiente();
+            await AggiungiTurnoConfermato(ambiente, SlotRichiesto);
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente));
+
+            Assert.Contains("La persona è già assegnata", errore.Message);
+            Assert.Empty(ambiente.Db.Richieste);
         }
 
         [Fact]
@@ -544,6 +600,44 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.InAttesa, annullata.Stato);
             Assert.Null(annullata.DecisoreId);
             Assert.Null(annullata.DecisaIl);
+        }
+
+        [Fact]
+        public async Task Annullare_un_rifiuto_non_riapre_una_richiesta_duplicata_ancora_in_attesa()
+        {
+            using var ambiente = new Ambiente();
+            var rifiutata = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = rifiutata.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+            var altraBarca = await AggiungiAltraBarcaConTeamRichiedente(ambiente);
+            ambiente.Db.Richieste.Add(new Richiesta
+            {
+                Id = Guid.NewGuid(),
+                Dipendente = ambiente.Persona,
+                Barca = altraBarca,
+                Data = DataRichiesta,
+                Slot = SlotRichiesto,
+                Ruolo = Ruolo.Operaio,
+                TeamRichiedente = ambiente.TeamRichiedente,
+                Richiedente = ambiente.Richiedente,
+                Destinatario = ambiente.Destinatario,
+                Stato = StatoRichiesta.InAttesa
+            });
+            await ambiente.Db.SaveChangesAsync();
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                {
+                    RichiestaId = rifiutata.Id,
+                    Istante = PrimaDelloSlot
+                }));
+
+            Assert.Contains("Esiste già una richiesta in attesa", errore.Message);
+            Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single(r => r.Id == rifiutata.Id).Stato);
         }
 
         [Fact]
