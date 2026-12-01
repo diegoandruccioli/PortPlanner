@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,20 @@ namespace PortPlanner.Services.Richieste
 
     public class ScadiRichiesteCommand
     {
+        public DateTimeOffset Istante { get; set; }
+    }
+
+    public class AnnullaRichiesteSlotCommand
+    {
+        public Guid BarcaId { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public Guid TeamRichiedenteId { get; set; }
+    }
+
+    public class RipristinaRichiesteSlotCommand
+    {
+        public List<Guid> RichiestaIds { get; set; } = new();
         public DateTimeOffset Istante { get; set; }
     }
 
@@ -281,6 +296,91 @@ namespace PortPlanner.Services.Richieste
             AnnullaDecisione(richiesta);
             await _dbContext.SaveChangesAsync();
             return InDTO(richiesta);
+        }
+
+        public async Task<List<Guid>> Handle(AnnullaRichiesteSlotCommand cmd)
+        {
+            var richieste = await _dbContext.Richieste
+                .Where(r => r.BarcaId == cmd.BarcaId
+                    && r.Data == cmd.Data
+                    && r.Slot == cmd.Slot
+                    && r.TeamRichiedenteId == cmd.TeamRichiedenteId
+                    && (r.Stato == StatoRichiesta.InAttesa
+                        || r.Stato == StatoRichiesta.Accettata && r.AssegnazionePersonaId != null))
+                .ToListAsync();
+
+            var toccate = new List<Guid>();
+            foreach (var richiesta in richieste)
+            {
+                if (richiesta.Stato == StatoRichiesta.InAttesa)
+                {
+                    richiesta.Stato = StatoRichiesta.Annullata;
+                    toccate.Add(richiesta.Id);
+                }
+                else
+                {
+                    richiesta.AssegnazionePersona = null;
+                    richiesta.AssegnazionePersonaId = null;
+                    toccate.Add(richiesta.Id);
+                }
+            }
+
+            if (toccate.Count > 0)
+                await _dbContext.SaveChangesAsync();
+
+            return toccate;
+        }
+
+        public async Task<List<Guid>> Handle(RipristinaRichiesteSlotCommand cmd)
+        {
+            var ids = cmd.RichiestaIds.Distinct().ToList();
+            if (ids.Count == 0)
+                return new List<Guid>();
+
+            var richieste = await _dbContext.Richieste
+                .Where(r => ids.Contains(r.Id))
+                .ToListAsync();
+            if (richieste.Count != ids.Count)
+                throw new InvalidOperationException("Una o più richieste da ripristinare non esistono.");
+
+            var toccate = new List<Guid>();
+            foreach (var richiesta in richieste)
+            {
+                if (richiesta.Stato == StatoRichiesta.Annullata
+                    && RichiesteTempo.InizioSlot(richiesta.Data, richiesta.Slot) > cmd.Istante)
+                {
+                    richiesta.Stato = StatoRichiesta.InAttesa;
+                    toccate.Add(richiesta.Id);
+                    continue;
+                }
+
+                if (richiesta.Stato != StatoRichiesta.Accettata || richiesta.AssegnazionePersonaId != null)
+                    continue;
+
+                var assegnazionePersona = await _dbContext.AssegnazioniPersone
+                    .SingleOrDefaultAsync(p =>
+                        p.DipendenteId == richiesta.DipendenteId
+                        && p.AssegnazioneTeam.BarcaId == richiesta.BarcaId
+                        && p.AssegnazioneTeam.Data == richiesta.Data
+                        && p.AssegnazioneTeam.Slot == richiesta.Slot
+                        && p.AssegnazioneTeam.TeamId == richiesta.TeamRichiedenteId);
+                if (assegnazionePersona == null)
+                    continue;
+
+                var giaCollegata = await _dbContext.Richieste.AnyAsync(r =>
+                    r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id);
+                if (giaCollegata)
+                    throw new InvalidOperationException("L'assegnazione della persona è già collegata a un'altra richiesta.");
+
+                richiesta.AssegnazionePersona = assegnazionePersona;
+                richiesta.AssegnazionePersonaId = assegnazionePersona.Id;
+                toccate.Add(richiesta.Id);
+            }
+
+            if (toccate.Count > 0)
+                await _dbContext.SaveChangesAsync();
+
+            return toccate;
         }
 
         public async Task<ScadiRichiesteDTO> Handle(ScadiRichiesteCommand cmd)

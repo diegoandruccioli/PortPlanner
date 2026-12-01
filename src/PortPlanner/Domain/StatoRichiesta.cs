@@ -7,6 +7,7 @@ namespace PortPlanner.Domain
         Accettata = 1,
         Rifiutata = 2,
         Scaduta = 3,
-        Ritirata = 4
+        Ritirata = 4,
+        Annullata = 5
     }
 }
