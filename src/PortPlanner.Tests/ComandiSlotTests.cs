@@ -70,6 +70,22 @@ namespace PortPlanner.Tests
                 Oggi = Oggi
             }));
 
+        private T Comando<T>(Slot slot, string teamAttuale) where T : ComandoSlot, new() => new()
+        {
+            BarcaId = Barca("Barca A"),
+            Data = Oggi,
+            Slot = slot,
+            TeamAttualeId = teamAttuale == null ? null : Team(teamAttuale),
+            Oggi = Oggi
+        };
+
+        private bool Bloccato(Slot slot)
+        {
+            var barcaId = Barca("Barca A");
+            using var contesto = new PortPlannerDbContext(_options);
+            return contesto.SlotNonLavorativi.Any(s => s.BarcaId == barcaId && s.Data == Oggi && s.Slot == slot);
+        }
+
         // Il turno com'è salvato, riletto da zero.
         private AssegnazioneTeam Turno(Slot slot, string barca = "Barca A", int daOggi = 0)
         {
@@ -203,6 +219,48 @@ namespace PortPlanner.Tests
 
             Assert.Single(annullo.Esclusi);
             Assert.DoesNotContain(Turno(Slot.Dalle6Alle12).Persone, p => p.DipendenteId == spostato.DipendenteId);
+        }
+
+        [Fact]
+        public async Task Bloccando_uno_slot_scelto_dal_capogruppo_il_turno_viene_tolto_e_annullando_torna()
+        {
+            var comando = Comando<BloccaSlotCommand>(Slot.Dalle6Alle12, "Team 2");
+            var prima = Cognomi(Turno(Slot.Dalle6Alle12));
+
+            var esito = await Esegui(s => s.Handle(comando));
+
+            Assert.True(Bloccato(Slot.Dalle6Alle12));
+            Assert.Null(Turno(Slot.Dalle6Alle12));
+
+            var annullo = Comando<RipristinaSlotCommand>(Slot.Dalle6Alle12, null);
+            annullo.Precedente = esito.Precedente;
+            annullo.NonLavorativo = esito.EraNonLavorativo;
+            await Esegui(s => s.Handle(annullo));
+
+            Assert.False(Bloccato(Slot.Dalle6Alle12));
+            Assert.Equal(prima, Cognomi(Turno(Slot.Dalle6Alle12)));
+        }
+
+        [Fact]
+        public async Task Bloccando_uno_slot_inserito_dal_supervisore_il_turno_resta()
+        {
+            var comando = Comando<BloccaSlotCommand>(Slot.Dalle0Alle6, "Team 1");
+
+            await Esegui(s => s.Handle(comando));
+
+            Assert.True(Bloccato(Slot.Dalle0Alle6));
+            Assert.Equal("Team 1", Turno(Slot.Dalle0Alle6).Team.Nome);
+        }
+
+        [Fact]
+        public async Task Sbloccando_lo_slot_torna_lavorabile_e_non_si_sblocca_due_volte()
+        {
+            var comando = Comando<SbloccaSlotCommand>(Slot.Dalle18Alle24, null);
+
+            await Esegui(s => s.Handle(comando));
+
+            Assert.False(Bloccato(Slot.Dalle18Alle24));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(comando)));
         }
 
         [Theory]
