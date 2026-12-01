@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Validazione;
+
+namespace PortPlanner.Services.Pianificazione
+{
+    // I comandi della 2.1 cambiano le persone di un turno: il team e la sua origine restano quelli.
+    public abstract class ComandoPersona : ComandoSlot
+    {
+    }
+
+    public class AggiungiPersonaCommand : ComandoPersona
+    {
+        public Guid DipendenteId { get; set; }
+        public Ruolo Ruolo { get; set; }
+    }
+
+    // Chi entra prende il ruolo di chi esce.
+    public class SostituisciPersonaCommand : ComandoPersona
+    {
+        public Guid EsceId { get; set; }
+        public Guid EntraId { get; set; }
+    }
+
+    public class RimuoviPersonaCommand : ComandoPersona
+    {
+        public Guid DipendenteId { get; set; }
+    }
+
+    // L'"Annulla" del toast: fa l'operazione inversa solo sulle persone coinvolte, senza ricreare il turno,
+    // così i collegamenti delle altre richieste restano.
+    public class AnnullaPersonaCommand : ComandoPersona
+    {
+        // Chi era entrato e va tolto, vuoto se non era entrato nessuno.
+        public Guid? Entrato { get; set; }
+
+        // Chi era uscito e va rimesso, vuoto se non era uscito nessuno.
+        public PersonaSalvataDTO Uscito { get; set; }
+
+        // Le richieste toccate quando è uscito.
+        public List<Guid> RichiestaIds { get; set; } = new();
+    }
+
+    public class EsitoPersonaDTO
+    {
+        // Quanto basta per annullare.
+        public Guid? Entrato { get; set; }
+        public PersonaSalvataDTO Uscito { get; set; }
+        public List<Guid> RichiestaIds { get; set; } = new();
+
+        // I nomi per il messaggio.
+        public string NomeEntrato { get; set; }
+        public string NomeUscito { get; set; }
+
+        // Vuoto se chi entra ha patente e competenze per il ruolo.
+        public string AnomaliaDiRuolo { get; set; }
+
+        // Gli avvisi contrattuali di chi entra: non bloccano.
+        public List<string> Avvisi { get; set; } = new();
+    }
+
+    public partial class PianificazioneService
+    {
+        public async Task<EsitoPersonaDTO> Handle(AggiungiPersonaCommand cmd)
+        {
+            using var operazione = await _mutationGate.EntraAsync();
+            var turno = await TurnoModificabile(cmd);
+            var entra = await PersonaCheEntra(cmd, turno, cmd.DipendenteId, cmd.Ruolo);
+
+            _dbContext.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                AssegnazioneTeamId = turno.Id,
+                DipendenteId = entra.Id,
+                Ruolo = cmd.Ruolo
+            });
+            await SalvaSlot(cmd);
+
+            var esito = new EsitoPersonaDTO();
+            await Descrivi(esito, cmd, entra, cmd.Ruolo);
+
+            return esito;
+        }
+
+        public async Task<EsitoPersonaDTO> Handle(RimuoviPersonaCommand cmd)
+        {
+            using var operazione = await _mutationGate.EntraAsync();
+            var turno = await TurnoModificabile(cmd);
+            var esce = await PersonaNelTurno(turno, cmd.DipendenteId);
+
+            var esito = new EsitoPersonaDTO();
+            await Togli(esito, cmd, turno, esce);
+            await SalvaSlot(cmd);
+
+            return esito;
+        }
+
+        public async Task<EsitoPersonaDTO> Handle(SostituisciPersonaCommand cmd)
+        {
+            using var operazione = await _mutationGate.EntraAsync();
+            var turno = await TurnoModificabile(cmd);
+            var esce = await PersonaNelTurno(turno, cmd.EsceId);
+
+            // Si controlla chi entra prima di toccare qualunque cosa.
+            var entra = await PersonaCheEntra(cmd, turno, cmd.EntraId, esce.Ruolo);
+
+            var esito = new EsitoPersonaDTO();
+            await Togli(esito, cmd, turno, esce);
+            _dbContext.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                AssegnazioneTeamId = turno.Id,
+                DipendenteId = entra.Id,
+                Ruolo = esce.Ruolo
+            });
+            await SalvaSlot(cmd);
+            await Descrivi(esito, cmd, entra, esito.Uscito.Ruolo);
+
+            return esito;
+        }
+
+        public async Task<EsitoPersonaDTO> Handle(AnnullaPersonaCommand cmd)
+        {
+            using var operazione = await _mutationGate.EntraAsync();
+            var turno = await TurnoModificabile(cmd);
+
+            var daTogliere = cmd.Entrato == null ? null : await PersonaNelTurno(turno, cmd.Entrato.Value);
+            Dipendente daRimettere = null;
+            if (cmd.Uscito != null)
+                daRimettere = await PersonaCheEntra(cmd, turno, cmd.Uscito.DipendenteId, cmd.Uscito.Ruolo);
+
+            // L'Undo non annulla richieste pendenti sopraggiunte, ma conserva ogni collegamento storico.
+            if (daTogliere != null)
+            {
+                await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { daTogliere });
+                _dbContext.AssegnazioniPersone.Remove(daTogliere);
+            }
+
+            if (daRimettere != null)
+                _dbContext.AssegnazioniPersone.Add(new AssegnazionePersona
+                {
+                    AssegnazioneTeamId = turno.Id,
+                    DipendenteId = daRimettere.Id,
+                    Ruolo = cmd.Uscito.Ruolo,
+                    NonSvolto = cmd.Uscito.NonSvolto
+                });
+            await SalvaSlot(cmd, daTogliere != null || daRimettere != null);
+
+            if (daRimettere != null)
+                await RipristinaRichieste(cmd, turno.TeamId, cmd.RichiestaIds, daRimettere.Id);
+
+            return new EsitoPersonaDTO();
+        }
+
+        // Il turno su cui agire: lo slot si deve poter modificare e avere ancora il team che si vede.
+        private async Task<AssegnazioneTeam> TurnoModificabile(ComandoPersona cmd) =>
+            await SlotModificabile(cmd)
+            ?? throw new OperazioneNonConsentitaException("Nello slot non c'è un team.");
+
+        private Task<AssegnazionePersona> PersonaNelTurno(AssegnazioneTeam turno, Guid dipendenteId)
+        {
+            var persona = turno.Persone.SingleOrDefault(p => p.DipendenteId == dipendenteId)
+                ?? throw new OperazioneNonConsentitaException("La persona non è più nello slot: ricarica la pagina.");
+
+            return Task.FromResult(persona);
+        }
+
+        // I blocchi veri: un ruolo per slot e mai due siti nello stesso slot.
+        // Competenze, patente mancante e contratto scaduto sono avvisi e non fermano.
+        private async Task<Dipendente> PersonaCheEntra(ComandoSlot cmd, AssegnazioneTeam turno, Guid dipendenteId, Ruolo ruolo)
+        {
+            if (!Enum.IsDefined(ruolo))
+                throw new OperazioneNonConsentitaException("Il ruolo non esiste.");
+
+            var dipendente = await _dbContext.Dipendenti
+                .Include(d => d.Utente)
+                .Include(d => d.Ruoli)
+                .Include(d => d.Patenti)
+                .SingleOrDefaultAsync(d => d.Id == dipendenteId)
+                ?? throw new OperazioneNonConsentitaException("La persona non esiste più.");
+            var nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}";
+
+            if (turno.Persone.Any(p => p.DipendenteId == dipendenteId))
+                throw new OperazioneNonConsentitaException($"{nome} è già nello slot.");
+
+            var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
+            if (occupati.TryGetValue(dipendenteId, out var sito))
+                throw new OperazioneNonConsentitaException($"{nome} in questo slot lavora su {sito}.");
+
+            return dipendente;
+        }
+
+        // Le richieste si scollegano prima di cancellare l'assegnazione, altrimenti non si ritrovano più.
+        private async Task Togli(EsitoPersonaDTO esito, ComandoPersona cmd, AssegnazioneTeam turno, AssegnazionePersona persona)
+        {
+            esito.RichiestaIds = await AnnullaRichieste(cmd, turno.TeamId, persona.DipendenteId);
+            esito.Uscito = new PersonaSalvataDTO
+            {
+                DipendenteId = persona.DipendenteId,
+                Ruolo = persona.Ruolo,
+                NonSvolto = persona.NonSvolto
+            };
+            esito.NomeUscito = await _dbContext.Dipendenti
+                .Where(d => d.Id == persona.DipendenteId)
+                .Select(d => d.Utente.Nome + " " + d.Utente.Cognome)
+                .SingleAsync();
+
+            await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { persona });
+            _dbContext.AssegnazioniPersone.Remove(persona);
+        }
+
+        private async Task Descrivi(EsitoPersonaDTO esito, ComandoPersona cmd, Dipendente entrato, Ruolo ruolo)
+        {
+            esito.Entrato = entrato.Id;
+            esito.NomeEntrato = $"{entrato.Utente.Nome} {entrato.Utente.Cognome}";
+            esito.AnomaliaDiRuolo = entrato.AnomaliaDiAssegnazione(ruolo);
+
+            var valutazione = await _validazione.Query(new ValutaTurnoQuery
+            {
+                DipendenteId = entrato.Id,
+                Data = cmd.Data,
+                Slot = cmd.Slot,
+                Istante = cmd.Istante
+            });
+            esito.Avvisi = valutazione.Avvisi.Select(a => a.Testo).ToList();
+        }
+    }
+}

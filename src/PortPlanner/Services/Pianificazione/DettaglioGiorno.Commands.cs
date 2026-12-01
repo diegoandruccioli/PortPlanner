@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Pianificazione
 {
@@ -21,6 +22,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // La data di oggi: i giorni precedenti non si modificano.
         public DateOnly Oggi { get; set; }
+
+        // Serve per le richieste, che valgono solo finché lo slot non è iniziato.
+        public DateTimeOffset Istante { get; set; }
     }
 
     // Mette un team nello slot; se ce n'è già un altro lo sostituisce.
@@ -51,6 +55,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Com'era il blocco dello slot; se non si indica, il blocco non si tocca.
         public bool? NonLavorativo { get; set; }
+
+        // Le richieste toccate dall'azione che si annulla.
+        public List<Guid> RichiestaIds { get; set; } = new();
     }
 
     // La fotografia di un turno, quanto basta per ricrearlo.
@@ -81,6 +88,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Chi non è entrato nello slot e perché, già pronto da mostrare.
         public List<string> Esclusi { get; set; } = new();
+
+        // Le richieste annullate o scollegate perché il turno è stato tolto: servono per "Annulla".
+        public List<Guid> RichiestaIds { get; set; } = new();
     }
 
     // Una regola che impedisce davvero l'operazione. Il messaggio è per l'utente.
@@ -94,8 +104,8 @@ namespace PortPlanner.Services.Pianificazione
     public partial class PianificazioneService
     {
         // Entrano nello slot i membri del team con il ruolo principale. Restano fuori chi lavora nello stesso
-        // slot su un altro sito (blocco vero) e chi ha il contratto scaduto o non iniziato: quest'ultimo
-        // si può aggiungere a mano dalla gestione dello slot. La riga di blocco dello slot non si tocca.
+        // slot su un altro sito (blocco vero), chi ha il contratto scaduto o non iniziato e chi è assente:
+        // questi ultimi si possono aggiungere a mano dalla gestione dello slot. La riga di blocco non si tocca.
         public async Task<EsitoSlotDTO> Handle(AssegnaTeamCommand cmd)
         {
             using var operazione = await _mutationGate.EntraAsync();
@@ -110,7 +120,8 @@ namespace PortPlanner.Services.Pianificazione
             if (team == null)
                 throw new OperazioneNonConsentitaException("Il team non esiste più.");
 
-            var occupati = await OccupatiAltrove(cmd);
+            var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
+            var assenti = await Assenti(cmd.Data);
             var persone = new List<PersonaSalvataDTO>();
             var esclusi = new List<string>();
 
@@ -124,11 +135,14 @@ namespace PortPlanner.Services.Pianificazione
                     esclusi.Add($"{nome}: contratto scaduto");
                 else if (membro.ContrattoNonIniziatoAl(cmd.Data))
                     esclusi.Add($"{nome}: contratto non ancora iniziato");
+                else if (assenti.TryGetValue(membro.Id, out var assenza))
+                    esclusi.Add($"{nome}: in {assenza.Tipo.ToString().ToLowerInvariant()}");
                 else
                     persone.Add(new PersonaSalvataDTO { DipendenteId = membro.Id, Ruolo = membro.RuoloPrincipale });
             }
 
             var precedente = Fotografia(attuale);
+            var richieste = await AnnullaRichieste(cmd, attuale);
             await Sostituisci(cmd, attuale, new TurnoSalvatoDTO
             {
                 TeamId = team.Id,
@@ -142,7 +156,8 @@ namespace PortPlanner.Services.Pianificazione
                 Precedente = precedente,
                 EraNonLavorativo = await Blocco(cmd) != null,
                 NumeroPersone = persone.Count,
-                Esclusi = esclusi
+                Esclusi = esclusi,
+                RichiestaIds = richieste
             };
         }
 
@@ -154,10 +169,16 @@ namespace PortPlanner.Services.Pianificazione
                 throw new OperazioneNonConsentitaException("Lo slot è già libero.");
 
             var precedente = Fotografia(attuale);
+            var richieste = await AnnullaRichieste(cmd, attuale);
             await Sostituisci(cmd, attuale, null);
             await SalvaSlot(cmd);
 
-            return new EsitoSlotDTO { Precedente = precedente, EraNonLavorativo = await Blocco(cmd) != null };
+            return new EsitoSlotDTO
+            {
+                Precedente = precedente,
+                EraNonLavorativo = await Blocco(cmd) != null,
+                RichiestaIds = richieste
+            };
         }
 
         public async Task<EsitoSlotDTO> Handle(BloccaSlotCommand cmd)
@@ -169,9 +190,11 @@ namespace PortPlanner.Services.Pianificazione
 
             var precedente = Fotografia(attuale);
             var personeRimaste = attuale?.Persone.Count ?? 0;
+            var toglie = attuale?.Origine == OrigineAssegnazione.Capogruppo;
+            var richieste = toglie ? await AnnullaRichieste(cmd, attuale) : new List<Guid>();
             _dbContext.SlotNonLavorativi.Add(new SlotNonLavorativo { BarcaId = cmd.BarcaId, Data = cmd.Data, Slot = cmd.Slot });
 
-            if (attuale?.Origine == OrigineAssegnazione.Capogruppo)
+            if (toglie)
             {
                 await Sostituisci(cmd, attuale, null);
                 personeRimaste = 0;
@@ -179,7 +202,13 @@ namespace PortPlanner.Services.Pianificazione
 
             await SalvaSlot(cmd);
 
-            return new EsitoSlotDTO { Precedente = precedente, EraNonLavorativo = false, NumeroPersone = personeRimaste };
+            return new EsitoSlotDTO
+            {
+                Precedente = precedente,
+                EraNonLavorativo = false,
+                NumeroPersone = personeRimaste,
+                RichiestaIds = richieste
+            };
         }
 
         public async Task<EsitoSlotDTO> Handle(SbloccaSlotCommand cmd)
@@ -221,7 +250,7 @@ namespace PortPlanner.Services.Pianificazione
                     .Where(d => ids.Contains(d.Id))
                     .Select(d => new { d.Id, Nome = d.Utente.Nome + " " + d.Utente.Cognome })
                     .ToDictionaryAsync(d => d.Id, d => d.Nome);
-                var occupati = await OccupatiAltrove(cmd);
+                var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
 
                 turno = new TurnoSalvatoDTO { TeamId = cmd.Precedente.TeamId, Origine = cmd.Precedente.Origine };
 
@@ -238,6 +267,10 @@ namespace PortPlanner.Services.Pianificazione
                 }
             }
 
+            // Se il turno resta identico non si ricrea: le richieste collegate alle sue persone restano com'erano.
+            var invariato = StessoTurno(attuale, turno);
+            var scollegate = invariato ? new List<Guid>() : await AnnullaRichieste(cmd, attuale);
+
             var blocco = await Blocco(cmd);
             var eraNonLavorativo = blocco != null;
 
@@ -246,10 +279,17 @@ namespace PortPlanner.Services.Pianificazione
             else if (cmd.NonLavorativo == false && blocco != null)
                 _dbContext.SlotNonLavorativi.Remove(blocco);
 
-            await Sostituisci(cmd, attuale, turno);
-            var modificaSlot = attuale != null || turno != null
-                || (cmd.NonLavorativo.HasValue && cmd.NonLavorativo.Value != eraNonLavorativo);
+            if (!invariato)
+                await Sostituisci(cmd, attuale, turno);
+            var modificaSlot = !invariato || (cmd.NonLavorativo.HasValue && cmd.NonLavorativo.Value != eraNonLavorativo);
             await SalvaSlot(cmd, modificaSlot);
+
+            if (turno != null)
+            {
+                // Se torna lo stesso team, anche ciò che si è appena scollegato va ricollegato.
+                var daRipristinare = attuale?.TeamId == turno.TeamId ? cmd.RichiestaIds.Concat(scollegate) : cmd.RichiestaIds;
+                await RipristinaRichieste(cmd, turno.TeamId, daRipristinare.ToList());
+            }
 
             return new EsitoSlotDTO
             {
@@ -263,6 +303,48 @@ namespace PortPlanner.Services.Pianificazione
         private Task SalvaSlot(ComandoSlot cmd, bool modificaSlot = true) => modificaSlot
             ? _mutationGate.SalvaSlot(_dbContext, new ChiaveSlot(cmd.BarcaId, cmd.Data, cmd.Slot))
             : _dbContext.SaveChangesAsync();
+
+        // Le richieste di un team su questo slot, o di una sua persona sola: le pendenti si annullano, le
+        // accettate si scollegano. Va fatto prima di cancellare le assegnazioni, altrimenti non si ritrovano più.
+        private Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, Guid teamId, Guid? dipendenteId = null) =>
+            _richieste.Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = cmd.BarcaId,
+                Data = cmd.Data,
+                Slot = cmd.Slot,
+                TeamRichiedenteId = teamId,
+                DipendenteId = dipendenteId
+            });
+
+        private async Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, AssegnazioneTeam turno) =>
+            turno == null ? new List<Guid>() : await AnnullaRichieste(cmd, turno.TeamId);
+
+        // Gli id arrivano da fuori: si ripristinano solo quelli di questo slot, team ed eventuale persona.
+        private async Task RipristinaRichieste(ComandoSlot cmd, Guid teamId, List<Guid> richiestaIds, Guid? dipendenteId = null)
+        {
+            var ids = await _dbContext.Richieste
+                .Where(r => richiestaIds.Contains(r.Id)
+                    && r.BarcaId == cmd.BarcaId
+                    && r.Data == cmd.Data
+                    && r.Slot == cmd.Slot
+                    && r.TeamRichiedenteId == teamId
+                    && (dipendenteId == null || r.DipendenteId == dipendenteId))
+                .Select(r => r.Id)
+                .ToListAsync();
+
+            await _richieste.Handle(new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = cmd.Istante });
+        }
+
+        private static bool StessoTurno(AssegnazioneTeam attuale, TurnoSalvatoDTO nuovo)
+        {
+            if (attuale == null || nuovo == null)
+                return attuale == null && nuovo == null;
+
+            return attuale.TeamId == nuovo.TeamId
+                && attuale.Origine == nuovo.Origine
+                && attuale.Persone.Select(p => (p.DipendenteId, p.Ruolo, p.NonSvolto)).ToHashSet()
+                    .SetEquals(nuovo.Persone.Select(p => (p.DipendenteId, p.Ruolo, p.NonSvolto)));
+        }
 
         // Controlla barca, giorno e che lo slot sia come lo vede chi comanda; restituisce il turno presente.
         private async Task<AssegnazioneTeam> SlotModificabile(ComandoSlot cmd)
@@ -293,8 +375,8 @@ namespace PortPlanner.Services.Pianificazione
                 .SingleOrDefaultAsync(s => s.BarcaId == cmd.BarcaId && s.Data == cmd.Data && s.Slot == cmd.Slot);
 
         // Chi in quel giorno e slot lavora su un'altra barca, con il nome del sito.
-        private Task<Dictionary<Guid, string>> OccupatiAltrove(ComandoSlot cmd) =>
-            OccupatiAltrove(_dbContext, cmd.BarcaId, cmd.Data, cmd.Slot);
+        private Task<Dictionary<Guid, string>> OccupatiAltrove(Guid barcaId, DateOnly data, Slot slot) =>
+            OccupatiAltrove(_dbContext, barcaId, data, slot);
 
         internal static async Task<Dictionary<Guid, string>> OccupatiAltrove(
             PortPlannerDbContext dbContext, Guid barcaId, DateOnly data, Slot slot)

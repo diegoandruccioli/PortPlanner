@@ -2,7 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
 {
@@ -35,7 +39,8 @@ namespace PortPlanner.Tests
         private async Task<EsitoSlotDTO> Esegui(Func<PianificazioneService, Task<EsitoSlotDTO>> comando)
         {
             using var contesto = new PortPlannerDbContext(_options);
-            return await comando(new PianificazioneService(contesto));
+            return await comando(new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
+                new AssenzeService(contesto), new AvvisiService(contesto)));
         }
 
         private Task<EsitoSlotDTO> Assegna(string team, string teamAttuale, Slot slot, string barca = "Barca A", int daOggi = 0) =>

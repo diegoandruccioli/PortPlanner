@@ -19,6 +19,7 @@ namespace PortPlanner.Web
             RegistraRichieste(container);
             RegistraAssenze(container);
             RegistraAvvisi(container);
+            RegistraNotifiche(container);
             RegistraOre(container);
         }
     }

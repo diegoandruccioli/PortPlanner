@@ -44,6 +44,10 @@
                                 }
                             </div>
                             <span class="d-block small mt-1">Capogruppo: @team.Capogruppo</span>
+                            @if (team.AssenzaCapogruppo is { } assenza)
+                            {
+                                <span class="badge rounded-pill text-bg-danger" title="@assenza.Tipo">@($"Assente {assenza.Periodo}")</span>
+                            }
                             <span class="d-block small opacity-75">
                                 @team.NumeroMembri @(team.NumeroMembri == 1 ? "membro" : "membri") ·
                                 @team.NumeroGruisti @(team.NumeroGruisti == 1 ? "gruista" : "gruisti") ·
@@ -84,7 +88,12 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @team.Capogruppo</p>
+                    <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @team.Capogruppo
+                        @if (team.AssenzaCapogruppo is { } assenza)
+                        {
+                            <span class="badge rounded-pill text-bg-danger" title="@assenza.Tipo">@($"Assente {assenza.Periodo}")</span>
+                        }
+                    </p>
                     @if (team.Anomalie.Count > 0)
                     {
                         <div class="alert alert-warning" role="status">

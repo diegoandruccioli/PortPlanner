@@ -35,8 +35,10 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D27 | Ai chiamati non si applicano monte ore, straordinari, riposo settimanale e lavoro notturno. |
 | D28 | Le ore con richiesta in attesa sono un valore separato da quelle confermate. Finché non esiste `Richiesta` l'elenco dei turni in attesa è vuoto. |
 | D29 | Una `Richiesta` conserva richiedente, destinatario, decisore e stato. Gli slot si interpretano nel fuso `Europe/Rome`; è effettivamente in attesa solo prima dell'inizio dello slot. La scadenza persistita viene aggiornata dal comando esplicito, non da un worker né da una Query. |
-| D30 | Una richiesta conserva `TeamRichiedenteIdStorico` e `TeamRichiedenteNomeStorico`; `TeamRichiedenteId` è il riferimento operativo nullable. Eliminando un team, il riferimento operativo viene azzerato senza cancellare la richiesta. L'eliminazione attende che siano risolte le richieste future modificabili. |
-| D31 | `AssegnazionePersonaIdStorico` e `AssegnazioneDipendenteIdStorico` conservano la prima assegnazione e il lavoratore sulla richiesta come valori scalari, indipendenti dalla FK operativa. |
+| D30 | `Annullata` distingue una richiesta in attesa resa inutile dalla rimozione dello slot da `Ritirata`, scelta del richiedente. Le annullate non contano nelle ore con richieste; il ripristino riapre le pendenti solo prima dell'inizio e ricollega le accettate solo se la persona è nuovamente assegnata. |
+| D31 | `Assenza` ha un periodo a giorni interi inclusivo e conserva stato, motivo del rifiuto e decisore. Ferie e permessi non si sovrappongono a un'altra assenza in attesa o approvata; la malattia, registrata dal supervisore già approvata, può sovrapporsi e resta visibile. Approvare non modifica i turni: quelli non ancora iniziati diventano scoperture. |
+| D32 | Una richiesta conserva `TeamRichiedenteIdStorico` e `TeamRichiedenteNomeStorico`; `TeamRichiedenteId` è il riferimento operativo nullable. Eliminando un team, il riferimento operativo viene azzerato senza cancellare la richiesta. L'eliminazione attende che siano risolte le richieste future modificabili. |
+| D33 | `AssegnazionePersonaIdStorico` e `AssegnazioneDipendenteIdStorico` conservano la prima assegnazione e il lavoratore sulla richiesta come valori scalari, indipendenti dalla FK operativa. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -118,14 +120,26 @@ Il limite di atomicità di EF Core InMemory resta aperto. Le precondizioni prote
 
 Lo storico viene registrato alla prima accettazione o, per le righe legacy ancora collegate, prima del distacco dell’assegnazione. Le successive accettazioni e gli Undo preservano lo snapshot originale. Se una richiesta legacy punta a un’assegnazione già rimossa, conserva l’ID dell’assegnazione, lascia sconosciuto il lavoratore e azzera il riferimento operativo. Quando anche quel riferimento era già stato azzerato, l’identificativo originale non è più ricostruibile. Lo storico sopravvive alla scadenza del token e alla ricreazione di contesti e servizi sullo stesso store. Un riavvio del processo ricrea lo store InMemory, quindi perde i record effimeri, compreso lo storico.
 - Il richiedente è un `Utente` (capogruppo o supervisore); il destinatario è il capogruppo del team attuale della persona, oppure il supervisore se non ha team. Il supervisore può decidere al posto del destinatario.
-- Se il team richiedente viene eliminato, il riferimento operativo diventa nullo; ID e nome storici restano. Le richieste `InAttesa`, `Accettata` o `Rifiutata` con slot futuro impediscono l'eliminazione. Una `InAttesa` con slot iniziato viene portata a `Scaduta` usando la stessa regola di `ScadiRichiesteCommand`; `Scaduta` e `Ritirata` non la impediscono.
-- Gli stati sono `InAttesa`, `Accettata`, `Rifiutata`, `Scaduta` e `Ritirata`. Accettare crea l'`AssegnazionePersona` nello slot e nel team richiedente; annullare l'accettazione la rimuove e riporta la richiesta in attesa finché lo slot non è iniziato.
+- Se il team richiedente viene eliminato, il riferimento operativo diventa nullo; ID e nome storici restano. Le richieste `InAttesa`, `Accettata` o `Rifiutata` con slot futuro impediscono l'eliminazione. Una `InAttesa` con slot iniziato viene portata a `Scaduta` usando la stessa regola di `ScadiRichiesteCommand`; `Scaduta`, `Ritirata` e `Annullata` non la impediscono.
+- Gli stati sono `InAttesa`, `Accettata`, `Rifiutata`, `Scaduta`, `Ritirata` e `Annullata`. Accettare crea l'`AssegnazionePersona` nello slot e nel team richiedente; annullare l'accettazione la rimuove e riporta la richiesta in attesa finché lo slot non è iniziato. Annullare una decisione è consentito solo al decisore registrato o a un supervisore.
 - L'inizio è `Data` più `Slot.OraInizio()`, interpretato nel fuso `Europe/Rome`. Se l'istante corrente è uguale o successivo all'inizio, la richiesta non è effettivamente in attesa: non si può decidere o ritirare e non conta nelle ore con richieste. `ScadiRichiesteCommand` persiste lo stato `Scaduta`, senza decisore e senza data di decisione; il comando è idempotente.
-- Una richiesta pendente per la stessa persona e slot di un altro team genera un avviso, non un blocco.
+- Una richiesta pendente dello stesso team per la stessa persona, data e slot è un doppione anche se riguarda un'altra barca; non si crea se la persona è già assegnata nello slot. La richiesta pendente di un altro team per la stessa persona e slot genera invece un avviso, non un blocco.
+- `AnnullaRichiesteSlotCommand` riceve barca, data, slot e team richiedente e, facoltativamente, `DipendenteId` per limitare l'operazione a una persona: porta le richieste in attesa selezionate a `Annullata`, scollega le accettate lasciandole `Accettata` e restituisce gli ID toccati. Lo scollegamento conserva lo snapshot della prima assegnazione prima di azzerare esplicitamente navigazione `AssegnazionePersona` e FK `AssegnazionePersonaId`, perché il database in memoria non applica `SetNull`.
+- `RipristinaRichiesteSlotCommand` riceve gli ID e l'istante: riporta in attesa le annullate solo prima dell'inizio dello slot e ricollega le accettate a una nuova `AssegnazionePersona` solo se la persona è tornata nello stesso slot del team richiedente. Entrambi i ripristini richiedono che il team operativo esista ancora. I comandi 2.0 e 2.1 mantengono il gate anche durante queste operazioni; le scritture sulle assegnazioni condividono il contatore dello slot con l’Undo Team.
+
+**`Assenza`**: `Id`, `DipendenteId`, `Tipo` (`Ferie`, `Permesso`, `Malattia`), `Dal`, `Al` (`DateOnly`, fine inclusa), `Motivo` (opzionale), `Stato` (`InAttesa`, `Approvata`, `Rifiutata`), `MotivoRifiuto` (opzionale), `DecisoreId` (opzionale), `DecisaIl` (opzionale).
+- `Al` non può precedere `Dal`. Il dipendente richiede ferie o permessi; il supervisore li approva o rifiuta. Il rifiuto può avere un motivo.
+- Il supervisore registra la malattia, che nasce approvata e registra lui come decisore. Un'assenza in attesa o approvata impedisce una nuova richiesta di ferie o permesso sovrapposta; un'assenza rifiutata non impedisce la richiesta. La malattia può sovrapporsi a un'altra assenza.
+- L'approvazione restituisce le `AssegnazionePersona` della persona nel periodo il cui slot non è ancora iniziato. Le assegnazioni restano invariate e diventano scoperture; la query dei turni esclude quelle con `NonSvolto`.
+- La query dei capogruppi assenti restituisce team e giorno solo se il capogruppo ha un'assenza approvata e il team ha almeno un turno assegnato quel giorno.
+
+### Avvisi e notifiche
+
+`Avviso` è un messaggio informativo per il capogruppo, collegato a `Dipendente` tramite `CapogruppoId`; `Notifica` è un messaggio personale per il dipendente, collegato tramite `DipendenteId`. Entrambe hanno `Tipo`, `Titolo` obbligatorio (120 caratteri), `Dettaglio` facoltativo (500 caratteri), `Link` relativo facoltativo, `Letto` e `Data` (`DateTimeOffset`). Non prevedono risposte.
 
 ### Rimandate alle loro schermate
 
-`Assenza`, `DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
+`DisponibilitaGiorno` e `PreferenzaSlot`, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
 
 ## Relazioni in breve
 
@@ -134,6 +148,8 @@ erDiagram
     Utente ||--o| Dipendente : "ha"
     Dipendente }o--o| Team : "appartiene a"
     Team ||--|| Dipendente : "capogruppo"
+    Dipendente ||--o{ Avviso : "destinatario capogruppo"
+    Dipendente ||--o{ Notifica : "destinatario"
     Dipendente ||--o{ Patente : "possiede"
     Dipendente ||--o{ DipendenteRuolo : "abilitato a"
     Sito ||--o{ Barca : "ospita"
@@ -143,6 +159,8 @@ erDiagram
     Team ||--o{ AssegnazioneTeam : "lavora in"
     AssegnazioneTeam ||--o{ AssegnazionePersona : "composta da"
     Dipendente ||--o{ AssegnazionePersona : "lavora come"
+    Dipendente ||--o{ Assenza : "è assente"
+    Utente o|--o{ Assenza : "decisore"
     Barca ||--o{ SlotNonLavorativo : "ha"
     Dipendente ||--o{ Richiesta : "è richiesto"
     Barca ||--o{ Richiesta : "slot richiesto"
@@ -162,6 +180,7 @@ Date relative a oggi. Contenuto coerente con il prototipo:
 - **Griglia di Barca A:** la griglia 4 giorni per 4 slot riproduce la tabella "Dati canonici" delle specifiche dettagliate: 7 assegnazioni (4 del supervisore, 3 scelte dal capogruppo del Team 2), 5 slot non lavorativi, gli altri da scegliere. Giorgio Neri lavora 12 ore di fila venerdì; Luigi Marini lavora mercoledì su A, venerdì su B e lunedì su C.
 - **Anomalie di anagrafica:** una patente scaduta (Giorgio Neri, muletto), una in scadenza (Valentina Testa, gru), un contratto scaduto (Andrea Pellegrini), uno non ancora iniziato (Laura Basile), Luigi Marini a chiamata, Marta Pini senza team. La patente di Luigi Marini scade tra 45 giorni, così resta "valida" come nel prototipo.
 - **Assegnazioni:** in tutto 33 slot assegnati con 102 persone, alcune imposte dal supervisore, alcune scelte dal capogruppo, 12 slot non lavorativi e quattro casi per le anomalie: ruolo senza patente (Carlo Fiore gruista senza patente, Giorgio Neri muletista con patente scaduta), riposo breve (Marco Bruno, 18–24 e poi 0–6), contratto scaduto assegnato (Andrea Pellegrini), persona senza team (Marta Pini) e persona di un altro team (Luca Moro nel Team 5).
+- **Assenze:** ferie approvate di Anna Conti da oggi + 2 a oggi + 4 inclusi, un permesso in attesa, una malattia approvata e una ferie rifiutata. I giorni sono offset da oggi, non etichette fisse della settimana.
 
 Il test sul seed verifica: un solo team per slot, nessuna persona in due siti nello stesso slot, ogni capogruppo è membro del suo team, barche senza sovrapposizioni sullo stesso sito.
 
@@ -175,4 +194,4 @@ Cinque PR in sequenza: la successiva parte da `main` dopo il merge della precede
 4. `test/seed`: i test sul seed (un solo team per slot, nessuna persona in due siti nello stesso slot, ogni capogruppo è membro del suo team, barche senza sovrapposizioni sullo stesso sito).
 5. `feat/login-profilo`: login agganciato a `Utente`, profilo nel claim (D15), test di login.
 
-Fuori da queste PR: Richiesta, Assenza, Avviso, Notifica, disponibilità e preferenze, servizio di validazione degli avvisi, schermate.
+Fuori da queste PR: Avviso, Notifica, disponibilità e preferenze, servizio di validazione degli avvisi, schermate.

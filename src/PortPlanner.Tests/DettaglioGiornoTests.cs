@@ -2,7 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
 {
@@ -22,7 +26,8 @@ namespace PortPlanner.Tests
         }
 
         private static Task<DettaglioGiornoDTO> Dettaglio(PortPlannerDbContext contesto, string barca, int daOggi) =>
-            new PianificazioneService(contesto).Query(new DettaglioGiornoQuery
+            new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
+                new AssenzeService(contesto), new AvvisiService(contesto)).Query(new DettaglioGiornoQuery
             {
                 BarcaId = contesto.Barche.Single(b => b.Nome == barca).Id,
                 Data = Oggi.AddDays(daOggi)
@@ -54,6 +59,23 @@ namespace PortPlanner.Tests
             Assert.Contains("Assegnato come gruista senza patente gru (C. Fiore)", dettaglio.Slot[0].Turno.Anomalie);
             Assert.Contains(dettaglio.Slot[1].Turno.Anomalie, a => a.StartsWith("Patente muletto scaduta il ") && a.EndsWith("(G. Neri)"));
             Assert.True(dettaglio.Slot[1].Turno.Persone.Single(p => p.Nome == "Giorgio Neri").HaAnomalia);
+        }
+
+        [Fact]
+        public async Task Chi_e_nel_turno_ed_e_assente_si_vede_come_turno_scoperto()
+        {
+            using var contesto = ContestoConSeed();
+            var neri = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri").Id;
+            contesto.Assenze.Add(new Assenza
+            {
+                DipendenteId = neri, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = Oggi, Al = Oggi
+            });
+            contesto.SaveChanges();
+
+            var turno = (await Dettaglio(contesto, "Barca A", 0)).Slot[1].Turno;
+
+            Assert.Contains("In malattia 17 nov · turno scoperto (G. Neri)", turno.Anomalie);
+            Assert.Contains("In malattia 17 nov · turno scoperto", turno.Persone.Single(p => p.Nome == "Giorgio Neri").Anomalie);
         }
 
         [Theory]
@@ -111,7 +133,8 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed();
             var query = new DettaglioGiornoQuery { BarcaId = Guid.NewGuid(), Data = Oggi };
 
-            Assert.Null(await new PianificazioneService(contesto).Query(query));
+            Assert.Null(await new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
+                new AssenzeService(contesto), new AvvisiService(contesto)).Query(query));
         }
     }
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.GestioneTeam
@@ -20,6 +21,7 @@ namespace PortPlanner.Services.GestioneTeam
         public string Nome { get; set; }
         public Guid CapogruppoId { get; set; }
         public string Capogruppo { get; set; }
+        public AssenzaDelGiornoDTO AssenzaCapogruppo { get; set; }
         public int NumeroMembri { get; set; }
         public int NumeroGruisti { get; set; }
         public int NumeroMulettisti { get; set; }
@@ -59,6 +61,9 @@ namespace PortPlanner.Services.GestioneTeam
             var gestioni = await _dbContext.GestioniBarche.AsNoTracking().ToListAsync();
             var richieste = await _dbContext.Richieste.AsNoTracking().ToListAsync();
 
+            var assenze = (await _assenze.Query(new AssenzeDelGiornoQuery { Data = qry.DataRiferimento }))
+                .ToDictionary(a => a.DipendenteId);
+
             return teams.Select(t =>
             {
                 var membri = t.Membri
@@ -82,6 +87,7 @@ namespace PortPlanner.Services.GestioneTeam
                     Nome = t.Nome,
                     CapogruppoId = t.CapogruppoId,
                     Capogruppo = $"{t.Capogruppo.Utente.Nome} {t.Capogruppo.Utente.Cognome}",
+                    AssenzaCapogruppo = assenze.GetValueOrDefault(t.CapogruppoId),
                     NumeroMembri = membri.Count,
                     NumeroGruisti = membri.Count(d => d.RuoloPrincipale == Ruolo.Gruista),
                     NumeroMulettisti = membri.Count(d => d.RuoloPrincipale == Ruolo.Muletista),

@@ -6,9 +6,12 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Tests
@@ -30,6 +33,10 @@ namespace PortPlanner.Tests
         }
 
         private static TeamService Servizio(PortPlannerDbContext context) => new(context);
+
+        private static PianificazioneService Pianificazione(PortPlannerDbContext db, TeamMutationGate gate = null) =>
+            new(db, new ValidazioneService(db), new RichiesteService(db, gate),
+                new AssenzeService(db), new AvvisiService(db), gate);
 
         private static Team TeamSeed(PortPlannerDbContext context, string nome) => context.Team
             .Include(t => t.Membri)
@@ -63,6 +70,24 @@ namespace PortPlanner.Tests
                 AssegnazionePersona = assegnazione,
                 AssegnazionePersonaId = assegnazione?.Id
             };
+        }
+
+        [Fact]
+        public async Task Elenco_mostra_l_assenza_approvata_del_capogruppo_nel_periodo_inclusivo()
+        {
+            using var context = ContestoConSeed();
+            var servizio = Servizio(context);
+            async Task<AssenzaDelGiornoDTO> Assenza(int offset) =>
+                (await servizio.Query(new ElencoTeamQuery { DataRiferimento = Oggi.AddDays(offset) }))
+                    .Single(t => t.Nome == "Team 2").AssenzaCapogruppo;
+
+            Assert.Null(await Assenza(1));
+            var assenza = await Assenza(2);
+            Assert.Equal(TipoAssenza.Ferie, assenza.Tipo);
+            Assert.Equal(Oggi.AddDays(2), assenza.Dal);
+            Assert.Equal(Oggi.AddDays(4), assenza.Al);
+            Assert.NotNull(await Assenza(4));
+            Assert.Null(await Assenza(5));
         }
 
         [Fact]
@@ -444,7 +469,7 @@ namespace PortPlanner.Tests
             {
                 if (rimuoviSlot)
                 {
-                    await new PianificazioneService(scrittura).Handle(new RimuoviTeamCommand
+                    await Pianificazione(scrittura).Handle(new RimuoviTeamCommand
                     {
                         BarcaId = turno.BarcaId, Data = turno.Data, Oggi = turno.Data,
                         Slot = turno.Slot, TeamAttualeId = team.Id
@@ -508,7 +533,7 @@ namespace PortPlanner.Tests
             {
                 "richiesta" => new RichiesteService(db1).Handle(new RitiraRichiestaCommand
                     { RichiestaId = richiesta.Id, RichiedenteId = richiesta.RichiedenteId, Istante = istante }),
-                "pianificazione" => new PianificazioneService(db1).Handle(new RimuoviTeamCommand
+                "pianificazione" => Pianificazione(db1).Handle(new RimuoviTeamCommand
                     { BarcaId = turno.BarcaId, Data = turno.Data, Oggi = turno.Data, Slot = turno.Slot, TeamAttualeId = team.Id }),
                 "undo" => team1.Handle(new CreaTeamCommand { Nome = "Altro team", CapogruppoId = team.CapogruppoId }),
                 _ => team1.Handle(elimina)
@@ -793,7 +818,7 @@ namespace PortPlanner.Tests
 
             await using (var dbPiano = new PortPlannerDbContext(options))
             {
-                var piano = new PianificazioneService(dbPiano, gate);
+                var piano = Pianificazione(dbPiano, gate);
                 if (scenario is "assegnato e liberato" or "occupato")
                 {
                     await piano.Handle(new AssegnaTeamCommand
@@ -870,7 +895,7 @@ namespace PortPlanner.Tests
             await using var dbPiano = new PortPlannerDbContext(options);
             await using var dbUndo = new PortPlannerDbContext(options);
             pausa.Attiva = true;
-            var pianifica = new PianificazioneService(dbPiano, gate).Handle(new AssegnaTeamCommand
+            var pianifica = Pianificazione(dbPiano, gate).Handle(new AssegnaTeamCommand
             {
                 BarcaId = turno.BarcaId, Data = turno.Data, Slot = turno.Slot, Oggi = turno.Data, TeamId = altroTeamId
             });
@@ -932,7 +957,7 @@ namespace PortPlanner.Tests
             Assert.True(versioneEliminazione > 0);
 
             await using var dbPiano = new PortPlannerDbContext(options);
-            var piano = new PianificazioneService(dbPiano, gate);
+            var piano = Pianificazione(dbPiano, gate);
             var prima = await LeggiDatiPianificazione(options);
             if (scenario == "senza effetti")
             {

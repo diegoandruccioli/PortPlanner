@@ -1,0 +1,132 @@
+"use strict";
+// Pagina 2.1: aggiungere, sostituire e togliere le persone di un turno.
+// Dopo ogni azione la pagina si ricarica e il toast con "Annulla" viene mostrato dopo il caricamento.
+var Supervisore;
+(function (Supervisore) {
+    var GestioneSlot;
+    (function (GestioneSlot) {
+        const pagina = document.getElementById("gestioneSlot");
+        const azioni = PortPlanner.azioni(pagina, "pp-gestione-slot", 6000);
+        const pannello = document.getElementById("candidati");
+        const elenco = pannello.querySelector("[data-elenco]");
+        const cerca = document.getElementById("cercaCandidato");
+        const ruolo = document.getElementById("ruoloCandidato");
+        // Chi si sta sostituendo, vuoto se si sta aggiungendo.
+        let esce = null;
+        // Vero se il pannello è stato aperto per cercare in altri team.
+        let altriTeam = false;
+        function comando() {
+            return {
+                barcaId: pagina.dataset.barcaId,
+                data: pagina.dataset.data,
+                slot: Number(pagina.dataset.slot),
+                teamAttualeId: pagina.dataset.teamId
+            };
+        }
+        // Esegue il comando e prepara il toast; "Annulla" fa l'operazione inversa.
+        async function esegui(azione, corpo, testo) {
+            await azioni.esegui(azione, corpo, testo, esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds }));
+        }
+        // Patente mancante e avvisi contrattuali non bloccano: si dicono nel messaggio.
+        function dettagli(esito) {
+            const parti = [];
+            if (esito.anomaliaDiRuolo)
+                parti.push(esito.anomaliaDiRuolo.toLowerCase());
+            if (esito.avvisi.length > 0)
+                parti.push(esito.avvisi.length === 1 ? "con 1 avviso" : `con ${esito.avvisi.length} avvisi`);
+            return parti.map(p => ` · ${p}`).join("");
+        }
+        function filtra() {
+            const testo = cerca.value.trim().toLowerCase();
+            elenco.querySelectorAll("[data-candidato]").forEach(voce => {
+                voce.hidden = !voce.dataset.nome.toLowerCase().includes(testo);
+            });
+        }
+        async function carica() {
+            const parametri = new URLSearchParams({
+                barcaId: pagina.dataset.barcaId,
+                data: pagina.dataset.data,
+                slot: pagina.dataset.slot,
+                ruolo: ruolo.value,
+                sostituzione: String(!!esce),
+                altriTeam: String(altriTeam)
+            });
+            elenco.textContent = "Caricamento…";
+            const risposta = await fetch(`${pagina.dataset.urlCandidati}?${parametri}`, { credentials: "same-origin" });
+            if (!risposta.ok) {
+                elenco.textContent = "Non è stato possibile leggere i candidati: ricarica la pagina.";
+                return;
+            }
+            // HTML scritto dal nostro server con Razor, che codifica i testi.
+            elenco.innerHTML = await risposta.text();
+            filtra();
+        }
+        // Lo stesso pannello serve per aggiungere, sostituire e cercare in altri team: cambiano titolo e ordine.
+        function apri(ruoloScelto, titolo, sostituito, daAltri = false) {
+            esce = sostituito;
+            altriTeam = daAltri;
+            ruolo.value = ruoloScelto;
+            cerca.value = "";
+            // Chi entra al posto di un altro ne prende il ruolo, quindi non si sceglie.
+            pannello.querySelector("[data-filtro-ruolo]").hidden = !!sostituito;
+            document.getElementById("titoloCandidati").textContent = titolo;
+            bootstrap.Offcanvas.getOrCreateInstance(pannello).show();
+            carica();
+        }
+        // Chi è assente o fuori competenza si inserisce solo dopo una conferma. Il pannello si chiude per far posto
+        // alla finestra.
+        async function scegli(id, nome, motivo) {
+            if (motivo) {
+                const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(pannello);
+                offcanvas.hide();
+                const si = await azioni.chiedi({
+                    titolo: `Inserire comunque ${nome}?`,
+                    righe: [`${motivo} Il turno resta con l'avviso.`],
+                    pulsante: "Inserisci comunque"
+                });
+                if (!si) {
+                    offcanvas.show();
+                    carica();
+                    return;
+                }
+            }
+            if (esce)
+                await esegui("Sostituisci", { ...comando(), esceId: esce, entraId: id }, e => `Al posto di ${e.nomeUscito} ora c'è ${e.nomeEntrato}${dettagli(e)}`);
+            else
+                await esegui("Aggiungi", { ...comando(), dipendenteId: id, ruolo: Number(ruolo.value) }, e => `${nome} ora è nel turno${dettagli(e)}`);
+        }
+        async function rimuovi(id, nome) {
+            const si = await azioni.chiedi({
+                titolo: `Rimuovere ${nome} dallo slot?`,
+                righe: [`${nome} non lavorerà più in questo turno.`],
+                pulsante: "Rimuovi"
+            });
+            if (si)
+                await esegui("Rimuovi", { ...comando(), dipendenteId: id }, () => `${nome} non è più nel turno`);
+        }
+        pagina.addEventListener("click", evento => {
+            const pulsante = evento.target.closest("button");
+            if (!pulsante)
+                return;
+            const dati = pulsante.dataset;
+            if (dati.aggiungi)
+                apri(dati.aggiungi, "Aggiungi al turno", null);
+            else if (dati.altri)
+                // Il supervisore non crea una richiesta: la persona entra subito.
+                apri("0", "Richiedi dipendenti da altri team", null, true);
+            else if (dati.sostituisci)
+                apri(dati.ruolo, `Sostituisci ${dati.nome}`, dati.sostituisci);
+            else if (dati.rimuovi)
+                rimuovi(dati.rimuovi, dati.nome);
+            else if (dati.scegli) {
+                // Un secondo clic mentre il comando è in corso non deve ripeterlo.
+                pulsante.disabled = true;
+                scegli(dati.scegli, dati.scelto, dati.motivo);
+            }
+        });
+        cerca.addEventListener("input", filtra);
+        ruolo.addEventListener("change", carica);
+        azioni.mostraSalvato("Annulla", () => "Operazione annullata");
+    })(GestioneSlot = Supervisore.GestioneSlot || (Supervisore.GestioneSlot = {}));
+})(Supervisore || (Supervisore = {}));
+//# sourceMappingURL=Index.js.map

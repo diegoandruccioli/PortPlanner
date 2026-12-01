@@ -50,6 +50,8 @@ namespace PortPlanner.Infrastructure
                 var assegnazione = richiesta.AssegnazionePersona;
                 richiesta.ConservaAssegnazioneStorica(assegnazione.Id, assegnazione.DipendenteId);
             }
+            context.Assenze.AddRange(CreaAssenze(organico, oggi));
+            AggiungiAvvisiENotifiche(context, organico, oggi);
 
             context.SaveChanges();
         }

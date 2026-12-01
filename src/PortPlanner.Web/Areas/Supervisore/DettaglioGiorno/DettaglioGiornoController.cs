@@ -18,7 +18,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data)
         {
-            var dettaglio = await _pianificazione.Query(new DettaglioGiornoQuery { BarcaId = barcaId, Data = data });
+            var dettaglio = await _pianificazione.Query(new DettaglioGiornoQuery { BarcaId = barcaId, Data = data, Istante = DateTimeOffset.Now });
             if (dettaglio == null)
                 return NotFound();
 
@@ -28,7 +28,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => _pianificazione.AssegnaTeamConAvviso(cmd));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -38,7 +38,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Blocca([FromBody] BloccaSlotCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => _pianificazione.BloccaSlotConAvviso(cmd));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -50,13 +50,14 @@ namespace PortPlanner.Web.Areas.Supervisore
         public virtual Task<IActionResult> Ripristina([FromBody] RipristinaSlotCommand cmd) =>
             Esegui(cmd, () => _pianificazione.Handle(cmd));
 
-        // La data di oggi la decide il server, non il browser.
+        // La data e l'ora le decide il server, non il browser.
         private async Task<IActionResult> Esegui(ComandoSlot cmd, Func<Task<EsitoSlotDTO>> comando)
         {
             if (cmd == null)
                 return BadRequest(new { errore = "Richiesta non valida." });
 
             cmd.Oggi = DateOnly.FromDateTime(DateTime.Today);
+            cmd.Istante = DateTimeOffset.Now;
 
             try
             {
