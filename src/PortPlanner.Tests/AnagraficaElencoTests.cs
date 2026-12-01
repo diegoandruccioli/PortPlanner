@@ -233,6 +233,8 @@ namespace PortPlanner.Tests
             Assert.Contains("Pellegrini", cognomi); // Contratto terminato.
             Assert.Contains("Basile", cognomi); // Contratto non ancora iniziato.
             Assert.All(avvisi.Dipendenti, d => Assert.True(d.HaAnomaliaAnagrafica));
+            var testa = avvisi.Dipendenti.Single(d => d.Cognome == "Testa");
+            Assert.Contains(testa.AnomalieAnagrafiche, a => a.StartsWith("Patente gru in scadenza il "));
         }
 
         [Fact]

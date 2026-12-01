@@ -160,11 +160,9 @@ namespace PortPlanner.Services.Validazione
                     .Select(a => a.Tipo)
                     .ToHashSet();
 
-                if (turni.Any(t => t.Data >= qry.Dal && t.Data < qry.FinoEsclusa))
-                {
-                    foreach (var testo in AvvisiStraordinariAnnui(contratto, turni, qry.DataRiepilogo))
-                        avvisi.Add(TipoAvviso.StraordinariAnnui);
-                }
+                if (turni.Any(t => t.Data >= qry.Dal && t.Data < qry.FinoEsclusa)
+                    && AvvisiStraordinariAnnui(contratto, turni, qry.DataRiepilogo).Any())
+                    avvisi.Add(TipoAvviso.StraordinariAnnui);
 
                 return new ConteggioAvvisiTurniDTO { DipendenteId = id, NumeroAvvisi = avvisi.Count };
             }).ToList();

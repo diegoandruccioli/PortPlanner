@@ -162,7 +162,10 @@ else
                                 @dipendente.Nome @dipendente.Cognome
                                 @if (dipendente.HaAnomaliaAnagrafica)
                                 {
-                                    <span class="badge text-bg-warning ms-1"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Anomalia</span>
+                                    var motivi = string.Join("; ", dipendente.AnomalieAnagrafiche);
+                                    <span class="badge text-bg-warning ms-1" title="@motivi">
+                                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Anomalia<span class="visually-hidden">: @motivi</span>
+                                    </span>
                                 }
                                 @if (dipendente.NumeroAvvisiTurni > 0)
                                 {

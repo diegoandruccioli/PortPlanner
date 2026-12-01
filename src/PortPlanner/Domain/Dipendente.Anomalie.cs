@@ -8,23 +8,31 @@ namespace PortPlanner.Domain
     // I problemi sui dati di una persona che le schermate segnalano con il badge "Anomalia".
     public static class AnomalieDipendente
     {
-        // Patenti scadute e contratto scaduto o non ancora iniziato alla data indicata.
-        // Servono le Patenti caricate.
+        // Patenti scadute o in scadenza e contratto scaduto o non ancora iniziato alla data indicata,
+        // scelta da chi chiama. Servono le Patenti caricate.
         public static List<string> AnomalieAnagraficheAl(this Dipendente dipendente, DateOnly data)
         {
             var anomalie = dipendente.Patenti
-                .Where(p => p.StatoAl(data) == StatoPatente.Scaduta)
-                .OrderBy(p => p.Tipo)
-                .Select(p => $"Patente {Nome(p.Tipo)} scaduta il {Giorno(p.Scadenza)}")
+                .Select(p => (Patente: p, Stato: p.StatoAl(data)))
+                .Where(x => x.Stato != StatoPatente.Valida)
+                .OrderBy(x => x.Patente.Tipo)
+                .Select(x => $"Patente {Nome(x.Patente.Tipo)} {(x.Stato == StatoPatente.Scaduta ? "scaduta" : "in scadenza")} il {Giorno(x.Patente.Scadenza)}")
                 .ToList();
 
-            if (dipendente.DataFineContratto < data)
+            if (dipendente.ContrattoScadutoAl(data))
                 anomalie.Add($"Contratto scaduto il {Giorno(dipendente.DataFineContratto.Value)}");
-            if (dipendente.DataInizioContratto > data)
+            if (dipendente.ContrattoNonIniziatoAl(data))
                 anomalie.Add($"Contratto non ancora iniziato: parte il {Giorno(dipendente.DataInizioContratto)}");
 
             return anomalie;
         }
+
+        // Il giorno di fine il contratto vale ancora.
+        public static bool ContrattoScadutoAl(this Dipendente dipendente, DateOnly data) =>
+            dipendente.DataFineContratto < data;
+
+        public static bool ContrattoNonIniziatoAl(this Dipendente dipendente, DateOnly data) =>
+            dipendente.DataInizioContratto > data;
 
         // Chi fa il gruista o il mulettista senza avere quella patente. Se la patente c'è ma è scaduta
         // lo dice già l'anomalia anagrafica, quindi qui non si ripete. Vuoto se va tutto bene.
