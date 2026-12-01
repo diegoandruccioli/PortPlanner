@@ -5,32 +5,10 @@ var Supervisore;
 (function (Supervisore) {
     var DettaglioGiorno;
     (function (DettaglioGiorno) {
-        const chiaveAvviso = "pp-dettaglio-giorno";
         const pagina = document.getElementById("dettaglioGiorno");
+        // Il toast resta a lungo perché può elencare chi non è entrato nello slot.
+        const azioni = PortPlanner.azioni(pagina, "pp-dettaglio-giorno", 10000);
         let teamScelto = null;
-        function indirizzo(azione) {
-            return pagina.dataset["url" + azione];
-        }
-        async function invia(azione, corpo) {
-            var _a;
-            const gettone = pagina.querySelector("input[name=__RequestVerificationToken]");
-            const risposta = await fetch(indirizzo(azione), {
-                method: "POST",
-                credentials: "same-origin",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                    "RequestVerificationToken": gettone.value
-                },
-                body: JSON.stringify(corpo)
-            });
-            if (!risposta.ok) {
-                const problema = await risposta.json().catch(() => null);
-                throw new Error((_a = problema === null || problema === void 0 ? void 0 : problema.errore) !== null && _a !== void 0 ? _a : "Operazione non riuscita: ricarica la pagina.");
-            }
-            return await risposta.json();
-        }
         function comando(slot) {
             return {
                 barcaId: pagina.dataset.barcaId,
@@ -39,48 +17,17 @@ var Supervisore;
                 teamAttualeId: slot.dataset.teamId || null
             };
         }
-        function ricaricaCon(avviso) {
-            sessionStorage.setItem(chiaveAvviso, JSON.stringify(avviso));
-            location.reload();
-        }
         // Esegue il comando e prepara il toast; "Annulla" rimette lo slot com'era.
         async function esegui(azione, slot, corpo, teamDopo, testo) {
-            try {
-                const esito = await invia(azione, corpo);
-                ricaricaCon({
-                    testo: testo(esito),
-                    annulla: {
-                        barcaId: corpo.barcaId,
-                        data: corpo.data,
-                        slot: corpo.slot,
-                        teamAttualeId: teamDopo(esito),
-                        precedente: esito.precedente,
-                        nonLavorativo: esito.eraNonLavorativo,
-                        richiestaIds: esito.richiestaIds
-                    }
-                });
-            }
-            catch (errore) {
-                ricaricaCon({ testo: errore.message, errore: true });
-            }
-        }
-        function chiedi(conferma) {
-            const finestra = document.getElementById("conferma");
-            finestra.querySelector(".modal-title").textContent = conferma.titolo;
-            finestra.querySelector(".modal-body").replaceChildren(...conferma.righe.map(riga => {
-                const p = document.createElement("p");
-                p.textContent = riga;
-                return p;
+            await azioni.esegui(azione, corpo, testo, esito => ({
+                barcaId: corpo.barcaId,
+                data: corpo.data,
+                slot: corpo.slot,
+                teamAttualeId: teamDopo(esito),
+                precedente: esito.precedente,
+                nonLavorativo: esito.eraNonLavorativo,
+                richiestaIds: esito.richiestaIds
             }));
-            const si = finestra.querySelector("[data-conferma]");
-            si.textContent = conferma.pulsante;
-            const modale = bootstrap.Modal.getOrCreateInstance(finestra);
-            return new Promise(risolvi => {
-                let risposta = false;
-                si.onclick = () => { risposta = true; modale.hide(); };
-                finestra.addEventListener("hidden.bs.modal", () => risolvi(risposta), { once: true });
-                modale.show();
-            });
         }
         function intervallo(slot) {
             return slot.dataset.orario;
@@ -103,7 +50,7 @@ var Supervisore;
             const barcaDiAltri = !!gestoreId && gestoreId !== teamId;
             const bloccato = slot.dataset.bloccato === "true";
             if (slot.dataset.teamId === teamId) {
-                mostra({ testo: `${nome} è già in questo slot.`, errore: true });
+                azioni.mostraErrore(`${nome} è già in questo slot.`);
                 return;
             }
             if (attuale || barcaDiAltri) {
@@ -115,7 +62,7 @@ var Supervisore;
                 }
                 if (barcaDiAltri)
                     righe.push(`Questa barca è gestita dal ${gestore}.`);
-                const si = await chiedi({
+                const si = await azioni.chiedi({
                     titolo: attuale ? `Sostituire il team nello slot ${intervallo(slot)}?` : `Inserire ${nome} nello slot ${intervallo(slot)}?`,
                     righe: righe,
                     pulsante: attuale ? (barcaDiAltri ? "Sostituisci comunque" : "Sostituisci") : "Inserisci comunque"
@@ -137,7 +84,7 @@ var Supervisore;
         }
         async function rimuovi(slot) {
             const nome = slot.dataset.teamNome;
-            const si = await chiedi({
+            const si = await azioni.chiedi({
                 titolo: `Rimuovere ${nome} dallo slot ${intervallo(slot)}?`,
                 righe: [pagina.dataset.sottotitolo, `Le persone di ${nome} in questo slot verranno tolte.`, ...sulleRichieste(slot)],
                 pulsante: "Rimuovi"
@@ -149,7 +96,7 @@ var Supervisore;
             const nome = slot.dataset.teamNome;
             const delCapogruppo = !!nome && slot.dataset.origine === "Capogruppo";
             if (delCapogruppo) {
-                const si = await chiedi({
+                const si = await azioni.chiedi({
                     titolo: `Segnare lo slot ${intervallo(slot)} come non lavorativo?`,
                     righe: [pagina.dataset.sottotitolo, `Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`,
                         ...sulleRichieste(slot)],
@@ -164,27 +111,6 @@ var Supervisore;
         }
         async function sblocca(slot) {
             await esegui("Sblocca", slot, comando(slot), () => slot.dataset.teamId || null, () => `Slot ${intervallo(slot)} di nuovo lavorabile`);
-        }
-        async function annulla(corpo) {
-            try {
-                const esito = await invia("Ripristina", corpo);
-                const fuori = esito.esclusi.length > 0 ? ` · non rientrati: ${esito.esclusi.join(", ")}` : "";
-                ricaricaCon({ testo: "Operazione annullata" + fuori });
-            }
-            catch (errore) {
-                ricaricaCon({ testo: errore.message, errore: true });
-            }
-        }
-        function mostra(avviso) {
-            const toast = document.getElementById("avviso");
-            toast.classList.toggle("text-bg-success", !avviso.errore);
-            toast.classList.toggle("text-bg-danger", !!avviso.errore);
-            toast.querySelector("[data-icona]").className = avviso.errore ? "fa-solid fa-circle-exclamation me-2" : "fa-solid fa-check me-2";
-            toast.querySelector("[data-testo]").textContent = avviso.testo;
-            const pulsante = toast.querySelector("[data-annulla]");
-            pulsante.hidden = !avviso.annulla;
-            pulsante.onclick = () => annulla(avviso.annulla);
-            bootstrap.Toast.getOrCreateInstance(toast, { delay: 10000 }).show();
         }
         // Il clic sulla card di un team la seleziona; poi compare "Metti qui" sugli slot.
         function scegli(card) {
@@ -224,7 +150,7 @@ var Supervisore;
         // Solo gli slot modificabili accettano il rilascio.
         function destinazione(evento) {
             var _a, _b;
-            return (_b = (_a = evento.target).closest) === null || _b === void 0 ? void 0 : _b.call(_a, "[data-slot][data-modificabile]");
+            return (_b = (_a = evento.target).closest) === null || _b === void 0 ? void 0 : _b.call(_a, "[data-slot][data-modificabile='si']");
         }
         pagina.addEventListener("dragover", evento => {
             const slot = destinazione(evento);
@@ -248,11 +174,7 @@ var Supervisore;
         });
         // Le icone con nota (anomalia, scudo, altro sito, barca gestita).
         pagina.querySelectorAll('[data-bs-toggle="popover"]').forEach(b => bootstrap.Popover.getOrCreateInstance(b));
-        const salvato = sessionStorage.getItem(chiaveAvviso);
-        if (salvato) {
-            sessionStorage.removeItem(chiaveAvviso);
-            mostra(JSON.parse(salvato));
-        }
+        azioni.mostraSalvato("Ripristina", esito => "Operazione annullata" + (esito.esclusi.length > 0 ? ` · non rientrati: ${esito.esclusi.join(", ")}` : ""));
     })(DettaglioGiorno = Supervisore.DettaglioGiorno || (Supervisore.DettaglioGiorno = {}));
 })(Supervisore || (Supervisore = {}));
 //# sourceMappingURL=Index.js.map

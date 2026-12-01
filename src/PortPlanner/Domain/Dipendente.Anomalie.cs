@@ -38,18 +38,21 @@ namespace PortPlanner.Domain
         // lo dice già l'anomalia anagrafica, quindi qui non si ripete. Vuoto se va tutto bene.
         public static string AnomaliaDiRuolo(this Dipendente dipendente, Ruolo ruolo)
         {
-            TipoPatente? richiesta = ruolo switch
-            {
-                Ruolo.Gruista => TipoPatente.Gru,
-                Ruolo.Muletista => TipoPatente.Muletto,
-                _ => null
-            };
+            var richiesta = ruolo.PatenteRichiesta();
 
             if (richiesta == null || dipendente.Patenti.Any(p => p.Tipo == richiesta))
                 return null;
 
             return $"Assegnato come {ruolo.ToString().ToLowerInvariant()} senza patente {Nome(richiesta.Value)}";
         }
+
+        // La patente che serve per un ruolo, vuota per l'operaio.
+        public static TipoPatente? PatenteRichiesta(this Ruolo ruolo) => ruolo switch
+        {
+            Ruolo.Gruista => TipoPatente.Gru,
+            Ruolo.Muletista => TipoPatente.Muletto,
+            _ => null
+        };
 
         // L'operaio lo può fare chiunque. Servono i Ruoli caricati.
         public static bool PuoFare(this Dipendente dipendente, Ruolo ruolo) =>
@@ -70,9 +73,7 @@ namespace PortPlanner.Domain
             if (diPatente == null || diCompetenza == null)
                 return diPatente ?? diCompetenza;
 
-            var patente = ruolo == Ruolo.Gruista ? TipoPatente.Gru : TipoPatente.Muletto;
-
-            return $"Assegnato come {ruolo.ToString().ToLowerInvariant()} senza competenza né patente {Nome(patente)}";
+            return $"Assegnato come {ruolo.ToString().ToLowerInvariant()} senza competenza né patente {Nome(ruolo.PatenteRichiesta().Value)}";
         }
 
         private static string Nome(TipoPatente tipo) => tipo.ToString().ToLowerInvariant();

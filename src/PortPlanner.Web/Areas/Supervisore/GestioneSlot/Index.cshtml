@@ -1,15 +1,12 @@
-@using System.Globalization
 @using PortPlanner.Domain
 @using PortPlanner.Services.Pianificazione
 @model GestioneSlotDTO
 @{
     ViewData["Title"] = Model.TeamNome;
 
-    var italiano = CultureInfo.GetCultureInfo("it-IT");
-    var giorno = Model.Data.ToString("ddd d MMM yyyy", italiano);
-    giorno = char.ToUpper(giorno[0], italiano) + giorno.Substring(1);
+    var giorno = Model.Data.PerTitolo();
+    var iso = Model.Data.PerIndirizzo();
 
-    var iso = Model.Data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var indirizzoGiorno = Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = iso });
 
     string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Supervisore" });
@@ -145,33 +142,10 @@
         </div>
     </div>
 
-    <div class="modal fade" id="conferma" tabindex="-1" aria-labelledby="titoloConferma" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2 class="modal-title h5" id="titoloConferma"></h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
-                </div>
-                <div class="modal-body"></div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
-                    <button type="button" class="btn btn-primary" data-conferma></button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="toast-container position-fixed bottom-0 end-0 p-3">
-        <div class="toast text-bg-success border-0" id="avviso" role="status" aria-live="polite" aria-atomic="true">
-            <div class="d-flex align-items-center">
-                <div class="toast-body flex-grow-1"><i class="fa-solid fa-check me-2" data-icona aria-hidden="true"></i><span data-testo></span></div>
-                <button type="button" class="btn btn-link link-light" data-annulla>Annulla</button>
-                <button type="button" class="btn-close btn-close-white me-2" data-bs-dismiss="toast" aria-label="Chiudi"></button>
-            </div>
-        </div>
-    </div>
+    <partial name="_ConfermaEAvviso" />
 </div>
 
 @section scripts{
+    <script src="~/js/componenti/pp-azioni.js" asp-append-version="true"></script>
     <script src="~/Areas/Supervisore/GestioneSlot/Index.js" asp-append-version="true"></script>
 }

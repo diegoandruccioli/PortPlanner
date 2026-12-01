@@ -113,9 +113,7 @@ namespace PortPlanner.Services.Richieste
             if (cmd.Data < barca.Arrivo || cmd.Data > barca.Partenza)
                 throw new InvalidOperationException("La data richiesta non rientra nel periodo della barca.");
 
-            var puoFareIlRuolo = cmd.Ruolo == Ruolo.Operaio
-                || persona.RuoloPrincipale == cmd.Ruolo
-                || persona.Ruoli.Any(r => r.Ruolo == cmd.Ruolo);
+            var puoFareIlRuolo = persona.PuoFare(cmd.Ruolo);
             if (puoFareIlRuolo == false)
                 throw new InvalidOperationException("La persona non è abilitata al ruolo richiesto.");
 

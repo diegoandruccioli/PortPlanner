@@ -1,0 +1,26 @@
+@* La finestra di conferma e il toast con "Annulla", riempiti da wwwroot/js/componenti/pp-azioni.ts. *@
+<div class="modal fade" id="conferma" tabindex="-1" aria-labelledby="titoloConferma" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="titoloConferma"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+                <button type="button" class="btn btn-primary" data-conferma></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div class="toast text-bg-success border-0" id="avviso" role="status" aria-live="polite" aria-atomic="true">
+        <div class="d-flex align-items-center">
+            <div class="toast-body flex-grow-1"><i class="fa-solid fa-check me-2" data-icona aria-hidden="true"></i><span data-testo></span></div>
+            <button type="button" class="btn btn-link link-light" data-annulla>Annulla</button>
+            <button type="button" class="btn-close btn-close-white me-2" data-bs-dismiss="toast" aria-label="Chiudi"></button>
+        </div>
+    </div>
+</div>

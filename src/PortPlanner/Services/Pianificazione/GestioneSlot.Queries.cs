@@ -307,12 +307,7 @@ namespace PortPlanner.Services.Pianificazione
 
         private static PatenteRuoloDTO PatentePer(Dipendente dipendente, Ruolo ruolo, DateOnly data)
         {
-            TipoPatente? tipo = ruolo switch
-            {
-                Ruolo.Gruista => TipoPatente.Gru,
-                Ruolo.Muletista => TipoPatente.Muletto,
-                _ => null
-            };
+            var tipo = ruolo.PatenteRichiesta();
             if (tipo == null)
                 return new PatenteRuoloDTO { Posseduta = dipendente.Patenti.Count > 0 };
 
