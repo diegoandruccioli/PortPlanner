@@ -1,0 +1,665 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Infrastructure;
+using PortPlanner.Services;
+using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Validazione;
+
+namespace PortPlanner.Tests
+{
+    public class RichiesteTests
+    {
+        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly DataRichiesta = Oggi.AddDays(3);
+        private static readonly Slot SlotRichiesto = Slot.Dalle12Alle18;
+        private static readonly DateTimeOffset InizioSlot = RichiesteTempo.InizioSlot(DataRichiesta, SlotRichiesto);
+        private static readonly DateTimeOffset PrimaDelloSlot = InizioSlot.AddMinutes(-1);
+        private static readonly DateTimeOffset PrimaDellOggi = new(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
+
+        private sealed class Ambiente : IDisposable
+        {
+            public PortPlannerDbContext Db { get; }
+            public Utente Supervisore { get; }
+            public Utente Richiedente { get; }
+            public Utente Destinatario { get; }
+            public Utente AltroCapogruppo { get; }
+            public Dipendente Persona { get; }
+            public Dipendente PersonaSenzaTeam { get; }
+            public Team TeamRichiedente { get; }
+            public Team TeamDestinatario { get; }
+            public Team AltroTeamRichiedente { get; }
+            public Barca Barca { get; }
+
+            public Ambiente()
+            {
+                var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                    .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                    .Options;
+                Db = new PortPlannerDbContext(options);
+
+                Supervisore = new Utente
+                {
+                    Id = Guid.NewGuid(),
+                    Email = "supervisore@portplanner.it",
+                    PasswordHash = Utente.CalcolaHash("x"),
+                    Nome = "Mario",
+                    Cognome = "Rossi",
+                    IsSupervisore = true
+                };
+                Richiedente = NuovoUtente("Anna", "Conti");
+                Destinatario = NuovoUtente("Marco", "Bruno");
+                AltroCapogruppo = NuovoUtente("Paolo", "Riva");
+
+                var dipRichiedente = NuovoDipendente(Richiedente);
+                Persona = NuovoDipendente(Destinatario);
+                var dipAltroCapogruppo = NuovoDipendente(AltroCapogruppo);
+                PersonaSenzaTeam = NuovoDipendente(NuovoUtente("Marta", "Pini"));
+
+                TeamRichiedente = NuovoTeam("Team richiedente", dipRichiedente);
+                TeamDestinatario = NuovoTeam("Team destinatario", Persona);
+                AltroTeamRichiedente = NuovoTeam("Altro team", dipAltroCapogruppo);
+                AssegnaAlTeam(dipRichiedente, TeamRichiedente);
+                AssegnaAlTeam(Persona, TeamDestinatario);
+                AssegnaAlTeam(dipAltroCapogruppo, AltroTeamRichiedente);
+
+                var sito = new Sito { Id = Guid.NewGuid(), Nome = "Sito 1", Ordine = 1 };
+                Barca = new Barca
+                {
+                    Id = Guid.NewGuid(),
+                    Nome = "Barca A",
+                    Sito = sito,
+                    Arrivo = Oggi,
+                    Partenza = Oggi.AddDays(10),
+                    TipoMerce = TipoMerce.Container,
+                    QuantitaMerce = 100
+                };
+                Barca.AssegnazioniTeam.Add(NuovaAssegnazione(TeamRichiedente, DataRichiesta));
+                Barca.AssegnazioniTeam.Add(NuovaAssegnazione(AltroTeamRichiedente, DataRichiesta));
+                Barca.AssegnazioniTeam.Add(NuovaAssegnazione(TeamRichiedente, DataRichiesta.AddDays(1)));
+                Barca.AssegnazioniTeam.Add(NuovaAssegnazione(AltroTeamRichiedente, DataRichiesta.AddDays(1)));
+
+                Db.Utenti.AddRange(Supervisore, Richiedente, Destinatario, AltroCapogruppo, PersonaSenzaTeam.Utente);
+                Db.Team.AddRange(TeamRichiedente, TeamDestinatario, AltroTeamRichiedente);
+                Db.Dipendenti.AddRange(dipRichiedente, Persona, dipAltroCapogruppo, PersonaSenzaTeam);
+                Db.Barche.Add(Barca);
+                Db.SaveChanges();
+            }
+
+            public void Dispose() => Db.Dispose();
+        }
+
+        private static Utente NuovoUtente(string nome, string cognome) => new()
+        {
+            Id = Guid.NewGuid(),
+            Email = $"{nome}.{cognome}@portplanner.it".ToLowerInvariant(),
+            PasswordHash = Utente.CalcolaHash("x"),
+            Nome = nome,
+            Cognome = cognome
+        };
+
+        private static Dipendente NuovoDipendente(Utente utente)
+        {
+            var dipendente = new Dipendente
+            {
+                Id = Guid.NewGuid(),
+                Utente = utente,
+                UtenteId = utente.Id,
+                TipoContratto = TipoContratto.AContratto,
+                OreSettimanali = 36,
+                DataInizioContratto = new DateOnly(2020, 1, 1),
+                RuoloPrincipale = Ruolo.Operaio
+            };
+            utente.Dipendente = dipendente;
+            return dipendente;
+        }
+
+        private static Team NuovoTeam(string nome, Dipendente capogruppo) => new()
+        {
+            Id = Guid.NewGuid(),
+            Nome = nome,
+            Capogruppo = capogruppo,
+            CapogruppoId = capogruppo.Id,
+            Membri = { capogruppo }
+        };
+
+        private static void AssegnaAlTeam(Dipendente dipendente, Team team)
+        {
+            dipendente.Team = team;
+            dipendente.TeamId = team.Id;
+        }
+
+        private static AssegnazioneTeam NuovaAssegnazione(Team team, DateOnly data) => new()
+        {
+            Id = Guid.NewGuid(),
+            BarcaId = Guid.Empty,
+            Data = data,
+            Slot = SlotRichiesto,
+            Team = team,
+            TeamId = team.Id,
+            Origine = OrigineAssegnazione.Supervisore
+        };
+
+        private static CreaRichiestaCommand NuovoComando(Ambiente ambiente, Guid? dipendenteId = null,
+            Guid? teamRichiedenteId = null, Guid? richiedenteId = null) => new()
+        {
+            DipendenteId = dipendenteId ?? ambiente.Persona.Id,
+            BarcaId = ambiente.Barca.Id,
+            Data = DataRichiesta,
+            Slot = SlotRichiesto,
+            Ruolo = Ruolo.Operaio,
+            TeamRichiedenteId = teamRichiedenteId ?? ambiente.TeamRichiedente.Id,
+            RichiedenteId = richiedenteId ?? ambiente.Richiedente.Id,
+            Istante = PrimaDelloSlot
+        };
+
+        private static async Task<RichiestaDTO> Crea(Ambiente ambiente, CreaRichiestaCommand comando = null) =>
+            await new RichiesteService(ambiente.Db).Handle(comando ?? NuovoComando(ambiente));
+
+        private static Task<RichiestaDTO> Accetta(Ambiente ambiente, Guid id, Guid? decisoreId = null,
+            DateTimeOffset? istante = null) =>
+            new RichiesteService(ambiente.Db).Handle(new AccettaRichiestaCommand
+            {
+                RichiestaId = id,
+                DecisoreId = decisoreId ?? ambiente.Destinatario.Id,
+                Istante = istante ?? PrimaDelloSlot
+            });
+
+        [Fact]
+        public async Task Creazione_imposta_destinatario_capogruppo_e_stato_in_attesa()
+        {
+            using var ambiente = new Ambiente();
+
+            var richiesta = await Crea(ambiente);
+
+            Assert.Equal(ambiente.Destinatario.Id, richiesta.DestinatarioId);
+            Assert.Equal(ambiente.Richiedente.Id, richiesta.RichiedenteId);
+            Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
+            Assert.Empty(richiesta.Avvisi);
+        }
+
+        [Fact]
+        public async Task Una_richiesta_a_una_persona_senza_team_va_al_supervisore()
+        {
+            using var ambiente = new Ambiente();
+
+            var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+
+            Assert.Equal(ambiente.Supervisore.Id, richiesta.DestinatarioId);
+            var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+            Assert.Equal(ambiente.Supervisore.Id, accettata.DecisoreId);
+        }
+
+        [Fact]
+        public async Task Il_supervisore_puo_essere_richiedente_senza_diventare_destinatario()
+        {
+            using var ambiente = new Ambiente();
+
+            var richiesta = await Crea(ambiente, NuovoComando(ambiente, richiedenteId: ambiente.Supervisore.Id));
+
+            Assert.Equal(ambiente.Supervisore.Id, richiesta.RichiedenteId);
+            Assert.Equal(ambiente.Destinatario.Id, richiesta.DestinatarioId);
+            Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
+        }
+
+        [Fact]
+        public async Task Il_supervisore_decide_al_posto_del_destinatario_e_registra_entrambi()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+
+            var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+
+            Assert.Equal(StatoRichiesta.Accettata, accettata.Stato);
+            Assert.Equal(ambiente.Destinatario.Id, accettata.DestinatarioId);
+            Assert.Equal(ambiente.Supervisore.Id, accettata.DecisoreId);
+            Assert.Equal(PrimaDelloSlot, accettata.DecisaIl);
+            var assegnazione = Assert.Single(ambiente.Db.AssegnazioniPersone);
+            Assert.Equal(ambiente.Persona.Id, assegnazione.DipendenteId);
+            Assert.Equal(Ruolo.Operaio, assegnazione.Ruolo);
+            Assert.Equal(ambiente.TeamRichiedente.Id, assegnazione.AssegnazioneTeam.TeamId);
+        }
+
+        [Fact]
+        public async Task Il_destinatario_puo_accettare_e_la_persona_entra_nello_slot()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+
+            var accettata = await Accetta(ambiente, richiesta.Id);
+
+            Assert.Equal(StatoRichiesta.Accettata, accettata.Stato);
+            Assert.Equal(ambiente.Destinatario.Id, accettata.DecisoreId);
+            Assert.Single(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Il_capogruppo_di_un_altro_team_non_puo_decidere()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Accetta(ambiente, richiesta.Id, ambiente.AltroCapogruppo.Id));
+
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
+            Assert.Empty(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Un_rifiuto_registra_decisore_e_istante_senza_assegnare_la_persona()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+
+            var rifiutata = await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(StatoRichiesta.Rifiutata, rifiutata.Stato);
+            Assert.Equal(ambiente.Destinatario.Id, rifiutata.DecisoreId);
+            Assert.Equal(PrimaDelloSlot, rifiutata.DecisaIl);
+            Assert.Empty(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Richieste_concorrenti_per_lo_stesso_slot_sono_salvate_con_avviso()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+
+            var richiesta = await Crea(ambiente, NuovoComando(
+                ambiente,
+                teamRichiedenteId: ambiente.AltroTeamRichiedente.Id,
+                richiedenteId: ambiente.AltroCapogruppo.Id));
+
+            Assert.Equal(StatoRichiesta.InAttesa, richiesta.Stato);
+            Assert.Single(richiesta.Avvisi);
+            Assert.Equal(2, ambiente.Db.Richieste.Count());
+        }
+
+        [Fact]
+        public async Task Il_richiedente_puo_ritirare_solo_una_richiesta_in_attesa()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+
+            var ritirata = await new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                RichiedenteId = ambiente.Richiedente.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(StatoRichiesta.Ritirata, ritirata.Stato);
+            Assert.Null(ritirata.DecisoreId);
+            Assert.Null(ritirata.DecisaIl);
+        }
+
+        [Fact]
+        public async Task Il_richiedente_non_puo_ritirare_una_richiesta_accettata()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await Accetta(ambiente, richiesta.Id);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    RichiedenteId = ambiente.Richiedente.Id,
+                    Istante = PrimaDelloSlot
+                }));
+            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Il_richiedente_non_puo_ritirare_una_richiesta_rifiutata()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    RichiedenteId = ambiente.Richiedente.Id,
+                    Istante = PrimaDelloSlot
+                }));
+            Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Un_altro_utente_non_puo_ritirare_la_richiesta()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    RichiedenteId = ambiente.Supervisore.Id,
+                    Istante = PrimaDelloSlot
+                }));
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Non_si_puo_rifiutare_o_ritirare_dopo_l_inizio_dello_slot()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            var servizio = new RichiesteService(ambiente.Db);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Handle(new RifiutaRichiestaCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
+                    Istante = InizioSlot
+                }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Handle(new RitiraRichiestaCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    RichiedenteId = ambiente.Richiedente.Id,
+                    Istante = InizioSlot
+                }));
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Annullare_un_accoglimento_rimuove_l_assegnazione_e_azzera_la_decisione()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await Accetta(ambiente, richiesta.Id);
+
+            var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+            {
+                RichiestaId = richiesta.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(StatoRichiesta.InAttesa, annullata.Stato);
+            Assert.Null(annullata.DecisoreId);
+            Assert.Null(annullata.DecisaIl);
+            Assert.Null(annullata.AssegnazionePersonaId);
+            Assert.Empty(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Non_si_puo_annullare_un_accoglimento_dopo_l_inizio_dello_slot()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await Accetta(ambiente, richiesta.Id);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    Istante = InizioSlot
+                }));
+            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
+            Assert.Single(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Non_si_puo_annullare_un_accoglimento_se_l_assegnazione_non_esiste_piu()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await Accetta(ambiente, richiesta.Id);
+            ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
+            await ambiente.Db.SaveChangesAsync();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    Istante = PrimaDelloSlot
+                }));
+            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Non_si_puo_annullare_un_accoglimento_se_la_persona_e_stata_spostata()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await Accetta(ambiente, richiesta.Id);
+            var assegnazionePersona = ambiente.Db.AssegnazioniPersone.Single();
+            assegnazionePersona.AssegnazioneTeam = ambiente.Barca.AssegnazioniTeam
+                .Single(a => a.TeamId == ambiente.AltroTeamRichiedente.Id && a.Data == DataRichiesta);
+            await ambiente.Db.SaveChangesAsync();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    Istante = PrimaDelloSlot
+                }));
+            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
+            Assert.Single(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Annullare_un_rifiuto_riporta_la_richiesta_in_attesa()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+            {
+                RichiestaId = richiesta.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            Assert.Equal(StatoRichiesta.InAttesa, annullata.Stato);
+            Assert.Null(annullata.DecisoreId);
+            Assert.Null(annullata.DecisaIl);
+        }
+
+        [Fact]
+        public async Task Non_si_puo_annullare_un_rifiuto_dopo_l_inizio_dello_slot()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    Istante = InizioSlot
+                }));
+            Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Annullare_una_richiesta_scaduta_viene_rifiutato()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    Istante = PrimaDelloSlot
+                }));
+            Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Le_richieste_in_attesa_effettiva_contano_nelle_ore_ma_non_in_quelle_confermate()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+
+            var riepilogo = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = Oggi,
+                Istante = PrimaDellOggi
+            });
+
+            Assert.Equal(0, riepilogo.OreSettimana);
+            Assert.Equal(6, riepilogo.OreSettimanaConRichieste);
+        }
+
+        [Fact]
+        public async Task Le_richieste_ritirate_non_contano_nelle_ore_con_richieste()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                RichiedenteId = ambiente.Richiedente.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            var riepilogo = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = Oggi,
+                Istante = PrimaDellOggi
+            });
+
+            Assert.Equal(0, riepilogo.OreSettimanaConRichieste);
+        }
+
+        [Fact]
+        public async Task Una_richiesta_non_aggiornata_ma_con_slot_iniziato_non_conta_e_non_si_puo_accettare()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+
+            var riepilogo = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = ambiente.Persona.Id,
+                Data = Oggi,
+                Istante = InizioSlot
+            });
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Accetta(ambiente, richiesta.Id, istante: InizioSlot));
+
+            Assert.Equal(0, riepilogo.OreSettimanaConRichieste);
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Scadenza_aggiorna_solo_le_richieste_in_attesa_con_slot_iniziato_e_restituisce_i_dati()
+        {
+            using var ambiente = new Ambiente();
+            var richiestaScaduta = await Crea(ambiente);
+            var comandoFuturo = NuovoComando(ambiente, dipendenteId: ambiente.PersonaSenzaTeam.Id);
+            comandoFuturo.Data = DataRichiesta.AddDays(1);
+            var richiestaFutura = await Crea(ambiente, comandoFuturo);
+
+            var esito = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+
+            var scaduta = Assert.Single(esito.Richieste);
+            Assert.Equal(richiestaScaduta.Id, scaduta.Id);
+            Assert.Equal(ambiente.Richiedente.Id, scaduta.RichiedenteId);
+            Assert.Equal(ambiente.Destinatario.Id, scaduta.DestinatarioId);
+            Assert.Equal(DataRichiesta, scaduta.Data);
+            Assert.Equal(SlotRichiesto, scaduta.Slot);
+            Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single(r => r.Id == richiestaScaduta.Id).Stato);
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single(r => r.Id == richiestaFutura.Id).Stato);
+            Assert.Null(ambiente.Db.Richieste.Single(r => r.Id == richiestaScaduta.Id).DecisoreId);
+            Assert.Null(ambiente.Db.Richieste.Single(r => r.Id == richiestaScaduta.Id).DecisaIl);
+        }
+
+        [Fact]
+        public async Task Scadenza_e_idempotente()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            var servizio = new RichiesteService(ambiente.Db);
+
+            var prima = await servizio.Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            var seconda = await servizio.Handle(new ScadiRichiesteCommand { Istante = InizioSlot.AddMinutes(1) });
+
+            Assert.Single(prima.Richieste);
+            Assert.Empty(seconda.Richieste);
+            Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single().Stato);
+        }
+
+        [Fact]
+        public async Task Una_richiesta_con_istante_uguale_all_inizio_dello_slot_scade()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+
+            var esito = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+
+            Assert.Single(esito.Richieste);
+        }
+
+        [Fact]
+        public async Task Scadenza_non_modifica_richieste_ritirate_o_accettate()
+        {
+            using var ambiente = new Ambiente();
+            var ritirata = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+            {
+                RichiestaId = ritirata.Id,
+                RichiedenteId = ambiente.Richiedente.Id,
+                Istante = PrimaDelloSlot
+            });
+            var accettata = await Crea(ambiente, NuovoComando(ambiente, dipendenteId: ambiente.PersonaSenzaTeam.Id));
+            await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
+
+            var esito = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+
+            Assert.Empty(esito.Richieste);
+            Assert.Equal(StatoRichiesta.Ritirata, ambiente.Db.Richieste.Single(r => r.Id == ritirata.Id).Stato);
+            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single(r => r.Id == accettata.Id).Stato);
+        }
+
+        [Fact]
+        public void Seed_aggiunge_richieste_con_date_relative_a_oggi()
+        {
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options;
+            using var db = new PortPlannerDbContext(options);
+
+            DataGenerator.Initialize(db, Oggi);
+
+            var richieste = db.Richieste.ToList();
+            Assert.Equal(5, richieste.Count);
+            Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), richieste.Select(r => r.Stato).OrderBy(s => s));
+
+            var richiesta = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa);
+            Assert.Equal(Oggi.AddDays(2), richiesta.Data);
+        }
+    }
+}

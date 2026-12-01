@@ -34,6 +34,7 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D26 | Lavoratore notturno è chi ha un turno 0–6 nella finestra di 14 giorni; la media si calcola sui soli giorni lavorati. Basta una finestra oltre le 8 h per l'avviso. |
 | D27 | Ai chiamati non si applicano monte ore, straordinari, riposo settimanale e lavoro notturno. |
 | D28 | Le ore con richiesta in attesa sono un valore separato da quelle confermate. Finché non esiste `Richiesta` l'elenco dei turni in attesa è vuoto. |
+| D29 | Una `Richiesta` conserva richiedente, destinatario, decisore e stato. Gli slot si interpretano nel fuso `Europe/Rome`; è effettivamente in attesa solo prima dell'inizio dello slot. La scadenza persistita viene aggiornata dal comando esplicito, non da un worker né da una Query. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -101,9 +102,15 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 - La stessa persona non può stare in due siti nello stesso slot: è un blocco vero, da controllare nel servizio.
 - Un lavoratore fa un solo ruolo per slot.
 
+**`Richiesta`**: `Id`, `DipendenteId`, `BarcaId`, `Data`, `Slot`, `Ruolo`, `TeamRichiedenteId`, `RichiedenteId`, `DestinatarioId`, `Stato`, `DecisoreId`, `DecisaIl`, `AssegnazionePersonaId` (solo quando accettata).
+- Il richiedente è un `Utente` (capogruppo o supervisore); il destinatario è il capogruppo del team attuale della persona, oppure il supervisore se non ha team. Il supervisore può decidere al posto del destinatario.
+- Gli stati sono `InAttesa`, `Accettata`, `Rifiutata`, `Scaduta` e `Ritirata`. Accettare crea l'`AssegnazionePersona` nello slot e nel team richiedente; annullare l'accettazione la rimuove e riporta la richiesta in attesa finché lo slot non è iniziato.
+- L'inizio è `Data` più `Slot.OraInizio()`, interpretato nel fuso `Europe/Rome`. Se l'istante corrente è uguale o successivo all'inizio, la richiesta non è effettivamente in attesa: non si può decidere o ritirare e non conta nelle ore con richieste. `ScadiRichiesteCommand` persiste lo stato `Scaduta`, senza decisore e senza data di decisione; il comando è idempotente.
+- Una richiesta pendente per la stessa persona e slot di un altro team genera un avviso, non un blocco.
+
 ### Rimandate alle loro schermate
 
-`Richiesta`, `Assenza`, `DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
+`Assenza`, `DisponibilitaGiorno` e `PreferenzaSlot`, `Avviso` del capogruppo, `Notifica` del dipendente, storico del contratto. Non vanno scritte prima di avere le schermate: i loro campi dipendono dai dettagli dell'interfaccia.
 
 ## Relazioni in breve
 
@@ -122,6 +129,11 @@ erDiagram
     AssegnazioneTeam ||--o{ AssegnazionePersona : "composta da"
     Dipendente ||--o{ AssegnazionePersona : "lavora come"
     Barca ||--o{ SlotNonLavorativo : "ha"
+    Dipendente ||--o{ Richiesta : "è richiesto"
+    Barca ||--o{ Richiesta : "slot richiesto"
+    Team ||--o{ Richiesta : "team richiedente"
+    Utente ||--o{ Richiesta : "richiedente, destinatario o decisore"
+    Richiesta o|--o| AssegnazionePersona : "accettata crea"
 ```
 
 ## Seed

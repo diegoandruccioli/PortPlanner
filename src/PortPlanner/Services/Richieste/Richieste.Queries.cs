@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+
+namespace PortPlanner.Services.Richieste
+{
+    public class RichiestaQuery
+    {
+        public Guid RichiestaId { get; set; }
+    }
+
+    public class RichiestaDTO
+    {
+        public Guid Id { get; set; }
+        public Guid DipendenteId { get; set; }
+        public Guid BarcaId { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public Ruolo Ruolo { get; set; }
+        public Guid TeamRichiedenteId { get; set; }
+        public Guid RichiedenteId { get; set; }
+        public Guid DestinatarioId { get; set; }
+        public StatoRichiesta Stato { get; set; }
+        public Guid? DecisoreId { get; set; }
+        public DateTimeOffset? DecisaIl { get; set; }
+        public Guid? AssegnazionePersonaId { get; set; }
+        public List<string> Avvisi { get; set; } = new();
+    }
+
+    public class RichiestaScadutaDTO
+    {
+        public Guid Id { get; set; }
+        public Guid RichiedenteId { get; set; }
+        public Guid DestinatarioId { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+    }
+
+    public class ScadiRichiesteDTO
+    {
+        public List<RichiestaScadutaDTO> Richieste { get; set; } = new();
+    }
+
+    // Il calcolo dell'inizio usa il fuso locale per rispettare l'ora legale dello slot.
+    public static class RichiesteTempo
+    {
+        private static readonly TimeZoneInfo FusoOrario = TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
+
+        public static DateTimeOffset InizioSlot(DateOnly data, Slot slot)
+        {
+            var oraLocale = DateTime.SpecifyKind(
+                data.ToDateTime(TimeOnly.FromTimeSpan(TimeSpan.FromHours(slot.OraInizio()))),
+                DateTimeKind.Unspecified);
+            var utc = TimeZoneInfo.ConvertTimeToUtc(oraLocale, FusoOrario);
+
+            return new DateTimeOffset(utc, TimeSpan.Zero);
+        }
+    }
+
+    public partial class RichiesteService
+    {
+        public Task<RichiestaDTO> Query(RichiestaQuery qry) =>
+            _dbContext.Richieste
+                .AsNoTracking()
+                .Where(r => r.Id == qry.RichiestaId)
+                .Select(r => new RichiestaDTO
+                {
+                    Id = r.Id,
+                    DipendenteId = r.DipendenteId,
+                    BarcaId = r.BarcaId,
+                    Data = r.Data,
+                    Slot = r.Slot,
+                    Ruolo = r.Ruolo,
+                    TeamRichiedenteId = r.TeamRichiedenteId,
+                    RichiedenteId = r.RichiedenteId,
+                    DestinatarioId = r.DestinatarioId,
+                    Stato = r.Stato,
+                    DecisoreId = r.DecisoreId,
+                    DecisaIl = r.DecisaIl,
+                    AssegnazionePersonaId = r.AssegnazionePersonaId
+                })
+                .SingleAsync();
+    }
+}

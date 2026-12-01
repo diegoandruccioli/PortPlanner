@@ -10,6 +10,7 @@ namespace PortPlanner.Tests
     public class ValidazioneOreTests
     {
         private static readonly DateOnly Lunedi = new(2026, 11, 16);
+        private static readonly DateTimeOffset IstanteDiProva = new(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
         private static readonly DatiContratto A36 = new(TipoContratto.AContratto, 36);
         private static readonly DatiContratto A38 = new(TipoContratto.AContratto, 38);
         private static readonly DatiContratto Chiamata = new(TipoContratto.AChiamata, null);
@@ -196,7 +197,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
-                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi });
+                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(6, risposta.Righe.Count);
             Assert.Equal(1, risposta.RigheConAvviso);
@@ -210,7 +211,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
-                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi });
+                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
             RigaVincoloDTO Riga(TipoAvviso tipo) => risposta.Righe.Single(r => r.Tipo == tipo);
 
             Assert.Equal("24 di 36 h confermate", Riga(TipoAvviso.OreSettimanali).Valore);
@@ -230,7 +231,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
-                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi });
+                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(TipoAvviso.RiposoGiornaliero, Assert.Single(risposta.Righe).Tipo);
         }
@@ -241,7 +242,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
-                new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi });
+                new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(24, risposta.OreSettimana);
             Assert.Equal(24, risposta.OreSettimanaConRichieste);
@@ -256,7 +257,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
-                new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi });
+                new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Null(risposta.MonteOre);
             Assert.Null(risposta.LimiteStraordinari);

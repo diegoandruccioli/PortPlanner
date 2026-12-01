@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
@@ -117,6 +118,31 @@ namespace PortPlanner.Tests
                     Assert.True(inOrdine[i - 1].Partenza < inOrdine[i].Arrivo,
                         $"{inOrdine[i - 1].Nome} parte dopo l'arrivo di {inOrdine[i].Nome} sullo stesso sito");
             }
+        }
+
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public void Seed_richieste_contiene_un_esempio_per_ogni_stato(DateOnly oggi)
+        {
+            using var contesto = ContestoConSeed(oggi);
+
+            var richieste = contesto.Richieste
+                .Include(r => r.AssegnazionePersona).ThenInclude(p => p.AssegnazioneTeam)
+                .ToList();
+            var stati = richieste.Select(r => r.Stato).OrderBy(s => s).ToArray();
+
+            Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), stati);
+
+            var accettata = richieste.Single(r => r.Stato == StatoRichiesta.Accettata);
+            Assert.Equal(oggi.AddDays(3), accettata.Data);
+            Assert.NotNull(accettata.AssegnazionePersona);
+            Assert.Equal(accettata.DipendenteId, accettata.AssegnazionePersona.DipendenteId);
+            Assert.Equal(accettata.TeamRichiedenteId, accettata.AssegnazionePersona.AssegnazioneTeam.TeamId);
+
+            var scaduta = richieste.Single(r => r.Stato == StatoRichiesta.Scaduta);
+            Assert.Equal(oggi, scaduta.Data);
+            Assert.Null(scaduta.DecisoreId);
+            Assert.Null(scaduta.DecisaIl);
         }
 
         // --- Coerenza dei dati ---
@@ -275,7 +301,13 @@ namespace PortPlanner.Tests
                 var data = p.AssegnazioneTeam.Data;
                 var chi = $"{p.Dipendente.Utente.Cognome} il {data}";
 
-                var esito = await validazione.Query(new ValutaTurnoQuery { DipendenteId = p.DipendenteId, Data = data, Slot = p.AssegnazioneTeam.Slot });
+                var esito = await validazione.Query(new ValutaTurnoQuery
+                {
+                    DipendenteId = p.DipendenteId,
+                    Data = data,
+                    Slot = p.AssegnazioneTeam.Slot,
+                    Istante = RichiesteTempo.InizioSlot(data, p.AssegnazioneTeam.Slot).AddHours(-1)
+                });
                 Assert.True(esito.Avvisi.Count == 0, $"{chi}: {string.Join("; ", esito.Avvisi.Select(a => a.Testo))}");
 
                 Assert.Equal(p.AssegnazioneTeam.TeamId, p.Dipendente.TeamId);

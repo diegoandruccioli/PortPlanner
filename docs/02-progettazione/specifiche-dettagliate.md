@@ -445,6 +445,11 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Testi dei messaggi** della conferma di sostituzione team in slot occupato (2.0): proposti dal gruppo.
 - **Ore mancanti di chi è assente:** restano calcolate sul monte settimanale (l'ordine dei candidati le ignora perché gli assenti vanno in fondo).
 - **Assenze nella Pianificazione** e nel filtro "Solo con anomalie": esclusi per ora.
+- **Ritiro della richiesta:** G1 include lo stato `Ritirata` previsto dalle specifiche; l'interfaccia stabilirà quando mostrare l'azione di ritiro e come gestire il toast.
+- **Richiedente supervisore:** la specifica del pulsante "Aggiungi" dice che l'inserimento diretto del supervisore non crea una richiesta, mentre alcune colonne citano il supervisore come possibile richiedente di una richiesta in attesa. Da chiarire se e come una richiesta del supervisore debba comparire nello storico; in G1 il modello lo consente, ma il flusso diretto non crea richieste.
+- **Scadenza e capogruppo:** la sezione "+ Aggiungi" dice che una richiesta senza risposta non scade, mentre i ritocchi finali prevedono la scadenza all'inizio dello slot anche per le richieste rivolte al capogruppo. G1 applica la scadenza per ogni destinatario; da confermare col gruppo.
+- **Aggiornamento delle richieste scadute:** `ScadiRichiesteCommand` è esplicito, non esiste un worker e le Query non scrivono. La pagina che invoca il comando e quando lo invoca sono da definire nelle issue delle pagine Richieste.
+- **Notifiche di annullamento:** G1 non invia notifiche; l'avviso di correzione dopo un annullamento va definito con G3 e con la pagina Richieste.
 - **Pianificazione:** assegnazione diretta dalla griglia (oggi solo lettura + pagina 2.0), stampa/esportazione, intervallo di date libero.
 - **Turni consecutivi oltre 12 h:** 18 h (3 slot) e 24 h (4 slot) di fila danno oggi lo stesso avviso normale delle 12 h; se debbano diventare "forti" va deciso col docente (D21).
 - **Esempio di Marco Bruno nel prototipo:** il prototipo mostra per 18–24 seguito da 0–6 un avviso di riposo; con i blocchi continui (D19) è invece "12 h di lavoro consecutive". Il prototipo non si cambia, lo scostamento è annotato nella PR.
