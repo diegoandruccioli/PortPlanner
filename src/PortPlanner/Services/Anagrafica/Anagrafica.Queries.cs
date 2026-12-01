@@ -111,7 +111,7 @@ namespace PortPlanner.Services.Anagrafica
                     || Contiene(string.Concat(d.Utente.Nome, " ", d.Utente.Cognome), ricerca))
                 && (!qry.TeamId.HasValue || d.TeamId == qry.TeamId)
                 && (!qry.SenzaTeam || d.TeamId == null)
-                && (!qry.Ruolo.HasValue || HaRuolo(d, qry.Ruolo.Value))
+                && (!qry.Ruolo.HasValue || d.PuoFare(qry.Ruolo.Value))
                 && (!qry.TipoContratto.HasValue || d.TipoContratto == qry.TipoContratto.Value))
                 .ToList();
 
@@ -185,11 +185,6 @@ namespace PortPlanner.Services.Anagrafica
 
         private static bool Contiene(string valore, string ricerca) =>
             (valore ?? string.Empty).ToLowerInvariant().Contains(ricerca, StringComparison.Ordinal);
-
-        private static bool HaRuolo(Dipendente dipendente, Ruolo ruolo) =>
-            ruolo == Ruolo.Operaio
-            || dipendente.RuoloPrincipale == ruolo
-            || dipendente.Ruoli.Any(r => r.Ruolo == ruolo);
 
         private static List<Ruolo> RuoliDel(Dipendente dipendente) =>
             new[] { dipendente.RuoloPrincipale }

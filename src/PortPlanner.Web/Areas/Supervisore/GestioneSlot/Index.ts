@@ -14,16 +14,8 @@ namespace Supervisore.GestioneSlot {
         avvisi: string[];
     }
 
-    // Quello che serve al toast dopo il ricaricamento.
-    interface Avviso {
-        testo: string;
-        errore?: boolean;
-        annulla?: any;
-    }
-
-    const chiaveAvviso = "pp-gestione-slot";
-
     const pagina = document.getElementById("gestioneSlot");
+    const azioni = PortPlanner.azioni<Esito>(pagina, "pp-gestione-slot", 6000);
     const pannello = document.getElementById("candidati");
     const elenco = <HTMLElement>pannello.querySelector("[data-elenco]");
     const cerca = <HTMLInputElement>document.getElementById("cercaCandidato");
@@ -43,45 +35,10 @@ namespace Supervisore.GestioneSlot {
         };
     }
 
-    async function invia(azione: string, corpo: any): Promise<Esito> {
-        const gettone = <HTMLInputElement>pagina.querySelector("input[name=__RequestVerificationToken]");
-        const risposta = await fetch(pagina.dataset["url" + azione], {
-            method: "POST",
-            credentials: "same-origin",
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "X-Requested-With": "XMLHttpRequest",
-                "RequestVerificationToken": gettone.value
-            },
-            body: JSON.stringify(corpo)
-        });
-
-        if (!risposta.ok) {
-            const problema = await risposta.json().catch(() => null);
-            throw new Error(problema?.errore ?? "Operazione non riuscita: ricarica la pagina.");
-        }
-
-        return await risposta.json();
-    }
-
-    function ricaricaCon(avviso: Avviso) {
-        sessionStorage.setItem(chiaveAvviso, JSON.stringify(avviso));
-        location.reload();
-    }
-
     // Esegue il comando e prepara il toast; "Annulla" fa l'operazione inversa.
     async function esegui(azione: string, corpo: any, testo: (e: Esito) => string) {
-        try {
-            const esito = await invia(azione, corpo);
-
-            ricaricaCon({
-                testo: testo(esito),
-                annulla: { ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds }
-            });
-        } catch (errore) {
-            ricaricaCon({ testo: errore.message, errore: true });
-        }
+        await azioni.esegui(azione, corpo, testo,
+            esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds }));
     }
 
     // Patente mancante e avvisi contrattuali non bloccano: si dicono nel messaggio.
@@ -144,7 +101,11 @@ namespace Supervisore.GestioneSlot {
         if (motivo) {
             const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(pannello);
             offcanvas.hide();
-            const si = await conferma(`Inserire comunque ${nome}?`, `${motivo} Il turno resta con l'avviso.`, "Inserisci comunque");
+            const si = await azioni.chiedi({
+                titolo: `Inserire comunque ${nome}?`,
+                righe: [`${motivo} Il turno resta con l'avviso.`],
+                pulsante: "Inserisci comunque"
+            });
             if (!si) {
                 offcanvas.show();
                 carica();
@@ -160,48 +121,14 @@ namespace Supervisore.GestioneSlot {
                 e => `${nome} ora è nel turno${dettagli(e)}`);
     }
 
-    function conferma(titolo: string, testo: string, pulsante: string): Promise<boolean> {
-        const finestra = document.getElementById("conferma");
-        finestra.querySelector(".modal-title").textContent = titolo;
-        finestra.querySelector(".modal-body").textContent = testo;
-
-        const si = <HTMLButtonElement>finestra.querySelector("[data-conferma]");
-        si.textContent = pulsante;
-        const modale = bootstrap.Modal.getOrCreateInstance(finestra);
-        return new Promise(risolvi => {
-            let risposta = false;
-            si.onclick = () => { risposta = true; modale.hide(); };
-            finestra.addEventListener("hidden.bs.modal", () => risolvi(risposta), { once: true });
-            modale.show();
-        });
-    }
-
     async function rimuovi(id: string, nome: string) {
-        if (await conferma(`Rimuovere ${nome} dallo slot?`, `${nome} non lavorerà più in questo turno.`, "Rimuovi"))
+        const si = await azioni.chiedi({
+            titolo: `Rimuovere ${nome} dallo slot?`,
+            righe: [`${nome} non lavorerà più in questo turno.`],
+            pulsante: "Rimuovi"
+        });
+        if (si)
             await esegui("Rimuovi", { ...comando(), dipendenteId: id }, () => `${nome} non è più nel turno`);
-    }
-
-    async function annulla(corpo: any) {
-        try {
-            await invia("Annulla", corpo);
-            ricaricaCon({ testo: "Operazione annullata" });
-        } catch (errore) {
-            ricaricaCon({ testo: errore.message, errore: true });
-        }
-    }
-
-    function mostra(avviso: Avviso) {
-        const toast = document.getElementById("avviso");
-        toast.classList.toggle("text-bg-success", !avviso.errore);
-        toast.classList.toggle("text-bg-danger", !!avviso.errore);
-        toast.querySelector("[data-icona]").className = avviso.errore ? "fa-solid fa-circle-exclamation me-2" : "fa-solid fa-check me-2";
-        toast.querySelector("[data-testo]").textContent = avviso.testo;
-
-        const pulsante = <HTMLButtonElement>toast.querySelector("[data-annulla]");
-        pulsante.hidden = !avviso.annulla;
-        pulsante.onclick = () => annulla(avviso.annulla);
-
-        bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();
     }
 
     pagina.addEventListener("click", evento => {
@@ -229,9 +156,6 @@ namespace Supervisore.GestioneSlot {
     cerca.addEventListener("input", filtra);
     ruolo.addEventListener("change", carica);
 
-    const salvato = sessionStorage.getItem(chiaveAvviso);
-    if (salvato) {
-        sessionStorage.removeItem(chiaveAvviso);
-        mostra(JSON.parse(salvato));
-    }
+    azioni.mostraSalvato("Annulla", () => "Operazione annullata");
+
 }

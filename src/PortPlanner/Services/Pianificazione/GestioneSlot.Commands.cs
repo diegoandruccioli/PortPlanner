@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Pianificazione
@@ -143,7 +142,7 @@ namespace PortPlanner.Services.Pianificazione
             await _dbContext.SaveChangesAsync();
 
             if (daRimettere != null)
-                await RipristinaRichieste(cmd, turno, daRimettere.Id);
+                await RipristinaRichieste(cmd, turno.TeamId, cmd.RichiestaIds, daRimettere.Id);
 
             return new EsitoPersonaDTO();
         }
@@ -189,14 +188,7 @@ namespace PortPlanner.Services.Pianificazione
         // Le richieste si scollegano prima di cancellare l'assegnazione, altrimenti non si ritrovano più.
         private async Task Togli(EsitoPersonaDTO esito, ComandoPersona cmd, AssegnazioneTeam turno, AssegnazionePersona persona)
         {
-            esito.RichiestaIds = await _richieste.Handle(new AnnullaRichiesteSlotCommand
-            {
-                BarcaId = cmd.BarcaId,
-                Data = cmd.Data,
-                Slot = cmd.Slot,
-                TeamRichiedenteId = turno.TeamId,
-                DipendenteId = persona.DipendenteId
-            });
+            esito.RichiestaIds = await AnnullaRichieste(cmd, turno.TeamId, persona.DipendenteId);
             esito.Uscito = new PersonaSalvataDTO
             {
                 DipendenteId = persona.DipendenteId,
@@ -209,22 +201,6 @@ namespace PortPlanner.Services.Pianificazione
                 .SingleAsync();
 
             _dbContext.AssegnazioniPersone.Remove(persona);
-        }
-
-        // Gli id arrivano da fuori: si ripristinano solo quelli di questo slot, team e persona.
-        private async Task RipristinaRichieste(AnnullaPersonaCommand cmd, AssegnazioneTeam turno, Guid dipendenteId)
-        {
-            var ids = await _dbContext.Richieste
-                .Where(r => cmd.RichiestaIds.Contains(r.Id)
-                    && r.BarcaId == cmd.BarcaId
-                    && r.Data == cmd.Data
-                    && r.Slot == cmd.Slot
-                    && r.TeamRichiedenteId == turno.TeamId
-                    && r.DipendenteId == dipendenteId)
-                .Select(r => r.Id)
-                .ToListAsync();
-
-            await _richieste.Handle(new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = cmd.Istante });
         }
 
         private async Task Descrivi(EsitoPersonaDTO esito, ComandoPersona cmd, Dipendente entrato, Ruolo ruolo)

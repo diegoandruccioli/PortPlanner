@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -43,7 +43,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 (barcaId, data) => Indirizzo("DettaglioGiorno", new()
                 {
                     ["barcaId"] = barcaId.ToString(),
-                    ["data"] = data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    ["data"] = data.PerIndirizzo()
                 }),
                 barcaId => Indirizzo("GestioneBarca", new() { ["barcaId"] = barcaId.ToString() }),
                 sitoId => Indirizzo("LiveSito", new() { ["sitoId"] = sitoId.ToString() }));

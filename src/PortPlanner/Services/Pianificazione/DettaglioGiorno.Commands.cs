@@ -293,28 +293,31 @@ namespace PortPlanner.Services.Pianificazione
             };
         }
 
-        // Le richieste del team che sta per perdere il turno: le pendenti si annullano, le accettate si scollegano.
-        // Va fatto prima di cancellare le assegnazioni, altrimenti non si ritrovano più.
-        private async Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, AssegnazioneTeam turno) =>
-            turno == null
-                ? new List<Guid>()
-                : await _richieste.Handle(new AnnullaRichiesteSlotCommand
-                {
-                    BarcaId = cmd.BarcaId,
-                    Data = cmd.Data,
-                    Slot = cmd.Slot,
-                    TeamRichiedenteId = turno.TeamId
-                });
+        // Le richieste di un team su questo slot, o di una sua persona sola: le pendenti si annullano, le
+        // accettate si scollegano. Va fatto prima di cancellare le assegnazioni, altrimenti non si ritrovano più.
+        private Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, Guid teamId, Guid? dipendenteId = null) =>
+            _richieste.Handle(new AnnullaRichiesteSlotCommand
+            {
+                BarcaId = cmd.BarcaId,
+                Data = cmd.Data,
+                Slot = cmd.Slot,
+                TeamRichiedenteId = teamId,
+                DipendenteId = dipendenteId
+            });
 
-        // Gli id arrivano da fuori: si ripristinano solo quelli di questo slot e di questo team.
-        private async Task RipristinaRichieste(ComandoSlot cmd, Guid teamId, List<Guid> richiestaIds)
+        private async Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, AssegnazioneTeam turno) =>
+            turno == null ? new List<Guid>() : await AnnullaRichieste(cmd, turno.TeamId);
+
+        // Gli id arrivano da fuori: si ripristinano solo quelli di questo slot, team ed eventuale persona.
+        private async Task RipristinaRichieste(ComandoSlot cmd, Guid teamId, List<Guid> richiestaIds, Guid? dipendenteId = null)
         {
             var ids = await _dbContext.Richieste
                 .Where(r => richiestaIds.Contains(r.Id)
                     && r.BarcaId == cmd.BarcaId
                     && r.Data == cmd.Data
                     && r.Slot == cmd.Slot
-                    && r.TeamRichiedenteId == teamId)
+                    && r.TeamRichiedenteId == teamId
+                    && (dipendenteId == null || r.DipendenteId == dipendenteId))
                 .Select(r => r.Id)
                 .ToListAsync();
 

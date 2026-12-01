@@ -1,9 +1,9 @@
 using System;
-using System.Globalization;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -27,7 +27,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             // Senza un team non c'è niente da comporre: si torna al giorno.
             if (dettaglio.TeamId == null)
                 return RedirectToAction("Index", "DettaglioGiorno",
-                    new { area = "Supervisore", barcaId, data = data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
+                    new { area = "Supervisore", barcaId, data = data.PerIndirizzo() });
 
             return View(dettaglio);
         }
