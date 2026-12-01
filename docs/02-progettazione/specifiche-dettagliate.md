@@ -233,6 +233,7 @@ Corrisponde al punto "2" del doc. Bozza: [02-pagina-2-0-dettaglio-barca-giorno-1
 - **Avviso al capogruppo:** finché non esiste l'entità Avviso (#19) né il toast né le finestre dicono che il capogruppo è o sarà avvisato: la finestra dice solo "Questa barca è gestita dal Team 2."
 - **Blocco dal menu ⋯:** si può segnare non lavorativo anche uno slot di una barca senza team gestore. Se nello slot c'è un team scelto dal capogruppo, una finestra avvisa che turno e persone verranno tolti ("Blocca comunque"); un team inserito dal supervisore resta. Toast con Annulla.
 - **Slot cambiato nel frattempo:** se lo slot non è più come si vede a schermo, l'azione viene rifiutata e si chiede di ricaricare la pagina.
+- **Durata del toast nella 2.0:** circa 10 secondi, perché può elencare chi non è entrato nello slot e deve lasciare il tempo di premere Annulla.
 - **Senza trascinare:** si assegna anche con il clic sulla card team e poi sullo slot.
 - **Anomalia nella 2.0:** patenti scadute, contratto scaduto o non iniziato e, per chi è già nello slot, ruolo senza patente. Si valutano al giorno mostrato. Gli avvisi sui vincoli contrattuali dei turni non sono ancora compresi.
 

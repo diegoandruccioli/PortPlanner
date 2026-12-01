@@ -174,7 +174,7 @@ var Supervisore;
             const pulsante = toast.querySelector("[data-annulla]");
             pulsante.hidden = !avviso.annulla;
             pulsante.onclick = () => annulla(avviso.annulla);
-            bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();
+            bootstrap.Toast.getOrCreateInstance(toast, { delay: 10000 }).show();
         }
         // Il clic sulla card di un team la seleziona; poi compare "Metti qui" sugli slot.
         function scegli(card) {
