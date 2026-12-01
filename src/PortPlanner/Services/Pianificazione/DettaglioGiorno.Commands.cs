@@ -108,7 +108,7 @@ namespace PortPlanner.Services.Pianificazione
             if (team == null)
                 throw new OperazioneNonConsentitaException("Il team non esiste più.");
 
-            var occupati = await OccupatiAltrove(cmd);
+            var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
             var persone = new List<PersonaSalvataDTO>();
             var esclusi = new List<string>();
 
@@ -215,7 +215,7 @@ namespace PortPlanner.Services.Pianificazione
                     .Where(d => ids.Contains(d.Id))
                     .Select(d => new { d.Id, Nome = d.Utente.Nome + " " + d.Utente.Cognome })
                     .ToDictionaryAsync(d => d.Id, d => d.Nome);
-                var occupati = await OccupatiAltrove(cmd);
+                var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
 
                 turno = new TurnoSalvatoDTO { TeamId = cmd.Precedente.TeamId, Origine = cmd.Precedente.Origine };
 
@@ -281,12 +281,12 @@ namespace PortPlanner.Services.Pianificazione
                 .SingleOrDefaultAsync(s => s.BarcaId == cmd.BarcaId && s.Data == cmd.Data && s.Slot == cmd.Slot);
 
         // Chi in quel giorno e slot lavora su un'altra barca, con il nome del sito.
-        private async Task<Dictionary<Guid, string>> OccupatiAltrove(ComandoSlot cmd)
+        private async Task<Dictionary<Guid, string>> OccupatiAltrove(Guid barcaId, DateOnly data, Slot slot)
         {
             var righe = await _dbContext.AssegnazioniPersone
-                .Where(p => p.AssegnazioneTeam.Data == cmd.Data
-                    && p.AssegnazioneTeam.Slot == cmd.Slot
-                    && p.AssegnazioneTeam.BarcaId != cmd.BarcaId)
+                .Where(p => p.AssegnazioneTeam.Data == data
+                    && p.AssegnazioneTeam.Slot == slot
+                    && p.AssegnazioneTeam.BarcaId != barcaId)
                 .Select(p => new { p.DipendenteId, Sito = p.AssegnazioneTeam.Barca.Sito.Nome })
                 .ToListAsync();
 

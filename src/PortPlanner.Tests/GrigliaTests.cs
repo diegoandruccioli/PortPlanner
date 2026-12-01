@@ -3,6 +3,7 @@ using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
 {
@@ -24,7 +25,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoVuoto();
             DataGenerator.Initialize(contesto, Oggi);
 
-            return await new PianificazioneService(contesto).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
+            return await new PianificazioneService(contesto, new ValidazioneService(contesto)).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
         }
 
         private static SitoGrigliaDTO Sito(GrigliaDTO griglia, string nome) => griglia.Siti.Single(s => s.Nome == nome);
@@ -146,7 +147,7 @@ namespace PortPlanner.Tests
             contesto.Siti.Add(new Sito { Nome = "Sito 1", Ordine = 1, Barche = { barca } });
             await contesto.SaveChangesAsync();
 
-            var griglia = await new PianificazioneService(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 1 });
+            var griglia = await new PianificazioneService(contesto, new ValidazioneService(contesto)).Query(new GrigliaQuery { Da = Oggi, Giorni = 1 });
 
             var slot = griglia.Siti.Single().Giorni.Single().Slot[(int)Slot.Dalle6Alle12];
             Assert.Equal("Team 9", slot.TeamNome);

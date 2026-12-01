@@ -1,0 +1,19 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Pianificazione
+@model PatenteRuoloDTO
+@* Stato della patente per il ruolo: sempre colore, icona e testo insieme. *@
+@{
+    var nome = Model.Tipo?.ToString().ToLowerInvariant();
+
+    var (colore, icona, testo) = Model switch
+    {
+        { Tipo: null, Posseduta: true } => ("text-bg-light border", "fa-id-card", "Patentato"),
+        { Tipo: null } => ("text-bg-light border", "fa-minus", "Nessuna patente"),
+        { Posseduta: false } => ("text-bg-secondary", "fa-ban", $"Senza patente {nome}"),
+        { Stato: StatoPatente.Scaduta } => ("text-bg-danger", "fa-circle-xmark", $"Patente {nome} scaduta"),
+        { Stato: StatoPatente.InScadenza } => ("text-bg-warning", "fa-clock", $"Patente {nome} in scadenza"),
+        _ => ("text-bg-success", "fa-circle-check", $"Patente {nome} valida")
+    };
+}
+
+<span class="badge rounded-pill @colore"><i class="fa-solid @icona me-1" aria-hidden="true"></i>@testo</span>
