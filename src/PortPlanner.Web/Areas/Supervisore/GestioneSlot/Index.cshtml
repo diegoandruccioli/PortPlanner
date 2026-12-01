@@ -1,5 +1,74 @@
+@using System.Globalization
+@using PortPlanner.Domain
+@using PortPlanner.Services.Pianificazione
+@model GestioneSlotDTO
 @{
-    ViewData["Title"] = "Gestione team nello slot";
+    ViewData["Title"] = Model.TeamNome;
+
+    var italiano = CultureInfo.GetCultureInfo("it-IT");
+    var giorno = Model.Data.ToString("ddd d MMM yyyy", italiano);
+    giorno = char.ToUpper(giorno[0], italiano) + giorno.Substring(1);
+
+    var indirizzoGiorno = Url.Action("Index", "DettaglioGiorno",
+        new { area = "Supervisore", barcaId = Model.BarcaId, data = Model.Data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
+
+    (string Titolo, string Nessuno) Sezione(Ruolo ruolo) => ruolo switch
+    {
+        Ruolo.Gruista => ("Gruisti", "Nessun gruista assegnato"),
+        Ruolo.Muletista => ("Mulettisti", "Nessun mulettista assegnato"),
+        _ => ("Operai", "Nessun operaio assegnato")
+    };
 }
-<a class="d-inline-block mb-3" href="@Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = ViewData["BarcaId"], data = ViewData["Data"] })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Torna al giorno</a>
-<partial name="_InSviluppo" />
+
+<a class="d-inline-block mb-3" href="@indirizzoGiorno"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
+
+<h1 class="h4 mb-1">@Model.TeamNome</h1>
+<p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @giorno · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
+
+@if (Model.Data < DateOnly.FromDateTime(DateTime.Today))
+{
+    <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
+}
+
+@foreach (var sezione in Model.Sezioni)
+{
+    var (titolo, nessuno) = Sezione(sezione.Ruolo);
+    var idTitolo = $"sezione-{(int)sezione.Ruolo}";
+
+    <section class="card mb-3" aria-labelledby="@idTitolo">
+        <div class="card-body">
+            <h2 class="h5" id="@idTitolo">@titolo <span class="text-body-secondary">(@sezione.Persone.Count)</span></h2>
+
+            @if (sezione.Persone.Count == 0)
+            {
+                <div class="text-body-secondary border-top pt-2"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>@nessuno</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var persona in sezione.Persone)
+                    {
+                        <li class="list-group-item px-0">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="fw-semibold">@persona.Nome</span>
+                                @if (persona.Capogruppo)
+                                {
+                                    <span class="badge rounded-pill text-bg-primary"><i class="fa-solid fa-user-tie me-1" aria-hidden="true"></i>Capogruppo</span>
+                                }
+                                <partial name="_Patente" model="persona.Patente" />
+                                @if (persona.NonSvolto)
+                                {
+                                    <span class="badge rounded-pill text-bg-light border"><i class="fa-solid fa-user-xmark me-1" aria-hidden="true"></i>Turno non svolto</span>
+                                }
+                            </div>
+                            @foreach (var anomalia in persona.Anomalie)
+                            {
+                                <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia: @anomalia</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+}

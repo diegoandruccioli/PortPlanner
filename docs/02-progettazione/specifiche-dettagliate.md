@@ -253,6 +253,10 @@ Raggiunta dal click su una card team in uno slot della 2.0. Bozze: [06 pagina](<
 - **Sezione di ruolo vuota:** la sezione resta visibile, con conteggio (0), riga grigia con icona e "Nessun mulettista assegnato" e il pulsante "+ Aggiungi". Bozza: [09](<../03-mockup/svg/09-pagina-2-1-sezione-vuota-e-toast-1440x900.svg>).
 - **Toast di conferma** dopo ogni azione (aggiunta, sostituzione, rimozione, richiesta inviata): riquadro verde in basso a destra (480×56), icona di spunta, testo ("Anna Conti aggiunta al team", "Luca Moro sostituito con Marco Bruno", "Giorgio Neri rimosso dal team", "Richiesta inviata al capogruppo del Team 4"), link "Annulla" e X; sparisce da solo dopo ~6 secondi; "Annulla" ripristina lo stato precedente (per la richiesta, la ritira). Componente: [10](<../03-mockup/svg/10-componente-toast-varianti.svg>).
 - **Richieste ricevute:** vedi le sezioni "Pagina Richieste" (supervisore) e "Capogruppo — Richieste ricevute".
+- **Patente "In scadenza":** nell'ordine delle righe e dei candidati sta **insieme alle valide**; cambia solo la pill ("Patente gru in scadenza").
+- **Ordine dei candidati:** la cascata completa vale per entrambe le sezioni, "Membri del Team" e "Altri team". La preferenza di slot si aggiunge quando ci saranno le preferenze.
+- **Slot senza team:** la 2.1 non ha niente da comporre e riporta alla 2.0.
+- **Ordine dei lavori:** prima la pagina del supervisore; quella del capogruppo arriva con la sua home. Finché manca l'entità Avviso, il supervisore aggiunge le persone di altri team senza che i messaggi dicano che i capigruppo sono avvisati.
 
 ## Maschera 3.0 — Dettaglio totale barca, supervisore
 
@@ -438,7 +442,7 @@ Pagine SVG 141–152.
 
 Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 
-- **Stato "In scadenza" della patente:** il modello ha tre stati, con soglia di 30 giorni ([modello-dati.md](<../04-architettura/modello-dati.md>), D11); le anomalie lo segnalano già; ordinamento dei dropdown e prototipo vanno completati con il terzo stato quando si fanno le schermate.
+- **Stato "In scadenza" della patente:** il modello ha tre stati, con soglia di 30 giorni ([modello-dati.md](<../04-architettura/modello-dati.md>), D11); le anomalie lo segnalano già; nella 2.1 sta insieme alle valide; Gestione team e prototipo vanno completati con il terzo stato quando si fanno le schermate.
 - **Chi registra la malattia:** il cliente non l'ha detto; nel progetto la registra il supervisore (sezione "Assenze").
 - **Preferenze di slot per entrambi i contratti:** decisione del gruppo, in contrasto con la risposta del cliente "niente preferenze"; da confermare col docente.
 - **Disponibilità di un chiamato modificabile dal supervisore** (modalità Modifica del Dettaglio utente): riconciliazione di due risposte del cliente, da confermare.

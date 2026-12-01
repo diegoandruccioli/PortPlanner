@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Services.Validazione;
+
+namespace PortPlanner.Services.Pianificazione
+{
+    // Il team di uno slot con le persone divise per ruolo: la pagina 2.1.
+    public class GestioneSlotQuery
+    {
+        public Guid BarcaId { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+    }
+
+    public class GestioneSlotDTO
+    {
+        public Guid BarcaId { get; set; }
+        public string BarcaNome { get; set; }
+        public string SitoNome { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+
+        // Vuoti se nello slot non c'è nessun team.
+        public Guid? TeamId { get; set; }
+        public string TeamNome { get; set; }
+
+        // Sempre tre: gruisti, mulettisti, operai.
+        public List<SezioneRuoloDTO> Sezioni { get; set; } = new();
+    }
+
+    public class SezioneRuoloDTO
+    {
+        public Ruolo Ruolo { get; set; }
+        public List<PersonaSlotDTO> Persone { get; set; }
+    }
+
+    public class PersonaSlotDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public bool Capogruppo { get; set; }
+        public bool NonSvolto { get; set; }
+        public PatenteRuoloDTO Patente { get; set; }
+        public List<string> Anomalie { get; set; }
+    }
+
+    // La patente che conta per il ruolo. Per l'operaio, che non ne ha bisogno, dice solo se ne ha una.
+    public class PatenteRuoloDTO
+    {
+        // Vuoto per l'operaio.
+        public TipoPatente? Tipo { get; set; }
+        public bool Posseduta { get; set; }
+
+        // Vuoto se la patente manca o il ruolo non ne richiede.
+        public StatoPatente? Stato { get; set; }
+    }
+
+    // Chi si può mettere nello slot con un certo ruolo.
+    public class CandidatiSlotQuery
+    {
+        public Guid BarcaId { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public Ruolo Ruolo { get; set; }
+
+        // Serve per sapere quali richieste in attesa sono ancora valide.
+        public DateTimeOffset Istante { get; set; }
+    }
+
+    public class CandidatiSlotDTO
+    {
+        // I membri del team dello slot e tutti gli altri, ognuno nel proprio ordine.
+        public List<CandidatoDTO> Membri { get; set; }
+        public List<CandidatoDTO> AltriTeam { get; set; }
+    }
+
+    public class CandidatoDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+
+        // Vuoto per chi è senza team.
+        public string TeamNome { get; set; }
+
+        // Se c'è, la persona non si può scegliere: è un blocco vero.
+        public string MotivoNonDisponibile { get; set; }
+        public bool Disponibile => MotivoNonDisponibile == null;
+
+        public PatenteRuoloDTO Patente { get; set; }
+
+        // Avvisi forti e avvisi sui vincoli: non bloccano la scelta.
+        public List<string> AvvisiForti { get; set; } = new();
+        public List<string> Avvisi { get; set; } = new();
+
+        // Vuote per chi è a chiamata, che non ha un monte ore.
+        public int? OreMancanti { get; set; }
+
+        // Valorizzate solo se una richiesta in attesa cambierebbe le ore mancanti.
+        public int? OreMancantiConRichieste { get; set; }
+    }
+
+    public partial class PianificazioneService
+    {
+        private static readonly Ruolo[] OrdineSezioni = { Ruolo.Gruista, Ruolo.Muletista, Ruolo.Operaio };
+
+        // Restituisce null se la barca non esiste, quel giorno non è in porto o lo slot non esiste.
+        public async Task<GestioneSlotDTO> Query(GestioneSlotQuery qry)
+        {
+            var barca = await BarcaInPorto(qry.BarcaId, qry.Data, qry.Slot);
+            if (barca == null)
+                return null;
+
+            var dto = new GestioneSlotDTO
+            {
+                BarcaId = barca.Id,
+                BarcaNome = barca.Nome,
+                SitoNome = barca.Sito.Nome,
+                Data = qry.Data,
+                Slot = qry.Slot
+            };
+
+            var assegnazione = await _dbContext.AssegnazioniTeam
+                .AsNoTracking()
+                .Where(a => a.BarcaId == qry.BarcaId && a.Data == qry.Data && a.Slot == qry.Slot)
+                .Include(a => a.Team)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
+                .SingleOrDefaultAsync();
+            if (assegnazione == null)
+                return dto;
+
+            dto.TeamId = assegnazione.TeamId;
+            dto.TeamNome = assegnazione.Team.Nome;
+            dto.Sezioni = OrdineSezioni.Select(ruolo => new SezioneRuoloDTO
+            {
+                Ruolo = ruolo,
+                Persone = assegnazione.Persone
+                    .Where(p => p.Ruolo == ruolo)
+                    .OrderBy(p => GruppoPatente(PatentePer(p.Dipendente, ruolo, qry.Data)))
+                    .ThenBy(p => p.Dipendente.Utente.Cognome).ThenBy(p => p.Dipendente.Utente.Nome)
+                    .Select(p => PersonaNelloSlot(p, assegnazione.Team, qry.Data))
+                    .ToList()
+            }).ToList();
+
+            return dto;
+        }
+
+        // Restituisce null se lo slot non esiste o non ha un team.
+        public async Task<CandidatiSlotDTO> Query(CandidatiSlotQuery qry)
+        {
+            if (await BarcaInPorto(qry.BarcaId, qry.Data, qry.Slot) == null || !Enum.IsDefined(qry.Ruolo))
+                return null;
+
+            var assegnazione = await _dbContext.AssegnazioniTeam
+                .AsNoTracking()
+                .Include(a => a.Persone)
+                .SingleOrDefaultAsync(a => a.BarcaId == qry.BarcaId && a.Data == qry.Data && a.Slot == qry.Slot);
+            if (assegnazione == null)
+                return null;
+
+            var dipendenti = await _dbContext.Dipendenti
+                .AsNoTracking()
+                .Include(d => d.Utente)
+                .Include(d => d.Team)
+                .Include(d => d.Ruoli)
+                .Include(d => d.Patenti)
+                .ToListAsync();
+
+            var nelloSlot = assegnazione.Persone.ToDictionary(p => p.DipendenteId, p => p.Ruolo);
+            var occupati = await OccupatiAltrove(qry.BarcaId, qry.Data, qry.Slot);
+
+            var candidati = new List<(Dipendente Dipendente, CandidatoDTO Candidato)>();
+            foreach (var dipendente in dipendenti.Where(d => PuoFare(d, qry.Ruolo)))
+            {
+                var candidato = new CandidatoDTO
+                {
+                    Id = dipendente.Id,
+                    Nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}",
+                    TeamNome = dipendente.Team?.Nome,
+                    Patente = PatentePer(dipendente, qry.Ruolo, qry.Data)
+                };
+
+                if (nelloSlot.TryGetValue(dipendente.Id, out var ruolo))
+                    candidato.MotivoNonDisponibile = $"Già nello slot come {ruolo.ToString().ToLowerInvariant()}";
+                else if (occupati.TryGetValue(dipendente.Id, out var sito))
+                    candidato.MotivoNonDisponibile = $"Occupato {sito}";
+                else
+                    await Valuta(candidato, dipendente, qry);
+
+                candidati.Add((dipendente, candidato));
+            }
+
+            return new CandidatiSlotDTO
+            {
+                Membri = Ordina(candidati.Where(c => c.Dipendente.TeamId == assegnazione.TeamId)),
+                AltriTeam = Ordina(candidati.Where(c => c.Dipendente.TeamId != assegnazione.TeamId))
+            };
+        }
+
+        private async Task Valuta(CandidatoDTO candidato, Dipendente dipendente, CandidatiSlotQuery qry)
+        {
+            if (dipendente.ContrattoScadutoAl(qry.Data))
+                candidato.AvvisiForti.Add("Contratto scaduto");
+            if (dipendente.ContrattoNonIniziatoAl(qry.Data))
+                candidato.AvvisiForti.Add("Contratto non ancora iniziato");
+
+            var esito = await _validazione.Query(new ValutaTurnoQuery
+            {
+                DipendenteId = dipendente.Id,
+                Data = qry.Data,
+                Slot = qry.Slot,
+                Istante = qry.Istante
+            });
+            candidato.Avvisi = esito.Avvisi.Select(a => a.Testo).ToList();
+
+            var ore = await _validazione.Query(new RiepilogoOreQuery
+            {
+                DipendenteId = dipendente.Id,
+                Data = qry.Data,
+                Istante = qry.Istante
+            });
+            if (ore.MonteOre == null)
+                return;
+
+            candidato.OreMancanti = Math.Max(0, ore.MonteOre.Value - ore.OreSettimana);
+            var conRichieste = Math.Max(0, ore.MonteOre.Value - ore.OreSettimanaConRichieste);
+            if (conRichieste != candidato.OreMancanti)
+                candidato.OreMancantiConRichieste = conRichieste;
+        }
+
+        // L'ordine delle specifiche: libero, patente del ruolo, vincoli, ore da completare, alfabetico.
+        // La preferenza di slot si aggiungerà quando ci saranno le preferenze.
+        private static List<CandidatoDTO> Ordina(IEnumerable<(Dipendente Dipendente, CandidatoDTO Candidato)> candidati) =>
+            candidati
+                .OrderBy(c => c.Candidato.Disponibile ? 0 : 1)
+                .ThenBy(c => GruppoPatente(c.Candidato.Patente))
+                .ThenBy(c => c.Candidato.AvvisiForti.Count > 0 ? 2 : c.Candidato.Avvisi.Count > 0 ? 1 : 0)
+                .ThenByDescending(c => c.Candidato.OreMancanti ?? 0)
+                .ThenBy(c => c.Dipendente.Utente.Cognome).ThenBy(c => c.Dipendente.Utente.Nome)
+                .Select(c => c.Candidato)
+                .ToList();
+
+        // Gruisti e mulettisti: valida (anche se in scadenza), scaduta, senza.
+        // Operai: prima chi non ha patenti, per lasciare i patentati agli altri ruoli.
+        private static int GruppoPatente(PatenteRuoloDTO patente)
+        {
+            if (patente.Tipo == null)
+                return patente.Posseduta ? 1 : 0;
+            if (!patente.Posseduta)
+                return 2;
+
+            return patente.Stato == StatoPatente.Scaduta ? 1 : 0;
+        }
+
+        private static PatenteRuoloDTO PatentePer(Dipendente dipendente, Ruolo ruolo, DateOnly data)
+        {
+            TipoPatente? tipo = ruolo switch
+            {
+                Ruolo.Gruista => TipoPatente.Gru,
+                Ruolo.Muletista => TipoPatente.Muletto,
+                _ => null
+            };
+            if (tipo == null)
+                return new PatenteRuoloDTO { Posseduta = dipendente.Patenti.Count > 0 };
+
+            var patente = dipendente.Patenti.SingleOrDefault(p => p.Tipo == tipo);
+
+            return new PatenteRuoloDTO { Tipo = tipo, Posseduta = patente != null, Stato = patente?.StatoAl(data) };
+        }
+
+        // L'operaio lo può fare chiunque.
+        private static bool PuoFare(Dipendente dipendente, Ruolo ruolo) =>
+            ruolo == Ruolo.Operaio
+            || dipendente.RuoloPrincipale == ruolo
+            || dipendente.Ruoli.Any(r => r.Ruolo == ruolo);
+
+        private static PersonaSlotDTO PersonaNelloSlot(AssegnazionePersona assegnazione, Team team, DateOnly data)
+        {
+            var dipendente = assegnazione.Dipendente;
+            var anomalie = dipendente.AnomalieAnagraficheAl(data);
+            var diRuolo = dipendente.AnomaliaDiRuolo(assegnazione.Ruolo);
+            if (diRuolo != null)
+                anomalie.Add(diRuolo);
+
+            return new PersonaSlotDTO
+            {
+                Id = dipendente.Id,
+                Nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}",
+                Capogruppo = team.CapogruppoId == dipendente.Id,
+                NonSvolto = assegnazione.NonSvolto,
+                Patente = PatentePer(dipendente, assegnazione.Ruolo, data),
+                Anomalie = anomalie
+            };
+        }
+
+        private async Task<Barca> BarcaInPorto(Guid barcaId, DateOnly data, Slot slot)
+        {
+            if (!Enum.IsDefined(slot))
+                return null;
+
+            var barca = await _dbContext.Barche
+                .AsNoTracking()
+                .Include(b => b.Sito)
+                .SingleOrDefaultAsync(b => b.Id == barcaId);
+
+            return barca == null || data < barca.Arrivo || data > barca.Partenza ? null : barca;
+        }
+    }
+}
