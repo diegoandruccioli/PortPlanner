@@ -1,0 +1,42 @@
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace PortPlanner.Domain
+{
+    public class Richiesta
+    {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public Guid Id { get; set; }
+
+        public Guid DipendenteId { get; set; }
+        public Dipendente Dipendente { get; set; }
+
+        public Guid BarcaId { get; set; }
+        public Barca Barca { get; set; }
+
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public Ruolo Ruolo { get; set; }
+
+        public Guid TeamRichiedenteId { get; set; }
+        public Team TeamRichiedente { get; set; }
+
+        public Guid RichiedenteId { get; set; }
+        public Utente Richiedente { get; set; }
+
+        public Guid DestinatarioId { get; set; }
+        public Utente Destinatario { get; set; }
+
+        public StatoRichiesta Stato { get; set; }
+
+        public Guid? DecisoreId { get; set; }
+        public Utente Decisore { get; set; }
+
+        public DateTimeOffset? DecisaIl { get; set; }
+
+        public Guid? AssegnazionePersonaId { get; set; }
+        public AssegnazionePersona AssegnazionePersona { get; set; }
+    }
+}
