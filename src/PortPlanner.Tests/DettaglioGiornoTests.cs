@@ -59,6 +59,23 @@ namespace PortPlanner.Tests
             Assert.True(dettaglio.Slot[1].Turno.Persone.Single(p => p.Nome == "Giorgio Neri").HaAnomalia);
         }
 
+        [Fact]
+        public async Task Chi_e_nel_turno_ed_e_assente_si_vede_come_turno_scoperto()
+        {
+            using var contesto = ContestoConSeed();
+            var neri = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri").Id;
+            contesto.Assenze.Add(new Assenza
+            {
+                DipendenteId = neri, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = Oggi, Al = Oggi
+            });
+            contesto.SaveChanges();
+
+            var turno = (await Dettaglio(contesto, "Barca A", 0)).Slot[1].Turno;
+
+            Assert.Contains("In malattia 17 nov · turno scoperto (G. Neri)", turno.Anomalie);
+            Assert.Contains("In malattia 17 nov · turno scoperto", turno.Persone.Single(p => p.Nome == "Giorgio Neri").Anomalie);
+        }
+
         [Theory]
         [InlineData(0, null)]
         [InlineData(1, "Contratto scaduto il 17/11")]

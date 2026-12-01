@@ -9,6 +9,7 @@ namespace Supervisore.DettaglioGiorno {
         eraNonLavorativo: boolean;
         numeroPersone: number;
         esclusi: string[];
+        richiestaIds: string[];
     }
 
     // Quello che serve al toast dopo il ricaricamento.
@@ -82,7 +83,8 @@ namespace Supervisore.DettaglioGiorno {
                     slot: corpo.slot,
                     teamAttualeId: teamDopo(esito),
                     precedente: esito.precedente,
-                    nonLavorativo: esito.eraNonLavorativo
+                    nonLavorativo: esito.eraNonLavorativo,
+                    richiestaIds: esito.richiestaIds
                 }
             });
         } catch (errore) {
@@ -115,6 +117,15 @@ namespace Supervisore.DettaglioGiorno {
         return slot.dataset.orario;
     }
 
+    // La riga da aggiungere a una conferma quando togliere il turno annulla delle richieste.
+    function sulleRichieste(slot: HTMLElement): string[] {
+        const quante = Number(slot.dataset.richieste);
+        if (!quante)
+            return [];
+
+        return [quante === 1 ? "1 richiesta in attesa verrà annullata." : `${quante} richieste in attesa verranno annullate.`];
+    }
+
     async function assegna(slot: HTMLElement, teamId: string) {
         const card = <HTMLElement>pagina.querySelector(`[data-team-card="${teamId}"]`);
         if (!card)
@@ -137,6 +148,7 @@ namespace Supervisore.DettaglioGiorno {
             if (attuale) {
                 righe.push(`Team attuale: ${attuale}${slot.dataset.anomalia === "true" ? " (con anomalia)" : ""} → nuovo team: ${nome}.`);
                 righe.push(`Le persone di ${attuale} in questo slot verranno tolte.`);
+                righe.push(...sulleRichieste(slot));
             }
             if (barcaDiAltri)
                 righe.push(`Questa barca è gestita dal ${gestore}.`);
@@ -167,7 +179,7 @@ namespace Supervisore.DettaglioGiorno {
         const nome = slot.dataset.teamNome;
         const si = await chiedi({
             titolo: `Rimuovere ${nome} dallo slot ${intervallo(slot)}?`,
-            righe: [pagina.dataset.sottotitolo, `Le persone di ${nome} in questo slot verranno tolte.`],
+            righe: [pagina.dataset.sottotitolo, `Le persone di ${nome} in questo slot verranno tolte.`, ...sulleRichieste(slot)],
             pulsante: "Rimuovi"
         });
         if (si)
@@ -181,7 +193,8 @@ namespace Supervisore.DettaglioGiorno {
         if (delCapogruppo) {
             const si = await chiedi({
                 titolo: `Segnare lo slot ${intervallo(slot)} come non lavorativo?`,
-                righe: [pagina.dataset.sottotitolo, `Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`],
+                righe: [pagina.dataset.sottotitolo, `Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`,
+                    ...sulleRichieste(slot)],
                 pulsante: "Blocca comunque"
             });
             if (!si)

@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Pianificazione
 {
@@ -12,6 +14,9 @@ namespace PortPlanner.Services.Pianificazione
     {
         public Guid BarcaId { get; set; }
         public DateOnly Data { get; set; }
+
+        // Serve per contare solo le richieste di slot non ancora iniziati.
+        public DateTimeOffset Istante { get; set; }
     }
 
     public class DettaglioGiornoDTO
@@ -43,6 +48,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Vuoto se nello slot non c'è nessun team.
         public TurnoDTO Turno { get; set; }
+
+        // Le richieste in attesa del team dello slot, che si annullano se il turno viene tolto.
+        public int RichiesteInAttesa { get; set; }
     }
 
     // Il team che lavora in uno slot, con le persone che ci lavorano davvero.
@@ -56,7 +64,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public List<PersonaDettaglioDTO> Persone { get; set; }
 
-        // Le anomalie delle persone dello slot, comprese quelle di ruolo.
+        // Le anomalie delle persone dello slot, comprese quelle di ruolo e i turni scoperti per assenza.
         public List<string> Anomalie { get; set; }
     }
 
@@ -119,6 +127,13 @@ namespace PortPlanner.Services.Pianificazione
                 .ToListAsync();
 
             var teamDto = team.Select(t => DettaglioTeam(t, qry.Data)).ToList();
+            var assenti = await Assenti(qry.Data);
+
+            var inAttesa = await _dbContext.Richieste
+                .AsNoTracking()
+                .Where(r => r.BarcaId == barca.Id && r.Data == qry.Data && r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.Slot, r.TeamRichiedenteId })
+                .ToListAsync();
 
             return new DettaglioGiornoDTO
             {
@@ -139,7 +154,10 @@ namespace PortPlanner.Services.Pianificazione
                     {
                         Slot = slot,
                         NonLavorativo = bloccati.Contains(slot),
-                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamDto, assegnazioni)
+                        RichiesteInAttesa = assegnazione == null || RichiesteTempo.InizioSlot(qry.Data, slot) <= qry.Istante
+                            ? 0
+                            : inAttesa.Count(r => r.Slot == slot && r.TeamRichiedenteId == assegnazione.TeamId),
+                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamDto, assegnazioni, assenti)
                     };
                 }).ToList()
             };
@@ -163,7 +181,7 @@ namespace PortPlanner.Services.Pianificazione
         }
 
         private static TurnoDTO DettaglioTurno(AssegnazioneTeam assegnazione, List<TeamDettaglioDTO> team,
-            List<AssegnazioneTeam> delGiorno)
+            List<AssegnazioneTeam> delGiorno, Dictionary<Guid, AssenzaDelGiornoDTO> assenti)
         {
             var persone = assegnazione.Persone
                 .OrderBy(p => p.Ruolo).ThenBy(p => p.Dipendente.Utente.Cognome).ThenBy(p => p.Dipendente.Utente.Nome)
@@ -173,6 +191,9 @@ namespace PortPlanner.Services.Pianificazione
                     var diAssegnazione = p.Dipendente.AnomaliaDiAssegnazione(p.Ruolo);
                     if (diAssegnazione != null)
                         anomalie.Add(diAssegnazione);
+                    // Chi è assente resta assegnato: il turno è scoperto finché il supervisore non lo sostituisce.
+                    if (assenti.TryGetValue(p.DipendenteId, out var assenza))
+                        anomalie.Add($"In {assenza.Tipo.ToString().ToLowerInvariant()} {assenza.Periodo} · turno scoperto");
 
                     return (p.Dipendente, p.Ruolo, Anomalie: anomalie);
                 })

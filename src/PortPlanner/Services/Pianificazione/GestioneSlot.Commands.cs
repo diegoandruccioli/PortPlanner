@@ -12,8 +12,6 @@ namespace PortPlanner.Services.Pianificazione
     // I comandi della 2.1 cambiano le persone di un turno: il team e la sua origine restano quelli.
     public abstract class ComandoPersona : ComandoSlot
     {
-        // Serve per le richieste, che valgono solo finché lo slot non è iniziato.
-        public DateTimeOffset Istante { get; set; }
     }
 
     public class AggiungiPersonaCommand : ComandoPersona
