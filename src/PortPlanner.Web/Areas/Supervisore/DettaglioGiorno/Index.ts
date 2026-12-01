@@ -288,6 +288,9 @@ namespace Supervisore.DettaglioGiorno {
         }
     });
 
+    // Le icone con nota (anomalia, scudo, altro sito, barca gestita).
+    pagina.querySelectorAll('[data-bs-toggle="popover"]').forEach(b => bootstrap.Popover.getOrCreateInstance(b));
+
     const salvato = sessionStorage.getItem(chiaveAvviso);
     if (salvato) {
         sessionStorage.removeItem(chiaveAvviso);

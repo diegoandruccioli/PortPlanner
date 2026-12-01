@@ -18,8 +18,7 @@
                     @persona.Nome
                     @if (persona.HaAnomalia)
                     {
-                        <i class="fa-solid fa-triangle-exclamation text-warning ms-1" aria-hidden="true"></i>
-                        <span class="visually-hidden">con anomalia</span>
+                        @await Html.PartialAsync("_Nota", ("fa-triangle-exclamation", "btn-link link-warning p-0 ms-1 align-baseline", "Anomalia", string.Join("; ", persona.Anomalie)))
                     }
                 </span>
                 <span class="text-body-secondary">@persona.Ruolo</span>
