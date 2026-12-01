@@ -7,6 +7,7 @@ using PortPlanner.Domain;
 
 namespace PortPlanner.Services.Assenze
 {
+    // Intervallo inclusivo per cercare i turni assegnati a una persona.
     public class TurniCoinvoltiAssenzaQuery
     {
         public Guid DipendenteId { get; set; }
@@ -14,6 +15,7 @@ namespace PortPlanner.Services.Assenze
         public DateOnly Al { get; set; }
     }
 
+    // Intervallo inclusivo per individuare i team con capogruppo assente.
     public class CapogruppiAssentiQuery
     {
         public DateOnly Dal { get; set; }
@@ -29,6 +31,7 @@ namespace PortPlanner.Services.Assenze
 
     public partial class AssenzeService
     {
+        // Restituisce gli incarichi della persona nel periodo, compresi quelli passati ma svolti.
         public async Task<List<TurnoCoinvoltoAssenzaDTO>> Query(TurniCoinvoltiAssenzaQuery qry)
         {
             VerificaPeriodo(qry.Dal, qry.Al);
@@ -40,6 +43,7 @@ namespace PortPlanner.Services.Assenze
             return turni.Select(InTurnoDTO).ToList();
         }
 
+        // Restituisce un team e un giorno se il capogruppo ha un'assenza approvata e il team è assegnato.
         public async Task<List<CapogruppoAssenteDTO>> Query(CapogruppiAssentiQuery qry)
         {
             VerificaPeriodo(qry.Dal, qry.Al);

@@ -4,7 +4,7 @@ using PortPlanner.Domain;
 
 namespace PortPlanner.Services.Assenze
 {
-    // Le relazioni restrittive conservano le assenze e le decisioni nello storico.
+    // Il dipendente è obbligatorio e il decisore è facoltativo; le eliminazioni restrittive conservano lo storico.
     public class AssenzaConfigurazione : IEntityTypeConfiguration<Assenza>
     {
         public void Configure(EntityTypeBuilder<Assenza> builder)

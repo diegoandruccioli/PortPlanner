@@ -84,6 +84,7 @@ namespace PortPlanner.Services.Assenze
             _dbContext = dbContext;
         }
 
+        // Crea una richiesta di ferie o permesso in attesa, verificando identità, periodo e sovrapposizioni.
         public async Task<AssenzaDTO> Handle(RichiediAssenzaCommand cmd)
         {
             VerificaPeriodo(cmd.Dal, cmd.Al);
@@ -116,6 +117,7 @@ namespace PortPlanner.Services.Assenze
             return InDTO(assenza);
         }
 
+        // Approva una richiesta pendente e restituisce i turni futuri che diventano scoperti senza modificarli.
         public async Task<ApprovaAssenzaDTO> Handle(ApprovaAssenzaCommand cmd)
         {
             var decisore = await VerificaSupervisore(cmd.DecisoreId);
@@ -124,6 +126,7 @@ namespace PortPlanner.Services.Assenze
 
             var turni = await TurniDellaPersona(assenza.DipendenteId, assenza.Dal, assenza.Al)
                 .ToListAsync();
+            // Sono scoperti solo i turni il cui inizio è strettamente successivo all'istante della decisione.
             var turniScoperti = turni
                 .Where(t => RichiesteTempo.InizioSlot(t.AssegnazioneTeam.Data, t.AssegnazioneTeam.Slot) > cmd.Istante)
                 .Select(t => InTurnoDTO(t))
@@ -139,6 +142,7 @@ namespace PortPlanner.Services.Assenze
             };
         }
 
+        // Rifiuta una richiesta pendente, conservando il supervisore e l'eventuale motivo del rifiuto.
         public async Task<AssenzaDTO> Handle(RifiutaAssenzaCommand cmd)
         {
             var decisore = await VerificaSupervisore(cmd.DecisoreId);
@@ -151,6 +155,7 @@ namespace PortPlanner.Services.Assenze
             return InDTO(assenza);
         }
 
+        // Registra la malattia come approvata dal supervisore; può sovrapporsi ad altre assenze perché è un fatto.
         public async Task<AssenzaDTO> Handle(RegistraMalattiaCommand cmd)
         {
             VerificaPeriodo(cmd.Dal, cmd.Al);
@@ -174,6 +179,7 @@ namespace PortPlanner.Services.Assenze
             return InDTO(assenza);
         }
 
+        // Seleziona i turni del periodo non marcati NonSvolto; il periodo include entrambe le date estreme.
         private IQueryable<AssegnazionePersona> TurniDellaPersona(Guid dipendenteId, DateOnly dal, DateOnly al) =>
             _dbContext.AssegnazioniPersone
                 .AsNoTracking()
@@ -183,6 +189,7 @@ namespace PortPlanner.Services.Assenze
                     && p.AssegnazioneTeam.Data >= dal
                     && p.AssegnazioneTeam.Data <= al);
 
+        // Limita le decisioni e la registrazione della malattia agli utenti supervisore.
         private async Task<Utente> VerificaSupervisore(Guid decisoreId)
         {
             var decisore = await _dbContext.Utenti.SingleAsync(u => u.Id == decisoreId);
@@ -192,6 +199,7 @@ namespace PortPlanner.Services.Assenze
             return decisore;
         }
 
+        // Ferie e permessi non possono sovrapporsi a un'altra assenza in attesa o approvata.
         private async Task VerificaSovrapposizione(Guid dipendenteId, DateOnly dal, DateOnly al)
         {
             var sovrapposta = await _dbContext.Assenze.AnyAsync(a =>
@@ -203,18 +211,21 @@ namespace PortPlanner.Services.Assenze
                 throw new InvalidOperationException("Il periodo si sovrappone a un'altra assenza in attesa o approvata.");
         }
 
+        // Impedisce periodi vuoti o invertiti: Al deve essere uguale o successiva a Dal.
         private static void VerificaPeriodo(DateOnly dal, DateOnly al)
         {
             if (al < dal)
                 throw new InvalidOperationException("La data finale dell'assenza non può precedere quella iniziale.");
         }
 
+        // Solo una richiesta non ancora decisa può essere approvata o rifiutata.
         private static void VerificaStatoInAttesa(Assenza assenza)
         {
             if (assenza.Stato != StatoAssenza.InAttesa)
                 throw new InvalidOperationException("L'assenza deve essere in attesa per questa operazione.");
         }
 
+        // Conserva stato, supervisore e istante della decisione in un unico passaggio.
         private static void Decidi(Assenza assenza, StatoAssenza stato, Utente decisore, DateTimeOffset istante)
         {
             assenza.Stato = stato;

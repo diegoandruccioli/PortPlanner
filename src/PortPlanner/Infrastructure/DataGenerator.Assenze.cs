@@ -6,6 +6,7 @@ namespace PortPlanner.Infrastructure
 {
     public partial class DataGenerator
     {
+        // Il seed include ferie, permesso, malattia e assenze con esiti diversi per la demo.
         private static List<Assenza> CreaAssenze(Organico organico, DateOnly oggi)
         {
             // I giorni dell'assenza di Anna sono offset da oggi, inclusi, non giorni fissi della settimana.
