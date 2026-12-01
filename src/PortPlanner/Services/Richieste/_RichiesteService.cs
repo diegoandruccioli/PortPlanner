@@ -42,12 +42,14 @@ namespace PortPlanner.Services.Richieste
     public class AnnullaAccettazioneCommand
     {
         public Guid RichiestaId { get; set; }
+        public Guid DecisoreId { get; set; }
         public DateTimeOffset Istante { get; set; }
     }
 
     public class AnnullaRifiutoCommand
     {
         public Guid RichiestaId { get; set; }
+        public Guid DecisoreId { get; set; }
         public DateTimeOffset Istante { get; set; }
     }
 
@@ -231,6 +233,7 @@ namespace PortPlanner.Services.Richieste
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Accettata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+            await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
 
             var assegnazionePersona = richiesta.AssegnazionePersonaId == null
                 ? null
@@ -263,6 +266,7 @@ namespace PortPlanner.Services.Richieste
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Rifiutata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+            await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
 
             var richiestaUgualeInAttesa = await _dbContext.Richieste.AnyAsync(r =>
                 r.Id != richiesta.Id
@@ -323,6 +327,13 @@ namespace PortPlanner.Services.Richieste
                 || decisore.Dipendente.Team.CapogruppoId != decisore.Dipendente.Id
                 || richiesta.DestinatarioId != decisore.Id)
                 throw new InvalidOperationException("Solo il destinatario o il supervisore può decidere la richiesta.");
+        }
+
+        private async Task VerificaAutorizzazioneAnnullamento(Richiesta richiesta, Guid decisoreId)
+        {
+            var decisore = await _dbContext.Utenti.SingleAsync(u => u.Id == decisoreId);
+            if (decisore.IsSupervisore == false && richiesta.DecisoreId != decisoreId)
+                throw new InvalidOperationException("Solo chi ha preso la decisione o un supervisore può annullarla.");
         }
 
         private static void VerificaStato(Richiesta richiesta, StatoRichiesta statoAtteso)

@@ -513,6 +513,7 @@ namespace PortPlanner.Tests
             var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
             {
                 RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Supervisore.Id,
                 Istante = PrimaDelloSlot
             });
 
@@ -521,6 +522,26 @@ namespace PortPlanner.Tests
             Assert.Null(annullata.DecisaIl);
             Assert.Null(annullata.AssegnazionePersonaId);
             Assert.Empty(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
+        public async Task Un_altro_capogruppo_non_puo_annullare_un_accoglimento()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await Accetta(ambiente, richiesta.Id);
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.AltroCapogruppo.Id,
+                    Istante = PrimaDelloSlot
+                }));
+
+            Assert.Contains("Solo chi ha preso la decisione o un supervisore", errore.Message);
+            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
+            Assert.Single(ambiente.Db.AssegnazioniPersone);
         }
 
         [Fact]
@@ -534,6 +555,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = InizioSlot
                 }));
             Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
@@ -553,6 +575,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
             Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
@@ -573,6 +596,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
             Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single().Stato);
@@ -594,6 +618,7 @@ namespace PortPlanner.Tests
             var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
             {
                 RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
                 Istante = PrimaDelloSlot
             });
 
@@ -633,11 +658,36 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = rifiutata.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
 
             Assert.Contains("Esiste già una richiesta in attesa", errore.Message);
             Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single(r => r.Id == rifiutata.Id).Stato);
+        }
+
+        [Fact]
+        public async Task Un_altro_capogruppo_non_puo_annullare_un_rifiuto()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            {
+                RichiestaId = richiesta.Id,
+                DecisoreId = ambiente.Destinatario.Id,
+                Istante = PrimaDelloSlot
+            });
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                {
+                    RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.AltroCapogruppo.Id,
+                    Istante = PrimaDelloSlot
+                }));
+
+            Assert.Contains("Solo chi ha preso la decisione o un supervisore", errore.Message);
+            Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single().Stato);
         }
 
         [Fact]
@@ -656,6 +706,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = InizioSlot
                 }));
             Assert.Equal(StatoRichiesta.Rifiutata, ambiente.Db.Richieste.Single().Stato);
@@ -672,6 +723,7 @@ namespace PortPlanner.Tests
                 new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
+                    DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
             Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single().Stato);
