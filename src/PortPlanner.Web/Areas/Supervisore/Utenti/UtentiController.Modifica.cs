@@ -1,0 +1,82 @@
+using System;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Services.Anagrafica;
+
+namespace PortPlanner.Web.Areas.Supervisore
+{
+    public record ModuloLavoratoreViewModel(Guid? Id, string Team, DatiLavoratore Dati);
+
+    public partial class UtentiController
+    {
+        private static DateOnly Oggi => DateOnly.FromDateTime(DateTime.Today);
+
+        [HttpGet]
+        public virtual IActionResult Nuovo() =>
+            View("Modulo", new ModuloLavoratoreViewModel(null, null, new DatiLavoratore { DataAssunzione = Oggi }));
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Modifica(Guid id)
+        {
+            var dati = await _anagrafica.Query(new DatiLavoratoreQuery(id));
+            if (dati == null)
+                return NotFound();
+            return await MostraModulo(id, dati);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> Salva(Guid? id, DatiLavoratore dati)
+        {
+            if (!ModelState.IsValid)
+                return await MostraModulo(id, dati);
+
+            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand(id, dati, Oggi));
+            if (risultato.Errori.Count != 0)
+            {
+                foreach (var errore in risultato.Errori)
+                    ModelState.AddModelError(errore.Key == "" ? "" : $"Dati.{errore.Key}", errore.Value);
+                return await MostraModulo(id, dati);
+            }
+            if (!risultato.Id.HasValue)
+                return NotFound();
+
+            TempData["MessaggioLavoratore"] = id.HasValue
+                ? $"Dati di {dati.Nome.Trim()} {dati.Cognome.Trim()} aggiornati"
+                : $"Lavoratore creato: {dati.Nome.Trim()} {dati.Cognome.Trim()}";
+            if (risultato.Precedenti != null)
+            {
+                TempData["LavoratoreUndoId"] = risultato.Id.Value.ToString();
+                TempData["LavoratoreUndoDati"] = JsonSerializer.Serialize(risultato.Precedenti);
+            }
+            return RedirectToAction(nameof(Dettaglio), new { id = risultato.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> AnnullaModifica(Guid id)
+        {
+            if (TempData["LavoratoreUndoId"] as string != id.ToString() ||
+                TempData["LavoratoreUndoDati"] is not string json)
+                return Conflict("Questa modifica non può più essere annullata.");
+
+            var dati = JsonSerializer.Deserialize<DatiLavoratore>(json);
+            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand(id, dati, Oggi));
+            if (!risultato.Id.HasValue)
+                return Conflict("I dati sono cambiati e non possono essere ripristinati.");
+            TempData["MessaggioLavoratore"] = "Dati precedenti ripristinati.";
+            return RedirectToAction(nameof(Dettaglio), new { id });
+        }
+
+        private async Task<IActionResult> MostraModulo(Guid? id, DatiLavoratore dati)
+        {
+            var dettaglio = id.HasValue ? await _anagrafica.Query(new DettaglioDipendenteQuery(id.Value, Oggi)) : null;
+            if (id.HasValue && dettaglio == null)
+                return NotFound();
+            if (dettaglio != null)
+                dati.TipoContratto = dettaglio.TipoContratto;
+            return View("Modulo", new ModuloLavoratoreViewModel(id, dettaglio?.Team, dati));
+        }
+    }
+}

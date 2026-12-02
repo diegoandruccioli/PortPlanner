@@ -1,0 +1,83 @@
+@using PortPlanner.Domain
+@model PortPlanner.Web.Areas.Supervisore.ModuloLavoratoreViewModel
+@{
+    ViewData["Title"] = Model.Id.HasValue ? "Modifica lavoratore" : "Nuovo lavoratore";
+}
+
+<a asp-action="Index">← Gestione utenti</a>
+<form asp-action="Salva" asp-route-id="@Model.Id" method="post">
+    <div class="d-flex flex-wrap justify-content-between gap-2 my-3">
+        <h1 class="h4">@ViewData["Title"]</h1>
+        <div>
+            <a asp-action="@(Model.Id.HasValue ? "Dettaglio" : "Index")" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Annulla</a>
+            <button type="submit" class="btn btn-primary">@(Model.Id.HasValue ? "Salva" : "Crea lavoratore")</button>
+        </div>
+    </div>
+    <input asp-for="Dati.Versione" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <section class="card card-body mb-3">
+                <h2 class="h5">Anagrafica</h2>
+                <label asp-for="Dati.Nome" class="form-label">Nome *</label>
+                <input asp-for="Dati.Nome" class="form-control" required />
+                <span asp-validation-for="Dati.Nome" class="text-danger"></span>
+                <label asp-for="Dati.Cognome" class="form-label mt-2">Cognome *</label>
+                <input asp-for="Dati.Cognome" class="form-control" required />
+                <span asp-validation-for="Dati.Cognome" class="text-danger"></span>
+                <label asp-for="Dati.RuoloPrincipale" class="form-label mt-2">Ruolo principale *</label>
+                <select asp-for="Dati.RuoloPrincipale" asp-items="Html.GetEnumSelectList<Ruolo>()" class="form-select" required>
+                    <option value="">Seleziona un ruolo</option>
+                </select>
+                <span asp-validation-for="Dati.RuoloPrincipale" class="text-danger"></span>
+                <label asp-for="Dati.RuoliAggiuntivi" class="form-label mt-2">Ruoli aggiuntivi</label>
+                <select asp-for="Dati.RuoliAggiuntivi" asp-items="Html.GetEnumSelectList<Ruolo>()" class="form-select" multiple></select>
+                <span asp-validation-for="Dati.RuoliAggiuntivi" class="text-danger"></span>
+                <label asp-for="Dati.TipoContratto" class="form-label mt-2">Tipo di contratto *</label>
+                <select asp-for="Dati.TipoContratto" class="form-select" disabled="@Model.Id.HasValue" required>
+                    <option value="">Seleziona il contratto</option>
+                    <option value="AContratto">A contratto</option>
+                    <option value="AChiamata">A chiamata</option>
+                </select>
+                <span asp-validation-for="Dati.TipoContratto" class="text-danger"></span>
+                <label asp-for="Dati.DataAssunzione" class="form-label mt-2">Data di assunzione</label>
+                <input asp-for="Dati.DataAssunzione" type="date" class="form-control" />
+                <span asp-validation-for="Dati.DataAssunzione" class="text-danger"></span>
+                @if (Model.Dati.TipoContratto != TipoContratto.AChiamata || !Model.Id.HasValue)
+                {
+                    <label asp-for="Dati.OreSettimanali" class="form-label mt-2">Ore settimanali (a contratto)</label>
+                    <select asp-for="Dati.OreSettimanali" class="form-select">
+                        <option value="">—</option>
+                        <option value="36">36</option>
+                        <option value="38">38</option>
+                    </select>
+                    <span asp-validation-for="Dati.OreSettimanali" class="text-danger"></span>
+                }
+            </section>
+            <section class="card card-body">
+                <h2 class="h5">Patenti</h2>
+                <label asp-for="Dati.Gru" class="form-label">Scadenza Gru</label>
+                <input asp-for="Dati.Gru" type="date" class="form-control" />
+                <span asp-validation-for="Dati.Gru" class="text-danger"></span>
+                <label asp-for="Dati.Muletto" class="form-label mt-2">Scadenza Muletto</label>
+                <input asp-for="Dati.Muletto" type="date" class="form-control" />
+                <span asp-validation-for="Dati.Muletto" class="text-danger"></span>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card card-body mb-3">
+                <h2 class="h5">Contatti</h2>
+                <label asp-for="Dati.Telefono" class="form-label">Telefono</label>
+                <input asp-for="Dati.Telefono" type="tel" class="form-control" />
+                <label asp-for="Dati.Email" class="form-label mt-2">Email di accesso *</label>
+                <input asp-for="Dati.Email" type="email" class="form-control" required />
+                <span asp-validation-for="Dati.Email" class="text-danger"></span>
+            </section>
+            <section class="card card-body">
+                <h2 class="h5">Team</h2>
+                <p>@(Model.Team ?? "Senza team")</p>
+                <a asp-controller="Team" asp-action="Index">Gestione team</a>
+            </section>
+        </div>
+    </div>
+</form>

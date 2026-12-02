@@ -9,6 +9,7 @@
 
 <a asp-action="Index">← Gestione utenti</a>
 <header class="my-3">
+    <a asp-action="Modifica" asp-route-id="@Model.Id" class="btn btn-primary float-end">Modifica</a>
     <h1 class="h4">@Model.NomeCompleto
         @if (Model.Anomalie.Count > 0)
         {
@@ -21,6 +22,18 @@
     </h1>
     <p class="text-body-secondary">@string.Join(" · ", Model.Ruoli) · @contratto</p>
 </header>
+@if (TempData["MessaggioLavoratore"] is string messaggio)
+{
+    <div class="alert alert-success d-flex gap-3 align-items-center" role="status">
+        <span><i class="fa-solid fa-check" aria-hidden="true"></i> @messaggio</span>
+        @if (TempData.Peek("LavoratoreUndoId") as string == Model.Id.ToString())
+        {
+            <form asp-action="AnnullaModifica" asp-route-id="@Model.Id" method="post">
+                <button class="btn btn-sm btn-outline-success" type="submit">Annulla</button>
+            </form>
+        }
+    </div>
+}
 @if (Model.Anomalie.Count > 0)
 {
     <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> @string.Join(" · ", Model.Anomalie)</div>
