@@ -7,7 +7,8 @@
     var giorno = Model.Data.PerTitolo();
     var iso = Model.Data.PerIndirizzo();
 
-    var indirizzoGiorno = Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = iso });
+    var da = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]);
+    var indirizzoGiorno = Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = iso, da });
 
     string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Supervisore" });
 

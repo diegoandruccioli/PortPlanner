@@ -1,6 +1,7 @@
 using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Tests
 {
@@ -101,6 +102,16 @@ namespace PortPlanner.Tests
 
             Assert.Null(cella.Url);
             Assert.Empty(cella.Anomalie);
+        }
+
+        [Theory]
+        [InlineData("pianificazione", "Pianificazione")]
+        [InlineData(null, "Home")]
+        [InlineData("", "Home")]
+        [InlineData("https://example.org", "Home")]
+        public void Il_link_indietro_torna_alla_griglia_di_partenza(string da, string pagina)
+        {
+            Assert.Equal(pagina, Provenienza.PaginaDiRitorno(da));
         }
 
         [Fact]

@@ -29,9 +29,14 @@ namespace PortPlanner.Web.Areas.Supervisore
                 (barcaId, data) => Indirizzo("DettaglioGiorno", new()
                 {
                     ["barcaId"] = barcaId.ToString(),
-                    ["data"] = data.PerIndirizzo()
+                    ["data"] = data.PerIndirizzo(),
+                    [Provenienza.Parametro] = Provenienza.Pianificazione
                 }),
-                barcaId => Indirizzo("GestioneBarca", new() { ["barcaId"] = barcaId.ToString() })));
+                barcaId => Indirizzo("GestioneBarca", new()
+                {
+                    ["barcaId"] = barcaId.ToString(),
+                    [Provenienza.Parametro] = Provenienza.Pianificazione
+                })));
         }
 
         private string Indirizzo(string controller, Dictionary<string, string> parametri) =>

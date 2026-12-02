@@ -1,5 +1,6 @@
 @{
     ViewData["Title"] = "Dettaglio totale barca";
+    var ritorno = PortPlanner.Web.Infrastructure.Provenienza.PaginaDiRitorno(Context.Request.Query["da"]);
 }
-<a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
+<a class="d-inline-block mb-3" href="@Url.Action("Index", ritorno, new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@ritorno</a>
 <partial name="_InSviluppo" />

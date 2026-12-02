@@ -8,8 +8,12 @@
 
     string Iso(DateOnly data) => data.PerIndirizzo();
 
+    // La griglia da cui si è arrivati resta negli indirizzi, anche cambiando giorno o aprendo uno slot.
+    var da = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]);
+    var ritorno = Provenienza.PaginaDiRitorno(da);
+
     string IndirizzoGiorno(DateOnly data) =>
-        Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(data) });
+        Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(data), da });
 
     string Azione(string nome) => Url.Action(nome, "DettaglioGiorno", new { area = "Supervisore" });
 
@@ -24,7 +28,7 @@
      data-url-sblocca="@Azione("Sblocca")" data-url-ripristina="@Azione("Ripristina")">
 @Html.AntiForgeryToken()
 
-<a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
+<a class="d-inline-block mb-3" href="@Url.Action("Index", ritorno, new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@ritorno</a>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -88,7 +92,7 @@ else
                             @if (slot.Turno != null)
                             {
                                 var turno = slot.Turno;
-                                var indirizzoSlot = Url.Action("Index", "GestioneSlot", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(Model.Data), slot = slot.Slot });
+                                var indirizzoSlot = Url.Action("Index", "GestioneSlot", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(Model.Data), slot = slot.Slot, da });
                                 var idPersone = $"persone-{(int)slot.Slot}";
 
                                 <div class="card">
