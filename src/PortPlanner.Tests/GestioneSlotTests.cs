@@ -232,6 +232,101 @@ namespace PortPlanner.Tests
             }
         }
 
+        // Tutto quello che nell'ordine viene prima della preferenza.
+        private static (GruppoCandidato, (bool, bool), int, int) ChiaveSenzaPreferenza(CandidatoDTO c) =>
+            (c.Gruppo, (c.Patente.Posseduta, c.Patente.Stato == StatoPatente.Scaduta),
+                c.AvvisiForti.Count > 0 ? 2 : c.Avvisi.Count > 0 ? 1 : 0, c.OreMancanti ?? 0);
+
+        // Parte da uno slot senza preferenze, così le prove dicono solo quello che aggiungono.
+        private static async Task SenzaPreferenze(PortPlannerDbContext contesto)
+        {
+            contesto.PreferenzeSlot.RemoveRange(contesto.PreferenzeSlot);
+            await contesto.SaveChangesAsync();
+        }
+
+        private static async Task Preferisce(PortPlannerDbContext contesto, Guid dipendenteId, Slot slot)
+        {
+            contesto.PreferenzeSlot.Add(new PreferenzaSlot { DipendenteId = dipendenteId, Slot = slot });
+            await contesto.SaveChangesAsync();
+        }
+
+        [Fact]
+        public async Task A_parita_di_tutto_viene_prima_chi_preferisce_lo_slot()
+        {
+            using var contesto = ContestoConSeed();
+            await SenzaPreferenze(contesto);
+
+            // Un gruppo di candidati uguali in tutto tranne il nome: la preferenza passa dall'ultimo al primo posto.
+            var gruppo = (await Candidati(contesto, Ruolo.Operaio)).AltriTeam
+                .Where(c => c.Disponibile)
+                .GroupBy(ChiaveSenzaPreferenza)
+                .First(g => g.Count() > 1)
+                .ToList();
+            var ultimo = gruppo.Last();
+            var ordineIniziale = gruppo.Select(c => c.Id).ToList();
+            Assert.DoesNotContain(gruppo, c => c.PreferisceSlot);
+
+            await Preferisce(contesto, ultimo.Id, Slot.Dalle6Alle12);
+            var dopo = (await Candidati(contesto, Ruolo.Operaio)).AltriTeam;
+            var ordinati = dopo.Where(c => ordineIniziale.Contains(c.Id)).Select(c => c.Id).ToList();
+
+            Assert.Equal(ultimo.Id, ordinati.First());
+            Assert.True(dopo.Single(c => c.Id == ultimo.Id).PreferisceSlot);
+            Assert.Equal(ordineIniziale.Where(id => id != ultimo.Id), ordinati.Skip(1));
+        }
+
+        [Fact]
+        public async Task Le_ore_mancanti_vengono_prima_della_preferenza()
+        {
+            using var contesto = ContestoConSeed();
+            await SenzaPreferenze(contesto);
+
+            // Due candidati uguali fino agli avvisi, con ore da fare diverse: il primo ne ha di più.
+            var coppia = (await Candidati(contesto, Ruolo.Operaio)).AltriTeam
+                .Where(c => c.Disponibile && c.OreMancanti != null)
+                .GroupBy(c => (c.Gruppo, (c.Patente.Posseduta, c.Patente.Stato == StatoPatente.Scaduta), c.AvvisiForti.Count > 0 ? 2 : c.Avvisi.Count > 0 ? 1 : 0))
+                .Select(g => g.OrderBy(c => c.OreMancanti).ToList())
+                .First(g => g.First().OreMancanti != g.Last().OreMancanti);
+            var meno = coppia.First();
+            var piu = coppia.Last();
+
+            await Preferisce(contesto, meno.Id, Slot.Dalle6Alle12);
+            var ordine = (await Candidati(contesto, Ruolo.Operaio)).AltriTeam.Select(c => c.Id).ToList();
+
+            Assert.True(ordine.IndexOf(piu.Id) < ordine.IndexOf(meno.Id));
+        }
+
+        [Fact]
+        public async Task Conta_solo_la_preferenza_dello_slot_cercato_e_vale_anche_per_i_chiamati()
+        {
+            using var contesto = ContestoConSeed();
+            await SenzaPreferenze(contesto);
+            var chiamato = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Marini").Id;
+            var pini = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Pini").Id;
+            await Preferisce(contesto, chiamato, Slot.Dalle6Alle12);
+            await Preferisce(contesto, pini, Slot.Dalle18Alle24);
+
+            var candidati = Tutti(await Candidati(contesto, Ruolo.Operaio)).ToList();
+
+            Assert.True(candidati.Single(c => c.Id == chiamato).PreferisceSlot);
+            Assert.False(candidati.Single(c => c.Id == pini).PreferisceSlot);
+            Assert.Single(candidati, c => c.PreferisceSlot);
+        }
+
+        [Fact]
+        public async Task Chi_e_bloccato_non_mostra_la_preferenza()
+        {
+            using var contesto = ContestoConSeed();
+            await SenzaPreferenze(contesto);
+            var gia = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Fontana").Id;
+            await Preferisce(contesto, gia, Slot.Dalle6Alle12);
+
+            var fontana = Tutti(await Candidati(contesto, Ruolo.Operaio)).Single(c => c.Id == gia);
+
+            Assert.False(fontana.Disponibile);
+            Assert.False(fontana.PreferisceSlot);
+        }
+
         [Fact]
         public async Task Gli_avvisi_contrattuali_arrivano_dalla_validazione_e_le_ore_solo_a_chi_ha_il_contratto()
         {

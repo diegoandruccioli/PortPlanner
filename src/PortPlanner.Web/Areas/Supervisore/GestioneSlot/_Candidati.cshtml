@@ -78,6 +78,10 @@
                         {
                             <span class="badge rounded-pill text-bg-info"><i class="fa-solid fa-hourglass-half me-1" aria-hidden="true"></i>Mancano @persona.OreMancanti h@(persona.OreMancantiConRichieste == null ? "" : $" · {persona.OreMancantiConRichieste} h con richiesta in attesa")</span>
                         }
+                        @if (persona.PreferisceSlot)
+                        {
+                            <span class="badge rounded-pill text-bg-secondary"><i class="fa-solid fa-star me-1" aria-hidden="true"></i>Preferisce questo slot</span>
+                        }
                     </div>
                     @if (persona.FuoriCompetenza != null)
                     {
@@ -101,4 +105,4 @@
     </ul>
 }
 
-<p class="small text-body-secondary mt-3 mb-0">In ogni sezione: patente del ruolo, vincoli contrattuali, ore da completare, poi alfabetico.</p>
+<p class="small text-body-secondary mt-3 mb-0">In ogni sezione: patente del ruolo, vincoli contrattuali, ore da completare, preferenza di slot, poi alfabetico.</p>

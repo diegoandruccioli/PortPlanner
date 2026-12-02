@@ -137,6 +137,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Valorizzate solo se una richiesta in attesa cambierebbe le ore mancanti.
         public int? OreMancantiConRichieste { get; set; }
+
+        // Ha tra le preferenze lo slot della ricerca. Conta solo nell'ordine, dopo le ore mancanti.
+        public bool PreferisceSlot { get; set; }
     }
 
     public partial class PianificazioneService
@@ -217,6 +220,13 @@ namespace PortPlanner.Services.Pianificazione
 
             var assenti = await Assenti(qry.Data);
 
+            // Una sola lettura per tutti: chi ha scelto questo slot tra i preferiti.
+            var preferiscono = (await _dbContext.PreferenzeSlot
+                .AsNoTracking()
+                .Where(p => p.Slot == qry.Slot)
+                .Select(p => p.DipendenteId)
+                .ToListAsync()).ToHashSet();
+
             var candidati = new List<(Dipendente Dipendente, CandidatoDTO Candidato)>();
             foreach (var dipendente in dipendenti)
             {
@@ -236,6 +246,7 @@ namespace PortPlanner.Services.Pianificazione
                 else
                 {
                     candidato.Assenza = assenti.GetValueOrDefault(dipendente.Id);
+                    candidato.PreferisceSlot = preferiscono.Contains(dipendente.Id);
                     await Valuta(candidato, dipendente, qry);
                 }
 
@@ -285,13 +296,14 @@ namespace PortPlanner.Services.Pianificazione
             (await _assenze.Query(new AssenzeDelGiornoQuery { Data = data })).ToDictionary(a => a.DipendenteId);
 
         // Prima la sezione, poi l'ordine delle specifiche: patente del ruolo, vincoli, ore da completare,
-        // alfabetico. La preferenza di slot si aggiungerà quando ci saranno le preferenze.
+        // preferenza di slot, alfabetico. La preferenza non cambia la sezione, solo la posizione dentro la sezione.
         private static List<CandidatoDTO> Ordina(IEnumerable<(Dipendente Dipendente, CandidatoDTO Candidato)> candidati) =>
             candidati
                 .OrderBy(c => c.Candidato.Gruppo)
                 .ThenBy(c => GruppoPatente(c.Candidato.Patente))
                 .ThenBy(c => c.Candidato.AvvisiForti.Count > 0 ? 2 : c.Candidato.Avvisi.Count > 0 ? 1 : 0)
                 .ThenByDescending(c => c.Candidato.OreMancanti ?? 0)
+                .ThenByDescending(c => c.Candidato.PreferisceSlot)
                 .ThenBy(c => c.Dipendente.Utente.Cognome).ThenBy(c => c.Dipendente.Utente.Nome)
                 .Select(c => c.Candidato)
                 .ToList();
