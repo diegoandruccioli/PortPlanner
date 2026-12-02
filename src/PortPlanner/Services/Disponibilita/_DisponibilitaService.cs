@@ -153,7 +153,7 @@ namespace PortPlanner.Services.Disponibilita
                 throw new InvalidOperationException("La disponibilità deve contenere una sola voce per ciascuno dei sette giorni.");
         }
 
-        private static DateOnly InizioSettimana(DateOnly data)
+        public static DateOnly InizioSettimana(DateOnly data)
         {
             var giorniDaLunedi = ((int)data.DayOfWeek + 6) % 7;
             return data.AddDays(-giorniDaLunedi);
