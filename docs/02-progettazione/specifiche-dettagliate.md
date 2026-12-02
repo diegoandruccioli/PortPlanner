@@ -47,7 +47,7 @@ Navbar con menu per ruolo · tabella CRUD con ricerca e filtri · modal (le "mas
 - Stati: **vuota** (nessun team in nessuno slot) · **assegnata** (almeno un team in uno slot del dettaglio giorno-barca, cella colorata). Più team nello stesso giorno devono risultare visibili.
 - Slot: 0–6, 6–12, 12–18, 18–24.
 - Periodo, a partire da oggi, senza controllo per cambiarlo: la griglia della **home** mostra **solo 7 giorni**, quella della **Pianificazione solo 31** (indicazione del docente, 02/12/2026).
-- **Scorrimento** (indicazione del docente, 02/12/2026): con più siti di quanti ne stanno nella finestra la griglia scorre **in verticale** al suo interno, con l'intestazione dei giorni fissa in alto e i nomi dei siti fissi a sinistra. La griglia arriva al massimo al fondo della finestra (almeno intestazione e circa due siti).
+- **Scorrimento** (indicazione del docente, 02/12/2026): il progetto parte con **4 siti**, ma ogni griglia siti × giorni ne regge di più. La griglia è alta quanto il suo contenuto; quando non sta nella finestra scorre **in verticale** al suo interno, con l'intestazione dei giorni fissa in alto e i nomi dei siti fissi a sinistra. La griglia arriva al massimo al fondo della finestra (almeno intestazione e circa due siti).
 - Più team nello stesso giorno: si mostra il numero (es. "3 team"). Nella Pianificazione le colonne sono strette, con scorrimento orizzontale. La griglia della home (sito × giorni) e quella della Pianificazione (giorni × slot) sono celle diverse.
 
 ### Offcanvas dipendenti
@@ -185,7 +185,7 @@ Pagine SVG 138–140 (più badge in 01, 11, 23 e nel calendario assenze 115/122)
 ## Pagina 0 — Live page (home), supervisore
 
 - Layout: **sidebar** a sinistra in primario `#0D6EFD` con logo "PortPlanner", link (Home, Pianificazione, Team, Richieste, Utenti, Ore, Assenze), voce attiva evidenziata e menu utente in basso con iniziali, nome e profilo. Sotto i 992 px (tablet e mobile): menu a scomparsa (offcanvas) aperto da un pulsante.
-- Due sezioni impilate: **Vista Live** (una card per sito, 4 per riga: card barca presente / sito libero; il seed ha 6 siti) e **Griglia** (una riga per sito, giorni sull'asse X, barre barca).
+- Due sezioni impilate: **Vista Live** (una card per sito, 4 per riga: card barca presente / sito libero) e **Griglia** (una riga per sito, giorni sull'asse X, barre barca).
 - Click: cella griglia → pagina 2.0 · barra barca → maschera 3.0.
 - Griglia: **solo 7 giorni** da oggi, senza controllo 7/31 (indicazione del docente, 02/12/2026); scorrimento verticale quando i siti non ci stanno; colonne con sigla + numero (es. "Lun 17"), testo 14 px; colonna di oggi con intestazione in primario + etichetta "Oggi"; sito senza barche = solo celle vuote.
 - **Click sulla card barca in Vista Live → maschera 1 *Live sito*, in sola visualizzazione:** mostra la situazione attuale di quel sito nello slot orario in cui ci troviamo (team che sta lavorando e relativi operai, come da doc). Maschera (Open overlay).
