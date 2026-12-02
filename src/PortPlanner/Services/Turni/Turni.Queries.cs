@@ -51,6 +51,7 @@ namespace PortPlanner.Services.Turni
             if (tipoContratto == null)
                 throw new InvalidOperationException($"Il dipendente {qry.DipendenteId} non esiste.");
 
+            // Gli incarichi segnati come non svolti non compaiono nei turni personali.
             var assegnazioni = await _dbContext.AssegnazioniPersone
                 .AsNoTracking()
                 .Where(p => p.DipendenteId == qry.DipendenteId
@@ -73,9 +74,11 @@ namespace PortPlanner.Services.Turni
             {
                 var inizioSlot = RichiesteTempo.InizioSlot(assegnazione.Data, assegnazione.Slot);
                 var fineSlot = RichiesteTempo.FineSlot(assegnazione.Data, assegnazione.Slot);
+                // Un turno termina quando la sua fine coincide con o precede l'istante corrente.
                 if (fineSlot <= qry.Istante)
                     continue;
 
+                // Dopo l'esclusione dei terminati, gli altri turni sono in corso se iniziati, altrimenti futuri.
                 turni.Add((assegnazione.Data, new TurnoDipendenteDTO
                 {
                     Slot = assegnazione.Slot,
@@ -84,6 +87,7 @@ namespace PortPlanner.Services.Turni
                     TeamNome = assegnazione.TeamNome,
                     CapogruppoNome = assegnazione.CapogruppoNome,
                     Ruolo = assegnazione.Ruolo,
+                    // L'istante d'inizio è incluso nello stato in corso; prima di allora il turno è futuro.
                     InCorso = inizioSlot <= qry.Istante
                 }));
             }
@@ -91,6 +95,7 @@ namespace PortPlanner.Services.Turni
             return new TurniDipendenteDTO
             {
                 TipoContratto = tipoContratto.Value,
+                // I turni sono raggruppati per data dopo essere stati ordinati per giorno e slot.
                 Giorni = turni
                     .OrderBy(t => t.Data)
                     .ThenBy(t => t.Turno.Slot)

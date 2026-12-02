@@ -5,6 +5,7 @@ using PortPlanner.Services.Turni;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {
+    // Modello della schermata Turni: raccoglie identità, contratto e turni di oggi e dei giorni successivi.
     public class IndexViewModel
     {
         private static readonly CultureInfo CulturaItaliana = CultureInfo.GetCultureInfo("it-IT");
