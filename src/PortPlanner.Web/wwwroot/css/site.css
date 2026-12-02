@@ -11985,7 +11985,7 @@ textarea.form-control-lg {
 
 .pp-griglia {
   --pp-giorno-minimo: 5.5rem;
-  overflow-x: auto;
+  overflow: auto;
 }
 
 .pp-griglia-riga {
@@ -12007,6 +12007,13 @@ textarea.form-control-lg {
   background-color: #FFFFFF;
   border-right: 1px solid #adb5bd;
   border-bottom: 1px solid #adb5bd;
+}
+
+.pp-griglia-testata {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background-color: #FFFFFF;
 }
 
 .pp-griglia-testata .pp-griglia-sito {

@@ -4,8 +4,7 @@ declare module Supervisore.Home.Server {
 	interface indexViewModel {
 		urlDati: string;
 		sitiAdesso: Supervisore.Home.Server.sitoAdessoViewModel[];
-		settimana: PortPlanner.Griglia.Server.periodoGrigliaViewModel;
-		mese: PortPlanner.Griglia.Server.periodoGrigliaViewModel;
+		griglia: PortPlanner.Griglia.Server.periodoGrigliaViewModel;
 	}
 	interface sitoAdessoViewModel {
 		sito: string;

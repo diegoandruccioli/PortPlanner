@@ -2,6 +2,7 @@
 // La griglia sito per giorno: intestazione dei giorni, una riga per sito, barre delle barche e celle.
 // Il contenuto delle celle lo decide la pagina con lo slot "cella".
 // "compatta" stringe le colonne per le viste lunghe; "periodo" compare sotto, quando c'è da scorrere di lato.
+// La griglia arriva al massimo al fondo della finestra: se i siti non ci stanno si scorre al suo interno.
 Vue.component("pp-griglia", {
     props: {
         colonne: { type: Array, required: true },
@@ -25,7 +26,23 @@ Vue.component("pp-griglia", {
     methods: {
         misura: function () {
             const area = this.$refs.area;
-            this.daScorrere = !!area && area.scrollWidth > area.clientWidth;
+            if (!area)
+                return;
+            this.limitaAltezza(area);
+            this.daScorrere = area.scrollWidth > area.clientWidth;
+        },
+        // Lo stile va direttamente sull'elemento: con un dato di Vue la misura richiamerebbe se stessa.
+        limitaAltezza: function (area) {
+            const posto = area.getBoundingClientRect();
+            // Posizione nella pagina, non nella finestra: così non cambia mentre si scorre.
+            const sopra = posto.top + window.scrollY;
+            // Quello che resta sotto la griglia: la riga "scorri" e i margini fino alla fine del contenuto.
+            const contenuto = area.closest("main");
+            const sotto = contenuto ? contenuto.getBoundingClientRect().bottom - posto.bottom : 0;
+            // Su finestre basse restano comunque l'intestazione e due siti.
+            const minimo = 220;
+            // Per difetto e con un pixel di scarto: con lo zoom le misure hanno decimali e la pagina scorrerebbe.
+            area.style.maxHeight = Math.max(Math.floor(window.innerHeight - sopra - sotto) - 1, minimo) + "px";
         }
     },
     template: `

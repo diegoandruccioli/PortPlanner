@@ -14,16 +14,14 @@ namespace PortPlanner.Web.Areas.Supervisore
     {
         public string UrlDati { get; set; }
         public List<SitoAdessoViewModel> SitiAdesso { get; set; }
-        public PeriodoGrigliaViewModel Settimana { get; set; }
-        public PeriodoGrigliaViewModel Mese { get; set; }
+        public PeriodoGrigliaViewModel Griglia { get; set; }
 
         // Gli indirizzi arrivano da fuori, così il modello si prova senza avviare l'app.
-        // La finestra deve partire da oggi (la Vista Live legge il primo giorno) e coprire il mese.
+        // La finestra deve partire da oggi: la Vista Live legge il primo giorno.
         public void SetGriglia(GrigliaDTO griglia, DateOnly oggi,
             Func<Guid, DateOnly, string> urlGiorno, Func<Guid, string> urlBarca, Func<Guid, string> urlSito)
         {
-            Settimana = Periodo(GrigliaViewModel.PrimiGiorni(griglia, 7), oggi, urlGiorno, urlBarca);
-            Mese = Periodo(griglia, oggi, urlGiorno, urlBarca);
+            Griglia = Periodo(griglia, oggi, urlGiorno, urlBarca);
 
             SitiAdesso = griglia.Siti.Select(sito => new SitoAdessoViewModel
             {

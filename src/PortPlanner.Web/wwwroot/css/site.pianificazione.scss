@@ -31,7 +31,8 @@ $griglia-linea: $border-width solid $gray-500;
 
 .pp-griglia {
     --pp-giorno-minimo: #{$griglia-giorno-minimo};
-    overflow-x: auto;
+    // Scorre nei due versi: l'altezza massima la calcola il componente, fino al fondo della finestra.
+    overflow: auto;
 }
 
 .pp-griglia-riga {
@@ -53,6 +54,14 @@ $griglia-linea: $border-width solid $gray-500;
     background-color: $white;
     border-right: $griglia-linea;
     border-bottom: $griglia-linea;
+}
+
+// I giorni restano in alto mentre si scorrono i siti: stanno sopra la colonna dei siti e le barre.
+.pp-griglia-testata {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: $white;
 }
 
 .pp-griglia-testata .pp-griglia-sito {

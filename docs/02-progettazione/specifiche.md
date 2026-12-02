@@ -87,10 +87,10 @@ Il supervisore ha la visione completa: vede tutti i siti, assegna i team alle ba
 
 Bozze: 01 (e 03, home e 2.0 affiancate). Prima pagina dopo l'accesso: dice cosa succede ora e cosa è pianificato nei prossimi giorni.
 
-- **Vista Live** (in alto): 4 card, una per sito. Card con barca presente (icona nave, "Sito 1 · Barca A") oppure sito libero (bordo tratteggiato, icona onda, "Libero").
-- **Griglia** (sotto): una riga per sito, giorni sull'asse X con sigla e numero ("Mar 17"); la colonna di oggi ha intestazione primaria e etichetta "Oggi". Le barche sono barre azzurre dal giorno di arrivo a quello di partenza. Le celle mostrano il numero di team assegnati ("2 team"), vuote se nessuno. Segmented control **7 giorni / 31 giorni** a destra del titolo.
+- **Vista Live** (in alto): una card per sito, 4 per riga. Card con barca presente (icona nave, "Sito 1 · Barca A") oppure sito libero (bordo tratteggiato, icona onda, "Libero").
+- **Griglia** (sotto): una riga per sito, giorni sull'asse X con sigla e numero ("Mar 17"); la colonna di oggi ha intestazione primaria e etichetta "Oggi". Le barche sono barre azzurre dal giorno di arrivo a quello di partenza. Le celle mostrano il numero di team assegnati ("2 team"), vuote se nessuno. **Solo 7 giorni**, con scorrimento verticale quando i siti non ci stanno nella finestra (intestazione dei giorni fissa).
 - **Collegamenti:** card barca → maschera Live sito (3.2); cella assegnata → pagina 2.0 (3.4); barra barca → maschera 3.0 (3.6); sidebar → le altre sezioni.
-- **Vista a 31 giorni (143):** celle compatte con il numero di team per giorno, 25 giorni visibili con scorrimento orizzontale, barre barca; il controllo 7/31 giorni cambia vista.
+- **Solo 7 giorni** (indicazione del docente, 02/12/2026): la vista a 31 giorni della Home (bozza 143) non c'è più; i 31 giorni sono nella Pianificazione.
 
 ### 3.2 Maschera Live sito
 
@@ -103,10 +103,10 @@ Bozze: 04 (con team), 05 (slot vuoto). Sola visualizzazione dello stato attuale 
 
 ### 3.3 Pianificazione (tutti i siti)
 
-Bozze: 61 (7 giorni), 62 (31 giorni), 63 (evidenzia un team), 64 (solo anomalie). Nel documento originale "pianificazione settimanale di massima di un sito"; la scelta presa è una sola vista con tutti i siti e tutti i giorni.
+Bozze: 61 (7 giorni, superata), 62 (31 giorni), 63 (evidenzia un team), 64 (solo anomalie). Nel documento originale "pianificazione settimanale di massima di un sito"; la scelta presa è una sola vista con tutti i siti e tutti i giorni.
 
-- **Struttura:** colonne = giorni, righe = i 4 siti; ogni sito ha una riga sottile con la barra barca e 4 righe di slot. Un solo team per slot.
-- **Periodo:** 7 giorni o 31 giorni da oggi; a 31 giorni le celle diventano compatte ("T2") con scorrimento orizzontale e etichette di sito e slot fisse a sinistra.
+- **Struttura:** colonne = giorni, righe = i siti; ogni sito ha una riga sottile con la barra barca e 4 righe di slot. Un solo team per slot.
+- **Periodo:** solo 31 giorni da oggi (indicazione del docente, 02/12/2026); celle compatte ("T2"), scorrimento orizzontale e verticale, giorni fissi in alto, etichette di sito e slot fisse a sinistra.
 - **Cella:** nome del team su sfondo azzurro; scudo se assegnato dal supervisore; triangolo giallo se il team ha un'anomalia; grigio a righe se non lavorativo; bianca se vuota.
 - **Strumenti:** menu "Team: tutti" (scegliendo un team si evidenziano i suoi slot e si attenuano gli altri), chip "Solo con anomalie"; la griglia non ha legenda.
 - **Collegamenti:** cella (anche vuota) → 2.0 di quel giorno e barca; barra barca → 3.0. Non c'è assegnazione diretta dalla griglia: per assegnare si passa dalla 2.0.
@@ -266,13 +266,13 @@ Il capogruppo (esempio: Anna Conti, Team 2) vede la stessa Live del supervisore,
 
 Bozza: 65. Corrisponde al "live sito modificato per la visualizzazione capogruppo" del documento originale.
 
-- **Vista Live:** uguale a quella del supervisore (4 siti; il click su una card apre la maschera Live sito), con il sito dove lavora ora il suo team evidenziato da bordo primario più spesso e pill "Il tuo team".
+- **Vista Live:** uguale a quella del supervisore (una card per sito; il click su una card apre la maschera Live sito), con il sito dove lavora ora il suo team evidenziato da bordo primario più spesso e pill "Il tuo team".
 - **Riepilogo** in due riquadri: "Prossimo turno del tuo team" (giorno, slot, barca · sito, più la riga "Adesso in turno: ...") e "Da pianificare" (riquadro giallo: "Barca A · 4 slot da scegliere") con il pulsante primario **Pianifica**, che apre la 3.0 del capogruppo.
-- **Griglia "Programmazione del tuo team":** stessa struttura della home del supervisore (4 siti × giorni, 7 o 31 giorni, oggi in primario) ma con la sola programmazione del suo team. Ogni giorno mostra **4 mini-segmenti** (uno per slot) e il testo "N slot": azzurro pieno = il team lavora (scelto dal capogruppo); scudo = imposto dal supervisore, non modificabile; a righe = non lavori (bloccato dal supervisore); tratteggio primario = da scegliere (solo barca gestita); grigio con "T1" = occupato da un altro team.
+- **Griglia "Programmazione del tuo team":** stessa struttura della home del supervisore (siti × giorni, solo 7 giorni, oggi in primario, scorrimento verticale) ma con la sola programmazione del suo team. Ogni giorno mostra **4 mini-segmenti** (uno per slot) e il testo "N slot": azzurro pieno = il team lavora (scelto dal capogruppo); scudo = imposto dal supervisore, non modificabile; a righe = non lavori (bloccato dal supervisore); tratteggio primario = da scegliere (solo barca gestita); grigio con "T1" = occupato da un altro team.
 - **Barre barca:** la barca gestita dal suo team è una barra primaria con "Barca A · Gestisci tu"; le altre barche sono barre grigie senza click. I siti dove il team non lavora hanno la riga grigia.
 - **Collegamenti:** "Pianifica" o barra "Gestisci tu" → 3.0 capogruppo (4.3); slot imposto dal supervisore (scudo) → 2.1 capogruppo (4.2); Richieste → 4.4; Avvisi → 4.5.
 - **Maschera Live sito (141–142):** sola lettura come quella del supervisore; con il suo team nello slot compaiono il tag "Il tuo team" e, se la barca è sua, il link "Pianifica la barca" (3.0).
-- **Vista a 31 giorni (144):** 4 mini-segmenti e numero di slot per giorno, con scorrimento orizzontale.
+- **Solo 7 giorni** (indicazione del docente, 02/12/2026): la vista a 31 giorni (bozza 144) non c'è più.
 
 ### 4.2 Pagina 2.1 — Gestione team slot (versione capogruppo)
 
@@ -326,9 +326,9 @@ Avviso di esito (bozza 76–77): il capogruppo che ha richiesto una persona trov
 
 ### 4.7 Pianificazione
 
-Stessa grafica della Pianificazione del supervisore (3.3, bozze 61–62 e 64): siti sulle righe, giorni sulle colonne, 4 slot per giorno, barra barca, **7 / 31 giorni**, chip **Solo con anomalie**, senza legenda. Il menu "Team" non c'è.
+Stessa grafica della Pianificazione del supervisore (3.3, bozze 61–62 e 64): siti sulle righe, giorni sulle colonne, 4 slot per giorno, barra barca, **solo 31 giorni** con scorrimento orizzontale e verticale, chip **Solo con anomalie**, senza legenda. Il menu "Team" non c'è.
 
-- **Cosa mostra:** tutti i 4 siti. Slot del suo team: scelti dal capogruppo e imposti dal supervisore (scudo), anche su barche che non gestisce. Sulle barche affidate: slot **da scegliere** (tratteggio primario), **non lavorativi** (a righe) e slot di altri team in **grigio con la sigla**. Il resto è vuoto e non cliccabile.
+- **Cosa mostra:** tutti i siti. Slot del suo team: scelti dal capogruppo e imposti dal supervisore (scudo), anche su barche che non gestisce. Sulle barche affidate: slot **da scegliere** (tratteggio primario), **non lavorativi** (a righe) e slot di altri team in **grigio con la sigla**. Il resto è vuoto e non cliccabile.
 - **Click:** slot da scegliere o barra di una barca affidata → 3.0 capogruppo (4.3); slot già del suo team → 2.1 capogruppo (4.2).
 - **Storico:** si possono rivedere i turni passati del team, in sola lettura.
 - La Home (4.1) resta com'è.
@@ -510,7 +510,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
 | Supervisore | Home, Pianificazione | Cella della griglia | Pagina 2.0 | Navigate to |
 | Supervisore | Home, Pianificazione | Barra barca | Maschera 3.0 | Open overlay |
 | Supervisore | Maschera Live sito, 3.0 | X | Home | Close overlay |
-| Supervisore | Pianificazione | 7/31 giorni, Team, Solo con anomalie | Varianti della griglia | Variante / Smart animate |
+| Supervisore | Pianificazione | Team, Solo con anomalie | Varianti della griglia | Variante / Smart animate |
 | Supervisore | Pagina 2.0 | Card team in uno slot | Pagina 2.1 | Navigate to |
 | Supervisore | Pagina 2.0 | Trascina un team su slot occupato | Conferma sostituzione | Open overlay |
 | Supervisore | Pagina 2.0 | Trascina un team in barca gestita | Conferma inserimento → 2.0 con toast | Open overlay |
@@ -564,7 +564,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
 
 - **Ordine "ruolo specifico" nella lista delle richieste:** risolto: l'ordine per ruolo del documento originale è sostituito dall'ordine per patente del ruolo scelto (vedi 3.5).
 - **Contenuto della voce del dropdown dipendenti:** deciso (vedi 3.5).
-- **Vista a 31 giorni:** disegnata per la Pianificazione e per le due Home (143, 144).
+- **Vista a 31 giorni:** solo nella Pianificazione; quelle delle due Home (143, 144) sono superate.
 - **Notifiche, filtri e scadenza delle richieste** risolti (3.7, 4.4, 4.5), insieme alle notifiche al dipendente (5.7) e al riepilogo ore (3.11). Assenze (ferie, permessi, malattia) fatte: vedi 3.12, 5.8 e 6.8. Cambio contratto fatto: vedi 3.13. Vincoli dei chiamati fatti: vedi 3.14.
 - **Capogruppo assente:** deciso, nessun sostituto; richieste e avvisi passano al supervisore (vedi 3.15).
 - **Non necessari (deciso):** login e scelta del ruolo, versioni tablet e mobile disegnate per gli altri ruoli (la sidebar diventa comunque un menu a scomparsa sotto i 992 px).

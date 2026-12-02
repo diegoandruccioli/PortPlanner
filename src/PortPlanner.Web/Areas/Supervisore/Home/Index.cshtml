@@ -18,15 +18,11 @@
 
     <section class="card" aria-labelledby="titoloGriglia">
         <div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <h2 class="h5 mb-0" id="titoloGriglia">Griglia</h2>
-                <pp-periodo :value="giorni" v-on:input="cambiaPeriodo"></pp-periodo>
-            </div>
-            <pp-griglia :colonne="griglia.colonne" :righe="griglia.righe" :periodo="griglia.periodo" :compatta="giorni === 31">
+            <h2 class="h5 mb-3" id="titoloGriglia">Griglia</h2>
+            <pp-griglia :colonne="model.griglia.colonne" :righe="model.griglia.righe" :periodo="model.griglia.periodo">
                 <template v-slot:cella="{ cella }">
                     <span v-if="cella.numeroTeam > 0" class="small fw-bold text-primary-emphasis">
-                        <template v-if="giorni === 31">{{ cella.numeroTeam }}</template>
-                        <template v-else><i class="fa-solid fa-users" aria-hidden="true"></i>&nbsp;{{ cella.numeroTeam }} team</template>
+                        <i class="fa-solid fa-users" aria-hidden="true"></i>&nbsp;{{ cella.numeroTeam }} team
                     </span>
                 </template>
             </pp-griglia>
@@ -38,7 +34,6 @@
     <script src="~/js/bundle-vue.js" asp-append-version="true"></script>
     <script src="~/js/componenti/pp-card-barca.js" asp-append-version="true"></script>
     <script src="~/js/componenti/pp-griglia.js" asp-append-version="true"></script>
-    <script src="~/js/componenti/pp-periodo.js" asp-append-version="true"></script>
     <script src="~/Areas/Supervisore/Home/Index.js" asp-append-version="true"></script>
 
     <script type="application/json" id="Seed_JSON">
@@ -47,12 +42,7 @@
     <script type="text/javascript">
         new Vue({
             el: '#home',
-            data: new Supervisore.Home.indexVueModel(JSON.parse(document.getElementById("Seed_JSON").innerText)),
-            computed: {
-                griglia: function () {
-                    return this.giorni === 31 ? this.model.mese : this.model.settimana;
-                }
-            }
+            data: new Supervisore.Home.indexVueModel(JSON.parse(document.getElementById("Seed_JSON").innerText))
         });
     </script>
 }

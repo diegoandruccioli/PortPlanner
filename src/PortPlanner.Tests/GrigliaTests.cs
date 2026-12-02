@@ -28,9 +28,12 @@ namespace PortPlanner.Tests
             using var contesto = ContestoVuoto();
             DataGenerator.Initialize(contesto, Oggi);
 
-            return await new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto)).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
+            return await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
         }
+
+        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
+            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
+                new AssenzeService(contesto), new AvvisiService(contesto));
 
         private static SitoGrigliaDTO Sito(GrigliaDTO griglia, string nome) => griglia.Siti.Single(s => s.Nome == nome);
 
@@ -48,6 +51,21 @@ namespace PortPlanner.Tests
             Assert.Equal(Enumerable.Range(0, 7).Select(i => Oggi.AddDays(i)), griglia.Giorni);
             Assert.Equal(new[] { "Sito 1", "Sito 2", "Sito 3", "Sito 4" }, griglia.Siti.Select(s => s.Nome));
             Assert.All(griglia.Siti, s => Assert.Equal(griglia.Giorni, s.Giorni.Select(g => g.Data)));
+        }
+
+        // Il seed ha quattro siti, ma la griglia ne deve reggere di più.
+        [Fact]
+        public async Task Con_piu_di_quattro_siti_c_e_una_riga_per_ognuno_in_ordine()
+        {
+            using var contesto = ContestoVuoto();
+            DataGenerator.Initialize(contesto, Oggi);
+            contesto.Siti.AddRange(new Sito { Nome = "Sito 6", Ordine = 6 }, new Sito { Nome = "Sito 5", Ordine = 5 });
+            await contesto.SaveChangesAsync();
+
+            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7 });
+
+            Assert.Equal(new[] { "Sito 1", "Sito 2", "Sito 3", "Sito 4", "Sito 5", "Sito 6" }, griglia.Siti.Select(s => s.Nome));
+            Assert.All(griglia.Siti, s => Assert.Equal(7, s.Giorni.Count));
         }
 
         [Fact]
