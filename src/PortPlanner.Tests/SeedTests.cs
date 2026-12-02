@@ -316,12 +316,12 @@ namespace PortPlanner.Tests
         // --- Dati di esempio che servono alle schermate ---
 
         [Fact]
-        public void Il_seed_ha_otto_barche_su_sei_siti_e_il_sito_3_e_libero_oggi()
+        public void Il_seed_ha_sette_barche_su_quattro_siti_e_il_sito_3_e_libero_oggi()
         {
             using var contesto = ContestoConSeed(Oggi);
 
-            Assert.Equal(6, contesto.Siti.Count());
-            Assert.Equal(8, contesto.Barche.Count());
+            Assert.Equal(4, contesto.Siti.Count());
+            Assert.Equal(7, contesto.Barche.Count());
 
             var sito3 = contesto.Siti.Include(s => s.Barche).Single(s => s.Ordine == 3);
             Assert.DoesNotContain(sito3.Barche, b => b.Arrivo <= Oggi && Oggi <= b.Partenza);

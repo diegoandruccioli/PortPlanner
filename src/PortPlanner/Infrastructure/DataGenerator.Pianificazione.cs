@@ -4,7 +4,7 @@ using PortPlanner.Domain;
 
 namespace PortPlanner.Infrastructure
 {
-    // Seed della pianificazione: 6 siti, 8 barche e i turni dei team.
+    // Seed della pianificazione: 4 siti, 7 barche e i turni dei team.
     // I giorni sono scritti come distanza da oggi (0 = oggi, 3 = tra tre giorni).
     // Non c'è storico: tutto parte da oggi in avanti.
     public partial class DataGenerator
@@ -12,7 +12,7 @@ namespace PortPlanner.Infrastructure
         private static List<Sito> CreaPianificazione(Organico organico, DateOnly oggi)
         {
             var siti = new List<Sito>();
-            for (var i = 1; i <= 6; i++)
+            for (var i = 1; i <= 4; i++)
                 siti.Add(new Sito { Nome = $"Sito {i}", Ordine = i });
 
             // I turni li compongo con i nomi, così si leggono come nel prototipo.
@@ -121,10 +121,6 @@ namespace PortPlanner.Infrastructure
             Assegna(barcaG, oggi, 20, Slot.Dalle12Alle18, T("Team 5"), OrigineAssegnazione.Supervisore,
                 (P("Roberto Vitale"), Ruolo.Gruista), (P("Silvia Monti"), Ruolo.Muletista));
 
-            // Barca H: sito 5, da oggi. Senza gestore e senza turni: serve a mostrare lo scorrimento dei siti.
-            // Il sito 6 resta libero.
-            var barcaH = NuovaBarca("Barca H", oggi, 0, 5, TipoMerce.MerciVarie, 700, null);
-
             siti[0].Barche.Add(barcaA);
             siti[1].Barche.Add(barcaB);
             siti[3].Barche.Add(barcaC);
@@ -132,7 +128,6 @@ namespace PortPlanner.Infrastructure
             siti[2].Barche.Add(barcaE);
             siti[0].Barche.Add(barcaF);
             siti[3].Barche.Add(barcaG);
-            siti[4].Barche.Add(barcaH);
 
             return siti;
         }
