@@ -116,7 +116,7 @@ namespace PortPlanner.Services.Pianificazione
 
             var team = await _dbContext.Team
                 .Include(t => t.Membri).ThenInclude(m => m.Utente)
-                .SingleOrDefaultAsync(t => t.Id == cmd.TeamId);
+                .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
             if (team == null)
                 throw new OperazioneNonConsentitaException("Il team non esiste più.");
 
@@ -242,7 +242,7 @@ namespace PortPlanner.Services.Pianificazione
 
             if (cmd.Precedente != null)
             {
-                if (!await _dbContext.Team.AnyAsync(t => t.Id == cmd.Precedente.TeamId))
+                if (!await _dbContext.Team.AnyAsync(t => t.Id == cmd.Precedente.TeamId && t.DataArchiviazione == null))
                     throw new OperazioneNonConsentitaException("Il team non esiste più.");
 
                 var ids = cmd.Precedente.Persone.Select(p => p.DipendenteId).ToList();
@@ -361,8 +361,12 @@ namespace PortPlanner.Services.Pianificazione
 
             // Il database in memoria non fa rispettare l'indice univoco: un solo team per slot lo garantisce il servizio.
             var attuale = await _dbContext.AssegnazioniTeam
+                .Include(a => a.Team)
                 .Include(a => a.Persone)
                 .SingleOrDefaultAsync(a => a.BarcaId == cmd.BarcaId && a.Data == cmd.Data && a.Slot == cmd.Slot);
+
+            if (attuale?.Team?.DataArchiviazione != null)
+                throw new OperazioneNonConsentitaException("Lo slot appartiene a un team archiviato e non è modificabile.");
 
             if (attuale?.TeamId != cmd.TeamAttualeId)
                 throw new OperazioneNonConsentitaException("Lo slot è cambiato nel frattempo: ricarica la pagina.");

@@ -44,7 +44,7 @@ namespace PortPlanner.Services.Avvisi
         public async Task<AvvisoDTO> Handle(CreaAvvisoCommand cmd)
         {
             ValidazioneMessaggio.Verifica(cmd.Titolo, cmd.Dettaglio, cmd.Link, cmd.Tipo);
-            if (await _dbContext.Team.AnyAsync(t => t.CapogruppoId == cmd.CapogruppoId) == false)
+            if (await _dbContext.Team.AnyAsync(t => t.DataArchiviazione == null && t.CapogruppoId == cmd.CapogruppoId) == false)
                 throw new InvalidOperationException("Il destinatario non è un capogruppo.");
 
             var avviso = new Avviso

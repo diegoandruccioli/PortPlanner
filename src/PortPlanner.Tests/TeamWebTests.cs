@@ -216,7 +216,7 @@ namespace PortPlanner.Tests
             var messaggio = MessaggioToast(await client.GetStringAsync(undo.Headers.Location));
             Assert.Contains("Non è stato possibile verificare l’esito dell’annullamento", messaggio);
             Assert.DoesNotContain("Duplicato", messaggio);
-            Assert.True(await db.Team.AnyAsync(t => t.Id == team.Id));
+            Assert.True(await db.AssegnazioniTeam.AnyAsync(a => a.TeamId == team.Id));
             Assert.Null(await db.Dipendenti.Where(d => d.Id == team.CapogruppoId).Select(d => d.TeamId).SingleAsync());
 
             Assert.False(guasto.Attivo);
@@ -339,6 +339,59 @@ namespace PortPlanner.Tests
             var pagina = WebUtility.HtmlDecode(await client.GetStringAsync($"{Pagina}?teamId={team.Id}"));
             Assert.Contains("Assente", pagina);
             Assert.Contains("Malattia", pagina);
+        }
+
+        [Fact]
+        public async Task Team_archiviato_sparisce_da_gestione_team_e_resta_sola_lettura_nello_storico_2_0_e_2_1()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            Guid teamId;
+            Guid barcaId;
+            DateOnly dataPassata;
+            Slot slotPassato;
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                var team = await db.Team.SingleAsync(t => t.Nome == "Team 3");
+                teamId = team.Id;
+                var oggi = DateOnly.FromDateTime(DateTime.Today);
+                barcaId = await db.Barche.Where(b => b.Nome == "Barca B").Select(b => b.Id).SingleAsync();
+                dataPassata = oggi;
+                slotPassato = Slot.Dalle0Alle6;
+                var dipendente = await db.Dipendenti.FirstAsync(d => d.TeamId == teamId);
+                // Garantisce un turno nello slot 0-6 di oggi (già iniziato o reso tale rispetto a un istante esplicito).
+                if (!await db.AssegnazioniTeam.AnyAsync(a => a.BarcaId == barcaId && a.Data == dataPassata && a.Slot == slotPassato))
+                {
+                    db.AssegnazioniTeam.Add(new AssegnazioneTeam
+                    {
+                        BarcaId = barcaId, Data = dataPassata, Slot = slotPassato, TeamId = teamId,
+                        Persone = { new AssegnazionePersona { DipendenteId = dipendente.Id, Ruolo = dipendente.RuoloPrincipale } }
+                    });
+                    await db.SaveChangesAsync();
+                }
+
+                // Archivia con un istante successivo all'inizio dello slot 0-6 di oggi così il turno resta nello storico.
+                var servizio = scope.ServiceProvider.GetRequiredService<TeamService>();
+                await servizio.Handle(new EliminaTeamCommand
+                {
+                    TeamId = teamId,
+                    Istante = RichiesteTempo.InizioSlot(dataPassata, slotPassato).AddMinutes(1)
+                });
+            }
+
+            using var client = await Collegato(app, Supervisore);
+            var paginaTeam = WebUtility.HtmlDecode(await client.GetStringAsync(Pagina));
+            Assert.DoesNotContain($"teamId={teamId}", paginaTeam);
+
+            var pagina20 = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/DettaglioGiorno?barcaId={barcaId}&data={dataPassata:yyyy-MM-dd}"));
+            Assert.Contains("Team 3", pagina20);
+            Assert.Contains("Archiviato", pagina20);
+
+            var pagina21 = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/GestioneSlot?barcaId={barcaId}&data={dataPassata:yyyy-MM-dd}&slot={slotPassato}"));
+            Assert.Contains("Team 3", pagina21);
+            Assert.Contains("Team archiviato: sola lettura.", pagina21);
+            Assert.DoesNotContain("Richiedi dipendenti da altri team", pagina21);
         }
 
         private sealed class TempDataVuoti : Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataProvider

@@ -71,7 +71,9 @@ else
                 <h2 class="h5" id="titoloSlot">Slot orari</h2>
                 @foreach (var slot in Model.Slot)
                 {
-                    <div class="d-flex gap-3 border-top py-2" data-slot="@((int)slot.Slot)" data-modificabile="@(modificabile ? "si" : null)"
+                    var slotArchiviato = slot.Turno?.Team.Archiviato == true;
+                    var slotModificabile = modificabile && !slotArchiviato;
+                    <div class="d-flex gap-3 border-top py-2" data-slot="@((int)slot.Slot)" data-modificabile="@(slotModificabile ? "si" : null)"
                          data-orario="@slot.Slot.OraInizio() - @slot.Slot.OraFine()" data-bloccato="@(slot.NonLavorativo ? "true" : "false")"
                          data-team-id="@slot.Turno?.Team.Id" data-team-nome="@slot.Turno?.Team.Nome" data-origine="@slot.Turno?.Origine.ToString()"
                          data-anomalia="@(slot.Turno?.Anomalie.Count > 0 ? "true" : "false")"
@@ -94,9 +96,13 @@ else
                                         <div class="d-flex align-items-center gap-2">
                                             <div class="flex-grow-1">
                                                 <a class="fw-bold link-body-emphasis d-block" href="@indirizzoSlot">@turno.Team.Nome</a>
-                                                <span class="small text-body-secondary">Capogruppo @turno.Team.Capogruppo · @turno.Team.Membri.Count membri</span>
+                                                <span class="small text-body-secondary">Capogruppo @turno.Team.Capogruppo · @(slotArchiviato ? $"{turno.Persone.Count} nel turno" : $"{turno.Team.Membri.Count} membri")</span>
                                             </div>
                                             <div class="d-flex flex-wrap justify-content-end align-items-center gap-2">
+                                                @if (slotArchiviato)
+                                                {
+                                                    <span class="badge text-bg-secondary">Archiviato</span>
+                                                }
                                                 @if (turno.Anomalie.Count > 0)
                                                 {
                                                     @await Html.PartialAsync("_Nota", ("fa-triangle-exclamation", "btn-warning", "Anomalia", string.Join("; ", turno.Anomalie)))
@@ -114,7 +120,7 @@ else
                                                 <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#@idPersone" aria-expanded="false" aria-controls="@idPersone" aria-label="Persone di @turno.Team.Nome in questo slot">
                                                     <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                                                 </button>
-                                                @if (modificabile)
+                                                @if (slotModificabile)
                                                 {
                                                     <button type="button" class="btn btn-sm btn-link text-danger" data-rimuovi aria-label="Rimuovi @turno.Team.Nome dallo slot">
                                                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -145,14 +151,14 @@ else
                                     <i class="fa-regular fa-square me-1" aria-hidden="true"></i>@(modificabile ? "Trascina qui un team" : "Nessun team assegnato")
                                 </div>
                             }
-                            @if (modificabile)
+                            @if (slotModificabile)
                             {
                                 <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-metti hidden>
                                     <i class="fa-solid fa-arrow-down me-1" aria-hidden="true"></i><span>Metti qui</span>
                                 </button>
                             }
                         </div>
-                        @if (modificabile)
+                        @if (slotModificabile)
                         {
                             <div class="dropdown align-self-center">
                                 <button type="button" class="btn btn-sm btn-link text-body-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Azioni dello slot @slot.Slot.OraInizio() - @slot.Slot.OraFine()">

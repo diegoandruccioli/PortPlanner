@@ -167,7 +167,7 @@
                                 </div>
                             }
                             <p>Confermando l’eliminazione:</p>
-                            <ul><li>@team.NumeroMembri membri resteranno nell’anagrafica senza team.</li><li>@team.NumeroBarcheGestite barche gestite resteranno senza team.</li><li>@team.NumeroAssegnazioni assegnazioni nella pagina 2.0 verranno liberate.</li></ul>
+                            <ul><li>@team.NumeroMembri membri resteranno nell’anagrafica senza team.</li><li>@team.NumeroBarcheGestite barche gestite resteranno senza team.</li><li>@team.NumeroAssegnazioni assegnazioni future nella pagina 2.0 verranno liberate.</li>@if (team.NumeroAssegnazioniStoriche > 0){<li>@team.NumeroAssegnazioniStoriche @(team.NumeroAssegnazioniStoriche == 1 ? "turno passato o già iniziato resterà" : "turni passati o già iniziati resteranno") nello storico.</li>}</ul>
                             @if (team.NumeroRichiesteStoriche > 0)
                             {
                                 <div class="alert alert-warning mb-0" role="alert">@(team.NumeroRichiesteStoriche == 1 ? "1 richiesta storica sarà conservata" : $"{team.NumeroRichiesteStoriche} richieste storiche saranno conservate") senza il riferimento operativo al team.</div>

@@ -63,7 +63,7 @@ namespace PortPlanner.Services.GestioneTeam
             using var operazione = await _mutationGate.EntraAsync();
             var nome = ValidaNome(cmd.Nome);
             var team = await _dbContext.Team.Include(t => t.Membri)
-                .SingleOrDefaultAsync(t => t.Id == cmd.TeamId);
+                .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
             if (team == null)
                 throw new InvalidOperationException("Il team selezionato non esiste più.");
             if (!team.Membri.Any(d => d.Id == cmd.CapogruppoId))
@@ -89,7 +89,7 @@ namespace PortPlanner.Services.GestioneTeam
         {
             using var operazione = await _mutationGate.EntraAsync();
             var team = await _dbContext.Team.Include(t => t.Membri)
-                .SingleOrDefaultAsync(t => t.Id == cmd.TeamId);
+                .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
             if (team == null)
                 throw new InvalidOperationException("Il team selezionato non esiste più.");
 
@@ -106,17 +106,21 @@ namespace PortPlanner.Services.GestioneTeam
                 .Include(a => a.Persone)
                 .Where(a => a.TeamId == team.Id)
                 .ToListAsync();
+            // Gli slot già iniziati restano nello storico per non alterare ore e straordinari.
+            var assegnazioniFuture = assegnazioni
+                .Where(a => RichiesteTempo.InizioSlot(a.Data, a.Slot) > istante)
+                .ToList();
             var barcheGestite = await _dbContext.GestioniBarche
                 .Where(g => g.TeamGestoreId == team.Id)
                 .Select(g => g.BarcaId)
                 .ToListAsync();
-            var personeAssegnate = assegnazioni.SelectMany(a => a.Persone).ToList();
-            var personePerId = personeAssegnate.ToDictionary(p => p.Id);
-            var idPersoneAssegnate = personePerId.Keys.ToHashSet();
+            var personeFuture = assegnazioniFuture.SelectMany(a => a.Persone).ToList();
+            var personePerIdFuture = personeFuture.ToDictionary(p => p.Id);
+            var idPersoneFuture = personePerIdFuture.Keys.ToHashSet();
 
             var richiesteCollegate = await _dbContext.Richieste
                 .Where(r => r.TeamRichiedenteId == team.Id
-                    || (r.AssegnazionePersonaId.HasValue && idPersoneAssegnate.Contains(r.AssegnazionePersonaId.Value)))
+                    || (r.AssegnazionePersonaId.HasValue && idPersoneFuture.Contains(r.AssegnazionePersonaId.Value)))
                 .ToListAsync();
             var collegamenti = richieste.Where(r => r.AssegnazionePersonaId.HasValue)
                 .Select(r => r.AssegnazionePersonaId.Value).Distinct().ToList();
@@ -127,21 +131,23 @@ namespace PortPlanner.Services.GestioneTeam
                 if (richiesta.AssegnazionePersonaId is Guid id && !collegamentiEsistenti.Contains(id))
                     richiesta.ScollegaAssegnazione(null);
 
-            var personeId = personeAssegnate.Select(p => p.DipendenteId).Distinct().ToList();
+            var personeId = personeFuture.Select(p => p.DipendenteId).Distinct().ToList();
             var appartenenze = await _dbContext.Dipendenti.Where(d => personeId.Contains(d.Id))
                 .ToDictionaryAsync(d => d.Id, d => d.TeamId == team.Id ? null : d.TeamId);
-            var barcheSlotId = assegnazioni.Select(a => a.BarcaId).Distinct().ToList();
+            var barcheSlotId = assegnazioniFuture.Select(a => a.BarcaId).Distinct().ToList();
             var blocchi = await _dbContext.SlotNonLavorativi
                 .Where(b => barcheSlotId.Contains(b.BarcaId)).ToListAsync();
 
+            var nuovaVersione = Guid.NewGuid();
             cmd.Ripristino = new TeamUndoSnapshot
             {
                 Tipo = TipoAnnullamentoTeam.Elimina,
                 TeamId = team.Id,
                 Prima = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId, Versione = team.Versione },
+                Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId, Versione = nuovaVersione },
                 MembriId = team.Membri.Select(m => m.Id).ToList(),
                 BarcheGestiteId = barcheGestite,
-                Assegnazioni = assegnazioni.Select(a => new TeamAssegnazioneSnapshot
+                Assegnazioni = assegnazioniFuture.Select(a => new TeamAssegnazioneSnapshot
                 {
                     Id = a.Id,
                     BarcaId = a.BarcaId,
@@ -160,7 +166,7 @@ namespace PortPlanner.Services.GestioneTeam
                 }).ToList(),
                 Richieste = richiesteCollegate.Select(r =>
                 {
-                    personePerId.TryGetValue(r.AssegnazionePersonaId.GetValueOrDefault(), out var assegnazione);
+                    personePerIdFuture.TryGetValue(r.AssegnazionePersonaId.GetValueOrDefault(), out var assegnazione);
                     return new TeamRichiestaSnapshot
                     {
                         Id = r.Id,
@@ -184,7 +190,7 @@ namespace PortPlanner.Services.GestioneTeam
                 }).ToList()
             };
 
-            await _dbContext.ScollegaRichiesteDaAssegnazioni(personeAssegnate);
+            await _dbContext.ScollegaRichiesteDaAssegnazioni(personeFuture);
 
             // I vecchi record vengono completati prima di scollegare il riferimento operativo.
             foreach (var richiesta in richieste)
@@ -199,7 +205,7 @@ namespace PortPlanner.Services.GestioneTeam
                     richiesta.Stato = StatoRichiesta.Scaduta;
             }
 
-            foreach (var membro in team.Membri)
+            foreach (var membro in team.Membri.ToList())
                 membro.TeamId = null;
 
             var gestioni = await _dbContext.GestioniBarche
@@ -208,9 +214,10 @@ namespace PortPlanner.Services.GestioneTeam
             foreach (var gestione in gestioni)
                 gestione.TeamGestoreId = null;
 
-            _dbContext.AssegnazioniPersone.RemoveRange(personeAssegnate);
-            _dbContext.AssegnazioniTeam.RemoveRange(assegnazioni);
-            _dbContext.Team.Remove(team);
+            _dbContext.AssegnazioniPersone.RemoveRange(personeFuture);
+            _dbContext.AssegnazioniTeam.RemoveRange(assegnazioniFuture);
+            team.DataArchiviazione = istante;
+            team.Versione = nuovaVersione;
             var slotLiberati = cmd.Ripristino.Assegnazioni;
             await _mutationGate.SalvaSlot(_dbContext, slotLiberati.Select(a => a.Chiave), () => _dbContext.SaveChangesAsync());
             foreach (var slot in slotLiberati)

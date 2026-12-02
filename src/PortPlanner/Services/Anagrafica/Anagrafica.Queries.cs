@@ -101,6 +101,7 @@ namespace PortPlanner.Services.Anagrafica
 
             var idCapigruppo = await _dbContext.Team
                 .AsNoTracking()
+                .Where(t => t.DataArchiviazione == null)
                 .Select(t => t.CapogruppoId)
                 .ToListAsync();
 
@@ -163,7 +164,9 @@ namespace PortPlanner.Services.Anagrafica
             var ordinati = Ordina(righe, qry.Ordinamento, qry.Decrescente).ToList();
             var numeroPagine = Math.Max(1, (int)Math.Ceiling(ordinati.Count / (double)ElencoDipendentiDTO.ElementiPerPaginaFissi));
             var pagina = Math.Clamp(qry.Pagina, 1, numeroPagine);
-            var team = await _dbContext.Team.AsNoTracking().OrderBy(t => t.Nome)
+            var team = await _dbContext.Team.AsNoTracking()
+                .Where(t => t.DataArchiviazione == null)
+                .OrderBy(t => t.Nome)
                 .Select(t => new FiltroTeamDTO { Id = t.Id, Nome = t.Nome, NumeroLavoratori = t.Membri.Count })
                 .ToListAsync();
 

@@ -27,6 +27,7 @@ namespace PortPlanner.Services.GestioneTeam
         public int NumeroMulettisti { get; set; }
         public int NumeroOperai { get; set; }
         public int NumeroAssegnazioni { get; set; }
+        public int NumeroAssegnazioniStoriche { get; set; }
         public int NumeroBarcheGestite { get; set; }
         public int NumeroRichiesteStoriche { get; set; }
         public List<RichiestaBloccanteDTO> RichiesteBloccanti { get; set; } = new();
@@ -52,6 +53,7 @@ namespace PortPlanner.Services.GestioneTeam
         {
             var teams = await _dbContext.Team
                 .AsNoTracking()
+                .Where(t => t.DataArchiviazione == null)
                 .Include(t => t.Capogruppo).ThenInclude(d => d.Utente)
                 .Include(t => t.Membri).ThenInclude(d => d.Utente)
                 .Include(t => t.Membri).ThenInclude(d => d.Patenti)
@@ -92,7 +94,8 @@ namespace PortPlanner.Services.GestioneTeam
                     NumeroGruisti = membri.Count(d => d.RuoloPrincipale == Ruolo.Gruista),
                     NumeroMulettisti = membri.Count(d => d.RuoloPrincipale == Ruolo.Muletista),
                     NumeroOperai = membri.Count(d => d.RuoloPrincipale == Ruolo.Operaio),
-                    NumeroAssegnazioni = assegnazioni.Count(a => a.TeamId == t.Id),
+                    NumeroAssegnazioni = assegnazioni.Count(a => a.TeamId == t.Id && RichiesteTempo.InizioSlot(a.Data, a.Slot) > qry.Istante),
+                    NumeroAssegnazioniStoriche = assegnazioni.Count(a => a.TeamId == t.Id && RichiesteTempo.InizioSlot(a.Data, a.Slot) <= qry.Istante),
                     NumeroBarcheGestite = gestioni.Count(g => g.TeamGestoreId == t.Id),
                     NumeroRichiesteStoriche = richiesteTeam.Count - bloccanti.Count,
                     RichiesteBloccanti = bloccanti,
@@ -129,7 +132,7 @@ namespace PortPlanner.Services.GestioneTeam
         public async Task<List<TeamPersonaDisponibileDTO>> Membri(Guid teamId)
         {
             return await _dbContext.Dipendenti.AsNoTracking()
-                .Where(d => d.TeamId == teamId)
+                .Where(d => d.TeamId == teamId && d.Team.DataArchiviazione == null)
                 .Include(d => d.Utente)
                 .OrderBy(d => d.Utente.Cognome).ThenBy(d => d.Utente.Nome)
                 .Select(d => new TeamPersonaDisponibileDTO

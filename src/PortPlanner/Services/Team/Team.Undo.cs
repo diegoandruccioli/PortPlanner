@@ -156,7 +156,7 @@ namespace PortPlanner.Services.GestioneTeam
         private async Task AnnullaCreazione(TeamUndoSnapshot snapshot)
         {
             var team = await _dbContext.Team.Include(t => t.Membri)
-                .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId);
+                .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId && t.DataArchiviazione == null);
             if (team == null || !StessoStato(team, snapshot.Dopo) || !await VersioneCorrente(snapshot.Dopo)
                 || !team.Membri.Select(m => m.Id).OrderBy(id => id).SequenceEqual(snapshot.MembriDopoId.OrderBy(id => id)))
                 throw new ConflittoUndoTeamException("Il team è stato modificato dopo la creazione: annullamento non applicato.");
@@ -178,7 +178,7 @@ namespace PortPlanner.Services.GestioneTeam
         private async Task AnnullaModifica(TeamUndoSnapshot snapshot)
         {
             var team = await _dbContext.Team.Include(t => t.Membri)
-                .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId);
+                .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId && t.DataArchiviazione == null);
             if (team == null || !StessoStato(team, snapshot.Dopo) || !await VersioneCorrente(snapshot.Dopo)
                 || !team.Membri.Select(m => m.Id).OrderBy(id => id).SequenceEqual(snapshot.MembriId.OrderBy(id => id)))
                 throw new ConflittoUndoTeamException("Il team è stato modificato dopo il salvataggio: annullamento non applicato.");
@@ -191,8 +191,11 @@ namespace PortPlanner.Services.GestioneTeam
 
         private async Task AnnullaEliminazione(TeamUndoSnapshot snapshot)
         {
-            if (await _dbContext.Team.AnyAsync(t => t.Id == snapshot.TeamId))
-                throw new ConflittoUndoTeamException("Esiste già un team con l'identità da ripristinare.");
+            var team = await _dbContext.Team.Include(t => t.Membri)
+                .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId);
+            if (team == null || team.DataArchiviazione == null || !StessoStato(team, snapshot.Dopo)
+                || !await VersioneCorrente(snapshot.Dopo) || team.Membri.Count > 0)
+                throw new ConflittoUndoTeamException("Il team è stato modificato dopo l'eliminazione: annullamento non applicato.");
 
             var membri = await _dbContext.Dipendenti
                 .Where(d => snapshot.MembriId.Contains(d.Id))
@@ -282,19 +285,17 @@ namespace PortPlanner.Services.GestioneTeam
             if (leader == null)
                 throw new ConflittoUndoTeamException("Il capogruppo originale non è più disponibile.");
 
-            // Tutti i conflitti sono stati verificati: le modifiche vengono salvate in un unico passaggio.
-            var team = new PortPlanner.Domain.Team
-            {
-                Id = snapshot.TeamId,
-                Versione = Guid.NewGuid(),
-                Nome = snapshot.Prima.Nome,
-                CapogruppoId = snapshot.Prima.CapogruppoId,
-                Capogruppo = leader,
-                Membri = membri
-            };
+            // Tutti i conflitti sono stati verificati: il team archiviato viene riattivato in un unico passaggio.
+            team.DataArchiviazione = null;
+            team.Versione = Guid.NewGuid();
+            team.Nome = snapshot.Prima.Nome;
+            team.CapogruppoId = snapshot.Prima.CapogruppoId;
+            team.Capogruppo = leader;
             foreach (var membro in membri)
+            {
                 membro.TeamId = team.Id;
-            _dbContext.Team.Add(team);
+                membro.Team = team;
+            }
 
             foreach (var barca in barche)
                 barca.TeamGestoreId = team.Id;
