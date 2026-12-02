@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
+
+namespace PortPlanner.Services.Turni
+{
+    public class TurniDipendenteQuery
+    {
+        public Guid DipendenteId { get; set; }
+        public DateTimeOffset Istante { get; set; }
+        public DateOnly Oggi { get; set; }
+    }
+
+    public class TurniDipendenteDTO
+    {
+        public TipoContratto TipoContratto { get; set; }
+        public List<TurniDipendenteGiornoDTO> Giorni { get; set; } = new();
+    }
+
+    public class TurniDipendenteGiornoDTO
+    {
+        public DateOnly Data { get; set; }
+        public List<TurnoDipendenteDTO> Turni { get; set; } = new();
+    }
+
+    public class TurnoDipendenteDTO
+    {
+        public Slot Slot { get; set; }
+        public string BarcaNome { get; set; }
+        public string SitoNome { get; set; }
+        public string TeamNome { get; set; }
+        public string CapogruppoNome { get; set; }
+        public Ruolo Ruolo { get; set; }
+        public bool InCorso { get; set; }
+    }
+
+    public partial class TurniService
+    {
+        public async Task<TurniDipendenteDTO> Query(TurniDipendenteQuery qry)
+        {
+            var tipoContratto = await _dbContext.Dipendenti
+                .AsNoTracking()
+                .Where(d => d.Id == qry.DipendenteId)
+                .Select(d => (TipoContratto?)d.TipoContratto)
+                .SingleOrDefaultAsync();
+
+            if (tipoContratto == null)
+                throw new InvalidOperationException($"Il dipendente {qry.DipendenteId} non esiste.");
+
+            var assegnazioni = await _dbContext.AssegnazioniPersone
+                .AsNoTracking()
+                .Where(p => p.DipendenteId == qry.DipendenteId
+                    && p.NonSvolto == false
+                    && p.AssegnazioneTeam.Data >= qry.Oggi)
+                .Select(p => new
+                {
+                    p.AssegnazioneTeam.Data,
+                    p.AssegnazioneTeam.Slot,
+                    BarcaNome = p.AssegnazioneTeam.Barca.Nome,
+                    SitoNome = p.AssegnazioneTeam.Barca.Sito.Nome,
+                    TeamNome = p.AssegnazioneTeam.Team.Nome,
+                    CapogruppoNome = $"{p.AssegnazioneTeam.Team.Capogruppo.Utente.Nome} {p.AssegnazioneTeam.Team.Capogruppo.Utente.Cognome}",
+                    p.Ruolo
+                })
+                .ToListAsync();
+
+            var turni = new List<(DateOnly Data, TurnoDipendenteDTO Turno)>();
+            foreach (var assegnazione in assegnazioni)
+            {
+                var inizioSlot = RichiesteTempo.InizioSlot(assegnazione.Data, assegnazione.Slot);
+                var fineSlot = RichiesteTempo.FineSlot(assegnazione.Data, assegnazione.Slot);
+                if (fineSlot <= qry.Istante)
+                    continue;
+
+                turni.Add((assegnazione.Data, new TurnoDipendenteDTO
+                {
+                    Slot = assegnazione.Slot,
+                    BarcaNome = assegnazione.BarcaNome,
+                    SitoNome = assegnazione.SitoNome,
+                    TeamNome = assegnazione.TeamNome,
+                    CapogruppoNome = assegnazione.CapogruppoNome,
+                    Ruolo = assegnazione.Ruolo,
+                    InCorso = inizioSlot <= qry.Istante
+                }));
+            }
+
+            return new TurniDipendenteDTO
+            {
+                TipoContratto = tipoContratto.Value,
+                Giorni = turni
+                    .OrderBy(t => t.Data)
+                    .ThenBy(t => t.Turno.Slot)
+                    .GroupBy(t => t.Data)
+                    .Select(g => new TurniDipendenteGiornoDTO
+                    {
+                        Data = g.Key,
+                        Turni = g.Select(t => t.Turno).ToList()
+                    })
+                    .ToList()
+            };
+        }
+    }
+}

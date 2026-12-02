@@ -51,11 +51,20 @@ namespace PortPlanner.Services.Richieste
 
         public static DateTimeOffset InizioSlot(DateOnly data, Slot slot)
         {
-            var oraLocale = DateTime.SpecifyKind(
-                data.ToDateTime(TimeOnly.FromTimeSpan(TimeSpan.FromHours(slot.OraInizio()))),
-                DateTimeKind.Unspecified);
-            var utc = TimeZoneInfo.ConvertTimeToUtc(oraLocale, FusoOrario);
+            var oraLocale = data.ToDateTime(TimeOnly.FromTimeSpan(TimeSpan.FromHours(slot.OraInizio())));
+            return DaOrarioLocale(oraLocale);
+        }
 
+        public static DateTimeOffset FineSlot(DateOnly data, Slot slot)
+        {
+            var oraLocale = data.ToDateTime(TimeOnly.MinValue).AddHours(slot.OraFine());
+            return DaOrarioLocale(oraLocale);
+        }
+
+        private static DateTimeOffset DaOrarioLocale(DateTime oraLocale)
+        {
+            var oraSenzaFuso = DateTime.SpecifyKind(oraLocale, DateTimeKind.Unspecified);
+            var utc = TimeZoneInfo.ConvertTimeToUtc(oraSenzaFuso, FusoOrario);
             return new DateTimeOffset(utc, TimeSpan.Zero);
         }
     }
