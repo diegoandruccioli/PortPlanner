@@ -274,6 +274,99 @@ namespace PortPlanner.Tests
             Assert.Equal("Assegnato come gruista senza patente gru", esito.AnomaliaDiRuolo);
         }
 
+        private List<Avviso> AvvisiDiSlot() => Leggi(c => c.Avvisi
+            .Where(a => a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot)
+            .ToList());
+
+        private Guid Capogruppo(string team) => Leggi(c => c.Team.Single(t => t.Nome == team).CapogruppoId);
+
+        [Fact]
+        public async Task Aggiungendo_chi_e_di_un_altro_team_si_avvisano_i_due_capigruppo()
+        {
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Villa"), Ruolo = Ruolo.Operaio });
+
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            var avvisi = AvvisiDiSlot();
+            Assert.Equal(2, avvisi.Count);
+            var ricevente = avvisi.Single(a => a.CapogruppoId == Capogruppo("Team 2"));
+            var origine = avvisi.Single(a => a.CapogruppoId == Capogruppo("Team 3"));
+            Assert.Equal("Beatrice Villa (Team 3) lavora con il tuo team", ricevente.Titolo);
+            Assert.Equal("Beatrice Villa lavora con il Team 2", origine.Titolo);
+            Assert.All(avvisi, a => Assert.False(a.Letto));
+            Assert.Equal(avvisi.Select(a => a.Id).Order(), esito.AvvisiIds.Order());
+            Assert.Equal(new[] { "A. Conti (Team 2)", "A. Gallo (Team 3)" }, esito.CapigruppoAvvisati.Order());
+        }
+
+        [Theory]
+        [InlineData("Moro")]
+        [InlineData("Pini")]
+        public async Task Chi_e_del_team_dello_slot_o_senza_team_non_avvisa_nessuno(string cognome)
+        {
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona(cognome), Ruolo = Ruolo.Operaio });
+
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            Assert.Empty(AvvisiDiSlot());
+            Assert.Empty(esito.AvvisiIds);
+            Assert.Empty(esito.CapigruppoAvvisati);
+        }
+
+        [Fact]
+        public async Task Sostituendo_si_avvisa_solo_se_chi_entra_e_di_un_altro_team()
+        {
+            var entraDaFuori = Comando(new SostituisciPersonaCommand { EsceId = Persona("Fontana"), EntraId = Persona("Villa") });
+            await Esegui(s => s.Handle(entraDaFuori));
+            Assert.Equal(2, AvvisiDiSlot().Count);
+
+            // Longo è del Team 1 ed è entrato in un turno del Team 2: chi lo sostituisce con un membro non avvisa nessuno.
+            var esceDaFuori = ComandoDiLongo(new SostituisciPersonaCommand { EsceId = Persona("Longo"), EntraId = Persona("Riva") });
+            var esito = await Esegui(s => s.Handle(esceDaFuori));
+
+            Assert.Equal(2, AvvisiDiSlot().Count);
+            Assert.Empty(esito.AvvisiIds);
+        }
+
+        [Fact]
+        public async Task Il_capogruppo_che_entra_in_un_altro_team_riceve_il_suo_avviso()
+        {
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Conti"), Ruolo = Ruolo.Operaio }, daOggi: 1, slot: Slot.Dalle12Alle18);
+
+            await Esegui(s => s.Handle(cmd));
+
+            var avvisi = AvvisiDiSlot();
+            Assert.Equal("Anna Conti lavora con il Team 3", avvisi.Single(a => a.CapogruppoId == Capogruppo("Team 2")).Titolo);
+            Assert.Equal("Anna Conti (Team 2) lavora con il tuo team", avvisi.Single(a => a.CapogruppoId == Capogruppo("Team 3")).Titolo);
+        }
+
+        [Fact]
+        public async Task Un_comando_rifiutato_non_lascia_avvisi()
+        {
+            var tutti = Leggi(c => c.Avvisi.Count());
+            var cmd = ComandoDiLongo(new AggiungiPersonaCommand { DipendenteId = Persona("Longo"), Ruolo = Ruolo.Gruista });
+
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
+
+            Assert.Equal(tutti, Leggi(c => c.Avvisi.Count()));
+        }
+
+        [Fact]
+        public async Task Annullando_si_tolgono_gli_avvisi_dell_aggiunta_e_nessun_altro()
+        {
+            var tutti = Leggi(c => c.Avvisi.Count());
+            var altro = Leggi(c => c.Avvisi.First(a => a.Tipo != TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot).Id);
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Villa"), Ruolo = Ruolo.Operaio });
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            // Un id di un altro tipo, come potrebbe mandarlo un client sbagliato, non si cancella.
+            var annulla = Comando(new AnnullaPersonaCommand { Entrato = esito.Entrato, AvvisiIds = esito.AvvisiIds.Append(altro).ToList() });
+            await Esegui(s => s.Handle(annulla));
+
+            Assert.Empty(AvvisiDiSlot());
+            Assert.Equal(tutti, Leggi(c => c.Avvisi.Count()));
+            Assert.DoesNotContain((cmd.DipendenteId, Ruolo.Operaio), NelloSlot(cmd));
+        }
+
         [Fact]
         public async Task Tutti_i_comandi_2_1_attendono_il_gate_e_aggiornano_la_versione_dello_slot()
         {
