@@ -73,13 +73,15 @@ namespace PortPlanner.Services.Disponibilita
                 var haAssenza = assenze.Any(a =>
                     a.DipendenteId == cmd.DipendenteId && a.Dal <= giorno.Data && a.Al >= giorno.Data);
                 var haTurno = giorniConTurno.Contains(giorno.Data);
-                var stato = StatoGiorno(giorno.Data, null, haAssenza, haTurno, giorno.Disponibile);
+                var stato = StatoGiorno(giorno.Data, cmd.Oggi, haAssenza, haTurno, giorno.Disponibile);
                 if (!stato.Modificabile)
                 {
                     if (giorno.Disponibile != stato.Disponibile)
                         throw new InvalidOperationException(
                             haAssenza
                                 ? $"Il giorno {giorno.Data:yyyy-MM-dd} è coperto da un'assenza approvata."
+                                : stato.GiornoPassato
+                                    ? $"Il giorno {giorno.Data:yyyy-MM-dd} è passato."
                                 : $"Il giorno {giorno.Data:yyyy-MM-dd} ha già un turno assegnato.");
                     protetti.Add(giorno.Data, stato.Disponibile);
                 }
@@ -107,7 +109,8 @@ namespace PortPlanner.Services.Disponibilita
             return await Query(new DisponibilitaSettimanaQuery
             {
                 DipendenteId = cmd.DipendenteId,
-                InizioSettimana = cmd.InizioSettimana
+                InizioSettimana = cmd.InizioSettimana,
+                Oggi = cmd.Oggi
             });
         }
 
@@ -164,19 +167,20 @@ namespace PortPlanner.Services.Disponibilita
 
         private static DisponibilitaGiornoDTO StatoGiorno(
             DateOnly data,
-            DateOnly? oggi,
+            DateOnly oggi,
             bool haAssenza,
             bool haTurno,
             bool disponibile)
         {
-            var passato = oggi.HasValue && data < oggi.Value;
+            var passato = data < oggi;
             return new DisponibilitaGiornoDTO
             {
                 Data = data,
                 Disponibile = haAssenza || passato ? false : haTurno || disponibile,
                 Modificabile = !haAssenza && !haTurno && !passato,
                 HaTurno = haTurno,
-                HaAssenzaApprovata = haAssenza
+                HaAssenzaApprovata = haAssenza,
+                GiornoPassato = passato
             };
         }
 

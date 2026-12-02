@@ -13,6 +13,7 @@ namespace PortPlanner.Services.Disponibilita
     {
         public Guid DipendenteId { get; set; }
         public DateOnly InizioSettimana { get; set; }
+        public DateOnly Oggi { get; set; }
     }
 
     // Dati di un singolo giorno della disponibilità settimanale.
@@ -23,6 +24,7 @@ namespace PortPlanner.Services.Disponibilita
         public bool Modificabile { get; set; }
         public bool HaTurno { get; set; }
         public bool HaAssenzaApprovata { get; set; }
+        public bool GiornoPassato { get; set; }
     }
 
     // Dati della disponibilità di una settimana.
@@ -90,7 +92,7 @@ namespace PortPlanner.Services.Disponibilita
                 var disponibilita = righe.SingleOrDefault(r => r.Data == data);
                 result.Giorni.Add(StatoGiorno(
                     data,
-                    null,
+                    qry.Oggi,
                     haAssenza,
                     haTurno,
                     disponibilita?.Disponibile == true));
