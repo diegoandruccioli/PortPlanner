@@ -278,7 +278,7 @@ namespace PortPlanner.Tests
             .Where(a => a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot)
             .ToList());
 
-        private Guid Capogruppo(string team) => Leggi(c => c.Team.Single(t => t.Nome == team).CapogruppoId);
+        private Guid Capogruppo(string team) => Leggi(c => c.Team.Single(t => t.Nome == team).CapogruppoId.Value);
 
         [Fact]
         public async Task Aggiungendo_chi_e_di_un_altro_team_si_avvisano_i_due_capigruppo()

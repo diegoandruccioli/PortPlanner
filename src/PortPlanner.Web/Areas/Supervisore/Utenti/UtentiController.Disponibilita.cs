@@ -4,23 +4,26 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Disponibilita;
-using PortPlanner.Services.GestioneTeam;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
     public partial class UtentiController
     {
-        private static DateOnly Lunedi(DateOnly data) => data.AddDays(-((int)data.DayOfWeek + 6) % 7);
-
         private async Task CaricaDisponibilita(Guid id, TipoContratto contratto, DateOnly? settimana)
         {
+            var oggi = Oggi;
+            var settimanaCorrente = DisponibilitaService.InizioSettimana(oggi);
             ViewData["Preferenze"] = await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = id });
-            ViewData["SettimanaCorrente"] = Lunedi(Oggi);
+            ViewData["SettimanaCorrente"] = settimanaCorrente;
             if (contratto == TipoContratto.AChiamata)
+            {
+                var inizio = DisponibilitaService.InizioSettimana(settimana ?? oggi);
                 ViewData["Disponibilita"] = await _disponibilita.Query(new DisponibilitaSettimanaQuery
                 {
-                    DipendenteId = id, InizioSettimana = Lunedi(settimana ?? Oggi)
+                    DipendenteId = id, InizioSettimana = inizio > DateOnly.MaxValue.AddDays(-6) ? settimanaCorrente : inizio,
+                    Oggi = oggi
                 });
+            }
         }
 
         [HttpPost]
@@ -29,7 +32,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         {
             if (!ModelState.IsValid)
                 return BadRequest();
-            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             try
             {
                 await _disponibilita.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = id, Slot = slot.ToList() });
@@ -51,13 +53,16 @@ namespace PortPlanner.Web.Areas.Supervisore
                 disponibili.Any(g => g < settimana || g > settimana.AddDays(6)))
                 return BadRequest();
 
-            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             try
             {
-                var corrente = await _disponibilita.Query(new DisponibilitaSettimanaQuery { DipendenteId = id, InizioSettimana = settimana });
+                var oggi = Oggi;
+                var corrente = await _disponibilita.Query(new DisponibilitaSettimanaQuery
+                {
+                    DipendenteId = id, InizioSettimana = settimana, Oggi = oggi
+                });
                 await _disponibilita.Handle(new SalvaDisponibilitaCommand
                 {
-                    DipendenteId = id, InizioSettimana = settimana, Oggi = Oggi,
+                    DipendenteId = id, InizioSettimana = settimana, Oggi = oggi,
                     Giorni = corrente.Giorni.Select(g => new DisponibilitaGiornoDTO
                     {
                         Data = g.Data, Disponibile = g.Modificabile ? disponibili.Contains(g.Data) : g.Disponibile

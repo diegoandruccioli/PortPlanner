@@ -9,7 +9,10 @@
 
 <a asp-action="Index">← Gestione utenti</a>
 <header class="my-3">
-    <a asp-action="Modifica" asp-route-id="@Model.Id" class="btn btn-primary float-end">Modifica</a>
+    <div class="float-end d-flex gap-2">
+        <a asp-action="Modifica" asp-route-id="@Model.Id" class="btn btn-primary">Modifica</a>
+        <a asp-action="ConfermaEliminazione" asp-route-id="@Model.Id" class="btn btn-outline-danger">Elimina</a>
+    </div>
     <h1 class="h4">@Model.NomeCompleto
         @if (Model.Anomalie.Count > 0)
         {
@@ -24,15 +27,12 @@
 </header>
 @if (TempData["MessaggioLavoratore"] is string messaggio)
 {
-    <div class="alert alert-success d-flex gap-3 align-items-center" role="status">
-        <span><i class="fa-solid fa-check" aria-hidden="true"></i> @messaggio</span>
-        @if (TempData.Peek("LavoratoreUndoId") as string == Model.Id.ToString())
-        {
-            <form asp-action="AnnullaModifica" asp-route-id="@Model.Id" method="post">
-                <button class="btn btn-sm btn-outline-success" type="submit">Annulla</button>
-            </form>
-        }
-    </div>
+    var prefisso = $"lavoratore:{Model.Id}";
+    ViewData["MessaggioAvvisoServer"] = messaggio;
+    ViewData["IdAnnullaAvvisoServer"] = Model.Id;
+    ViewData["AzioneAnnullaAvvisoServer"] = TempData.Peek("LavoratoreUndoId") as string == prefisso ? "AnnullaModifica"
+        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? "AnnullaCreazione" : null;
+    @await Html.PartialAsync("_ConfermaEAvviso")
 }
 @if (Model.Anomalie.Count > 0)
 {

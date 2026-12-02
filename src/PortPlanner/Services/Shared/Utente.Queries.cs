@@ -12,6 +12,8 @@ namespace PortPlanner.Services.Shared
         public string Password { get; set; }
     }
 
+    public record EsistenzaAccountQuery(Guid UtenteId);
+
     // Chi ha fatto il login: i dati che finiscono nel cookie.
     public class UtenteAutenticatoDTO
     {
@@ -35,11 +37,14 @@ namespace PortPlanner.Services.Shared
         // così non si capisce quali email esistono.
         private const string MessaggioCredenziali = "Email o password errate";
 
+        public Task<bool> Query(EsistenzaAccountQuery qry) =>
+            _dbContext.Utenti.AsNoTracking().AnyAsync(u => u.Id == qry.UtenteId);
+
         // Controlla email e password e calcola il profilo di chi entra.
         // Lancia LoginException se le credenziali non sono valide.
         public async Task<UtenteAutenticatoDTO> Query(CheckLoginCredentialsQuery qry)
         {
-            var email = qry.Email?.Trim().ToLowerInvariant();
+            var email = qry.Email?.Trim().Normalize().ToLowerInvariant();
 
             var utente = await _dbContext.Utenti
                 .Include(u => u.Dipendente)

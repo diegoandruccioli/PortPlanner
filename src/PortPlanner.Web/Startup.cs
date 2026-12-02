@@ -1,5 +1,6 @@
 //using PortPlanner.Web.Hubs;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Razor;
@@ -10,8 +11,10 @@ using Microsoft.Extensions.Hosting;
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Security.Claims;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Shared;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs;
 
@@ -45,6 +48,15 @@ namespace PortPlanner.Web
                 options.LoginPath = "/Login/Login";
                 options.LogoutPath = "/Login/Logout";
                 options.AccessDeniedPath = "/AccessoNegato/Index";
+                options.Events.OnValidatePrincipal = async context =>
+                {
+                    if (Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                        && await context.HttpContext.RequestServices.GetRequiredService<SharedService>().Query(new EsistenzaAccountQuery(id)))
+                        return;
+
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                };
             });
 
             var builder = services.AddMvc()

@@ -305,7 +305,7 @@ namespace PortPlanner.Tests
             using (await gate.EntraAsync())
             {
                 modifica = scopeTeam.ServiceProvider.GetRequiredService<TeamService>().Handle(new ModificaTeamCommand
-                    { TeamId = team.Id, CapogruppoId = team.CapogruppoId, Nome = "Modificato" });
+                    { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "Modificato" });
                 pianificazione = scopePiano.ServiceProvider.GetRequiredService<PianificazioneService>()
                     .Handle(new SbloccaSlotCommand
                     {
@@ -372,7 +372,7 @@ namespace PortPlanner.Tests
             var oggi = DateOnly.FromDateTime(DateTime.Today);
             db.Assenze.Add(new Assenza
             {
-                DipendenteId = team.CapogruppoId,
+                DipendenteId = team.CapogruppoId.Value,
                 Tipo = TipoAssenza.Malattia,
                 Stato = StatoAssenza.Approvata,
                 Dal = oggi,

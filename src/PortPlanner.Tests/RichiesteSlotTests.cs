@@ -190,7 +190,7 @@ namespace PortPlanner.Tests
             {
                 using var contesto = new PortPlannerDbContext(_opzioni);
                 var ore = await new ValidazioneService(contesto).Query(
-                    new RiepilogoOreQuery { DipendenteId = persona, Data = cmd.Data, Istante = cmd.Istante });
+                    new RiepilogoOreQuery { DipendenteId = persona.Value, Data = cmd.Data, Istante = cmd.Istante });
                 return ore.OreSettimanaConRichieste;
             }
 

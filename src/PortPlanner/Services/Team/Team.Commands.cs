@@ -52,7 +52,7 @@ namespace PortPlanner.Services.GestioneTeam
             {
                 Tipo = TipoAnnullamentoTeam.Crea,
                 TeamId = team.Id,
-                Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId, Versione = team.Versione },
+                Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId.Value, Versione = team.Versione },
                 MembriDopoId = new() { capogruppo.Id }
             };
             // La pubblicazione dell’Undo condivide l’ordine dei salvataggi protetti dal gate.
@@ -77,14 +77,14 @@ namespace PortPlanner.Services.GestioneTeam
             {
                 Tipo = TipoAnnullamentoTeam.Modifica,
                 TeamId = team.Id,
-                Prima = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId, Versione = team.Versione },
+                Prima = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId.Value, Versione = team.Versione },
                 MembriId = team.Membri.Select(m => m.Id).ToList()
             };
             team.Versione = Guid.NewGuid();
             team.Nome = nome;
             team.CapogruppoId = cmd.CapogruppoId;
             await _dbContext.SaveChangesAsync();
-            cmd.Ripristino.Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId, Versione = team.Versione };
+            cmd.Ripristino.Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId.Value, Versione = team.Versione };
             dopoSalvataggio?.Invoke(cmd.Ripristino);
             return team;
         }
@@ -100,8 +100,9 @@ namespace PortPlanner.Services.GestioneTeam
             return await ArchiviaTeam(team, cmd, dopoSalvataggio);
         }
 
-        private async Task<string> ArchiviaTeam(Team team, EliminaTeamCommand cmd,
-            Action<TeamUndoSnapshot> dopoSalvataggio, Action<TeamUndoSnapshot> completaModifiche = null)
+        internal async Task<string> ArchiviaTeam(Team team, EliminaTeamCommand cmd,
+            Action<TeamUndoSnapshot> dopoSalvataggio, Action<TeamUndoSnapshot> completaModifiche = null,
+            System.Collections.Generic.IEnumerable<ChiaveSlot> altriSlot = null, bool eliminaUltimoMembro = false)
         {
             var istante = cmd.Istante ?? DateTimeOffset.UtcNow;
             var nome = team.Nome;
@@ -109,7 +110,7 @@ namespace PortPlanner.Services.GestioneTeam
                 .Where(r => r.TeamRichiedenteId == team.Id)
                 .ToListAsync();
             var richiesteScaduteOra = richieste.Where(r => RichiesteTempo.DeveScadere(r, istante)).ToHashSet();
-            if (richieste.Any(r => RichiesteTempo.BloccaEliminazioneTeam(r, istante)))
+            if (!eliminaUltimoMembro && richieste.Any(r => RichiesteTempo.BloccaEliminazioneTeam(r, istante)))
                 throw new InvalidOperationException("Non è possibile eliminare il team mentre ha richieste future ancora modificabili.");
 
             var assegnazioni = await _dbContext.AssegnazioniTeam
@@ -153,8 +154,8 @@ namespace PortPlanner.Services.GestioneTeam
             {
                 Tipo = TipoAnnullamentoTeam.Elimina,
                 TeamId = team.Id,
-                Prima = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId, Versione = team.Versione },
-                Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId, Versione = nuovaVersione },
+                Prima = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId.Value, Versione = team.Versione },
+                Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId.Value, Versione = nuovaVersione },
                 MembriId = team.Membri.Select(m => m.Id).ToList(),
                 BarcheGestiteId = barcheGestite,
                 Assegnazioni = assegnazioniFuture.Select(a => new TeamAssegnazioneSnapshot
@@ -191,7 +192,7 @@ namespace PortPlanner.Services.GestioneTeam
                         AssegnazioneDipendenteIdStorico = r.AssegnazionePersonaIdStorico.HasValue
                             ? r.AssegnazioneDipendenteIdStorico : assegnazione?.DipendenteId,
                         Stato = richiesteScaduteOra.Contains(r) ? StatoRichiesta.Scaduta : r.Stato,
-                        DipendenteId = r.DipendenteId,
+                        DipendenteId = r.DipendenteId.GetValueOrDefault(),
                         BarcaId = r.BarcaId,
                         Data = r.Data,
                         Slot = r.Slot,
@@ -213,6 +214,8 @@ namespace PortPlanner.Services.GestioneTeam
                 richiesta.TeamRichiedente = null;
                 if (richiesteScaduteOra.Contains(richiesta))
                     richiesta.Stato = StatoRichiesta.Scaduta;
+                else if (eliminaUltimoMembro && richiesta.Stato == StatoRichiesta.InAttesa)
+                    richiesta.Stato = StatoRichiesta.Annullata;
             }
 
             foreach (var membro in team.Membri.ToList())
@@ -233,7 +236,8 @@ namespace PortPlanner.Services.GestioneTeam
             team.Versione = nuovaVersione;
             completaModifiche?.Invoke(cmd.Ripristino);
             var slotLiberati = cmd.Ripristino.Assegnazioni;
-            await _mutationGate.SalvaSlot(_dbContext, slotLiberati.Select(a => a.Chiave), () => _dbContext.SaveChangesAsync());
+            await _mutationGate.SalvaSlot(_dbContext, slotLiberati.Select(a => a.Chiave)
+                .Concat(altriSlot ?? Enumerable.Empty<ChiaveSlot>()), () => _dbContext.SaveChangesAsync());
             foreach (var slot in slotLiberati)
                 slot.VersioneDopoEliminazione = _mutationGate.VersioneSlot(slot.BarcaId, slot.Data, slot.Slot);
             dopoSalvataggio?.Invoke(cmd.Ripristino);

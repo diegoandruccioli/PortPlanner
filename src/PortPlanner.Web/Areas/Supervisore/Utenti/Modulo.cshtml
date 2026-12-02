@@ -78,6 +78,17 @@
                 <p>@(Model.Team ?? "Senza team")</p>
                 <a asp-controller="Team" asp-action="Index">Gestione team</a>
             </section>
+            @if (!Model.Id.HasValue)
+            {
+                <section class="card card-body mt-3">
+                    <h2 class="h5">Preferenze di slot</h2>
+                    @foreach (var slot in Enum.GetValues<Slot>())
+                    {
+                        <label><input class="form-check-input" type="checkbox" name="Dati.Preferenze" value="@slot" checked="@Model.Dati.Preferenze.Contains(slot)" /> @slot.OraInizio()–@slot.OraFine()</label>
+                    }
+                    <span asp-validation-for="Dati.Preferenze" class="text-danger"></span>
+                </section>
+            }
         </div>
     </div>
 </form>

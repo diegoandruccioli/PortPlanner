@@ -1,4 +1,30 @@
 @* La finestra di conferma e il toast con "Annulla", riempiti da wwwroot/js/componenti/pp-azioni.ts. *@
+@if (ViewData["MessaggioAvvisoServer"] is string messaggio)
+{
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div class="toast text-bg-success border-0 show" id="avvisoSalvataggio" role="status" aria-live="polite" aria-atomic="true">
+            <div class="d-flex align-items-center">
+                <div class="toast-body flex-grow-1"><i class="fa-solid fa-check me-2" aria-hidden="true"></i>@messaggio</div>
+                @if (ViewData["AzioneAnnullaAvvisoServer"] is string azione && ViewData["IdAnnullaAvvisoServer"] is Guid id)
+                {
+                    <form asp-action="@azione" asp-route-id="@id" method="post">
+                        <button class="btn btn-link link-light" type="submit">Annulla</button>
+                    </form>
+                }
+                <button type="button" class="btn-close btn-close-white me-2" data-bs-dismiss="toast" aria-label="Chiudi"></button>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.addEventListener("load", () => {
+            const toast = document.getElementById("avvisoSalvataggio");
+            if (window.bootstrap && toast) {
+                bootstrap.Toast.getOrCreateInstance(toast, { delay: 6000 }).show();
+            }
+        }, { once: true });
+    </script>
+    return;
+}
 <div class="modal fade" id="conferma" tabindex="-1" aria-labelledby="titoloConferma" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">

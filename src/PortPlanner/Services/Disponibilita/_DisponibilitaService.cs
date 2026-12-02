@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.GestioneTeam;
 
 namespace PortPlanner.Services.Disponibilita
 {
@@ -29,15 +30,18 @@ namespace PortPlanner.Services.Disponibilita
     {
         private readonly PortPlannerDbContext _dbContext;
         private readonly AssenzeService _assenzeService;
+        private readonly TeamMutationGate _gate;
 
-        public DisponibilitaService(PortPlannerDbContext dbContext, AssenzeService assenzeService)
+        public DisponibilitaService(PortPlannerDbContext dbContext, AssenzeService assenzeService, TeamMutationGate gate = null)
         {
             _dbContext = dbContext;
             _assenzeService = assenzeService;
+            _gate = gate ?? TeamMutationGate.Shared;
         }
 
         public async Task<DisponibilitaSettimanaDTO> Handle(SalvaDisponibilitaCommand cmd)
         {
+            using var accesso = await _gate.EntraAsync();
             VerificaInizioSettimana(cmd.InizioSettimana);
 
             var inizioSettimanaOggi = InizioSettimana(cmd.Oggi);
@@ -106,26 +110,31 @@ namespace PortPlanner.Services.Disponibilita
 
         public async Task<PreferenzeSlotDTO> Handle(SalvaPreferenzeSlotCommand cmd)
         {
+            using var accesso = await _gate.EntraAsync();
             if (!await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId))
                 throw new InvalidOperationException("Il dipendente non esiste.");
-            if (cmd.Slot.Any(slot => !Enum.IsDefined(typeof(Slot), slot)))
-                throw new InvalidOperationException("Una preferenza contiene uno slot non valido.");
-            if (cmd.Slot.Distinct().Count() != cmd.Slot.Count)
-                throw new InvalidOperationException("Uno slot preferito non può essere ripetuto.");
+            if (ErrorePreferenze(cmd.Slot) is string errore)
+                throw new InvalidOperationException(errore);
 
             var esistenti = await _dbContext.PreferenzeSlot
                 .Where(p => p.DipendenteId == cmd.DipendenteId)
                 .ToListAsync();
             _dbContext.PreferenzeSlot.RemoveRange(esistenti);
-            _dbContext.PreferenzeSlot.AddRange(cmd.Slot.Select(slot => new PreferenzaSlot
-            {
-                DipendenteId = cmd.DipendenteId,
-                Slot = slot
-            }));
+            _dbContext.PreferenzeSlot.AddRange(NuovePreferenze(cmd.DipendenteId, cmd.Slot));
 
             await _dbContext.SaveChangesAsync();
             return await Query(new PreferenzeSlotQuery { DipendenteId = cmd.DipendenteId });
         }
+
+        internal static string ErrorePreferenze(IReadOnlyCollection<Slot> slot)
+        {
+            if (slot == null || slot.Any(s => !Enum.IsDefined(s)))
+                return "Una preferenza contiene uno slot non valido.";
+            return slot.Distinct().Count() != slot.Count ? "Uno slot preferito non può essere ripetuto." : null;
+        }
+
+        internal static IEnumerable<PreferenzaSlot> NuovePreferenze(Guid id, IEnumerable<Slot> slot) =>
+            slot.Select(s => new PreferenzaSlot { DipendenteId = id, Slot = s });
 
         private static void VerificaContrattoAChiamata(Dipendente dipendente)
         {

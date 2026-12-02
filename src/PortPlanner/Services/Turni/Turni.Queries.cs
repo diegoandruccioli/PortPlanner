@@ -64,7 +64,8 @@ namespace PortPlanner.Services.Turni
                     BarcaNome = p.AssegnazioneTeam.Barca.Nome,
                     SitoNome = p.AssegnazioneTeam.Barca.Sito.Nome,
                     TeamNome = p.AssegnazioneTeam.Team.Nome,
-                    CapogruppoNome = p.AssegnazioneTeam.Team.Capogruppo.Utente.NomeCompleto,
+                    Capogruppo = p.AssegnazioneTeam.Team.Capogruppo.Utente,
+                    p.AssegnazioneTeam.Team.CapogruppoStorico,
                     p.Ruolo
                 })
                 .ToListAsync();
@@ -85,7 +86,7 @@ namespace PortPlanner.Services.Turni
                     BarcaNome = assegnazione.BarcaNome,
                     SitoNome = assegnazione.SitoNome,
                     TeamNome = assegnazione.TeamNome,
-                    CapogruppoNome = assegnazione.CapogruppoNome,
+                    CapogruppoNome = assegnazione.Capogruppo?.NomeCompleto ?? assegnazione.CapogruppoStorico,
                     Ruolo = assegnazione.Ruolo,
                     // L'istante d'inizio è incluso nello stato in corso; prima di allora il turno è futuro.
                     InCorso = inizioSlot <= qry.Istante

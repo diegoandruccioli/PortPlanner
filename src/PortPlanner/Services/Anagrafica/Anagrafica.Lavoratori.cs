@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
-using PortPlanner.Services.GestioneTeam;
+using PortPlanner.Services.Disponibilita;
 
 namespace PortPlanner.Services.Anagrafica
 {
@@ -27,23 +27,26 @@ namespace PortPlanner.Services.Anagrafica
         public DateOnly? Gru { get; set; }
         public DateOnly? Muletto { get; set; }
         public string Versione { get; set; }
+        public Slot[] Preferenze { get; set; } = Array.Empty<Slot>();
     }
 
     public record DatiLavoratoreQuery(Guid DipendenteId);
     public record SalvaLavoratoreCommand(Guid? DipendenteId, DatiLavoratore Dati, DateOnly Oggi);
-    public record SalvaLavoratoreDTO(Guid? Id, Dictionary<string, string> Errori, DatiLavoratore Precedenti);
+    public record SalvaLavoratoreDTO(Guid? Id, Dictionary<string, string> Errori, DatiLavoratore Precedenti,
+        string Versione = null, string NomeCompleto = null);
 
     public partial class AnagraficaService
     {
         public async Task<DatiLavoratore> Query(DatiLavoratoreQuery qry)
         {
+            using var accesso = await _gate.EntraAsync();
             var d = await CaricaLavoratore(qry.DipendenteId, false);
             return d == null ? null : LeggiDati(d);
         }
 
         public async Task<SalvaLavoratoreDTO> Handle(SalvaLavoratoreCommand cmd)
         {
-            using var accesso = await TeamMutationGate.Shared.EntraAsync();
+            using var accesso = await _gate.EntraAsync();
             var errori = new Dictionary<string, string>();
             var dati = cmd.Dati;
             var d = cmd.DipendenteId.HasValue ? await CaricaLavoratore(cmd.DipendenteId.Value, true) : null;
@@ -74,6 +77,8 @@ namespace PortPlanner.Services.Anagrafica
             var aggiuntivi = dati.RuoliAggiuntivi ?? Array.Empty<Ruolo>();
             if (aggiuntivi.Any(r => !Enum.IsDefined(r)))
                 errori[nameof(dati.RuoliAggiuntivi)] = "Seleziona ruoli validi.";
+            if (d == null && DisponibilitaService.ErrorePreferenze(dati.Preferenze) is string errorePreferenze)
+                errori[nameof(dati.Preferenze)] = errorePreferenze;
             if (errori.Count != 0)
                 return new(null, errori, null);
 
@@ -81,6 +86,7 @@ namespace PortPlanner.Services.Anagrafica
             {
                 d = new Dipendente { Utente = new Utente { PasswordHash = Utente.CalcolaHash(DataGenerator.PasswordDiProva) } };
                 _dbContext.Dipendenti.Add(d);
+                _dbContext.PreferenzeSlot.AddRange(DisponibilitaService.NuovePreferenze(d.Id, dati.Preferenze));
             }
 
             d.Utente.Nome = nome;
@@ -101,9 +107,12 @@ namespace PortPlanner.Services.Anagrafica
             AggiornaPatente(d, TipoPatente.Gru, dati.Gru);
             AggiornaPatente(d, TipoPatente.Muletto, dati.Muletto);
             await _dbContext.SaveChangesAsync();
+            _gate.RegistraAnagrafica(d.Id);
+            var versione = LeggiDati(await CaricaLavoratore(d.Id, false)).Versione;
             if (precedenti != null)
-                precedenti.Versione = LeggiDati(d).Versione;
-            return new(d.Id, errori, precedenti);
+                precedenti.Versione = versione;
+            return new(d.Id, errori, precedenti,
+                precedenti == null ? VersioneCreazione(versione, dati.Preferenze) : versione, d.Utente.NomeCompleto);
         }
 
         private Task<Dipendente> CaricaLavoratore(Guid id, bool tracciato)
@@ -113,7 +122,7 @@ namespace PortPlanner.Services.Anagrafica
                 .FirstOrDefaultAsync(d => d.Id == id);
         }
 
-        private static DatiLavoratore LeggiDati(Dipendente d)
+        private DatiLavoratore LeggiDati(Dipendente d)
         {
             var dati = new DatiLavoratore
             {
@@ -123,7 +132,8 @@ namespace PortPlanner.Services.Anagrafica
                 Gru = d.Patenti.SingleOrDefault(p => p.Tipo == TipoPatente.Gru)?.Scadenza,
                 Muletto = d.Patenti.SingleOrDefault(p => p.Tipo == TipoPatente.Muletto)?.Scadenza
             };
-            dati.Versione = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(dati))));
+            dati.Versione = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                JsonSerializer.Serialize(new { Dati = dati, Versione = _gate.VersioneAnagrafica(d.Id) }))));
             return dati;
         }
 

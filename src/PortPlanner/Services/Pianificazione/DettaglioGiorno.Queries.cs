@@ -180,7 +180,7 @@ namespace PortPlanner.Services.Pianificazione
             {
                 Id = team.Id,
                 Nome = team.Nome,
-                Capogruppo = team.Capogruppo.Utente.NomeBreve,
+                Capogruppo = team.Capogruppo?.Utente.NomeBreve ?? team.CapogruppoStorico,
                 Archiviato = team.DataArchiviazione != null,
                 Membri = membri.Select(m => Persona(m.Dipendente, m.Dipendente.RuoloPrincipale, m.Anomalie)).ToList(),
                 Anomalie = membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({m.Dipendente.Utente.NomeBreve})")).ToList()

@@ -44,12 +44,17 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return NotFound();
 
             TempData["MessaggioLavoratore"] = id.HasValue
-                ? $"Dati di {dati.Nome.Trim()} {dati.Cognome.Trim()} aggiornati"
-                : $"Lavoratore creato: {dati.Nome.Trim()} {dati.Cognome.Trim()}";
+                ? $"Dati di {risultato.NomeCompleto} aggiornati"
+                : $"Lavoratore creato: {risultato.NomeCompleto}";
             if (risultato.Precedenti != null)
             {
-                TempData["LavoratoreUndoId"] = risultato.Id.Value.ToString();
+                TempData["LavoratoreUndoId"] = ChiaveUndo(risultato.Id.Value);
                 TempData["LavoratoreUndoDati"] = JsonSerializer.Serialize(risultato.Precedenti);
+            }
+            else
+            {
+                TempData["LavoratoreCreatoId"] = ChiaveUndo(risultato.Id.Value);
+                TempData["LavoratoreCreatoVersione"] = risultato.Versione;
             }
             return RedirectToAction(nameof(Dettaglio), new { id = risultato.Id });
         }
@@ -58,7 +63,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaModifica(Guid id)
         {
-            if (TempData["LavoratoreUndoId"] as string != id.ToString() ||
+            if (TempData["LavoratoreUndoId"] as string != ChiaveUndo(id) ||
                 TempData["LavoratoreUndoDati"] is not string json)
                 return Conflict("Questa modifica non può più essere annullata.");
 
@@ -69,6 +74,8 @@ namespace PortPlanner.Web.Areas.Supervisore
             TempData["MessaggioLavoratore"] = "Dati precedenti ripristinati.";
             return RedirectToAction(nameof(Dettaglio), new { id });
         }
+
+        private static string ChiaveUndo(Guid id) => $"lavoratore:{id}";
 
         private async Task<IActionResult> MostraModulo(Guid? id, DatiLavoratore dati, DateOnly? settimana = null)
         {

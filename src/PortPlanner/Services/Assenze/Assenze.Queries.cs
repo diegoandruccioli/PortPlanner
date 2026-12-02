@@ -153,7 +153,7 @@ namespace PortPlanner.Services.Assenze
                 .Select(t => new CapogruppoAssenteDTO
                 {
                     TeamId = t.TeamId,
-                    CapogruppoId = t.CapogruppoId,
+                    CapogruppoId = t.CapogruppoId.Value,
                     Data = t.Data
                 })
                 .OrderBy(t => t.Data)

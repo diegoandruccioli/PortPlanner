@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Anagrafica
 {
@@ -29,7 +30,7 @@ namespace PortPlanner.Services.Anagrafica
             var (futuri, passati) = (new List<TurnoLavoratoreDTO>(), new List<TurnoLavoratoreDTO>());
             foreach (var a in righe)
             {
-                var futuro = a.Data.ToDateTime(TimeOnly.MinValue).AddHours(a.Slot.OraFine()) > qry.Istante.LocalDateTime;
+                var futuro = RichiesteTempo.FineSlot(a.Data, a.Slot) > qry.Istante;
                 var anomalia = d.AnomaliaDiAssegnazione(a.Ruolo);
                 var patente = d.Patenti.FirstOrDefault(p => p.Tipo == a.Ruolo.PatenteRichiesta());
                 if (patente?.StatoAl(a.Data) == StatoPatente.Scaduta)

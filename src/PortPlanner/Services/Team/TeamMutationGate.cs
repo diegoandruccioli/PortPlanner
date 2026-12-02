@@ -12,6 +12,14 @@ namespace PortPlanner.Services.GestioneTeam
         private readonly SemaphoreSlim _semaphore = new(1, 1);
         private readonly Dictionary<ChiaveSlot, long> _versioniSlot = new();
         private readonly Dictionary<Guid, long> _versioniAppartenenza = new();
+        private readonly Dictionary<Guid, Guid> _versioniAnagrafica = new();
+
+        internal Guid VersioneAnagrafica(Guid id) =>
+            _versioniAnagrafica.TryGetValue(id, out var versione) ? versione : Guid.Empty;
+
+        internal void RegistraAnagrafica(Guid id) => _versioniAnagrafica[id] = Guid.NewGuid();
+
+        internal void DimenticaAnagrafica(Guid id) => _versioniAnagrafica.Remove(id);
 
         internal long VersioneAppartenenza(Guid dipendenteId) => _versioniAppartenenza.GetValueOrDefault(dipendenteId);
 

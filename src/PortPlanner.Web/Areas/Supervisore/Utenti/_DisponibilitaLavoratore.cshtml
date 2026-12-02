@@ -39,9 +39,9 @@
                         <input class="form-check-input" type="checkbox" name="disponibili" value="@giorno.Data.ToString("yyyy-MM-dd")"
                                checked="@giorno.Disponibile" disabled="@(!Model.Modifica || settimana < corrente || !giorno.Modificabile)" />
                         @giorno.Data.ToString("ddd dd/MM") · @(giorno.Disponibile ? "Disponibile" : "Non disponibile")
-                        @if (giorno.HaAssenzaApprovata || giorno.HaTurno || settimana < corrente)
+                        @if (giorno.HaAssenzaApprovata || giorno.GiornoPassato || giorno.HaTurno || settimana < corrente)
                         {
-                            <span class="badge text-bg-secondary"><i class="fa-solid fa-lock" aria-hidden="true"></i> @(giorno.HaAssenzaApprovata ? "Assenza approvata" : giorno.HaTurno ? "Turno assegnato" : "Settimana passata")</span>
+                            <span class="badge text-bg-secondary"><i class="fa-solid fa-lock" aria-hidden="true"></i> @(giorno.HaAssenzaApprovata ? "Assenza approvata" : giorno.GiornoPassato ? "Giorno passato" : giorno.HaTurno ? "Turno assegnato" : "Settimana passata")</span>
                         }
                     </label>
                 </div>
