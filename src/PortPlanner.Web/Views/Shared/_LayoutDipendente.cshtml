@@ -3,27 +3,28 @@
     var nome = ViewData["NomeDipendente"]?.ToString() ?? "";
     var iniziali = ViewData["InizialiDipendente"]?.ToString() ?? "";
     var aChiamata = ViewData["DipendenteAChiamata"] as bool? == true;
+    var disponibilitaAttiva = ViewContext.RouteData.Values["controller"]?.ToString() == "Disponibilita";
 }
 
 <div class="pp-dipendente-shell">
     <header class="pp-dipendente-header">
-        <h1 class="h5 mb-0">Turni</h1>
+        <h1 class="h5 mb-0">@ViewData["Title"]</h1>
         <span class="pp-dipendente-avatar" aria-label="Profilo di @nome">@iniziali</span>
     </header>
     <main class="pp-dipendente-main">
         @RenderBody()
     </main>
     <nav class="pp-dipendente-nav" aria-label="Navigazione dipendente">
-        <a class="pp-dipendente-nav-voce attiva" href="/Dipendente/Turni" aria-current="page">
+        <a class="pp-dipendente-nav-voce @(!disponibilitaAttiva ? "attiva" : "")" href="/Dipendente/Turni" aria-current="@(!disponibilitaAttiva ? "page" : null)">
             <i class="fa-regular fa-calendar" aria-hidden="true"></i>
             <span>Turni</span>
         </a>
         @if (aChiamata)
         {
-            <span class="pp-dipendente-nav-voce inattiva" aria-disabled="true">
+            <a class="pp-dipendente-nav-voce @(disponibilitaAttiva ? "attiva" : "")" href="/Dipendente/Disponibilita" aria-current="@(disponibilitaAttiva ? "page" : null)">
                 <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
                 <span>Disponibilità</span>
-            </span>
+            </a>
         }
         <span class="pp-dipendente-nav-voce inattiva" aria-disabled="true">
             <i class="fa-regular fa-user" aria-hidden="true"></i>

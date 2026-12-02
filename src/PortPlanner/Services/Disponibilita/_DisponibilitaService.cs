@@ -38,8 +38,7 @@ namespace PortPlanner.Services.Disponibilita
 
         public async Task<DisponibilitaSettimanaDTO> Handle(SalvaDisponibilitaCommand cmd)
         {
-            if (cmd.InizioSettimana.DayOfWeek != DayOfWeek.Monday)
-                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+            VerificaInizioSettimana(cmd.InizioSettimana);
 
             var inizioSettimanaOggi = InizioSettimana(cmd.Oggi);
             if (cmd.InizioSettimana < inizioSettimanaOggi)
@@ -59,30 +58,22 @@ namespace PortPlanner.Services.Disponibilita
                 .ToListAsync();
             VerificaUnicitaDisponibilita(righe);
 
-            var giorniConTurno = await _dbContext.AssegnazioniPersone
-                .Where(a => a.DipendenteId == cmd.DipendenteId && !a.NonSvolto
-                    && a.AssegnazioneTeam.Data >= cmd.InizioSettimana
-                    && a.AssegnazioneTeam.Data <= fineSettimana)
-                .Select(a => a.AssegnazioneTeam.Data)
-                .Distinct()
-                .ToListAsync();
-
+            var rilevamenti = await RilevaGiorni(cmd.DipendenteId, cmd.InizioSettimana);
             var protetti = new Dictionary<DateOnly, bool>();
             foreach (var giorno in cmd.Giorni)
             {
-                var assenze = await _assenzeService.Query(new AssenzeDelGiornoQuery { Data = giorno.Data });
-                var haAssenza = assenze.Any(a =>
-                    a.DipendenteId == cmd.DipendenteId && a.Dal <= giorno.Data && a.Al >= giorno.Data);
-                var haTurno = giorniConTurno.Contains(giorno.Data);
-                if (haAssenza || haTurno)
+                var (haAssenza, haTurno) = rilevamenti[giorno.Data];
+                var stato = StatoGiorno(giorno.Data, cmd.Oggi, haAssenza, haTurno, giorno.Disponibile);
+                if (!stato.Modificabile)
                 {
-                    var valoreBloccato = haAssenza ? false : true;
-                    if (giorno.Disponibile != valoreBloccato)
+                    if (giorno.Disponibile != stato.Disponibile)
                         throw new InvalidOperationException(
                             haAssenza
                                 ? $"Il giorno {giorno.Data:yyyy-MM-dd} è coperto da un'assenza approvata."
+                                : stato.GiornoPassato
+                                    ? $"Il giorno {giorno.Data:yyyy-MM-dd} è passato."
                                 : $"Il giorno {giorno.Data:yyyy-MM-dd} ha già un turno assegnato.");
-                    protetti.Add(giorno.Data, valoreBloccato);
+                    protetti.Add(giorno.Data, stato.Disponibile);
                 }
             }
 
@@ -108,7 +99,8 @@ namespace PortPlanner.Services.Disponibilita
             return await Query(new DisponibilitaSettimanaQuery
             {
                 DipendenteId = cmd.DipendenteId,
-                InizioSettimana = cmd.InizioSettimana
+                InizioSettimana = cmd.InizioSettimana,
+                Oggi = cmd.Oggi
             });
         }
 
@@ -151,10 +143,61 @@ namespace PortPlanner.Services.Disponibilita
                 throw new InvalidOperationException("La disponibilità deve contenere una sola voce per ciascuno dei sette giorni.");
         }
 
-        private static DateOnly InizioSettimana(DateOnly data)
+        public static DateOnly InizioSettimana(DateOnly data)
         {
             var giorniDaLunedi = ((int)data.DayOfWeek + 6) % 7;
             return data.AddDays(-giorniDaLunedi);
+        }
+
+        private async Task<Dictionary<DateOnly, (bool HaAssenza, bool HaTurno)>> RilevaGiorni(
+            Guid dipendenteId,
+            DateOnly inizioSettimana)
+        {
+            var fineSettimana = inizioSettimana.AddDays(6);
+            var giorniConTurno = await _dbContext.AssegnazioniPersone
+                .Where(a => a.DipendenteId == dipendenteId && !a.NonSvolto
+                    && a.AssegnazioneTeam.Data >= inizioSettimana
+                    && a.AssegnazioneTeam.Data <= fineSettimana)
+                .Select(a => a.AssegnazioneTeam.Data)
+                .Distinct()
+                .ToListAsync();
+            var result = new Dictionary<DateOnly, (bool HaAssenza, bool HaTurno)>();
+
+            for (var giorno = 0; giorno < 7; giorno++)
+            {
+                var data = inizioSettimana.AddDays(giorno);
+                var assenze = await _assenzeService.Query(new AssenzeDelGiornoQuery { Data = data });
+                var haAssenza = assenze.Any(a =>
+                    a.DipendenteId == dipendenteId && a.Dal <= data && a.Al >= data);
+                result.Add(data, (haAssenza, giorniConTurno.Contains(data)));
+            }
+
+            return result;
+        }
+
+        private static void VerificaInizioSettimana(DateOnly data)
+        {
+            if (InizioSettimana(data) != data)
+                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+        }
+
+        private static DisponibilitaGiornoDTO StatoGiorno(
+            DateOnly data,
+            DateOnly oggi,
+            bool haAssenza,
+            bool haTurno,
+            bool disponibile)
+        {
+            var passato = data < oggi;
+            return new DisponibilitaGiornoDTO
+            {
+                Data = data,
+                Disponibile = haAssenza || passato ? false : haTurno || disponibile,
+                Modificabile = !haAssenza && !haTurno && !passato,
+                HaTurno = haTurno,
+                HaAssenzaApprovata = haAssenza,
+                GiornoPassato = passato
+            };
         }
 
         private static void VerificaUnicitaDisponibilita(List<DisponibilitaGiorno> righe)

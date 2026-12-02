@@ -1,0 +1,101 @@
+using System;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Domain;
+using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.Turni;
+using PortPlanner.Web.Infrastructure;
+using DisponibilitaViewModel = PortPlanner.Web.Areas.Dipendente.Disponibilita.IndexViewModel;
+
+namespace PortPlanner.Web.Areas.Dipendente
+{
+    // Gestisce la disponibilità settimanale del dipendente a chiamata.
+    public partial class DisponibilitaController : DipendenteBaseController
+    {
+        private readonly DisponibilitaService _disponibilita;
+        private readonly TurniService _turni;
+
+        public DisponibilitaController(DisponibilitaService disponibilita, TurniService turni)
+        {
+            _disponibilita = disponibilita;
+            _turni = turni;
+        }
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Index(DateOnly? inizioSettimana)
+        {
+            if (Identita.DipendenteId == null)
+                return Forbid();
+
+            var oggi = Orologio.Oggi;
+            var dipendenteId = Identita.DipendenteId.Value;
+            if (await EContratto(dipendenteId, oggi))
+                return RedirectToAction("Index", "Turni");
+
+            var inizio = inizioSettimana ?? DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            if (inizio.DayOfWeek != DayOfWeek.Monday)
+                return BadRequest("La settimana deve iniziare di lunedì.");
+
+            var settimana = await _disponibilita.Query(new DisponibilitaSettimanaQuery
+            {
+                DipendenteId = dipendenteId,
+                InizioSettimana = inizio,
+                Oggi = oggi
+            });
+
+            ViewData["Title"] = "Disponibilità";
+            return View(new DisponibilitaViewModel
+            {
+                NomeCompleto = Identita.NomeCompleto,
+                Iniziali = Identita.Iniziali,
+                Oggi = oggi,
+                InizioSettimana = settimana.InizioSettimana,
+                Giorni = settimana.Giorni
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> Salva(DisponibilitaViewModel model)
+        {
+            if (Identita.DipendenteId == null)
+                return Forbid();
+
+            var oggi = Orologio.Oggi;
+            var dipendenteId = Identita.DipendenteId.Value;
+            if (await EContratto(dipendenteId, oggi))
+                return RedirectToAction("Index", "Turni");
+
+            try
+            {
+                await _disponibilita.Handle(new SalvaDisponibilitaCommand
+                {
+                    DipendenteId = dipendenteId,
+                    InizioSettimana = model.InizioSettimana,
+                    Oggi = oggi,
+                    Giorni = model.Giorni
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                Alerts.AddError(this, ex.Message, 6000);
+                return RedirectToAction(nameof(Index), new { inizioSettimana = model.InizioSettimana });
+            }
+
+            var fineSettimana = model.InizioSettimana.AddDays(6);
+            Alerts.AddSuccess(this, $"Disponibilità salvata per {model.InizioSettimana:dd MMM} – {fineSettimana:dd MMM}", 4000);
+            return RedirectToAction(nameof(Index), new { inizioSettimana = model.InizioSettimana });
+        }
+
+        private async Task<bool> EContratto(Guid dipendenteId, DateOnly oggi)
+        {
+            var datiTurni = await _turni.Query(new TurniDipendenteQuery
+            {
+                DipendenteId = dipendenteId,
+                Oggi = oggi,
+                Istante = Orologio.Adesso
+            });
+            return datiTurni.TipoContratto == TipoContratto.AContratto;
+        }
+    }
+}

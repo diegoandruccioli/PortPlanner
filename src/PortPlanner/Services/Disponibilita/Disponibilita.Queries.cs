@@ -13,6 +13,7 @@ namespace PortPlanner.Services.Disponibilita
     {
         public Guid DipendenteId { get; set; }
         public DateOnly InizioSettimana { get; set; }
+        public DateOnly Oggi { get; set; }
     }
 
     // Dati di un singolo giorno della disponibilità settimanale.
@@ -23,6 +24,7 @@ namespace PortPlanner.Services.Disponibilita
         public bool Modificabile { get; set; }
         public bool HaTurno { get; set; }
         public bool HaAssenzaApprovata { get; set; }
+        public bool GiornoPassato { get; set; }
     }
 
     // Dati della disponibilità di una settimana.
@@ -51,8 +53,7 @@ namespace PortPlanner.Services.Disponibilita
     {
         public async Task<DisponibilitaSettimanaDTO> Query(DisponibilitaSettimanaQuery qry)
         {
-            if (qry.InizioSettimana.DayOfWeek != DayOfWeek.Monday)
-                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+            VerificaInizioSettimana(qry.InizioSettimana);
 
             var dipendente = await _dbContext.Dipendenti
                 .SingleOrDefaultAsync(d => d.Id == qry.DipendenteId);
@@ -67,13 +68,7 @@ namespace PortPlanner.Services.Disponibilita
                 .ToListAsync();
             VerificaUnicitaDisponibilita(righe);
 
-            var giorniConTurno = await _dbContext.AssegnazioniPersone
-                .Where(a => a.DipendenteId == qry.DipendenteId && !a.NonSvolto
-                    && a.AssegnazioneTeam.Data >= qry.InizioSettimana
-                    && a.AssegnazioneTeam.Data <= fineSettimana)
-                .Select(a => a.AssegnazioneTeam.Data)
-                .Distinct()
-                .ToListAsync();
+            var rilevamenti = await RilevaGiorni(qry.DipendenteId, qry.InizioSettimana);
 
             var result = new DisponibilitaSettimanaDTO
             {
@@ -84,20 +79,14 @@ namespace PortPlanner.Services.Disponibilita
             for (var giorno = 0; giorno < 7; giorno++)
             {
                 var data = qry.InizioSettimana.AddDays(giorno);
-                var assenze = await _assenzeService.Query(new AssenzeDelGiornoQuery { Data = data });
-                var haAssenza = assenze.Any(a =>
-                    a.DipendenteId == qry.DipendenteId && a.Dal <= data && a.Al >= data);
-                var haTurno = giorniConTurno.Contains(data);
+                var (haAssenza, haTurno) = rilevamenti[data];
                 var disponibilita = righe.SingleOrDefault(r => r.Data == data);
-
-                result.Giorni.Add(new DisponibilitaGiornoDTO
-                {
-                    Data = data,
-                    Disponibile = haAssenza ? false : haTurno || disponibilita?.Disponibile == true,
-                    Modificabile = !haAssenza && !haTurno,
-                    HaTurno = haTurno,
-                    HaAssenzaApprovata = haAssenza
-                });
+                result.Giorni.Add(StatoGiorno(
+                    data,
+                    qry.Oggi,
+                    haAssenza,
+                    haTurno,
+                    disponibilita?.Disponibile == true));
             }
 
             return result;

@@ -1,0 +1,96 @@
+@model PortPlanner.Web.Areas.Dipendente.Disponibilita.IndexViewModel
+@{
+    Layout = "_LayoutDipendente";
+    ViewData["Title"] = "Disponibilità";
+    ViewData["NomeDipendente"] = Model.NomeCompleto;
+    ViewData["InizialiDipendente"] = Model.Iniziali;
+    ViewData["DipendenteAChiamata"] = true;
+}
+
+<section class="pp-disponibilita" aria-labelledby="titoloDisponibilita">
+    <h2 class="visually-hidden" id="titoloDisponibilita">Disponibilità settimanale</h2>
+    <nav class="pp-disponibilita-settimana" aria-label="Seleziona settimana">
+        <a class="pp-disponibilita-freccia" aria-label="Settimana precedente"
+           href="@Url.Action("Index", "Disponibilita", new { area = "Dipendente", inizioSettimana = Model.InizioSettimana.AddDays(-7) })">
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+        </a>
+        <div class="pp-disponibilita-intestazione">
+            <strong>@Model.EtichettaSettimana</strong>
+            @if (Model.ProssimaSettimana)
+            {
+                <span>Prossima settimana</span>
+            }
+        </div>
+        <a class="pp-disponibilita-freccia" aria-label="Settimana successiva"
+           href="@Url.Action("Index", "Disponibilita", new { area = "Dipendente", inizioSettimana = Model.InizioSettimana.AddDays(7) })">
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </a>
+    </nav>
+
+    <p class="small text-body-secondary mt-3 mb-2">Indica i giorni in cui puoi essere chiamato.</p>
+
+    <form asp-action="Salva" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="InizioSettimana" value="@Model.InizioSettimana.ToString("yyyy-MM-dd")" />
+        <div class="pp-disponibilita-giorni">
+            @for (var i = 0; i < Model.Giorni.Count; i++)
+            {
+                var giorno = Model.Giorni[i];
+                var bloccatoDaAssenza = giorno.HaAssenzaApprovata;
+                var bloccatoDaPassato = giorno.GiornoPassato;
+                var statoBloccato = bloccatoDaAssenza || bloccatoDaPassato || giorno.HaTurno;
+                var testoStato = bloccatoDaAssenza
+                    ? "Assente"
+                    : bloccatoDaPassato
+                        ? "Giorno passato"
+                        : giorno.HaTurno
+                            ? "Turno assegnato"
+                            : giorno.Disponibile ? "Disponibile" : "Non disponibile";
+                var iconaStato = bloccatoDaAssenza
+                    ? "fa-solid fa-umbrella-beach"
+                    : bloccatoDaPassato
+                        ? "fa-regular fa-calendar-minus"
+                        : giorno.HaTurno || giorno.Disponibile
+                            ? "fa-regular fa-calendar-check"
+                            : "fa-regular fa-calendar";
+
+                <div class="pp-disponibilita-giorno">
+                    <input type="hidden" name="Giorni[@i].Data" value="@giorno.Data.ToString("yyyy-MM-dd")" />
+                    <div class="pp-disponibilita-dettaglio">
+                        <strong>@Model.EtichettaGiorno(giorno.Data)</strong>
+                        <span class="pp-disponibilita-stato">
+                            <i class="@iconaStato" aria-hidden="true"></i>
+                            @testoStato
+                        </span>
+                    </div>
+                    <div class="form-check form-switch pp-disponibilita-interruttore">
+                        @if (statoBloccato)
+                        {
+                            <input class="form-check-input" type="checkbox" role="switch"
+                                   id="giorno-@i" checked="@giorno.Disponibile" disabled
+                                   aria-label="@Model.EtichettaGiorno(giorno.Data): @testoStato" />
+                            <input type="hidden" name="Giorni[@i].Disponibile"
+                                   value="@giorno.Disponibile.ToString().ToLowerInvariant()" />
+                        }
+                        else
+                        {
+                            <input class="form-check-input" type="checkbox" role="switch"
+                                   id="giorno-@i" name="Giorni[@i].Disponibile" value="true"
+                                   checked="@giorno.Disponibile" data-disponibilita-interruttore
+                                   aria-label="@Model.EtichettaGiorno(giorno.Data): Disponibile" />
+                            <input type="hidden" name="Giorni[@i].Disponibile" value="false" />
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <p class="pp-disponibilita-conteggio" aria-live="polite">
+            <strong data-conteggio-disponibilita>@Model.GiorniDisponibili @((Model.GiorniDisponibili == 1) ? "giorno" : "giorni") disponibili</strong>
+            <span>Giorni bloccati non modificabili</span>
+        </p>
+        <button class="btn btn-primary w-100 pp-disponibilita-salva" type="submit">Salva disponibilità</button>
+    </form>
+</section>
+
+<script src="~/js/areas/dipendente/disponibilita.js" asp-append-version="true"></script>
