@@ -221,6 +221,52 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Giorno_passato_e_spento_e_non_modificabile()
+        {
+            using var contesto = ContestoConSeed();
+            var luigi = Persona(contesto, "Luigi");
+            var oggi = SettimanaTest.AddDays(3);
+
+            var settimana = await Servizio(contesto).Query(new DisponibilitaSettimanaQuery
+            {
+                DipendenteId = luigi.Id,
+                InizioSettimana = SettimanaTest,
+                Oggi = oggi
+            });
+            var giorno = settimana.Giorni.Single(g => g.Data == SettimanaTest.AddDays(2));
+
+            Assert.False(giorno.Disponibile);
+            Assert.False(giorno.Modificabile);
+            Assert.True(giorno.GiornoPassato);
+        }
+
+        [Fact]
+        public async Task Inizio_settimana_non_lunedi_viene_rifiutato()
+        {
+            using var contesto = ContestoConSeed();
+            var luigi = Persona(contesto, "Luigi");
+            var inizioNonLunedi = SettimanaTest.AddDays(1);
+            var servizio = Servizio(contesto);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Query(new DisponibilitaSettimanaQuery
+                {
+                    DipendenteId = luigi.Id,
+                    InizioSettimana = inizioNonLunedi,
+                    Oggi = Oggi
+                }));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Handle(new SalvaDisponibilitaCommand
+                {
+                    DipendenteId = luigi.Id,
+                    InizioSettimana = inizioNonLunedi,
+                    Oggi = Oggi,
+                    Giorni = Giorni(inizioNonLunedi)
+                }));
+        }
+
+        [Fact]
         public async Task Settimana_passata_si_legge_ma_non_si_modifica()
         {
             using var contesto = ContestoConSeed();

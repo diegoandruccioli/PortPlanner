@@ -212,18 +212,43 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task La_navigazione_a_chiamata_mostra_solo_voci_non_implementate_inattive()
+        public async Task La_navigazione_a_chiamata_mostra_la_voce_disponibilita()
         {
             var client = await Collegato(DipendenteAChiamata);
 
             var html = await client.GetStringAsync("/Dipendente/Turni");
 
             Assert.Contains("Disponibilità", html);
+            Assert.Contains("href=\"/Dipendente/Disponibilita\"", html);
             Assert.Contains("Profilo", html);
             Assert.Contains("aria-disabled=\"true\"", html);
             Assert.DoesNotContain("Disponibilità non inviata", html);
             Assert.DoesNotContain(">Imposta<", html);
             Assert.DoesNotContain("Le mie ore", html);
+        }
+
+        [Fact]
+        public async Task Dipendente_a_chiamata_apre_la_disponibilita()
+        {
+            var client = await Collegato(DipendenteAChiamata);
+
+            var risposta = await client.GetAsync("/Dipendente/Disponibilita");
+            var html = await risposta.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            Assert.Contains("Salva disponibilità", html);
+            Assert.Contains("aria-current=\"page\"", html);
+            Assert.Equal(7, Regex.Matches(html, "role=\"switch\"").Count);
+        }
+
+        [Fact]
+        public async Task Dipendente_a_contratto_viene_reindirizzato_ai_turni_dalla_disponibilita()
+        {
+            var client = await Collegato(Dipendente);
+
+            var risposta = await client.GetAsync("/Dipendente/Disponibilita");
+
+            Assert.Equal("/Dipendente/Turni", Destinazione(risposta));
         }
 
         [Theory]
