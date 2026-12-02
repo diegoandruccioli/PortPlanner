@@ -10,6 +10,7 @@ namespace PortPlanner.Web.Areas.Supervisore
     {
         public List<TeamElencoDTO> Teams { get; set; } = new();
         public List<TeamPersonaDisponibileDTO> PersoneSenzaTeam { get; set; } = new();
+        public List<CandidatoMembroDTO> CandidatiMembri { get; set; } = new();
         public Guid? TeamSelezionatoId { get; set; }
         public string ToastAnnullabile { get; set; }
         public string TokenAnnullamento { get; set; }

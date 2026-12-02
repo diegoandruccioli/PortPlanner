@@ -40,11 +40,13 @@ namespace PortPlanner.Services.GestioneTeam
                 throw new InvalidOperationException("Seleziona un capogruppo tra i lavoratori disponibili.");
             if (capogruppo.TeamId != null)
                 throw new InvalidOperationException("Il capogruppo scelto appartiene già a un team.");
+            VerificaContrattoCapogruppo(capogruppo);
 
             var team = new Team { Id = Guid.NewGuid(), Versione = Guid.NewGuid(), Nome = nome, Capogruppo = capogruppo, CapogruppoId = capogruppo.Id };
             capogruppo.Team = team;
             capogruppo.TeamId = team.Id;
             _dbContext.Team.Add(team);
+            _mutationGate.RegistraAppartenenza(capogruppo.Id);
             await _dbContext.SaveChangesAsync();
             cmd.Ripristino = new TeamUndoSnapshot
             {
@@ -66,8 +68,10 @@ namespace PortPlanner.Services.GestioneTeam
                 .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
             if (team == null)
                 throw new InvalidOperationException("Il team selezionato non esiste più.");
-            if (!team.Membri.Any(d => d.Id == cmd.CapogruppoId))
+            var capogruppo = team.Membri.SingleOrDefault(d => d.Id == cmd.CapogruppoId);
+            if (capogruppo == null)
                 throw new InvalidOperationException("Il nuovo capogruppo deve appartenere al team.");
+            VerificaContrattoCapogruppo(capogruppo);
 
             cmd.Ripristino = new TeamUndoSnapshot
             {
@@ -93,6 +97,12 @@ namespace PortPlanner.Services.GestioneTeam
             if (team == null)
                 throw new InvalidOperationException("Il team selezionato non esiste più.");
 
+            return await ArchiviaTeam(team, cmd, dopoSalvataggio);
+        }
+
+        private async Task<string> ArchiviaTeam(Team team, EliminaTeamCommand cmd,
+            Action<TeamUndoSnapshot> dopoSalvataggio, Action<TeamUndoSnapshot> completaModifiche = null)
+        {
             var istante = cmd.Istante ?? DateTimeOffset.UtcNow;
             var nome = team.Nome;
             var richieste = await _dbContext.Richieste
@@ -206,7 +216,10 @@ namespace PortPlanner.Services.GestioneTeam
             }
 
             foreach (var membro in team.Membri.ToList())
+            {
                 membro.TeamId = null;
+                _mutationGate.RegistraAppartenenza(membro.Id);
+            }
 
             var gestioni = await _dbContext.GestioniBarche
                 .Where(g => g.TeamGestoreId == team.Id)
@@ -218,6 +231,7 @@ namespace PortPlanner.Services.GestioneTeam
             _dbContext.AssegnazioniTeam.RemoveRange(assegnazioniFuture);
             team.DataArchiviazione = istante;
             team.Versione = nuovaVersione;
+            completaModifiche?.Invoke(cmd.Ripristino);
             var slotLiberati = cmd.Ripristino.Assegnazioni;
             await _mutationGate.SalvaSlot(_dbContext, slotLiberati.Select(a => a.Chiave), () => _dbContext.SaveChangesAsync());
             foreach (var slot in slotLiberati)

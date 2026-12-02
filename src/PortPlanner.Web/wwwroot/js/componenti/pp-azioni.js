@@ -1,4 +1,3 @@
-"use strict";
 // Le azioni delle pagine di pianificazione: inviare un comando, chiedere conferma e mostrare il toast con
 // "Annulla". Dopo ogni comando la pagina si ricarica e il toast compare dopo il caricamento.
 // La finestra e il toast stanno nella view parziale _ConfermaEAvviso.
@@ -51,6 +50,8 @@ var PortPlanner;
             }));
             const si = finestra.querySelector("[data-conferma]");
             si.textContent = conferma.pulsante;
+            si.classList.toggle("btn-danger", !!conferma.distruttiva);
+            si.classList.toggle("btn-primary", !conferma.distruttiva);
             const modale = bootstrapGlobale.Modal.getOrCreateInstance(finestra);
             return new Promise(risolvi => {
                 let risposta = false;
@@ -90,6 +91,7 @@ var PortPlanner;
         return {
             esegui: esegui,
             chiedi: chiedi,
+            mostraAnnullabile: (testo, annulla) => mostra({ testo: testo }, annulla),
             mostraErrore: (testo) => mostra({ testo: testo, errore: true }),
             mostraSalvato: mostraSalvato
         };

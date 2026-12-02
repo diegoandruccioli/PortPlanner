@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Services.Avvisi;
+
+namespace PortPlanner.Services.GestioneTeam
+{
+    public class ModificaAppartenenzaTeamCommand
+    {
+        public Guid DipendenteId { get; set; }
+        public Guid? ProvenienzaId { get; set; }
+        public Guid? DestinazioneId { get; set; }
+        public Guid? NuovoCapogruppoId { get; set; }
+        public Ruolo? RuoloSezione { get; set; }
+        public Guid? VersioneProvenienza { get; set; }
+        public Guid? VersioneDestinazione { get; set; }
+        public bool Confermata { get; set; }
+        public DateTimeOffset? Istante { get; set; }
+    }
+
+    public record EsitoAppartenenzaTeam(Guid? TeamSelezionatoId, string Messaggio);
+
+    public partial class TeamService
+    {
+        public async Task<EsitoAppartenenzaTeam> Handle(ModificaAppartenenzaTeamCommand cmd,
+            Action<TeamUndoSnapshot> dopoSalvataggio = null)
+        {
+            using var operazione = await _mutationGate.EntraAsync();
+            if (cmd.ProvenienzaId == cmd.DestinazioneId)
+                throw new InvalidOperationException("Indica un team diverso da quello di appartenenza.");
+
+            var persona = await _dbContext.Dipendenti.Include(d => d.Utente)
+                .SingleOrDefaultAsync(d => d.Id == cmd.DipendenteId);
+            if (persona == null || persona.TeamId != cmd.ProvenienzaId
+                || !await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId && d.TeamId == cmd.ProvenienzaId))
+                throw new InvalidOperationException("Il lavoratore non esiste o ha cambiato team. Ricarica la pagina.");
+            if (cmd.RuoloSezione.HasValue && persona.RuoloPrincipale != cmd.RuoloSezione)
+                throw new InvalidOperationException("Il ruolo principale del lavoratore non corrisponde alla sezione.");
+            if (cmd.ProvenienzaId.HasValue && !cmd.Confermata)
+                throw new InvalidOperationException("Conferma l'operazione sul membro del team.");
+
+            var provenienza = await CaricaTeamAttivo(cmd.ProvenienzaId, cmd.VersioneProvenienza);
+            var destinazione = await CaricaTeamAttivo(cmd.DestinazioneId, cmd.VersioneDestinazione);
+            var archivia = provenienza?.Membri.Count == 1;
+            Dipendente sostituto = null;
+            if (!archivia && provenienza?.CapogruppoId == persona.Id)
+            {
+                sostituto = provenienza.Membri.SingleOrDefault(m => m.Id != persona.Id && m.Id == cmd.NuovoCapogruppoId);
+                if (sostituto == null)
+                    throw new InvalidOperationException("Scegli un nuovo capogruppo fra i membri a contratto che rimangono nel team.");
+                VerificaContrattoCapogruppo(sostituto);
+            }
+            else if (cmd.NuovoCapogruppoId.HasValue)
+                throw new InvalidOperationException("La sostituzione del capogruppo non è prevista per questa operazione.");
+
+            var nome = NomeCompleto(persona);
+            var istante = cmd.Istante ?? DateTimeOffset.UtcNow;
+            var avvisi = new List<Avviso>();
+            if (provenienza != null && !archivia)
+                avvisi.Add(AvvisoMembro(sostituto?.Id ?? provenienza.CapogruppoId,
+                    destinazione == null ? TipoAvvisoInformativo.MembroRimossoDalTeam : TipoAvvisoInformativo.MembroSpostatoNelTeam,
+                    destinazione == null ? "Membro rimosso dal team" : "Membro spostato dal team",
+                    destinazione == null ? $"{nome} è stato rimosso da {provenienza.Nome}."
+                        : $"{nome} è stato spostato da {provenienza.Nome} a {destinazione.Nome}.", istante));
+            if (destinazione != null)
+                avvisi.Add(AvvisoMembro(destinazione.CapogruppoId,
+                    provenienza == null ? TipoAvvisoInformativo.MembroAggiuntoAlTeam : TipoAvvisoInformativo.MembroSpostatoNelTeam,
+                    provenienza == null ? "Membro aggiunto al team" : "Membro spostato nel team",
+                    provenienza == null ? $"{nome} è stato aggiunto a {destinazione.Nome}."
+                        : $"{nome} è stato spostato da {provenienza.Nome} a {destinazione.Nome}.", istante));
+
+            void Completa(TeamUndoSnapshot snapshot)
+            {
+                snapshot.DipendenteSpostatoId = persona.Id;
+                snapshot.VersioneAppartenenza = _mutationGate.RegistraAppartenenza(persona.Id);
+                if (destinazione != null)
+                    destinazione.Versione = Guid.NewGuid();
+                snapshot.DestinazioneDopo = StatoTeam(destinazione);
+                persona.TeamId = destinazione?.Id;
+                persona.Team = destinazione;
+                _dbContext.Avvisi.AddRange(avvisi);
+                snapshot.AvvisiId = avvisi.Select(a => a.Id).ToList();
+            }
+
+            if (archivia)
+            {
+                await ArchiviaTeam(provenienza, new EliminaTeamCommand { TeamId = provenienza.Id, Istante = istante },
+                    dopoSalvataggio, snapshot =>
+                    {
+                        Completa(snapshot);
+                        foreach (var assegnato in snapshot.Assegnazioni.SelectMany(a => a.Persone)
+                            .Where(p => p.DipendenteId == persona.Id))
+                            assegnato.TeamDipendenteDopoId = destinazione?.Id;
+                    });
+                return new EsitoAppartenenzaTeam(destinazione?.Id, $"{provenienza.Nome} eliminato");
+            }
+
+            var undo = new TeamUndoSnapshot
+            {
+                Tipo = TipoAnnullamentoTeam.Appartenenza,
+                TeamId = provenienza?.Id ?? destinazione.Id,
+                Prima = StatoTeam(provenienza)
+            };
+            if (provenienza != null)
+            {
+                provenienza.Versione = Guid.NewGuid();
+                if (sostituto != null)
+                    provenienza.CapogruppoId = sostituto.Id;
+            }
+            undo.Dopo = StatoTeam(provenienza);
+            var messaggio = destinazione == null ? $"{nome} rimosso dal team"
+                : provenienza == null ? $"{nome} aggiunto a {destinazione.Nome}"
+                : $"{nome} spostato in {destinazione.Nome}";
+            if (sostituto != null)
+            {
+                await _dbContext.Entry(sostituto).Reference(d => d.Utente).LoadAsync();
+                messaggio += $". Capogruppo di {provenienza.Nome}: {NomeCompleto(sostituto)}";
+            }
+            Completa(undo);
+            await _dbContext.SaveChangesAsync();
+            dopoSalvataggio?.Invoke(undo);
+            return new EsitoAppartenenzaTeam(destinazione?.Id ?? provenienza.Id, messaggio);
+        }
+
+        private async Task<Team> CaricaTeamAttivo(Guid? id, Guid? versione)
+        {
+            if (!id.HasValue)
+                return null;
+            var team = await _dbContext.Team.Include(t => t.Membri)
+                .SingleOrDefaultAsync(t => t.Id == id && t.DataArchiviazione == null);
+            if (team == null || (versione.HasValue && team.Versione != versione)
+                || !await VersioneCorrente(StatoTeam(team)))
+                throw new InvalidOperationException("Uno dei team è cambiato o non è più attivo. Ricarica la pagina.");
+            if (!team.Membri.Any(m => m.Id == team.CapogruppoId))
+                throw new InvalidOperationException("Il team non ha un capogruppo tra i suoi membri.");
+            return team;
+        }
+
+        private static void VerificaContrattoCapogruppo(Dipendente candidato)
+        {
+            if (candidato.TipoContratto != TipoContratto.AContratto)
+                throw new InvalidOperationException("Un lavoratore a chiamata non può diventare capogruppo.");
+        }
+
+        private static TeamStatoSnapshot StatoTeam(Team team) => team == null ? null : new()
+        {
+            Id = team.Id, Versione = team.Versione, Nome = team.Nome, CapogruppoId = team.CapogruppoId
+        };
+
+        private static string NomeCompleto(Dipendente persona) => $"{persona.Utente.Nome} {persona.Utente.Cognome}";
+
+        private static Avviso AvvisoMembro(Guid destinatario, TipoAvvisoInformativo tipo, string titolo,
+            string dettaglio, DateTimeOffset istante) => AvvisiService.Prepara(new CreaAvvisoCommand
+        {
+            CapogruppoId = destinatario, Tipo = tipo, Titolo = titolo,
+            Dettaglio = dettaglio.Length <= 500 ? dettaglio : dettaglio[..499] + "…",
+            Link = "/Capogruppo", Data = istante
+        });
+    }
+}

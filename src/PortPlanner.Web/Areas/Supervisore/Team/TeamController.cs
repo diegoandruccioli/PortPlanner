@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Domain;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -26,12 +27,15 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid? teamId = null)
         {
-            var teams = await _teamService.Query(new ElencoTeamQuery { DataRiferimento = DateOnly.FromDateTime(DateTime.Today) });
+            var giorno = DateOnly.FromDateTime(DateTime.Today);
+            var istante = DateTimeOffset.UtcNow;
+            var teams = await _teamService.Query(new ElencoTeamQuery { DataRiferimento = giorno, Istante = istante });
             var model = new TeamIndexViewModel
             {
                 Teams = teams,
                 TeamSelezionatoId = teams.Any(t => t.Id == teamId) ? teamId : teams.FirstOrDefault()?.Id,
                 PersoneSenzaTeam = await _teamService.PersoneSenzaTeam(),
+                CandidatiMembri = await _teamService.Query(new DatiMembriTeamQuery(giorno, istante)),
                 ToastAnnullabile = TempData["TeamUndoToastMessage"] as string,
                 TokenAnnullamento = TempData["TeamUndoToken"] as string
             };
@@ -157,6 +161,36 @@ namespace PortPlanner.Web.Areas.Supervisore
             return lease.Snapshot.Tipo == TipoAnnullamentoTeam.Crea
                 ? RedirectToAction(nameof(Index))
                 : RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> ModificaAppartenenza(Guid dipendenteId, Guid? provenienzaId,
+            Guid? destinazioneId, Guid? nuovoCapogruppoId, Ruolo? ruoloSezione,
+            Guid? versioneProvenienza, Guid? versioneDestinazione, bool confermata)
+        {
+            var registra = RegistrazioneUndo(out var leggiToken);
+            try
+            {
+                if (!ModelState.IsValid || (destinazioneId.HasValue && !versioneDestinazione.HasValue)
+                    || (provenienzaId.HasValue && !versioneProvenienza.HasValue)
+                    || (!provenienzaId.HasValue && !ruoloSezione.HasValue))
+                    throw new InvalidOperationException("I dati dell'operazione non sono validi. Ricarica la pagina.");
+                var esito = await _teamService.Handle(new ModificaAppartenenzaTeamCommand
+                {
+                    DipendenteId = dipendenteId, ProvenienzaId = provenienzaId, DestinazioneId = destinazioneId,
+                    NuovoCapogruppoId = nuovoCapogruppoId, RuoloSezione = ruoloSezione, Confermata = confermata,
+                    VersioneProvenienza = versioneProvenienza, VersioneDestinazione = versioneDestinazione
+                }, registra);
+                if (!MostraToastAnnullabile(esito.Messaggio, leggiToken()))
+                    Alerts.AddSuccess(this, esito.Messaggio, TeamUndoStore.DurataToastMillisecondi);
+                return RedirectToAction(nameof(Index), new { teamId = esito.TeamSelezionatoId });
+            }
+            catch (InvalidOperationException ex)
+            {
+                Alerts.AddError(this, ex.Message, 6000);
+                return RedirectToAction(nameof(Index), new { teamId = provenienzaId ?? destinazioneId });
+            }
         }
 
         private Action<TeamUndoSnapshot> RegistrazioneUndo(out Func<string> leggiToken)

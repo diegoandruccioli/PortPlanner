@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Services.GestioneTeam
 {
@@ -19,6 +20,7 @@ namespace PortPlanner.Services.GestioneTeam
     {
         public Guid Id { get; set; }
         public string Nome { get; set; }
+        public Guid Versione { get; set; }
         public Guid CapogruppoId { get; set; }
         public string Capogruppo { get; set; }
         public AssenzaDelGiornoDTO AssenzaCapogruppo { get; set; }
@@ -87,6 +89,7 @@ namespace PortPlanner.Services.GestioneTeam
                 {
                     Id = t.Id,
                     Nome = t.Nome,
+                    Versione = t.Versione,
                     CapogruppoId = t.CapogruppoId,
                     Capogruppo = $"{t.Capogruppo.Utente.Nome} {t.Capogruppo.Utente.Cognome}",
                     AssenzaCapogruppo = assenze.GetValueOrDefault(t.CapogruppoId),
@@ -117,7 +120,7 @@ namespace PortPlanner.Services.GestioneTeam
         public async Task<List<TeamPersonaDisponibileDTO>> PersoneSenzaTeam()
         {
             return await _dbContext.Dipendenti.AsNoTracking()
-                .Where(d => d.TeamId == null)
+                .Where(d => d.TeamId == null && d.TipoContratto == TipoContratto.AContratto)
                 .Include(d => d.Utente)
                 .OrderBy(d => d.Utente.Cognome).ThenBy(d => d.Utente.Nome)
                 .Select(d => new TeamPersonaDisponibileDTO
@@ -157,5 +160,36 @@ namespace PortPlanner.Services.GestioneTeam
         public Guid Id { get; set; }
         public string Nome { get; set; }
         public Ruolo Ruolo { get; set; }
+    }
+
+    public record DatiMembriTeamQuery(DateOnly DataRiferimento, DateTimeOffset Istante);
+    public record TurnoMembroDTO(DateOnly Data, Slot Slot, string Barca, Guid TeamId);
+    public record CandidatoMembroDTO(Guid Id, string Nome, Guid? TeamId, Ruolo Ruolo,
+        bool IdoneoCapogruppo, PatenteRuoloDTO Patente, List<TurnoMembroDTO> TurniFuturi);
+
+    public partial class TeamService
+    {
+        public async Task<List<CandidatoMembroDTO>> Query(DatiMembriTeamQuery qry)
+        {
+            var persone = await _dbContext.Dipendenti.AsNoTracking()
+                .Where(d => d.TeamId == null || d.Team.DataArchiviazione == null)
+                .Include(d => d.Utente).Include(d => d.Patenti)
+                .OrderBy(d => d.Utente.Cognome).ThenBy(d => d.Utente.Nome).ToListAsync();
+            var turni = await _dbContext.AssegnazioniPersone.AsNoTracking()
+                .Where(p => p.AssegnazioneTeam.Data >= qry.DataRiferimento.AddDays(-1))
+                .Select(p => new
+                {
+                    p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot,
+                    p.AssegnazioneTeam.Barca.Nome, p.AssegnazioneTeam.TeamId
+                }).ToListAsync();
+            var perPersona = turni.Where(t => RichiesteTempo.InizioSlot(t.Data, t.Slot) > qry.Istante)
+                .OrderBy(t => t.Data).ThenBy(t => t.Slot).ThenBy(t => t.Nome).ToLookup(t => t.DipendenteId);
+            return persone.Select(p => new CandidatoMembroDTO(p.Id, NomeCompleto(p), p.TeamId, p.RuoloPrincipale,
+                    p.TipoContratto == TipoContratto.AContratto,
+                    PianificazioneService.PatentePer(p, p.RuoloPrincipale, qry.DataRiferimento),
+                    perPersona[p.Id].Select(t => new TurnoMembroDTO(t.Data, t.Slot, t.Nome, t.TeamId)).ToList()))
+                .OrderBy(p => p.TeamId.HasValue)
+                .ThenBy(p => PianificazioneService.GruppoPatente(p.Patente)).ToList();
+        }
     }
 }

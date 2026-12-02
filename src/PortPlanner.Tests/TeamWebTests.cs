@@ -31,6 +31,51 @@ namespace PortPlanner.Tests
         [Theory]
         [InlineData("valido")]
         [InlineData("senza antiforgery")]
+        [InlineData("altro profilo")]
+        public async Task R3_aggiunta_http_verifica_profilo_antiforgery_e_undo(string scenario)
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.AsNoTracking().FirstAsync();
+            var persona = await db.Dipendenti.AsNoTracking().FirstAsync(d => d.TeamId == null);
+            using var supervisore = await Collegato(app, Supervisore);
+            var pagina = await supervisore.GetStringAsync($"{Pagina}?teamId={team.Id}");
+            Assert.Equal(3, Regex.Matches(pagina, "data-aggiungi-membro=").Count);
+            Assert.Contains("data-sposta-membro", pagina);
+            Assert.Contains("data-rimuovi-membro", pagina);
+            Assert.Contains("data-persona=\"" + persona.Id + "\"", pagina);
+            using var capogruppo = scenario == "altro profilo" ? await Collegato(app, "anna.conti@portplanner.it") : null;
+            var dati = new Dictionary<string, string>
+            {
+                ["dipendenteId"] = persona.Id.ToString(), ["destinazioneId"] = team.Id.ToString(),
+                ["versioneDestinazione"] = team.Versione.ToString(), ["ruoloSezione"] = persona.RuoloPrincipale.ToString()
+            };
+            if (scenario == "valido")
+                dati["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken");
+
+            using var risposta = await Invia(capogruppo ?? supervisore, "ModificaAppartenenza", dati);
+            if (scenario == "senza antiforgery")
+                Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+            else
+                Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            if (scenario == "altro profilo")
+                Assert.Contains("/AccessoNegato/Index", risposta.Headers.Location.OriginalString);
+            if (scenario == "valido")
+            {
+                Assert.True(await db.Dipendenti.AnyAsync(d => d.Id == persona.Id && d.TeamId == team.Id));
+                var aggiornata = await supervisore.GetStringAsync(risposta.Headers.Location);
+                var token = Campo(aggiornata, "data-token");
+                using var undo = await InviaUndo(supervisore, token, Campo(aggiornata, "__RequestVerificationToken"));
+                Assert.Equal(HttpStatusCode.Redirect, undo.StatusCode);
+            }
+            Assert.True(await db.Dipendenti.AnyAsync(d => d.Id == persona.Id && d.TeamId == null));
+        }
+
+        [Theory]
+        [InlineData("valido")]
+        [InlineData("senza antiforgery")]
         [InlineData("altro supervisore")]
         [InlineData("riutilizzo")]
         [InlineData("scaduto")]

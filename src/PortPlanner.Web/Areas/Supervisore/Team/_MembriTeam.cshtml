@@ -1,0 +1,57 @@
+@using PortPlanner.Domain
+@model PortPlanner.Web.Areas.Supervisore.TeamIndexViewModel
+
+<div id="gestioneMembri" data-team-selezionato="@Model.TeamSelezionatoId">
+    <form method="post" asp-action="ModificaAppartenenza" id="appartenenzaTeam">
+        <input type="hidden" name="dipendenteId" />
+        <input type="hidden" name="provenienzaId" />
+        <input type="hidden" name="destinazioneId" />
+        <input type="hidden" name="nuovoCapogruppoId" />
+        <input type="hidden" name="ruoloSezione" />
+        <input type="hidden" name="versioneProvenienza" />
+        <input type="hidden" name="versioneDestinazione" />
+        <input type="hidden" name="confermata" value="false" />
+    </form>
+
+    @foreach (var team in Model.Teams)
+    {
+        <div hidden data-team="@team.Id" data-nome="@team.Nome" data-capogruppo="@team.Capogruppo"
+             data-capogruppo-id="@team.CapogruppoId" data-versione="@team.Versione" data-membri="@team.NumeroMembri"
+             data-richieste-bloccanti="@team.RichiesteBloccanti.Count" data-futuri="@team.NumeroAssegnazioni"></div>
+    }
+
+    @foreach (var persona in Model.CandidatiMembri)
+    {
+        <template data-persona="@persona.Id" data-nome="@persona.Nome" data-team="@persona.TeamId" data-ruolo="@((int)persona.Ruolo)"
+                  data-idoneo="@persona.IdoneoCapogruppo.ToString().ToLowerInvariant()">
+            <span class="d-block fw-semibold">@persona.Nome</span>
+            <span class="d-block small">@persona.Ruolo</span>
+            <partial name="~/Areas/Supervisore/GestioneSlot/_Patente.cshtml" model="persona.Patente" />
+        </template>
+        <template data-turni="@persona.Id">
+            @foreach (var turno in persona.TurniFuturi)
+            {
+                <span data-team="@turno.TeamId">@turno.Data.ToString("dd/MM/yyyy") · @(turno.Slot.OraInizio())–@(turno.Slot.OraFine()) · @turno.Barca</span>
+            }
+        </template>
+    }
+
+    <div class="modal fade" id="sceltaMembroTeam" tabindex="-1" aria-labelledby="titoloSceltaMembro" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="titoloSceltaMembro"></h2>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+                <div class="modal-body">
+                    <p data-istruzioni-membri class="small text-body-secondary"></p>
+                    <div data-opzioni-membri class="list-group"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <button type="button" class="btn btn-primary" data-continua-membri disabled>Continua</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

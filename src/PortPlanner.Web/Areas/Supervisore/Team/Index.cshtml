@@ -105,7 +105,22 @@
                     {
                         var membri = team.Membri.Where(m => m.RuoloPrincipale == ruolo).ToList();
                         <section class="mb-4" aria-label="@TeamIndexViewModel.NomeRuolo(ruolo)">
-                            <h3 class="h6 border-bottom pb-2">@TeamIndexViewModel.NomeRuolo(ruolo) <span class="text-body-secondary fw-normal">(@membri.Count)</span></h3>
+                            <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
+                                <h3 class="h6 mb-0">@TeamIndexViewModel.NomeRuolo(ruolo) <span class="text-body-secondary fw-normal">(@membri.Count)</span></h3>
+                                <div class="dropdown">
+                                    <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"
+                                            data-bs-auto-close="outside" aria-expanded="false" data-aggiungi-membro="@((int)ruolo)"
+                                            aria-label="Aggiungi in @TeamIndexViewModel.NomeRuolo(ruolo)">
+                                        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Aggiungi
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end p-2 overflow-auto" data-elenco-aggiunta>
+                                        <label class="form-label" for="cercaMembro-@ruolo">Cerca per nome e cognome</label>
+                                        <input class="form-control mb-2" id="cercaMembro-@ruolo" type="search" autocomplete="off" />
+                                        <div class="list-group" data-risultati-aggiunta></div>
+                                        <p class="small text-body-secondary mt-2 mb-0">Chi è in un altro team viene spostato dopo la conferma.</p>
+                                    </div>
+                                </div>
+                            </div>
                             @if (membri.Count == 0)
                             {
                                 <p class="small text-body-secondary mb-0">Nessun membro in questa sezione.</p>
@@ -123,15 +138,21 @@
                                                 @if (!string.IsNullOrWhiteSpace(membro.Patenti)) { <span class="small text-body-secondary ms-1">@membro.Patenti</span> }
                                                 @if (membro.Anomalie.Count > 0) { <span class="badge text-bg-warning ms-1">Anomalia</span> }
                                             </span>
+                                            <span class="d-flex gap-2">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm" data-sposta-membro="@membro.Id" aria-label="Sposta @membro.Nome" disabled="@(Model.Teams.Count < 2)">Sposta</button>
+                                                <button type="button" class="btn btn-outline-danger btn-sm" data-rimuovi-membro="@membro.Id" aria-label="Rimuovi @membro.Nome">
+                                                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                                </button>
+                                            </span>
                                         </li>
                                     }
                                 </ul>
                             }
                         </section>
                     }
-                    <p class="small text-body-secondary mb-0">L’aggiunta, lo spostamento e la rimozione dei membri saranno disponibili nella Gestione team R3.</p>
                 </div>
             </article>
+            <partial name="_MembriTeam" model="Model" />
 
             <div class="modal fade" id="modificaTeamModal" tabindex="-1" aria-labelledby="modificaTeamTitolo" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
@@ -141,7 +162,7 @@
                         <div class="modal-body">
                             <div class="mb-3"><label class="form-label" for="nomeTeamModifica">Nome del team</label><input class="form-control" id="nomeTeamModifica" name="nome" value="@team.Nome" required maxlength="80" /></div>
                             <div><label class="form-label" for="capogruppoModifica">Capogruppo</label><select class="form-select" id="capogruppoModifica" name="capogruppoId" required>
-                                @foreach (var membro in team.Membri) { <option value="@membro.Id" selected="@(membro.Id == team.CapogruppoId)">@membro.Nome · @membro.RuoloPrincipale</option> }
+                                @foreach (var membro in team.Membri.Where(m => Model.CandidatiMembri.Any(c => c.Id == m.Id && c.IdoneoCapogruppo))) { <option value="@membro.Id" selected="@(membro.Id == team.CapogruppoId)">@membro.Nome · @membro.RuoloPrincipale</option> }
                             </select><div class="form-text">Il capogruppo deve essere un membro del team.</div></div>
                         </div>
                         <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Annulla</button><button class="btn btn-primary" type="submit">Salva modifiche</button></div>
@@ -197,6 +218,8 @@
     </div>
 </div>
 
+<partial name="_ConfermaEAvviso" />
+
 @if (!string.IsNullOrEmpty(Model.ToastAnnullabile) && !string.IsNullOrEmpty(Model.TokenAnnullamento))
 {
     <div id="teamUndoToastData" class="d-none" data-message="@Model.ToastAnnullabile" data-token="@Model.TokenAnnullamento" data-residua="@Model.DurataResiduaToken" data-durata="@PortPlanner.Web.Infrastructure.TeamUndoStore.DurataToastMillisecondi"></div>
@@ -207,44 +230,6 @@
 }
 
 @section scripts {
-    <script>
-        (() => {
-            const data = document.getElementById('teamUndoToastData');
-            const form = document.getElementById('teamUndoForm');
-            if (!data || !form || typeof Toastify !== 'function') return;
-
-            // Sottrae anche il tempo di navigazione per tenere conto del viaggio della risposta.
-            const scadenza = Number(data.dataset.residua) - 500;
-            const durata = Math.min(Number(data.dataset.durata), scadenza - performance.now());
-
-
-            const node = document.createElement('div');
-            node.className = 'd-flex align-items-center gap-4';
-            const message = document.createElement('span');
-            message.textContent = data.dataset.message;
-            node.append(message);
-            if (durata > 0) {
-                const undo = document.createElement('button');
-                undo.type = 'button';
-                undo.className = 'btn btn-link btn-sm p-0 text-white fw-bold';
-                undo.textContent = 'Annulla';
-                undo.addEventListener('click', () => {
-                    if (performance.now() >= scadenza) {
-                        toast.hideToast();
-                        return;
-                    }
-
-                    form.querySelector('[name="token"]').value = data.dataset.token;
-                    form.requestSubmit();
-                });
-                node.append(undo);
-            }
-            const toast = Toastify({
-                node, close: true, gravity: 'bottom', position: 'right',
-                className: 'onit-toastify onit-toastify-success text-bg-success bg-gradient col-12 col-sm-auto mw-100 end-0 me-sm-3',
-                duration: durata > 0 ? durata : Number(data.dataset.durata), stopOnFocus: false
-            });
-            toast.showToast();
-        })();
-    </script>
+    <script src="~/js/componenti/pp-azioni.js" asp-append-version="true"></script>
+    <script src="~/Areas/Supervisore/Team/Index.js" asp-append-version="true"></script>
 }

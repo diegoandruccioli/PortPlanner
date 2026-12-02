@@ -298,7 +298,7 @@ namespace PortPlanner.Services.Pianificazione
 
         // Gruisti e mulettisti: valida (anche se in scadenza), scaduta, senza.
         // Operai: prima chi non ha patenti, per lasciare i patentati agli altri ruoli.
-        private static int GruppoPatente(PatenteRuoloDTO patente)
+        internal static int GruppoPatente(PatenteRuoloDTO patente)
         {
             if (patente.Tipo == null)
                 return patente.Posseduta ? 1 : 0;
@@ -308,7 +308,7 @@ namespace PortPlanner.Services.Pianificazione
             return patente.Stato == StatoPatente.Scaduta ? 1 : 0;
         }
 
-        private static PatenteRuoloDTO PatentePer(Dipendente dipendente, Ruolo ruolo, DateOnly data)
+        internal static PatenteRuoloDTO PatentePer(Dipendente dipendente, Ruolo ruolo, DateOnly data)
         {
             var tipo = ruolo.PatenteRichiesta();
             if (tipo == null)

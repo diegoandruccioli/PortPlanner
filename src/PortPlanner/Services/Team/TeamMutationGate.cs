@@ -11,6 +11,12 @@ namespace PortPlanner.Services.GestioneTeam
     {
         private readonly SemaphoreSlim _semaphore = new(1, 1);
         private readonly Dictionary<ChiaveSlot, long> _versioniSlot = new();
+        private readonly Dictionary<Guid, long> _versioniAppartenenza = new();
+
+        internal long VersioneAppartenenza(Guid dipendenteId) => _versioniAppartenenza.GetValueOrDefault(dipendenteId);
+
+        internal long RegistraAppartenenza(Guid dipendenteId) =>
+            _versioniAppartenenza[dipendenteId] = VersioneAppartenenza(dipendenteId) + 1;
 
         public static TeamMutationGate Shared { get; } = new();
 

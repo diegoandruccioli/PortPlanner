@@ -36,6 +36,224 @@ namespace PortPlanner.Tests
 
         private static TeamService Servizio(PortPlannerDbContext context) => new(context);
 
+        [Theory]
+        [InlineData("aggiunta")]
+        [InlineData("spostamento")]
+        [InlineData("rimozione")]
+        [InlineData("rimozione capogruppo")]
+        [InlineData("spostamento capogruppo")]
+        public async Task R3_modifica_appartenenza_e_annulla_senza_alterare_turni(string azione)
+        {
+            using var db = ContestoConSeed();
+            var servizio = new TeamService(db, new TeamMutationGate());
+            var origine = TeamSeed(db, "Team 2");
+            var destinazione = TeamSeed(db, "Team 4");
+            var capogruppo = origine.CapogruppoId;
+            var sostituto = origine.Membri.First(m => m.Id != capogruppo && m.TipoContratto == TipoContratto.AContratto);
+            var aggiunta = azione == "aggiunta";
+            var rimozione = azione.StartsWith("rimozione");
+            var cambiaCapogruppo = azione.EndsWith("capogruppo");
+            var persona = aggiunta ? db.Dipendenti.First(d => d.TeamId == null)
+                : cambiaCapogruppo ? origine.Membri.Single(m => m.Id == capogruppo) : sostituto;
+            var avvisiIniziali = db.Avvisi.Select(a => a.Id).ToHashSet();
+            var turniPersona = new[] { -1, 1 }.Select(giorno => new AssegnazionePersona
+            {
+                DipendenteId = persona.Id, Ruolo = persona.RuoloPrincipale,
+                AssegnazioneTeam = new AssegnazioneTeam
+                {
+                    TeamId = origine.Id, BarcaId = db.Barche.First().Id, Data = Oggi.AddDays(giorno),
+                    Slot = Slot.Dalle6Alle12
+                }
+            }).ToArray();
+            db.AssegnazioniPersone.AddRange(turniPersona);
+            await db.SaveChangesAsync();
+            var turni = db.AssegnazioniPersone.AsNoTracking().OrderBy(a => a.Id)
+                .Select(a => new { a.Id, a.AssegnazioneTeamId, a.DipendenteId, a.Ruolo, a.NonSvolto }).ToArray();
+            TeamUndoSnapshot undo = null;
+            await servizio.Handle(new ModificaAppartenenzaTeamCommand
+            {
+                DipendenteId = persona.Id, ProvenienzaId = aggiunta ? null : origine.Id,
+                DestinazioneId = rimozione ? null : destinazione.Id, Confermata = !aggiunta,
+                NuovoCapogruppoId = cambiaCapogruppo ? sostituto.Id : null, RuoloSezione = persona.RuoloPrincipale
+            }, s => undo = s);
+            Assert.Equal(rimozione ? (Guid?)null : destinazione.Id, persona.TeamId);
+            Assert.Equal(cambiaCapogruppo ? sostituto.Id : capogruppo, origine.CapogruppoId);
+            var destinatari = new List<Guid>();
+            if (!aggiunta)
+                destinatari.Add(origine.CapogruppoId);
+            if (!rimozione)
+                destinatari.Add(destinazione.CapogruppoId);
+            Assert.Equal(destinatari.OrderBy(id => id), db.Avvisi.AsNoTracking()
+                .Where(a => !avvisiIniziali.Contains(a.Id)).Select(a => a.CapogruppoId).ToArray().OrderBy(id => id));
+            Assert.Equal(turni, db.AssegnazioniPersone.AsNoTracking().OrderBy(a => a.Id)
+                .Select(a => new { a.Id, a.AssegnazioneTeamId, a.DipendenteId, a.Ruolo, a.NonSvolto }).ToArray());
+
+            await servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo });
+            Assert.Equal(aggiunta ? (Guid?)null : origine.Id, persona.TeamId);
+            Assert.Equal(capogruppo, origine.CapogruppoId);
+            Assert.Equal(avvisiIniziali.OrderBy(id => id), db.Avvisi.Select(a => a.Id).ToArray().OrderBy(id => id));
+            Assert.Equal(turni, db.AssegnazioniPersone.AsNoTracking().OrderBy(a => a.Id)
+                .Select(a => new { a.Id, a.AssegnazioneTeamId, a.DipendenteId, a.Ruolo, a.NonSvolto }).ToArray());
+        }
+
+        [Theory]
+        [InlineData("inesistente")]
+        [InlineData("stesso team")]
+        [InlineData("archiviato")]
+        [InlineData("ruolo")]
+        [InlineData("non confermato")]
+        [InlineData("senza sostituto")]
+        [InlineData("sostituto a chiamata")]
+        [InlineData("destinazione senza capogruppo")]
+        public async Task R3_rifiuta_comandi_non_validi(string scenario)
+        {
+            using var db = ContestoConSeed();
+            var origine = TeamSeed(db, "Team 2");
+            var destinazione = TeamSeed(db, "Team 4");
+            var senzaTeam = db.Dipendenti.First(d => d.TeamId == null);
+            var comando = new ModificaAppartenenzaTeamCommand { DipendenteId = senzaTeam.Id, DestinazioneId = destinazione.Id };
+            switch (scenario)
+            {
+                case "inesistente": comando.DipendenteId = Guid.NewGuid(); break;
+                case "stesso team":
+                    comando.DipendenteId = destinazione.CapogruppoId;
+                    comando.ProvenienzaId = destinazione.Id;
+                    break;
+                case "archiviato": destinazione.DataArchiviazione = DateTimeOffset.UtcNow; break;
+                case "ruolo": comando.RuoloSezione = senzaTeam.RuoloPrincipale == Ruolo.Gruista ? Ruolo.Operaio : Ruolo.Gruista; break;
+                case "destinazione senza capogruppo": destinazione.CapogruppoId = senzaTeam.Id; break;
+                default:
+                    comando.DipendenteId = origine.CapogruppoId;
+                    comando.ProvenienzaId = origine.Id;
+                    comando.Confermata = scenario != "non confermato";
+                    if (scenario == "sostituto a chiamata")
+                    {
+                        var sostituto = origine.Membri.First(m => m.Id != origine.CapogruppoId);
+                        sostituto.TipoContratto = TipoContratto.AChiamata;
+                        comando.NuovoCapogruppoId = sostituto.Id;
+                    }
+                    break;
+            }
+            await db.SaveChangesAsync();
+            var avvisi = await db.Avvisi.CountAsync();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Servizio(db).Handle(comando));
+            Assert.Null(senzaTeam.TeamId);
+            Assert.Equal(avvisi, await db.Avvisi.CountAsync());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task R3_ultimo_membro_archivia_e_undo_ripristina_slot_e_appartenenza(bool sposta)
+        {
+            using var db = ContestoConSeed();
+            var servizio = new TeamService(db, new TeamMutationGate());
+            var team = await servizio.Handle(new CreaTeamCommand
+            {
+                Nome = "Team ultimo",
+                CapogruppoId = db.Dipendenti.First(d => d.TeamId == null && d.TipoContratto == TipoContratto.AContratto).Id
+            });
+            var destinazione = TeamSeed(db, "Team 4");
+            var barca = db.Barche.First(b => b.Arrivo < b.Partenza);
+            var passato = new AssegnazioneTeam { TeamId = team.Id, BarcaId = barca.Id, Data = barca.Arrivo, Slot = Slot.Dalle0Alle6 };
+            var futuro = new AssegnazioneTeam { TeamId = team.Id, BarcaId = barca.Id, Data = barca.Partenza, Slot = Slot.Dalle18Alle24 };
+            db.AssegnazioniTeam.AddRange(passato, futuro);
+            db.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                AssegnazioneTeam = futuro, DipendenteId = team.CapogruppoId, Ruolo = Ruolo.Operaio
+            });
+            await db.SaveChangesAsync();
+            TeamUndoSnapshot undo = null;
+            await servizio.Handle(new ModificaAppartenenzaTeamCommand
+            {
+                DipendenteId = team.CapogruppoId, ProvenienzaId = team.Id,
+                DestinazioneId = sposta ? destinazione.Id : null, Confermata = true,
+                Istante = RichiesteTempo.InizioSlot(passato.Data, passato.Slot)
+            }, s => undo = s);
+            Assert.NotNull(team.DataArchiviazione);
+            Assert.Equal(sposta ? destinazione.Id : (Guid?)null, team.Capogruppo.TeamId);
+            Assert.True(await db.AssegnazioniTeam.AnyAsync(a => a.Id == passato.Id));
+            Assert.False(await db.AssegnazioniTeam.AnyAsync(a => a.Id == futuro.Id));
+            Assert.Equal(sposta ? 1 : 0, undo.AvvisiId.Count);
+            await servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo });
+            Assert.Null(team.DataArchiviazione);
+            Assert.Equal(team.Id, team.Capogruppo.TeamId);
+            Assert.True(await db.AssegnazioniPersone.AnyAsync(p => p.AssegnazioneTeamId == futuro.Id && p.DipendenteId == team.CapogruppoId));
+        }
+
+        [Fact]
+        public async Task R3_due_aggiunte_concorrenti_e_conflitto_undo_dopo_una_modifica()
+        {
+            var opzioni = Opzioni();
+            using var db = ContestoConSeed(opzioni);
+            using var altro = new PortPlannerDbContext(opzioni);
+            var gate = new TeamMutationGate();
+            var persona = db.Dipendenti.First(d => d.TeamId == null);
+            var primo = TeamSeed(db, "Team 2");
+            var secondo = TeamSeed(db, "Team 4");
+            TeamUndoSnapshot undo = null;
+            async Task<bool> Aggiungi(PortPlannerDbContext contesto, Guid teamId)
+            {
+                try
+                {
+                    await new TeamService(contesto, gate).Handle(new ModificaAppartenenzaTeamCommand
+                    { DipendenteId = persona.Id, DestinazioneId = teamId }, s => undo = s);
+                    return true;
+                }
+                catch (InvalidOperationException) { return false; }
+            }
+            var operazioni = await Task.WhenAll(Task.Run(() => Aggiungi(db, primo.Id)), Task.Run(() => Aggiungi(altro, secondo.Id)));
+            Assert.Single(operazioni.Where(x => x));
+            using var verifica = new PortPlannerDbContext(opzioni);
+            var modificato = await verifica.Team.SingleAsync(t => t.Id == undo.TeamId);
+            await new TeamService(verifica, gate).Handle(new ModificaTeamCommand
+            { TeamId = modificato.Id, Nome = "Nome cambiato", CapogruppoId = modificato.CapogruppoId });
+            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+                new TeamService(verifica, gate).Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
+        }
+
+        [Fact]
+        public async Task R3_undo_di_rimozione_rileva_ritorno_senza_team_dopo_ulteriori_modifiche()
+        {
+            using var db = ContestoConSeed();
+            var servizio = new TeamService(db, new TeamMutationGate());
+            var origine = TeamSeed(db, "Team 2");
+            var altro = TeamSeed(db, "Team 4");
+            var persona = origine.Membri.First(m => m.Id != origine.CapogruppoId);
+            TeamUndoSnapshot undo = null;
+            await servizio.Handle(new ModificaAppartenenzaTeamCommand
+            { DipendenteId = persona.Id, ProvenienzaId = origine.Id, Confermata = true }, s => undo = s);
+            await servizio.Handle(new ModificaAppartenenzaTeamCommand
+            { DipendenteId = persona.Id, DestinazioneId = altro.Id });
+            await servizio.Handle(new ModificaAppartenenzaTeamCommand
+            { DipendenteId = persona.Id, ProvenienzaId = altro.Id, Confermata = true });
+            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+                servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
+            Assert.Null(persona.TeamId);
+        }
+
+        [Fact]
+        public async Task R3_lavoratore_a_chiamata_aggiungibile_ma_non_nominabile_capogruppo()
+        {
+            using var db = ContestoConSeed();
+            var servizio = Servizio(db);
+            var persona = db.Dipendenti.First(d => d.TeamId == null);
+            var team = TeamSeed(db, "Team 2");
+            persona.TipoContratto = TipoContratto.AChiamata;
+            await db.SaveChangesAsync();
+            var candidati = await servizio.Query(new DatiMembriTeamQuery(Oggi, RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)));
+            Assert.False(candidati.Single(c => c.Id == persona.Id).IdoneoCapogruppo);
+            Assert.DoesNotContain(await servizio.PersoneSenzaTeam(), p => p.Id == persona.Id);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
+            { Nome = "Nuovo team", CapogruppoId = persona.Id }));
+            await servizio.Handle(new ModificaAppartenenzaTeamCommand
+            { DipendenteId = persona.Id, DestinazioneId = team.Id, RuoloSezione = persona.RuoloPrincipale });
+            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new ModificaTeamCommand
+            { TeamId = team.Id, Nome = team.Nome, CapogruppoId = persona.Id }));
+            Assert.Equal(team.Id, persona.TeamId);
+            Assert.NotEqual(persona.Id, team.CapogruppoId);
+        }
+
         private static PianificazioneService Pianificazione(PortPlannerDbContext db, TeamMutationGate gate = null) =>
             new(db, new ValidazioneService(db), new RichiesteService(db, gate),
                 new AssenzeService(db), new AvvisiService(db), gate);

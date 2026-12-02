@@ -43,11 +43,20 @@ namespace PortPlanner.Services.Avvisi
 
         public async Task<AvvisoDTO> Handle(CreaAvvisoCommand cmd)
         {
-            ValidazioneMessaggio.Verifica(cmd.Titolo, cmd.Dettaglio, cmd.Link, cmd.Tipo);
+            var avviso = Prepara(cmd);
             if (await _dbContext.Team.AnyAsync(t => t.DataArchiviazione == null && t.CapogruppoId == cmd.CapogruppoId) == false)
                 throw new InvalidOperationException("Il destinatario non è un capogruppo.");
 
-            var avviso = new Avviso
+            _dbContext.Avvisi.Add(avviso);
+            await _dbContext.SaveChangesAsync();
+            return InDTO(avviso);
+        }
+
+        // Chi modifica il team può salvare l'avviso insieme all'appartenenza, dopo aver validato il destinatario.
+        internal static Avviso Prepara(CreaAvvisoCommand cmd)
+        {
+            ValidazioneMessaggio.Verifica(cmd.Titolo, cmd.Dettaglio, cmd.Link, cmd.Tipo);
+            return new Avviso
             {
                 CapogruppoId = cmd.CapogruppoId,
                 Tipo = cmd.Tipo,
@@ -57,10 +66,6 @@ namespace PortPlanner.Services.Avvisi
                 Letto = false,
                 Data = cmd.Data
             };
-
-            _dbContext.Avvisi.Add(avviso);
-            await _dbContext.SaveChangesAsync();
-            return InDTO(avviso);
         }
 
         public async Task SegnaComeLetto(Guid avvisoId, Guid capogruppoId)
