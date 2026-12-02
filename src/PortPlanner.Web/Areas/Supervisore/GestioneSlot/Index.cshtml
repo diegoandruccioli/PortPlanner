@@ -12,7 +12,7 @@
     string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Supervisore" });
 
     // I giorni passati o appartenenti a un team archiviato si guardano e basta.
-    var modificabile = Model.Data >= DateOnly.FromDateTime(DateTime.Today) && !Model.TeamArchiviato;
+    var modificabile = Model.Data >= Orologio.Oggi && !Model.TeamArchiviato;
 
     (string Titolo, string Nessuno) Sezione(Ruolo ruolo) => ruolo switch
     {

@@ -19,8 +19,8 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (cmd == null)
                 return BadRequest(new { errore = "Richiesta non valida." });
 
-            cmd.Oggi = DateOnly.FromDateTime(DateTime.Today);
-            cmd.Istante = DateTimeOffset.Now;
+            cmd.Oggi = Orologio.Oggi;
+            cmd.Istante = Orologio.Adesso;
 
             try
             {

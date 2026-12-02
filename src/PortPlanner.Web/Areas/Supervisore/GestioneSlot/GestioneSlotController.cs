@@ -43,7 +43,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Data = data,
                 Slot = slot,
                 Ruolo = ruolo,
-                Istante = DateTimeOffset.Now
+                Istante = Orologio.Adesso
             });
             if (candidati == null)
                 return NotFound();

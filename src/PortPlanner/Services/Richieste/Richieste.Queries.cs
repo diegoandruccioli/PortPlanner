@@ -51,7 +51,8 @@ namespace PortPlanner.Services.Richieste
     // Il calcolo dell'inizio usa il fuso locale per rispettare l'ora legale dello slot.
     public static class RichiesteTempo
     {
-        private static readonly TimeZoneInfo FusoOrario = TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
+        // Il fuso in cui si contano i giorni e le ore del porto.
+        public static TimeZoneInfo FusoOrario { get; } = TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
 
         public static DateTimeOffset InizioSlot(DateOnly data, Slot slot)
         {

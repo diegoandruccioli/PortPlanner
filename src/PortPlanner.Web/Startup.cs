@@ -124,7 +124,7 @@ namespace PortPlanner.Web
             using (var scope = app.ApplicationServices.CreateScope())
             {
                 var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
-                DataGenerator.Initialize(contesto, DateOnly.FromDateTime(DateTime.Today));
+                DataGenerator.Initialize(contesto, Orologio.Oggi);
             }
         }
     }
