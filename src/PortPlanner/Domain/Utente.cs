@@ -22,6 +22,9 @@ namespace PortPlanner.Domain
         public string Nome { get; set; }
         public string Cognome { get; set; }
 
+        // Come si scrive il nome di una persona nelle pagine. Non è una colonna: da usare dopo aver caricato l'utente.
+        public string NomeCompleto => $"{Nome} {Cognome}";
+
         public bool IsSupervisore { get; set; }
 
         // Vuoto per il Supervisore.

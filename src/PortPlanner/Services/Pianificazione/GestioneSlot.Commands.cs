@@ -181,7 +181,7 @@ namespace PortPlanner.Services.Pianificazione
                 .Include(d => d.Patenti)
                 .SingleOrDefaultAsync(d => d.Id == dipendenteId)
                 ?? throw new OperazioneNonConsentitaException("La persona non esiste più.");
-            var nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}";
+            var nome = dipendente.Utente.NomeCompleto;
 
             if (turno.Persone.Any(p => p.DipendenteId == dipendenteId))
                 throw new OperazioneNonConsentitaException($"{nome} è già nello slot.");
@@ -205,7 +205,7 @@ namespace PortPlanner.Services.Pianificazione
             };
             esito.NomeUscito = await _dbContext.Dipendenti
                 .Where(d => d.Id == persona.DipendenteId)
-                .Select(d => d.Utente.Nome + " " + d.Utente.Cognome)
+                .Select(d => d.Utente.NomeCompleto)
                 .SingleAsync();
 
             await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { persona });
@@ -215,7 +215,7 @@ namespace PortPlanner.Services.Pianificazione
         private async Task Descrivi(EsitoPersonaDTO esito, ComandoPersona cmd, Dipendente entrato, Ruolo ruolo)
         {
             esito.Entrato = entrato.Id;
-            esito.NomeEntrato = $"{entrato.Utente.Nome} {entrato.Utente.Cognome}";
+            esito.NomeEntrato = entrato.Utente.NomeCompleto;
             esito.AnomaliaDiRuolo = entrato.AnomaliaDiAssegnazione(ruolo);
 
             var valutazione = await _validazione.Query(new ValutaTurnoQuery

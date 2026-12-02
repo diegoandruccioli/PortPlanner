@@ -221,7 +221,7 @@ namespace PortPlanner.Services.Pianificazione
         private static PersonaDettaglioDTO Persona(Dipendente dipendente, Ruolo ruolo, List<string> anomalie) => new()
         {
             Id = dipendente.Id,
-            Nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}",
+            Nome = dipendente.Utente.NomeCompleto,
             Ruolo = ruolo,
             Anomalie = anomalie
         };
