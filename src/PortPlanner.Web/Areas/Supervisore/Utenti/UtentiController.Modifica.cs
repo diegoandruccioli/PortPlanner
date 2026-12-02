@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Services.Anagrafica;
+using Orologio = PortPlanner.Web.Infrastructure.Orologio;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -10,19 +11,19 @@ namespace PortPlanner.Web.Areas.Supervisore
 
     public partial class UtentiController
     {
-        private static DateOnly Oggi => DateOnly.FromDateTime(DateTime.Today);
+        private static DateOnly Oggi => Orologio.Oggi;
 
         [HttpGet]
         public virtual IActionResult Nuovo() =>
             View("Modulo", new ModuloLavoratoreViewModel(null, null, new DatiLavoratore { DataAssunzione = Oggi }));
 
         [HttpGet]
-        public virtual async Task<IActionResult> Modifica(Guid id)
+        public virtual async Task<IActionResult> Modifica(Guid id, DateOnly? settimana)
         {
             var dati = await _anagrafica.Query(new DatiLavoratoreQuery(id));
             if (dati == null)
                 return NotFound();
-            return await MostraModulo(id, dati);
+            return await MostraModulo(id, dati, settimana);
         }
 
         [HttpPost]
@@ -69,13 +70,16 @@ namespace PortPlanner.Web.Areas.Supervisore
             return RedirectToAction(nameof(Dettaglio), new { id });
         }
 
-        private async Task<IActionResult> MostraModulo(Guid? id, DatiLavoratore dati)
+        private async Task<IActionResult> MostraModulo(Guid? id, DatiLavoratore dati, DateOnly? settimana = null)
         {
             var dettaglio = id.HasValue ? await _anagrafica.Query(new DettaglioDipendenteQuery(id.Value, Oggi)) : null;
             if (id.HasValue && dettaglio == null)
                 return NotFound();
             if (dettaglio != null)
+            {
                 dati.TipoContratto = dettaglio.TipoContratto;
+                await CaricaDisponibilita(id.Value, dettaglio.TipoContratto, settimana);
+            }
             return View("Modulo", new ModuloLavoratoreViewModel(id, dettaglio?.Team, dati));
         }
     }

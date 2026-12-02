@@ -93,5 +93,7 @@
             }
             <a asp-controller="Team" asp-action="Index">Gestione team</a>
         </section>
+        @await Html.PartialAsync("_TurniLavoratore")
+        @await Html.PartialAsync("_DisponibilitaLavoratore", (Model.Id, false))
     </div>
 </div>

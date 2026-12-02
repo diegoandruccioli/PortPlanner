@@ -81,3 +81,7 @@
         </div>
     </div>
 </form>
+@if (Model.Id.HasValue)
+{
+    @await Html.PartialAsync("_DisponibilitaLavoratore", (Model.Id.Value, true))
+}
