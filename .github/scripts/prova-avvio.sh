@@ -62,8 +62,7 @@ accedi() {
     "$URL/Login/Login"
 }
 
-# Un utente per profilo: dopo il login si passa dalla Dashboard e si arriva alla propria home,
-# dove compare il nome del profilo.
+# Un utente per profilo: dopo il login si passa dalla Dashboard e si arriva alla schermata prevista.
 controlla_profilo() {
   local email="$1" profilo="$2" home="$3" destinazione
   destinazione="$(accedi "$email" "$PASSWORD")"
@@ -78,13 +77,17 @@ controlla_profilo() {
     "$URL$home") ;;
     *) fallisci "$email: la home è '$(echo "$pagina" | tail -1)' invece di '$home'" ;;
   esac
-  echo "$pagina" | grep -q ">$profilo<"     || fallisci "$email: la home non mostra il profilo $profilo"
+  if [ "$profilo" = "Dipendente" ]; then
+    echo "$pagina" | grep -q 'aria-label="Profilo di Sara Fontana"' || fallisci "$email: la schermata non mostra il dipendente collegato"
+  else
+    echo "$pagina" | grep -q ">$profilo<" || fallisci "$email: la home non mostra il profilo $profilo"
+  fi
   echo "Login ok: $email ($profilo)"
 }
 
 controlla_profilo "mario.rossi@portplanner.it" "Supervisore" "/Supervisore"
 controlla_profilo "anna.conti@portplanner.it" "Capogruppo" "/Capogruppo"
-controlla_profilo "sara.fontana@portplanner.it" "Dipendente" "/Dashboard/Index"
+controlla_profilo "sara.fontana@portplanner.it" "Dipendente" "/Dipendente/Turni"
 
 # L'ultimo accesso è del dipendente: una pagina del supervisore deve respingerlo.
 destinazione="$(curl -s -b "$BARATTOLO" -o /dev/null -w '%{redirect_url}' "$URL/Supervisore/Utenti")"
