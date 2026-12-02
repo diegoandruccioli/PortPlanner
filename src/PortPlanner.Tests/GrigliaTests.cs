@@ -41,21 +41,21 @@ namespace PortPlanner.Tests
         private static int[] TeamPerGiorno(SitoGrigliaDTO sito) => sito.Giorni.Select(g => g.NumeroTeam).ToArray();
 
         [Fact]
-        public async Task La_finestra_ha_i_giorni_richiesti_e_i_quattro_siti_in_ordine()
+        public async Task La_finestra_ha_i_giorni_richiesti_e_i_sei_siti_in_ordine()
         {
             var griglia = await GrigliaDelSeed(7);
 
             Assert.Equal(Enumerable.Range(0, 7).Select(i => Oggi.AddDays(i)), griglia.Giorni);
-            Assert.Equal(new[] { "Sito 1", "Sito 2", "Sito 3", "Sito 4" }, griglia.Siti.Select(s => s.Nome));
+            Assert.Equal(new[] { "Sito 1", "Sito 2", "Sito 3", "Sito 4", "Sito 5", "Sito 6" }, griglia.Siti.Select(s => s.Nome));
             Assert.All(griglia.Siti, s => Assert.Equal(griglia.Giorni, s.Giorni.Select(g => g.Data)));
         }
 
         [Fact]
-        public async Task Oggi_le_barche_sono_sui_siti_1_e_2_e_gli_altri_due_sono_liberi()
+        public async Task Oggi_le_barche_sono_sui_siti_1_2_e_5_e_gli_altri_sono_liberi()
         {
             var griglia = await GrigliaDelSeed(7);
 
-            Assert.Equal(new[] { "Barca A", "Barca B", "", "" }, griglia.Siti.Select(s => BarchePerGiorno(s)[0]));
+            Assert.Equal(new[] { "Barca A", "Barca B", "", "", "Barca H", "" }, griglia.Siti.Select(s => BarchePerGiorno(s)[0]));
         }
 
         [Fact]
