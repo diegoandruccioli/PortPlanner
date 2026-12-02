@@ -68,13 +68,7 @@ namespace PortPlanner.Services.Disponibilita
                 .ToListAsync();
             VerificaUnicitaDisponibilita(righe);
 
-            var giorniConTurno = await _dbContext.AssegnazioniPersone
-                .Where(a => a.DipendenteId == qry.DipendenteId && !a.NonSvolto
-                    && a.AssegnazioneTeam.Data >= qry.InizioSettimana
-                    && a.AssegnazioneTeam.Data <= fineSettimana)
-                .Select(a => a.AssegnazioneTeam.Data)
-                .Distinct()
-                .ToListAsync();
+            var rilevamenti = await RilevaGiorni(qry.DipendenteId, qry.InizioSettimana);
 
             var result = new DisponibilitaSettimanaDTO
             {
@@ -85,10 +79,7 @@ namespace PortPlanner.Services.Disponibilita
             for (var giorno = 0; giorno < 7; giorno++)
             {
                 var data = qry.InizioSettimana.AddDays(giorno);
-                var assenze = await _assenzeService.Query(new AssenzeDelGiornoQuery { Data = data });
-                var haAssenza = assenze.Any(a =>
-                    a.DipendenteId == qry.DipendenteId && a.Dal <= data && a.Al >= data);
-                var haTurno = giorniConTurno.Contains(data);
+                var (haAssenza, haTurno) = rilevamenti[data];
                 var disponibilita = righe.SingleOrDefault(r => r.Data == data);
                 result.Giorni.Add(StatoGiorno(
                     data,
