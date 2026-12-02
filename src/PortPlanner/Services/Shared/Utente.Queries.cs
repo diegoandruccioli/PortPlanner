@@ -19,6 +19,7 @@ namespace PortPlanner.Services.Shared
         public string Email { get; set; }
         public string Nome { get; set; }
         public string Cognome { get; set; }
+        public string NomeCompleto { get; set; }
         public Profilo Profilo { get; set; }
 
         // Vuoti per il Supervisore, che non è un lavoratore.
@@ -53,6 +54,7 @@ namespace PortPlanner.Services.Shared
                 Email = utente.Email,
                 Nome = utente.Nome,
                 Cognome = utente.Cognome,
+                NomeCompleto = utente.NomeCompleto,
             };
 
             if (utente.IsSupervisore)

@@ -159,7 +159,7 @@ else
                                 <span class="utenti-avatar rounded-circle bg-primary-subtle text-primary fw-bold d-inline-flex align-items-center justify-content-center me-2" aria-hidden="true">
                                     @dipendente.Nome.Substring(0, 1)@dipendente.Cognome.Substring(0, 1)
                                 </span>
-                                @dipendente.Nome @dipendente.Cognome
+                                @dipendente.NomeCompleto
                                 @if (dipendente.HaAnomaliaAnagrafica)
                                 {
                                     var motivi = string.Join("; ", dipendente.AnomalieAnagrafiche);

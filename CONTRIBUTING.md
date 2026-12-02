@@ -71,6 +71,8 @@ Prima di aprire la PR controlla:
 
 - **Commenti:** in italiano, con `//`, a frase compiuta e con il punto finale. Niente tag XML (`///`, `<summary>`, `<param>`): spiegano il perché, non ripetono il nome. I file del template che hanno commenti in inglese si sistemano quando li si tocca per altro, senza una PR apposta.
 - **Nomi:** entità, proprietà ed enum in italiano come nei documenti (`Dipendente`, `Barca`, `Slot.Dalle6Alle12`); terminologia tecnica in inglese come nelle slide (`Controller`, `ViewModel`, `Dependency Injection`).
+- **Oggi e adesso:** `Orologio.Oggi` e `Orologio.Adesso` (`PortPlanner.Web/Infrastructure`), nel fuso di Roma come le richieste. Mai `DateTime.Today` o `DateTimeOffset.Now` nei controller e nelle view; il Core riceve la data dal chiamante.
+- **Nome di una persona:** `Utente.NomeCompleto`, non `Nome` e `Cognome` messi insieme a mano. Non è una colonna: va usata dopo aver caricato l'utente, non in un `Where` o `OrderBy` sul database.
 - **Un'entità per file**, in `src/PortPlanner/Domain/`; i servizi in `Services/`, con le operazioni come coppie Query o Command e DTO (`Query(qry)`, `Handle(cmd)`).
 - **Il seed** parte da `Startup` (`DataGenerator.Initialize`) con date relative a oggi; i test creano un `DbContext` vuoto e chiamano il seed con una data fissa.
 - **Test:** ogni regola di dominio ha il suo test nel progetto `PortPlanner.Tests`. Il database in memoria non fa rispettare indici né vincoli, quindi le regole (un solo team per slot, una persona su un solo sito per slot, barche che non si sovrappongono) vanno controllate nei servizi e provate. Un test nuovo conviene farlo fallire una volta apposta per essere sicuri che sappia accorgersi del problema.

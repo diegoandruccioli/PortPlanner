@@ -33,7 +33,7 @@ namespace PortPlanner.Web.Features.Login
             {
                 new Claim(ClaimTypes.NameIdentifier, utente.Id.ToString()),
                 new Claim(ClaimTypes.Email, utente.Email),
-                new Claim(ClaimTypes.Name, $"{utente.Nome} {utente.Cognome}"),
+                new Claim(ClaimTypes.Name, utente.NomeCompleto),
                 new Claim(ClaimTypes.Role, utente.Profilo.ToString())
             };
 

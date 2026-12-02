@@ -66,6 +66,7 @@ namespace PortPlanner.Services.Anagrafica
         public Guid Id { get; set; }
         public string Nome { get; set; }
         public string Cognome { get; set; }
+        public string NomeCompleto { get; set; }
         public List<Ruolo> Ruoli { get; set; }
         public Guid? TeamId { get; set; }
         public string TeamNome { get; set; }
@@ -109,7 +110,7 @@ namespace PortPlanner.Services.Anagrafica
                 (string.IsNullOrEmpty(ricerca)
                     || Contiene(d.Utente.Nome, ricerca)
                     || Contiene(d.Utente.Cognome, ricerca)
-                    || Contiene(string.Concat(d.Utente.Nome, " ", d.Utente.Cognome), ricerca))
+                    || Contiene(d.Utente.NomeCompleto, ricerca))
                 && (!qry.TeamId.HasValue || d.TeamId == qry.TeamId)
                 && (!qry.SenzaTeam || d.TeamId == null)
                 && (!qry.Ruolo.HasValue || d.PuoFare(qry.Ruolo.Value))
@@ -137,6 +138,7 @@ namespace PortPlanner.Services.Anagrafica
                     Id = dipendente.Id,
                     Nome = dipendente.Utente.Nome,
                     Cognome = dipendente.Utente.Cognome,
+                    NomeCompleto = dipendente.Utente.NomeCompleto,
                     Ruoli = RuoliDel(dipendente),
                     TeamId = dipendente.TeamId,
                     TeamNome = dipendente.Team?.Nome,
