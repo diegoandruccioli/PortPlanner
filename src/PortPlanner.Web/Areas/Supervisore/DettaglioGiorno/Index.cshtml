@@ -14,7 +14,7 @@
     string Azione(string nome) => Url.Action(nome, "DettaglioGiorno", new { area = "Supervisore" });
 
     // I giorni passati si guardano e basta.
-    var modificabile = Model.Data >= DateOnly.FromDateTime(DateTime.Today);
+    var modificabile = Model.Data >= Orologio.Oggi;
 }
 
 <div id="dettaglioGiorno" data-barca-id="@Model.BarcaId" data-data="@Iso(Model.Data)"

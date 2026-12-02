@@ -34,6 +34,7 @@ namespace PortPlanner.Tests
             Assert.Equal(Profilo.Supervisore, utente.Profilo);
             Assert.Equal("Mario", utente.Nome);
             Assert.Equal("Rossi", utente.Cognome);
+            Assert.Equal("Mario Rossi", utente.NomeCompleto);
             Assert.Null(utente.DipendenteId);
             Assert.Null(utente.TeamId);
         }

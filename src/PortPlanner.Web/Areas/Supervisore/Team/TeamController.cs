@@ -27,8 +27,8 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid? teamId = null)
         {
-            var giorno = DateOnly.FromDateTime(DateTime.Today);
-            var istante = DateTimeOffset.UtcNow;
+            var giorno = Orologio.Oggi;
+            var istante = Orologio.Adesso;
             var teams = await _teamService.Query(new ElencoTeamQuery { DataRiferimento = giorno, Istante = istante });
             var model = new TeamIndexViewModel
             {

@@ -3,6 +3,7 @@ using System;
 using System.Threading.Tasks;
 using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -42,7 +43,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Ordinamento = Enum.IsDefined(ordinamento) ? ordinamento : OrdinamentoDipendenti.Cognome,
                 Decrescente = decrescente,
                 Pagina = pagina,
-                Oggi = DateOnly.FromDateTime(DateTime.Today)
+                Oggi = Orologio.Oggi
             };
 
             var elenco = await _anagrafica.Query(qry);

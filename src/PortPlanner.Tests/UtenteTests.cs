@@ -25,6 +25,12 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public void Nome_completo_mette_il_nome_prima_del_cognome()
+        {
+            Assert.Equal("Mario Rossi", new Utente { Nome = "Mario", Cognome = "Rossi" }.NomeCompleto);
+        }
+
+        [Fact]
         public void Hash_e_compatibile_con_quello_del_template()
         {
             // SHA-256 di "Prova" in Base64, come nel seed del template.

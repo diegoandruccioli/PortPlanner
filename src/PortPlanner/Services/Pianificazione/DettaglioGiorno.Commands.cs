@@ -127,7 +127,7 @@ namespace PortPlanner.Services.Pianificazione
 
             foreach (var membro in team.Membri.OrderBy(m => m.Utente.Cognome).ThenBy(m => m.Utente.Nome))
             {
-                var nome = $"{membro.Utente.Nome} {membro.Utente.Cognome}";
+                var nome = membro.Utente.NomeCompleto;
 
                 if (occupati.TryGetValue(membro.Id, out var sito))
                     esclusi.Add($"{nome}: occupato su {sito}");
@@ -248,7 +248,7 @@ namespace PortPlanner.Services.Pianificazione
                 var ids = cmd.Precedente.Persone.Select(p => p.DipendenteId).ToList();
                 var nomi = await _dbContext.Dipendenti
                     .Where(d => ids.Contains(d.Id))
-                    .Select(d => new { d.Id, Nome = d.Utente.Nome + " " + d.Utente.Cognome })
+                    .Select(d => new { d.Id, Nome = d.Utente.NomeCompleto })
                     .ToDictionaryAsync(d => d.Id, d => d.Nome);
                 var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
 

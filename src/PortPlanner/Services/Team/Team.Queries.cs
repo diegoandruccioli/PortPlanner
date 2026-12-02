@@ -77,7 +77,7 @@ namespace PortPlanner.Services.GestioneTeam
                     .ToList();
                 var anomalie = membri
                     .SelectMany(d => d.AnomalieAnagraficheAl(qry.DataRiferimento)
-                        .Select(a => $"{a} ({d.Utente.Nome} {d.Utente.Cognome})"))
+                        .Select(a => $"{a} ({d.Utente.NomeCompleto})"))
                     .ToList();
 
                 var richiesteTeam = richieste.Where(r => r.TeamRichiedenteId == t.Id).ToList();
@@ -91,7 +91,7 @@ namespace PortPlanner.Services.GestioneTeam
                     Nome = t.Nome,
                     Versione = t.Versione,
                     CapogruppoId = t.CapogruppoId,
-                    Capogruppo = $"{t.Capogruppo.Utente.Nome} {t.Capogruppo.Utente.Cognome}",
+                    Capogruppo = t.Capogruppo.Utente.NomeCompleto,
                     AssenzaCapogruppo = assenze.GetValueOrDefault(t.CapogruppoId),
                     NumeroMembri = membri.Count,
                     NumeroGruisti = membri.Count(d => d.RuoloPrincipale == Ruolo.Gruista),
@@ -106,7 +106,7 @@ namespace PortPlanner.Services.GestioneTeam
                     Membri = membri.Select(d => new TeamMembroDTO
                     {
                         Id = d.Id,
-                        Nome = $"{d.Utente.Nome} {d.Utente.Cognome}",
+                        Nome = d.Utente.NomeCompleto,
                         RuoloPrincipale = d.RuoloPrincipale,
                         Patenti = string.Join(" · ", d.Patenti.OrderBy(p => p.Tipo).Select(p =>
                             $"{(p.Tipo == TipoPatente.Gru ? "Gru" : "Muletto")} {NomeStato(p.StatoAl(qry.DataRiferimento))}")),
@@ -126,7 +126,7 @@ namespace PortPlanner.Services.GestioneTeam
                 .Select(d => new TeamPersonaDisponibileDTO
                 {
                     Id = d.Id,
-                    Nome = d.Utente.Nome + " " + d.Utente.Cognome,
+                    Nome = d.Utente.NomeCompleto,
                     Ruolo = d.RuoloPrincipale
                 })
                 .ToListAsync();
@@ -141,7 +141,7 @@ namespace PortPlanner.Services.GestioneTeam
                 .Select(d => new TeamPersonaDisponibileDTO
                 {
                     Id = d.Id,
-                    Nome = d.Utente.Nome + " " + d.Utente.Cognome,
+                    Nome = d.Utente.NomeCompleto,
                     Ruolo = d.RuoloPrincipale
                 })
                 .ToListAsync();
@@ -184,7 +184,7 @@ namespace PortPlanner.Services.GestioneTeam
                 }).ToListAsync();
             var perPersona = turni.Where(t => RichiesteTempo.InizioSlot(t.Data, t.Slot) > qry.Istante)
                 .OrderBy(t => t.Data).ThenBy(t => t.Slot).ThenBy(t => t.Nome).ToLookup(t => t.DipendenteId);
-            return persone.Select(p => new CandidatoMembroDTO(p.Id, NomeCompleto(p), p.TeamId, p.RuoloPrincipale,
+            return persone.Select(p => new CandidatoMembroDTO(p.Id, p.Utente.NomeCompleto, p.TeamId, p.RuoloPrincipale,
                     p.TipoContratto == TipoContratto.AContratto,
                     PianificazioneService.PatentePer(p, p.RuoloPrincipale, qry.DataRiferimento),
                     perPersona[p.Id].Select(t => new TurnoMembroDTO(t.Data, t.Slot, t.Nome, t.TeamId)).ToList()))

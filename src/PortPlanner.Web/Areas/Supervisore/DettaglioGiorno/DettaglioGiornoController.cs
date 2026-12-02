@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -18,7 +19,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data)
         {
-            var dettaglio = await _pianificazione.Query(new DettaglioGiornoQuery { BarcaId = barcaId, Data = data, Istante = DateTimeOffset.Now });
+            var dettaglio = await _pianificazione.Query(new DettaglioGiornoQuery { BarcaId = barcaId, Data = data, Istante = Orologio.Adesso });
             if (dettaglio == null)
                 return NotFound();
 
@@ -49,24 +50,5 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Ripristina([FromBody] RipristinaSlotCommand cmd) =>
             Esegui(cmd, () => _pianificazione.Handle(cmd));
-
-        // La data e l'ora le decide il server, non il browser.
-        private async Task<IActionResult> Esegui(ComandoSlot cmd, Func<Task<EsitoSlotDTO>> comando)
-        {
-            if (cmd == null)
-                return BadRequest(new { errore = "Richiesta non valida." });
-
-            cmd.Oggi = DateOnly.FromDateTime(DateTime.Today);
-            cmd.Istante = DateTimeOffset.Now;
-
-            try
-            {
-                return Json(await comando());
-            }
-            catch (OperazioneNonConsentitaException ex)
-            {
-                return BadRequest(new { errore = ex.Message });
-            }
-        }
     }
 }

@@ -173,7 +173,7 @@ namespace PortPlanner.Services.Pianificazione
             dto.TeamId = assegnazione.TeamId;
             dto.TeamNome = assegnazione.Team.Nome;
             dto.TeamArchiviato = assegnazione.Team.DataArchiviazione != null;
-            dto.CapogruppoNome = $"{assegnazione.Team.Capogruppo.Utente.Nome} {assegnazione.Team.Capogruppo.Utente.Cognome}";
+            dto.CapogruppoNome = assegnazione.Team.Capogruppo.Utente.NomeCompleto;
             var assenti = await Assenti(qry.Data);
             dto.AssenzaCapogruppo = dto.TeamArchiviato ? null : assenti.GetValueOrDefault(assegnazione.Team.CapogruppoId);
             dto.Sezioni = OrdineSezioni.Select(ruolo => new SezioneRuoloDTO
@@ -223,7 +223,7 @@ namespace PortPlanner.Services.Pianificazione
                 var candidato = new CandidatoDTO
                 {
                     Id = dipendente.Id,
-                    Nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}",
+                    Nome = dipendente.Utente.NomeCompleto,
                     TeamNome = dipendente.Team?.Nome,
                     Patente = PatentePer(dipendente, qry.Ruolo, qry.Data),
                     FuoriCompetenza = dipendente.AnomaliaDiCompetenza(qry.Ruolo)
@@ -323,19 +323,15 @@ namespace PortPlanner.Services.Pianificazione
             AssenzaDelGiornoDTO assenza)
         {
             var dipendente = assegnazione.Dipendente;
-            var anomalie = dipendente.AnomalieAnagraficheAl(data);
-            var diAssegnazione = dipendente.AnomaliaDiAssegnazione(assegnazione.Ruolo);
-            if (diAssegnazione != null)
-                anomalie.Add(diAssegnazione);
 
             return new PersonaSlotDTO
             {
                 Id = dipendente.Id,
-                Nome = $"{dipendente.Utente.Nome} {dipendente.Utente.Cognome}",
+                Nome = dipendente.Utente.NomeCompleto,
                 Capogruppo = team.CapogruppoId == dipendente.Id,
                 NonSvolto = assegnazione.NonSvolto,
                 Patente = PatentePer(dipendente, assegnazione.Ruolo, data),
-                Anomalie = anomalie,
+                Anomalie = dipendente.AnomalieDiTurno(assegnazione.Ruolo, data),
                 Assenza = assenza
             };
         }

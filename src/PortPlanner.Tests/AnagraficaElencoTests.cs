@@ -396,6 +396,7 @@ namespace PortPlanner.Tests
             var elenco = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Ricerca = "Giorgio Neri" });
             var neri = elenco.Dipendenti.Single(d => d.Id == neriId);
             Assert.Equal(atteso, neri.NumeroAvvisiTurni > 0);
+            Assert.Equal("Giorgio Neri", neri.NomeCompleto);
         }
 
         [Fact]

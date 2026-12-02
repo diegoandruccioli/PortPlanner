@@ -43,7 +43,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Data = data,
                 Slot = slot,
                 Ruolo = ruolo,
-                Istante = DateTimeOffset.Now
+                Istante = Orologio.Adesso
             });
             if (candidati == null)
                 return NotFound();
@@ -77,24 +77,5 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Annulla([FromBody] AnnullaPersonaCommand cmd) =>
             Esegui(cmd, () => _pianificazione.Handle(cmd));
-
-        // La data e l'ora le decide il server, non il browser.
-        private async Task<IActionResult> Esegui(ComandoPersona cmd, Func<Task<EsitoPersonaDTO>> comando)
-        {
-            if (cmd == null)
-                return BadRequest(new { errore = "Richiesta non valida." });
-
-            cmd.Oggi = DateOnly.FromDateTime(DateTime.Today);
-            cmd.Istante = DateTimeOffset.Now;
-
-            try
-            {
-                return Json(await comando());
-            }
-            catch (OperazioneNonConsentitaException ex)
-            {
-                return BadRequest(new { errore = ex.Message });
-            }
-        }
     }
 }
