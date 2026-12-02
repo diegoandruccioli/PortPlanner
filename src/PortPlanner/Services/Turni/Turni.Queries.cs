@@ -64,7 +64,7 @@ namespace PortPlanner.Services.Turni
                     BarcaNome = p.AssegnazioneTeam.Barca.Nome,
                     SitoNome = p.AssegnazioneTeam.Barca.Sito.Nome,
                     TeamNome = p.AssegnazioneTeam.Team.Nome,
-                    CapogruppoNome = $"{p.AssegnazioneTeam.Team.Capogruppo.Utente.Nome} {p.AssegnazioneTeam.Team.Capogruppo.Utente.Cognome}",
+                    CapogruppoNome = p.AssegnazioneTeam.Team.Capogruppo.Utente.NomeCompleto,
                     p.Ruolo
                 })
                 .ToListAsync();

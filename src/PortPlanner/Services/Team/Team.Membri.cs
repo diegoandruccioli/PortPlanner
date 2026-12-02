@@ -56,7 +56,7 @@ namespace PortPlanner.Services.GestioneTeam
             else if (cmd.NuovoCapogruppoId.HasValue)
                 throw new InvalidOperationException("La sostituzione del capogruppo non è prevista per questa operazione.");
 
-            var nome = NomeCompleto(persona);
+            var nome = persona.Utente.NomeCompleto;
             var istante = cmd.Istante ?? DateTimeOffset.UtcNow;
             var avvisi = new List<Avviso>();
             if (provenienza != null && !archivia)
@@ -117,7 +117,7 @@ namespace PortPlanner.Services.GestioneTeam
             if (sostituto != null)
             {
                 await _dbContext.Entry(sostituto).Reference(d => d.Utente).LoadAsync();
-                messaggio += $". Capogruppo di {provenienza.Nome}: {NomeCompleto(sostituto)}";
+                messaggio += $". Capogruppo di {provenienza.Nome}: {sostituto.Utente.NomeCompleto}";
             }
             Completa(undo);
             await _dbContext.SaveChangesAsync();
@@ -149,8 +149,6 @@ namespace PortPlanner.Services.GestioneTeam
         {
             Id = team.Id, Versione = team.Versione, Nome = team.Nome, CapogruppoId = team.CapogruppoId
         };
-
-        private static string NomeCompleto(Dipendente persona) => $"{persona.Utente.Nome} {persona.Utente.Cognome}";
 
         private static Avviso AvvisoMembro(Guid destinatario, TipoAvvisoInformativo tipo, string titolo,
             string dettaglio, DateTimeOffset istante) => AvvisiService.Prepara(new CreaAvvisoCommand

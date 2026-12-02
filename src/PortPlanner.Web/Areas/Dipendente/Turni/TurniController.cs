@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Turni;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {
@@ -23,11 +24,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (Identita.DipendenteId == null)
                 return Forbid();
 
-            var oggi = DateOnly.FromDateTime(DateTime.Today);
+            var oggi = Orologio.Oggi;
             var dati = await _turni.Query(new TurniDipendenteQuery
             {
                 DipendenteId = Identita.DipendenteId.Value,
-                Istante = DateTimeOffset.Now,
+                Istante = Orologio.Adesso,
                 Oggi = oggi
             });
             var turniOggi = dati.Giorni.SingleOrDefault(g => g.Data == oggi)?.Turni ?? new();
