@@ -36,8 +36,7 @@ Le view stanno in `Areas/{area}/{controller}/` e `Features/{controller}/`, non n
 I componenti usati da più pagine stanno in `wwwroot/js/componenti/`, un file `.ts` per componente, registrati con `Vue.component` e con il prefisso `pp-`. La pagina li carica con `<script>` dopo `bundle-vue.js`.
 
 - `pp-card-barca`: card di un sito nella Vista Live (`sito`, `barca`, `url`, `evidenziata`, `etichetta`).
-- `pp-griglia`: griglia sito per giorno (`colonne`, `righe`, `compatta`, `periodo`); il contenuto delle celle lo passa la pagina con lo slot `cella`. I dati hanno la forma di `PeriodoGrigliaViewModel` in `Areas/GrigliaViewModel.cs`.
-- `pp-periodo`: controllo "7 giorni / 31 giorni" (`value`, evento `input`).
+- `pp-griglia`: griglia sito per giorno (`colonne`, `righe`, `compatta`, `periodo`); il contenuto delle celle lo passa la pagina con lo slot `cella`. Scorre nei due versi e arriva al massimo al fondo della finestra, con giorni e siti fissi. I dati hanno la forma di `PeriodoGrigliaViewModel` in `Areas/GrigliaViewModel.cs`.
 
 ## Cose da sapere
 
