@@ -65,9 +65,17 @@ namespace PortPlanner.Tests
             var cella = Cella(Mattina("Team 2", OrigineAssegnazione.Supervisore, anomalie: "Contratto scaduto"));
 
             Assert.Equal("T2", cella.Team);
+            Assert.Equal("Team 2", cella.TeamNome);
             Assert.True(cella.DaSupervisore);
             Assert.Equal($"giorno/{BarcaId}/2026-11-17", cella.Url);
             Assert.Equal("Sito 1, Mar 17, 6 - 12, Barca A: Team 2, assegnato dal supervisore, anomalie: Contratto scaduto", cella.Descrizione);
+        }
+
+        [Fact]
+        public void Il_menu_dei_team_elenca_quelli_con_un_turno()
+        {
+            Assert.Equal(new[] { "Team 2" }, Pagina(Mattina("Team 2")).Team);
+            Assert.Empty(Pagina(Mattina()).Team);
         }
 
         [Fact]

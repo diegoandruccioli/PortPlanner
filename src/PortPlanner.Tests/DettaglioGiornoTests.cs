@@ -78,6 +78,24 @@ namespace PortPlanner.Tests
             Assert.Contains("In malattia 17 nov · turno scoperto", turno.Persone.Single(p => p.Nome == "Giorgio Neri").Anomalie);
         }
 
+        [Fact]
+        public async Task I_vincoli_contrattuali_si_vedono_sul_turno_e_sulla_persona()
+        {
+            using var contesto = ContestoConSeed();
+            var turno = contesto.AssegnazioniTeam.Single(a => a.Barca.Nome == "Barca A" && a.Data == Oggi && a.Slot == Slot.Dalle6Alle12);
+            var neri = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri").Id;
+            // Un secondo turno attaccato al primo: 12 ore di fila.
+            var dopo = new AssegnazioneTeam { BarcaId = turno.BarcaId, TeamId = turno.TeamId, Data = Oggi, Slot = Slot.Dalle12Alle18 };
+            dopo.Persone.Add(new AssegnazionePersona { DipendenteId = neri, Ruolo = Ruolo.Muletista });
+            contesto.AssegnazioniTeam.Add(dopo);
+            contesto.SaveChanges();
+
+            var slot = (await Dettaglio(contesto, "Barca A", 0)).Slot[(int)Slot.Dalle6Alle12].Turno;
+
+            Assert.Contains(slot.Anomalie, a => a.StartsWith("12 h di lavoro consecutive") && a.EndsWith("(G. Neri)"));
+            Assert.Contains(slot.Persone.Single(p => p.Nome == "Giorgio Neri").Anomalie, a => a.StartsWith("12 h di lavoro consecutive"));
+        }
+
         [Theory]
         [InlineData(0, null)]
         [InlineData(1, "Contratto scaduto il 17/11")]

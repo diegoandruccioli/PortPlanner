@@ -32,6 +32,26 @@ namespace PortPlanner.Services.Pianificazione
             IEnumerable<(Dipendente Dipendente, Ruolo Ruolo, List<string> Anomalie)> persone) =>
             persone.SelectMany(p => p.Anomalie.Select(a => $"{a} ({p.Dipendente.Utente.NomeBreve})")).ToList();
 
+        // I vincoli contrattuali dei turni confermati di un periodo, per persona, giorno e slot.
+        private async Task<Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>>> Vincoli(DateOnly da, DateOnly a) =>
+            (await _validazione.Query(new AvvisiTurniQuery { Dal = da, Al = a }))
+                .ToDictionary(x => (x.DipendenteId, x.Data, x.Slot), x => x.Avvisi);
+
+        // Le anomalie delle persone del turno, ciascuna seguita dai suoi vincoli contrattuali.
+        private static List<(Dipendente Dipendente, Ruolo Ruolo, List<string> Anomalie)> AnomaliePersone(
+            AssegnazioneTeam assegnazione, Dictionary<Guid, AssenzaDelGiornoDTO> assenti,
+            Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>> vincoli)
+        {
+            var persone = AnomaliePersone(assegnazione, assenti);
+            foreach (var persona in persone)
+            {
+                if (vincoli.TryGetValue((persona.Dipendente.Id, assegnazione.Data, assegnazione.Slot), out var avvisi))
+                    persona.Anomalie.AddRange(avvisi.Select(x => x.Testo));
+            }
+
+            return persone;
+        }
+
         // Riempie le anomalie di ogni slot con un team: quelle della 2.0 più i vincoli contrattuali.
         private async Task AggiungiAnomalie(GrigliaDTO griglia, DateOnly da, DateOnly a)
         {
@@ -44,8 +64,7 @@ namespace PortPlanner.Services.Pianificazione
                     .ToListAsync())
                 .ToDictionary(x => (x.BarcaId, x.Data, x.Slot));
 
-            var vincoli = (await _validazione.Query(new AvvisiTurniQuery { Dal = da, Al = a }))
-                .ToDictionary(x => (x.DipendenteId, x.Data, x.Slot), x => x.Avvisi);
+            var vincoli = await Vincoli(da, a);
 
             var assentiPerGiorno = new Dictionary<DateOnly, Dictionary<Guid, AssenzaDelGiornoDTO>>();
             foreach (var data in griglia.Giorni)
@@ -58,14 +77,7 @@ namespace PortPlanner.Services.Pianificazione
                     if (!assegnazioni.TryGetValue((giorno.BarcaId.Value, giorno.Data, slot.Slot), out var assegnazione))
                         continue;
 
-                    var persone = AnomaliePersone(assegnazione, assentiPerGiorno[giorno.Data]);
-                    foreach (var persona in persone)
-                    {
-                        if (vincoli.TryGetValue((persona.Dipendente.Id, giorno.Data, slot.Slot), out var avvisi))
-                            persona.Anomalie.AddRange(avvisi.Select(x => x.Testo));
-                    }
-
-                    slot.Anomalie = AnomalieConNome(persone);
+                    slot.Anomalie = AnomalieConNome(AnomaliePersone(assegnazione, assentiPerGiorno[giorno.Data], vincoli));
                 }
             }
         }

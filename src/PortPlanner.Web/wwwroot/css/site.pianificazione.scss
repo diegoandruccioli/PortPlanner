@@ -142,7 +142,8 @@ a.pp-griglia-cella:focus-visible {
 // Pianificazione: due colonne fisse (sito e slot), poi i 31 giorni. Linee come nella griglia delle Home.
 $piano-sito: 4rem;
 $piano-orario: 3.5rem;
-$piano-giorno: 2.5rem;
+// Larghe abbastanza per cliccare le due icone senza aprire il giorno.
+$piano-giorno: 4rem;
 
 .pp-piano {
     overflow: auto;
@@ -221,21 +222,53 @@ $piano-giorno: 2.5rem;
 }
 
 .pp-piano-cella {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-width: 0;
-    min-height: 2.75rem;
+    min-height: 3.5rem;
     line-height: 1.2;
-    text-decoration: none;
     border-top: $griglia-linea;
     border-right: $griglia-linea;
 }
 
-a.pp-piano-cella:hover,
-a.pp-piano-cella:focus-visible {
-    box-shadow: inset 0 0 0 2px $primary;
+// Il link copre tutta la cella; le icone gli stanno sopra e non lo attivano.
+.pp-piano-apri {
+    position: absolute;
+    inset: 0;
+
+    &:hover,
+    &:focus-visible {
+        box-shadow: inset 0 0 0 2px $primary;
+    }
+}
+
+.pp-piano-sigla {
+    pointer-events: none;
+}
+
+.pp-piano-icona {
+    position: relative;
+    z-index: 1;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: $border-radius;
+    background: transparent;
+    color: inherit;
+
+    &:hover,
+    &:focus-visible {
+        box-shadow: inset 0 0 0 1px currentColor;
+    }
+}
+
+// Le celle escluse dai filtri sbiadiscono ma restano cliccabili.
+.pp-piano-attenuata {
+    opacity: .3;
 }
 
 .pp-piano-minuto {

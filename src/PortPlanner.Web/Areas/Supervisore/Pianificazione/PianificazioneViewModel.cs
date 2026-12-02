@@ -15,12 +15,21 @@ namespace PortPlanner.Web.Areas.Supervisore
         public List<ColonnaGrigliaViewModel> Colonne { get; set; }
         public List<SitoPianificazioneViewModel> Siti { get; set; }
 
+        // Le voci del menu "Team": quelli che hanno almeno un turno nel periodo.
+        public List<string> Team { get; set; }
+
         // Gli indirizzi arrivano da fuori, così il modello si prova senza avviare l'app.
         public static PianificazioneViewModel Crea(GrigliaDTO griglia, DateOnly oggi,
             Func<Guid, DateOnly, string> urlGiorno, Func<Guid, string> urlBarca) => new()
         {
             Periodo = GrigliaViewModel.Periodo(griglia),
             Colonne = GrigliaViewModel.Colonne(griglia, oggi),
+            Team = griglia.Siti.SelectMany(s => s.Giorni).SelectMany(g => g.Slot)
+                .Where(s => s.TeamNome != null)
+                .Select(s => s.TeamNome)
+                .Distinct()
+                .OrderBy(nome => nome.Length).ThenBy(nome => nome)
+                .ToList(),
             Siti = griglia.Siti.Select(sito => new SitoPianificazioneViewModel
             {
                 Nome = sito.Nome,
@@ -54,6 +63,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 Url = urlGiorno(barcaId, giorno.Data),
                 Team = Sigla(dati.TeamNome),
+                TeamNome = dati.TeamNome,
                 DaSupervisore = daSupervisore,
                 NonLavorativo = dati.NonLavorativo,
                 Anomalie = dati.Anomalie,
@@ -97,6 +107,9 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         // La sigla del team, vuota se lo slot non ne ha.
         public string Team { get; set; }
+
+        // Il nome intero, confrontato con il filtro.
+        public string TeamNome { get; set; }
 
         public bool DaSupervisore { get; set; }
         public bool NonLavorativo { get; set; }
