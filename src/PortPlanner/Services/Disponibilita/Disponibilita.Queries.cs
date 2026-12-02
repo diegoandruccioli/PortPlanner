@@ -51,8 +51,7 @@ namespace PortPlanner.Services.Disponibilita
     {
         public async Task<DisponibilitaSettimanaDTO> Query(DisponibilitaSettimanaQuery qry)
         {
-            if (qry.InizioSettimana.DayOfWeek != DayOfWeek.Monday)
-                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+            VerificaInizioSettimana(qry.InizioSettimana);
 
             var dipendente = await _dbContext.Dipendenti
                 .SingleOrDefaultAsync(d => d.Id == qry.DipendenteId);
@@ -89,15 +88,12 @@ namespace PortPlanner.Services.Disponibilita
                     a.DipendenteId == qry.DipendenteId && a.Dal <= data && a.Al >= data);
                 var haTurno = giorniConTurno.Contains(data);
                 var disponibilita = righe.SingleOrDefault(r => r.Data == data);
-
-                result.Giorni.Add(new DisponibilitaGiornoDTO
-                {
-                    Data = data,
-                    Disponibile = haAssenza ? false : haTurno || disponibilita?.Disponibile == true,
-                    Modificabile = !haAssenza && !haTurno,
-                    HaTurno = haTurno,
-                    HaAssenzaApprovata = haAssenza
-                });
+                result.Giorni.Add(StatoGiorno(
+                    data,
+                    null,
+                    haAssenza,
+                    haTurno,
+                    disponibilita?.Disponibile == true));
             }
 
             return result;

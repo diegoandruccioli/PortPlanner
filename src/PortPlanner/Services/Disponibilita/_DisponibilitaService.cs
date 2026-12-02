@@ -38,8 +38,7 @@ namespace PortPlanner.Services.Disponibilita
 
         public async Task<DisponibilitaSettimanaDTO> Handle(SalvaDisponibilitaCommand cmd)
         {
-            if (cmd.InizioSettimana.DayOfWeek != DayOfWeek.Monday)
-                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+            VerificaInizioSettimana(cmd.InizioSettimana);
 
             var inizioSettimanaOggi = InizioSettimana(cmd.Oggi);
             if (cmd.InizioSettimana < inizioSettimanaOggi)
@@ -74,15 +73,15 @@ namespace PortPlanner.Services.Disponibilita
                 var haAssenza = assenze.Any(a =>
                     a.DipendenteId == cmd.DipendenteId && a.Dal <= giorno.Data && a.Al >= giorno.Data);
                 var haTurno = giorniConTurno.Contains(giorno.Data);
-                if (haAssenza || haTurno)
+                var stato = StatoGiorno(giorno.Data, null, haAssenza, haTurno, giorno.Disponibile);
+                if (!stato.Modificabile)
                 {
-                    var valoreBloccato = haAssenza ? false : true;
-                    if (giorno.Disponibile != valoreBloccato)
+                    if (giorno.Disponibile != stato.Disponibile)
                         throw new InvalidOperationException(
                             haAssenza
                                 ? $"Il giorno {giorno.Data:yyyy-MM-dd} è coperto da un'assenza approvata."
                                 : $"Il giorno {giorno.Data:yyyy-MM-dd} ha già un turno assegnato.");
-                    protetti.Add(giorno.Data, valoreBloccato);
+                    protetti.Add(giorno.Data, stato.Disponibile);
                 }
             }
 
@@ -155,6 +154,30 @@ namespace PortPlanner.Services.Disponibilita
         {
             var giorniDaLunedi = ((int)data.DayOfWeek + 6) % 7;
             return data.AddDays(-giorniDaLunedi);
+        }
+
+        private static void VerificaInizioSettimana(DateOnly data)
+        {
+            if (InizioSettimana(data) != data)
+                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+        }
+
+        private static DisponibilitaGiornoDTO StatoGiorno(
+            DateOnly data,
+            DateOnly? oggi,
+            bool haAssenza,
+            bool haTurno,
+            bool disponibile)
+        {
+            var passato = oggi.HasValue && data < oggi.Value;
+            return new DisponibilitaGiornoDTO
+            {
+                Data = data,
+                Disponibile = haAssenza || passato ? false : haTurno || disponibile,
+                Modificabile = !haAssenza && !haTurno && !passato,
+                HaTurno = haTurno,
+                HaAssenzaApprovata = haAssenza
+            };
         }
 
         private static void VerificaUnicitaDisponibilita(List<DisponibilitaGiorno> righe)
