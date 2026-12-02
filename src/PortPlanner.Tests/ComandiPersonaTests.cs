@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
@@ -459,23 +460,26 @@ namespace PortPlanner.Tests
         public async Task La_versione_slot_2_1_riflette_lo_stato_persistito_dopo_errore(string scenario, long versioneAttesa)
         {
             var guasto = new GuastoPersona(scenario);
+            // Una cache condivisa può essere ripopolata dai test paralleli dopo lo svuotamento.
+            using var provider = new ServiceCollection().AddEntityFrameworkInMemoryDatabase().BuildServiceProvider();
             var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInternalServiceProvider(provider)
                 .UseInMemoryDatabase(Guid.NewGuid().ToString()).AddInterceptors(guasto).Options;
             guasto.Opzioni = opzioni;
-            using (var seed = new PortPlannerDbContext(opzioni))
-                DataGenerator.Initialize(seed, Oggi);
+            using var seed = new PortPlannerDbContext(opzioni);
+            DataGenerator.Initialize(seed, Oggi);
 
             var gate = new TeamMutationGate();
-            var barcaId = new PortPlannerDbContext(opzioni).Barche.Single(b => b.Nome == "Barca A").Id;
+            var barcaId = seed.Barche.Single(b => b.Nome == "Barca A").Id;
             var data = Oggi.AddDays(1);
             const Slot slot = Slot.Dalle12Alle18;
-            var team3Id = new PortPlannerDbContext(opzioni).Team.Single(t => t.Nome == "Team 3").Id;
-            var esceId = new PortPlannerDbContext(opzioni).AssegnazioniPersone
+            var team3Id = seed.Team.Single(t => t.Nome == "Team 3").Id;
+            var esceId = seed.AssegnazioniPersone
                 .Where(p => p.AssegnazioneTeam.BarcaId == barcaId
                     && p.AssegnazioneTeam.Data == data
                     && p.AssegnazioneTeam.Slot == slot)
                 .Select(p => p.DipendenteId).First();
-            var entraId = new PortPlannerDbContext(opzioni).Dipendenti.Single(d => d.Utente.Cognome == "Pini").Id;
+            var entraId = seed.Dipendenti.Single(d => d.Utente.Cognome == "Pini").Id;
 
             guasto.Attivo = true;
             await using (var contesto = new PortPlannerDbContext(opzioni))
