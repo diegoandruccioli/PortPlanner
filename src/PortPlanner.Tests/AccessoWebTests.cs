@@ -299,15 +299,13 @@ namespace PortPlanner.Tests
             Assert.Contains("Vista Live", html);
             Assert.Contains("\"barca\":\"Barca A\"", dati);
             var radice = JsonDocument.Parse(dati).RootElement;
-            var settimana = radice.GetProperty("settimana");
-            var mese = radice.GetProperty("mese");
-            Assert.Equal(7, settimana.GetProperty("colonne").GetArrayLength());
-            Assert.Equal(31, mese.GetProperty("colonne").GetArrayLength());
-            Assert.Contains("\"Barca F\"", mese.GetRawText());
-            Assert.DoesNotContain("\"Barca F\"", settimana.GetRawText());
+            var griglia = radice.GetProperty("griglia");
+            Assert.Equal(7, griglia.GetProperty("colonne").GetArrayLength());
+            // La Barca F arriva dopo la settimana mostrata.
+            Assert.DoesNotContain("\"Barca F\"", griglia.GetRawText());
 
             // I collegamenti della pagina si aprono davvero e portano i parametri giusti.
-            var righe = settimana.GetProperty("righe").EnumerateArray().ToList();
+            var righe = griglia.GetProperty("righe").EnumerateArray().ToList();
             var cella = righe[0].GetProperty("celle")[0].GetProperty("url").GetString();
             var barra = righe[0].GetProperty("barre")[0].GetProperty("url").GetString();
             var sito = radice.GetProperty("sitiAdesso")[0].GetProperty("url").GetString();

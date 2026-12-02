@@ -86,24 +86,6 @@ namespace PortPlanner.Web.Areas
         public static string Periodo(GrigliaDTO griglia) =>
             $"{griglia.Giorni[0].ToString("d MMM", Italiano)} – {griglia.Giorni[^1].ToString("d MMM", Italiano)}";
 
-        // La stessa griglia limitata ai primi giorni: restano solo le barche che ci sono in quei giorni.
-        public static GrigliaDTO PrimiGiorni(GrigliaDTO griglia, int giorni) => new()
-        {
-            Giorni = griglia.Giorni.Take(giorni).ToList(),
-            Siti = griglia.Siti.Select(sito =>
-            {
-                var primi = sito.Giorni.Take(giorni).ToList();
-
-                return new SitoGrigliaDTO
-                {
-                    Id = sito.Id,
-                    Nome = sito.Nome,
-                    Barche = sito.Barche.Where(b => primi.Any(g => g.BarcaId == b.Id)).ToList(),
-                    Giorni = primi
-                };
-            }).ToList()
-        };
-
         public static List<ColonnaGrigliaViewModel> Colonne(GrigliaDTO griglia, DateOnly oggi) =>
             griglia.Giorni.Select(data => new ColonnaGrigliaViewModel
             {

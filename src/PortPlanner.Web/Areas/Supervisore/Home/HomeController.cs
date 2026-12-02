@@ -10,8 +10,8 @@ namespace PortPlanner.Web.Areas.Supervisore
 {
     public partial class HomeController : SupervisoreBaseController
     {
-        // La vista più lunga: quella a 7 giorni ne usa i primi.
-        private const int GiorniDellaGriglia = 31;
+        // La Home mostra solo la settimana: i 31 giorni sono della Pianificazione.
+        private const int GiorniDellaGriglia = 7;
 
         private readonly PianificazioneService _pianificazione;
 
