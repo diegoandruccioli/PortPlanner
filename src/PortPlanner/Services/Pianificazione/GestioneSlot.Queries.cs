@@ -323,10 +323,6 @@ namespace PortPlanner.Services.Pianificazione
             AssenzaDelGiornoDTO assenza)
         {
             var dipendente = assegnazione.Dipendente;
-            var anomalie = dipendente.AnomalieAnagraficheAl(data);
-            var diAssegnazione = dipendente.AnomaliaDiAssegnazione(assegnazione.Ruolo);
-            if (diAssegnazione != null)
-                anomalie.Add(diAssegnazione);
 
             return new PersonaSlotDTO
             {
@@ -335,7 +331,7 @@ namespace PortPlanner.Services.Pianificazione
                 Capogruppo = team.CapogruppoId == dipendente.Id,
                 NonSvolto = assegnazione.NonSvolto,
                 Patente = PatentePer(dipendente, assegnazione.Ruolo, data),
-                Anomalie = anomalie,
+                Anomalie = dipendente.AnomalieDiTurno(assegnazione.Ruolo, data),
                 Assenza = assenza
             };
         }

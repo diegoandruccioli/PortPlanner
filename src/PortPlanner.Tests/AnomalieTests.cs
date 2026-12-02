@@ -44,5 +44,25 @@ namespace PortPlanner.Tests
                 "Contratto scaduto il 16/11"
             }, dipendente.AnomalieAnagraficheAl(Oggi));
         }
+
+        [Fact]
+        public void Le_anomalie_di_turno_aggiungono_in_fondo_quella_dell_assegnazione()
+        {
+            var dipendente = new Dipendente { RuoloPrincipale = Ruolo.Operaio, DataInizioContratto = Oggi.AddYears(-1), DataFineContratto = Oggi.AddDays(-1) };
+
+            Assert.Equal(new[]
+            {
+                "Contratto scaduto il 16/11",
+                "Assegnato come gruista senza competenza né patente gru"
+            }, dipendente.AnomalieDiTurno(Ruolo.Gruista, Oggi));
+        }
+
+        [Fact]
+        public void Le_anomalie_di_turno_sono_solo_quelle_anagrafiche_se_l_assegnazione_va_bene()
+        {
+            var dipendente = new Dipendente { DataInizioContratto = Oggi.AddYears(-1), DataFineContratto = Oggi.AddDays(-1) };
+
+            Assert.Equal(new[] { "Contratto scaduto il 16/11" }, dipendente.AnomalieDiTurno(Ruolo.Operaio, Oggi));
+        }
     }
 }

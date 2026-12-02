@@ -76,6 +76,18 @@ namespace PortPlanner.Domain
             return $"Assegnato come {ruolo.ToString().ToLowerInvariant()} senza competenza né patente {Nome(ruolo.PatenteRichiesta().Value)}";
         }
 
+        // Tutte le anomalie di chi lavora in un turno con quel ruolo: prima quelle anagrafiche, poi quella
+        // dell'assegnazione. Servono Ruoli e Patenti caricati.
+        public static List<string> AnomalieDiTurno(this Dipendente dipendente, Ruolo ruolo, DateOnly data)
+        {
+            var anomalie = dipendente.AnomalieAnagraficheAl(data);
+            var diAssegnazione = dipendente.AnomaliaDiAssegnazione(ruolo);
+            if (diAssegnazione != null)
+                anomalie.Add(diAssegnazione);
+
+            return anomalie;
+        }
+
         private static string Nome(TipoPatente tipo) => tipo.ToString().ToLowerInvariant();
 
         private static string Giorno(DateOnly data) => data.ToString("dd/MM", CultureInfo.InvariantCulture);

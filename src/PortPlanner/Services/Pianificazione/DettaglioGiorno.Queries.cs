@@ -192,10 +192,7 @@ namespace PortPlanner.Services.Pianificazione
                 .OrderBy(p => p.Ruolo).ThenBy(p => p.Dipendente.Utente.Cognome).ThenBy(p => p.Dipendente.Utente.Nome)
                 .Select(p =>
                 {
-                    var anomalie = p.Dipendente.AnomalieAnagraficheAl(assegnazione.Data);
-                    var diAssegnazione = p.Dipendente.AnomaliaDiAssegnazione(p.Ruolo);
-                    if (diAssegnazione != null)
-                        anomalie.Add(diAssegnazione);
+                    var anomalie = p.Dipendente.AnomalieDiTurno(p.Ruolo, assegnazione.Data);
                     // Chi è assente resta assegnato: il turno è scoperto finché il supervisore non lo sostituisce.
                     if (assenti.TryGetValue(p.DipendenteId, out var assenza))
                         anomalie.Add($"In {assenza.Tipo.ToString().ToLowerInvariant()} {assenza.Periodo} · turno scoperto");
