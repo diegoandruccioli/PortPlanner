@@ -49,24 +49,5 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Ripristina([FromBody] RipristinaSlotCommand cmd) =>
             Esegui(cmd, () => _pianificazione.Handle(cmd));
-
-        // La data e l'ora le decide il server, non il browser.
-        private async Task<IActionResult> Esegui(ComandoSlot cmd, Func<Task<EsitoSlotDTO>> comando)
-        {
-            if (cmd == null)
-                return BadRequest(new { errore = "Richiesta non valida." });
-
-            cmd.Oggi = DateOnly.FromDateTime(DateTime.Today);
-            cmd.Istante = DateTimeOffset.Now;
-
-            try
-            {
-                return Json(await comando());
-            }
-            catch (OperazioneNonConsentitaException ex)
-            {
-                return BadRequest(new { errore = ex.Message });
-            }
-        }
     }
 }
