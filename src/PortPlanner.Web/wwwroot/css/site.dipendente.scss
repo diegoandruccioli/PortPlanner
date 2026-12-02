@@ -1,0 +1,140 @@
+@import "site.variables.scss";
+
+.pp-dipendente-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 390px;
+    min-height: 100vh;
+    margin-inline: auto;
+    background: var(--bs-light);
+}
+
+.pp-dipendente-header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--bs-border-color);
+    background: var(--bs-white);
+}
+
+.pp-dipendente-avatar {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.pp-dipendente-main {
+    flex: 1;
+    min-width: 0;
+    padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
+}
+
+.pp-dipendente-nav {
+    position: fixed;
+    z-index: 2;
+    bottom: 0;
+    left: 50%;
+    display: flex;
+    width: 100%;
+    max-width: 390px;
+    min-height: calc(72px + env(safe-area-inset-bottom));
+    padding: 0 8px env(safe-area-inset-bottom);
+    transform: translateX(-50%);
+    border-top: 1px solid var(--bs-border-color);
+    background: var(--bs-white);
+}
+
+.pp-dipendente-nav-voce {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 64px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 4px;
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+}
+
+.pp-dipendente-nav-voce i {
+    font-size: 1.125rem;
+}
+
+.pp-dipendente-nav-voce.attiva {
+    color: var(--bs-primary);
+    font-weight: 700;
+}
+
+.pp-dipendente-nav-voce.inattiva {
+    cursor: default;
+}
+
+.pp-turno-oggi {
+    border: 2px solid var(--bs-primary);
+}
+
+.pp-turno-riga {
+    display: grid;
+    grid-template-columns: minmax(76px, 88px) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.pp-turno-oggi .pp-turno-riga + .pp-turno-riga {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.pp-turno-orario {
+    padding-top: 2px;
+    font-size: 1.125rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pp-turno-dettagli {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pp-giorno-turni {
+    margin: 20px 0 8px;
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.pp-turni-vuoto {
+    padding: clamp(7rem, 28vh, 12rem) 8px 32px;
+}
+
+@media (max-width: 359.98px) {
+    .pp-turno-riga {
+        grid-template-columns: 72px minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .pp-turno-orario {
+        font-size: 1rem;
+    }
+}
