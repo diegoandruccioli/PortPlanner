@@ -129,6 +129,10 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 - Entrambe le entità hanno una relazione verso `Dipendente`; il servizio controlla le chiavi univoche anche con il database InMemory, che non applica gli indici.
 - Un'assenza approvata rende il giorno non disponibile e non modificabile; un turno assegnato lo rende disponibile e non modificabile. Le settimane passate si possono leggere ma non salvare. In questa issue il supervisore non modifica la disponibilità.
 
+### Rimandate alle loro schermate
+
+- Storico del contratto: rimandato alla sua schermata, non ancora implementato.
+
 ## Relazioni in breve
 
 ```mermaid

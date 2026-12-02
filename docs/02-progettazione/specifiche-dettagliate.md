@@ -472,5 +472,5 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Sovrapposizione malattia/ferie:** la malattia può essere registrata anche sopra ferie o permesso e le assenze restano entrambe visibili; come rappresentarle nello stesso giorno nel calendario è da definire.
 - **Etichette settimanali del seed:** l'assenza di Anna Conti usa gli offset oggi + 2 … oggi + 4, non i giorni fissi da mercoledì a venerdì. La corrispondenza tra le etichette della bozza 01 e le date relative del seed è da chiarire.
 - **Orario massimo CCNL:** 50 h settimanali e media di 48 h su 6 mesi sono nelle fonti verificate ma non negli avvisi.
-- **Marcatore "capogruppo assente" nella home (bozza 01):** da aggiungere quando esiste l'entità Assenza; oggi la griglia non lo mostra.
+- **Marcatore "capogruppo assente" nella home (bozza 01):** l'entità `Assenza` e `CapogruppiAssentiQuery` esistono in main; resta solo la visualizzazione sulla Home, prevista dalla issue #26.
 - **Parti realtime con SignalR:** da decidere quali schermate aggiornare in diretta (es. Live page, avvisi).
