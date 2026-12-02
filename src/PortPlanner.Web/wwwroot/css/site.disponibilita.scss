@@ -1,0 +1,119 @@
+.pp-disponibilita {
+    min-width: 0;
+}
+
+.pp-disponibilita-settimana {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-white);
+}
+
+.pp-disponibilita-freccia {
+    display: inline-flex;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    color: var(--bs-primary);
+    text-decoration: none;
+}
+
+.pp-disponibilita-intestazione {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+.pp-disponibilita-intestazione span {
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+}
+
+.pp-disponibilita-giorni {
+    overflow: hidden;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-white);
+}
+
+.pp-disponibilita-giorno {
+    display: flex;
+    min-width: 0;
+    min-height: 64px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+}
+
+.pp-disponibilita-giorno + .pp-disponibilita-giorno {
+    border-top: 1px solid var(--bs-border-color);
+}
+
+.pp-disponibilita-dettaglio {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pp-disponibilita-stato {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 5px;
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.pp-disponibilita-interruttore {
+    display: flex;
+    min-width: 52px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: flex-end;
+    margin: 0;
+}
+
+.pp-disponibilita-interruttore .form-check-input {
+    width: 48px;
+    height: 44px;
+    margin: 0;
+}
+
+.pp-disponibilita-conteggio {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+    margin: 20px 0 0;
+    font-size: 0.875rem;
+}
+
+.pp-disponibilita-conteggio span {
+    color: var(--bs-secondary-color);
+    font-size: 0.75rem;
+}
+
+.pp-disponibilita-salva {
+    min-height: 48px;
+    margin-top: 40px;
+}
+
+@media (max-width: 359.98px) {
+    .pp-disponibilita-giorno {
+        padding-inline: 8px;
+    }
+}
