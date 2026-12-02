@@ -1,0 +1,77 @@
+@model PortPlanner.Web.Areas.Dipendente.IndexViewModel
+@using PortPlanner.Domain
+@{
+    Layout = "_LayoutDipendente";
+    ViewData["Title"] = "Turni";
+    ViewData["NomeDipendente"] = Model.NomeCompleto;
+    ViewData["InizialiDipendente"] = Model.Iniziali;
+    ViewData["DipendenteAChiamata"] = Model.AChiamata;
+}
+
+@if (!Model.AChiamata && !Model.TurniOggi.Any() && !Model.ProssimiTurni.Any())
+{
+    <section class="pp-turni-vuoto text-center" aria-labelledby="titoloVuoto">
+        <i class="fa-regular fa-calendar fa-3x text-secondary mb-4" aria-hidden="true"></i>
+        <h2 class="h5" id="titoloVuoto">Nessun turno in programma</h2>
+        <p class="text-body-secondary mb-0">Quando il supervisore ti assegna un turno lo vedrai qui.</p>
+    </section>
+}
+else
+{
+    <section class="card pp-turno-oggi mb-4" aria-labelledby="titoloOggi">
+        <div class="card-body">
+            <h2 class="h6 text-body-secondary mb-3" id="titoloOggi">Oggi · @Model.EtichettaOggi</h2>
+            @if (!Model.TurniOggi.Any())
+            {
+                <p class="mb-0 fw-semibold">Nessun turno oggi</p>
+            }
+            else
+            {
+                @foreach (var turno in Model.TurniOggi)
+                {
+                    <article class="pp-turno-riga">
+                        <div class="pp-turno-orario">@turno.Slot.OraInizio() – @turno.Slot.OraFine()</div>
+                        <div class="pp-turno-dettagli">
+                            @if (turno.InCorso)
+                            {
+                                <span class="badge rounded-pill text-bg-success mb-2"><i class="fa-solid fa-clock me-1" aria-hidden="true"></i>In corso adesso</span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill text-bg-primary mb-2"><i class="fa-regular fa-calendar-check me-1" aria-hidden="true"></i>In programma</span>
+                            }
+                            <div class="fw-semibold">@turno.BarcaNome · @turno.SitoNome</div>
+                            <div class="small text-body-secondary">@turno.TeamNome · Capogruppo @turno.CapogruppoNome</div>
+                            <div class="small text-body-secondary">Ruolo: @turno.Ruolo</div>
+                        </div>
+                    </article>
+                }
+            }
+        </div>
+    </section>
+
+    @if (Model.ProssimiTurni.Any())
+    {
+        <section aria-labelledby="titoloProssimi">
+            <h2 class="h6 mb-3" id="titoloProssimi">Prossimi turni</h2>
+            @foreach (var giorno in Model.ProssimiTurni)
+            {
+                <h3 class="pp-giorno-turni">@Model.EtichettaGiorno(giorno.Data)</h3>
+                @foreach (var turno in giorno.Turni)
+                {
+                    <article class="card pp-turno-card mb-3">
+                        <div class="card-body pp-turno-riga">
+                            <div class="pp-turno-orario">@turno.Slot.OraInizio() – @turno.Slot.OraFine()</div>
+                            <div class="pp-turno-dettagli">
+                                <span class="badge rounded-pill text-bg-primary mb-2"><i class="fa-regular fa-calendar-check me-1" aria-hidden="true"></i>In programma</span>
+                                <div class="fw-semibold">@turno.BarcaNome · @turno.SitoNome</div>
+                                <div class="small text-body-secondary">@turno.TeamNome · Capogruppo @turno.CapogruppoNome</div>
+                                <div class="small text-body-secondary">Ruolo: @turno.Ruolo</div>
+                            </div>
+                        </div>
+                    </article>
+                }
+            }
+        </section>
+    }
+}

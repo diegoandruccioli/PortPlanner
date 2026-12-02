@@ -173,6 +173,37 @@ namespace PortPlanner.Tests
             Assert.Equal(oggi.AddDays(4), anna.Al);
         }
 
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public void Seed_disponibilita_e_preferenze_sono_coerenti_con_oggi(DateOnly oggi)
+        {
+            using var contesto = ContestoConSeed(oggi);
+            var inizioSettimana = oggi.AddDays(-(((int)oggi.DayOfWeek + 6) % 7)).AddDays(7);
+            var luigi = contesto.Dipendenti.Include(d => d.Utente)
+                .Single(d => d.Utente.Nome == "Luigi" && d.Utente.Cognome == "Marini");
+            var disponibilita = contesto.DisponibilitaGiorni
+                .Where(d => d.DipendenteId == luigi.Id)
+                .OrderBy(d => d.Data)
+                .ToList();
+            var anna = contesto.Dipendenti.Include(d => d.Utente)
+                .Single(d => d.Utente.Nome == "Anna" && d.Utente.Cognome == "Conti");
+            var sara = contesto.Dipendenti.Include(d => d.Utente)
+                .Single(d => d.Utente.Nome == "Sara" && d.Utente.Cognome == "Fontana");
+
+            Assert.Equal(7, disponibilita.Count);
+            Assert.Equal(inizioSettimana, disponibilita[0].Data);
+            Assert.Equal(inizioSettimana.AddDays(6), disponibilita[6].Data);
+            Assert.Equal(4, disponibilita.Count(d => d.Disponibile));
+            Assert.Equal(TipoContratto.AChiamata, luigi.TipoContratto);
+            Assert.Contains(contesto.PreferenzeSlot, p =>
+                p.DipendenteId == anna.Id && p.Slot == Slot.Dalle6Alle12);
+            Assert.Contains(contesto.PreferenzeSlot, p =>
+                p.DipendenteId == sara.Id && p.Slot == Slot.Dalle18Alle24);
+            Assert.All(contesto.PreferenzeSlot.Where(p => p.DipendenteId == anna.Id || p.DipendenteId == sara.Id),
+                p => Assert.Equal(TipoContratto.AContratto,
+                    p.DipendenteId == anna.Id ? anna.TipoContratto : sara.TipoContratto));
+        }
+
         // --- Coerenza dei dati ---
 
         [Fact]
@@ -184,6 +215,8 @@ namespace PortPlanner.Tests
             var assenze = contesto.Assenze.Count();
             var avvisi = contesto.Avvisi.Count();
             var notifiche = contesto.Notifiche.Count();
+            var disponibilita = contesto.DisponibilitaGiorni.Count();
+            var preferenze = contesto.PreferenzeSlot.Count();
 
             DataGenerator.Initialize(contesto, Oggi);
 
@@ -192,6 +225,8 @@ namespace PortPlanner.Tests
             Assert.Equal(assenze, contesto.Assenze.Count());
             Assert.Equal(avvisi, contesto.Avvisi.Count());
             Assert.Equal(notifiche, contesto.Notifiche.Count());
+            Assert.Equal(disponibilita, contesto.DisponibilitaGiorni.Count());
+            Assert.Equal(preferenze, contesto.PreferenzeSlot.Count());
         }
 
         [Fact]

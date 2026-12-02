@@ -464,8 +464,8 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 
 - **Stato "In scadenza" della patente:** il modello ha tre stati, con soglia di 30 giorni ([modello-dati.md](<../04-architettura/modello-dati.md>), D11); le anomalie lo segnalano già; nella 2.1 sta insieme alle valide; Gestione team e prototipo vanno completati con il terzo stato quando si fanno le schermate.
 - **Chi registra la malattia:** il cliente non l'ha detto; nel progetto la registra il supervisore (sezione "Assenze").
-- **Preferenze di slot per entrambi i contratti:** decisione del gruppo, in contrasto con la risposta del cliente "niente preferenze"; da confermare col docente.
-- **Disponibilità di un chiamato modificabile dal supervisore** (modalità Modifica del Dettaglio utente): riconciliazione di due risposte del cliente, da confermare.
+- **Modifica della disponibilità dal supervisore:** esclusa da G4; da definire nell'issue relativa alla gestione del Dettaglio utente.
+- **Disponibilità e turno assegnato nello stesso giorno:** la disponibilità prevale come non disponibile se è presente un'assenza approvata; da confermare col gruppo nel caso in cui nella stessa data ci sia anche un turno assegnato.
 - **Testi dei messaggi** della conferma di sostituzione team in slot occupato (2.0): proposti dal gruppo.
 - **Ore mancanti di chi è assente:** restano calcolate sul monte settimanale (l'ordine dei candidati le ignora perché gli assenti vanno in fondo).
 - **Assenze nella Pianificazione** e nel filtro "Solo con anomalie": esclusi per ora.
@@ -480,5 +480,5 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Sovrapposizione malattia/ferie:** la malattia può essere registrata anche sopra ferie o permesso e le assenze restano entrambe visibili; come rappresentarle nello stesso giorno nel calendario è da definire.
 - **Etichette settimanali del seed:** l'assenza di Anna Conti usa gli offset oggi + 2 … oggi + 4, non i giorni fissi da mercoledì a venerdì. La corrispondenza tra le etichette della bozza 01 e le date relative del seed è da chiarire.
 - **Orario massimo CCNL:** 50 h settimanali e media di 48 h su 6 mesi sono nelle fonti verificate ma non negli avvisi.
-- **Marcatore "capogruppo assente" nella home (bozza 01):** da aggiungere quando esiste l'entità Assenza; oggi la griglia non lo mostra.
+- **Marcatore "capogruppo assente" nella home (bozza 01):** l'entità `Assenza` e `CapogruppiAssentiQuery` esistono in main; resta solo la visualizzazione sulla Home, prevista dalla issue #26.
 - **Parti realtime con SignalR:** da decidere quali schermate aggiornare in diretta (es. Live page, avvisi).
