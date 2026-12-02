@@ -8,6 +8,8 @@ namespace Supervisore.GestioneSlot {
         entrato: string;
         uscito: any;
         richiestaIds: string[];
+        avvisiIds: string[];
+        capigruppoAvvisati: string[];
         nomeEntrato: string;
         nomeUscito: string;
         anomaliaDiRuolo: string;
@@ -38,16 +40,19 @@ namespace Supervisore.GestioneSlot {
     // Esegue il comando e prepara il toast; "Annulla" fa l'operazione inversa.
     async function esegui(azione: string, corpo: any, testo: (e: Esito) => string) {
         await azioni.esegui(azione, corpo, testo,
-            esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds }));
+            esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds }));
     }
 
-    // Patente mancante e avvisi contrattuali non bloccano: si dicono nel messaggio.
+    // Patente mancante, avvisi contrattuali e capigruppo avvisati non bloccano: si dicono nel messaggio.
     function dettagli(esito: Esito): string {
         const parti: string[] = [];
         if (esito.anomaliaDiRuolo)
             parti.push(esito.anomaliaDiRuolo.toLowerCase());
         if (esito.avvisi.length > 0)
             parti.push(esito.avvisi.length === 1 ? "con 1 avviso" : `con ${esito.avvisi.length} avvisi`);
+
+        if (esito.capigruppoAvvisati.length > 0)
+            parti.push(`${esito.capigruppoAvvisati.join(" e ")} avvisati`);
 
         return parti.map(p => ` · ${p}`).join("");
     }

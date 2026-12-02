@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 
@@ -44,6 +45,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Le richieste toccate quando è uscito.
         public List<Guid> RichiestaIds { get; set; } = new();
+
+        // Gli avvisi mandati ai capigruppo quando è entrato: l'Annulla li toglie.
+        public List<Guid> AvvisiIds { get; set; } = new();
     }
 
     public class EsitoPersonaDTO
@@ -52,6 +56,10 @@ namespace PortPlanner.Services.Pianificazione
         public Guid? Entrato { get; set; }
         public PersonaSalvataDTO Uscito { get; set; }
         public List<Guid> RichiestaIds { get; set; } = new();
+        public List<Guid> AvvisiIds { get; set; } = new();
+
+        // Chi è stato avvisato, come "R. Costa (Team 5)": vuoto se chi entra è del team dello slot o senza team.
+        public List<string> CapigruppoAvvisati { get; set; } = new();
 
         // I nomi per il messaggio.
         public string NomeEntrato { get; set; }
@@ -72,15 +80,16 @@ namespace PortPlanner.Services.Pianificazione
             var turno = await TurnoModificabile(cmd);
             var entra = await PersonaCheEntra(cmd, turno, cmd.DipendenteId, cmd.Ruolo);
 
+            var esito = new EsitoPersonaDTO();
             _dbContext.AssegnazioniPersone.Add(new AssegnazionePersona
             {
                 AssegnazioneTeamId = turno.Id,
                 DipendenteId = entra.Id,
                 Ruolo = cmd.Ruolo
             });
+            await AvvisaCapigruppi(esito, cmd, turno, entra);
             await SalvaSlot(cmd);
 
-            var esito = new EsitoPersonaDTO();
             await Descrivi(esito, cmd, entra, cmd.Ruolo);
 
             return esito;
@@ -116,6 +125,7 @@ namespace PortPlanner.Services.Pianificazione
                 DipendenteId = entra.Id,
                 Ruolo = esce.Ruolo
             });
+            await AvvisaCapigruppi(esito, cmd, turno, entra);
             await SalvaSlot(cmd);
             await Descrivi(esito, cmd, entra, esito.Uscito.Ruolo);
 
@@ -138,6 +148,12 @@ namespace PortPlanner.Services.Pianificazione
                 await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { daTogliere });
                 _dbContext.AssegnazioniPersone.Remove(daTogliere);
             }
+
+            // Gli id arrivano da fuori: si tolgono solo gli avvisi di questo tipo, destinati ai capigruppo dei due team.
+            if (cmd.AvvisiIds.Count > 0)
+                _dbContext.Avvisi.RemoveRange(await _dbContext.Avvisi
+                    .Where(a => cmd.AvvisiIds.Contains(a.Id) && a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot)
+                    .ToListAsync());
 
             if (daRimettere != null)
                 _dbContext.AssegnazioniPersone.Add(new AssegnazionePersona
@@ -210,6 +226,46 @@ namespace PortPlanner.Services.Pianificazione
 
             await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { persona });
             _dbContext.AssegnazioniPersone.Remove(persona);
+        }
+
+        // Chi entra da un altro team lavora per quello slot con il team che lo riceve: i due capigruppo lo vengono a
+        // sapere. Chi è senza team non ha un capogruppo da avvisare. Gli avvisi si salvano con l'assegnazione, così un
+        // comando rifiutato non ne lascia.
+        private async Task AvvisaCapigruppi(EsitoPersonaDTO esito, ComandoSlot cmd, AssegnazioneTeam turno, Dipendente entra)
+        {
+            if (entra.TeamId == null || entra.TeamId == turno.TeamId)
+                return;
+
+            var team = await _dbContext.Team
+                .Include(t => t.Capogruppo).ThenInclude(c => c.Utente)
+                .Where(t => (t.Id == entra.TeamId || t.Id == turno.TeamId) && t.DataArchiviazione == null)
+                .ToDictionaryAsync(t => t.Id);
+            if (!team.TryGetValue(entra.TeamId.Value, out var origine) || !team.TryGetValue(turno.TeamId, out var ricevente))
+                return;
+
+            var barca = await _dbContext.Barche.Include(b => b.Sito).SingleAsync(b => b.Id == cmd.BarcaId);
+            var dettaglio = $"{cmd.Data:dd/MM/yyyy} · {cmd.Slot.OraInizio()}–{cmd.Slot.OraFine()} · {barca.Nome} · {barca.Sito.Nome}.";
+            var nome = entra.Utente.NomeCompleto;
+
+            var avvisi = new[]
+            {
+                (Destinatario: ricevente, Titolo: $"{nome} ({origine.Nome}) lavora con il tuo team"),
+                (Destinatario: origine, Titolo: $"{nome} lavora con il {ricevente.Nome}")
+            };
+            foreach (var avviso in avvisi)
+            {
+                var nuovo = AvvisiService.Prepara(new CreaAvvisoCommand
+                {
+                    CapogruppoId = avviso.Destinatario.CapogruppoId,
+                    Tipo = TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot,
+                    Titolo = avviso.Titolo,
+                    Dettaglio = dettaglio,
+                    Data = cmd.Istante
+                });
+                _dbContext.Avvisi.Add(nuovo);
+                esito.AvvisiIds.Add(nuovo.Id);
+                esito.CapigruppoAvvisati.Add($"{avviso.Destinatario.Capogruppo.Utente.NomeBreve} ({avviso.Destinatario.Nome})");
+            }
         }
 
         private async Task Descrivi(EsitoPersonaDTO esito, ComandoPersona cmd, Dipendente entrato, Ruolo ruolo)

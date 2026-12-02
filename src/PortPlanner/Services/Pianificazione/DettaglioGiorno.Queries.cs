@@ -178,10 +178,10 @@ namespace PortPlanner.Services.Pianificazione
             {
                 Id = team.Id,
                 Nome = team.Nome,
-                Capogruppo = NomeBreve(team.Capogruppo.Utente),
+                Capogruppo = team.Capogruppo.Utente.NomeBreve,
                 Archiviato = team.DataArchiviazione != null,
                 Membri = membri.Select(m => Persona(m.Dipendente, m.Dipendente.RuoloPrincipale, m.Anomalie)).ToList(),
-                Anomalie = membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({NomeBreve(m.Dipendente.Utente)})")).ToList()
+                Anomalie = membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({m.Dipendente.Utente.NomeBreve})")).ToList()
             };
         }
 
@@ -211,7 +211,7 @@ namespace PortPlanner.Services.Pianificazione
                     .Select(a => a.Barca.Sito.Nome)
                     .ToList(),
                 Persone = persone.Select(p => Persona(p.Dipendente, p.Ruolo, p.Anomalie)).ToList(),
-                Anomalie = persone.SelectMany(p => p.Anomalie.Select(a => $"{a} ({NomeBreve(p.Dipendente.Utente)})")).ToList()
+                Anomalie = persone.SelectMany(p => p.Anomalie.Select(a => $"{a} ({p.Dipendente.Utente.NomeBreve})")).ToList()
             };
         }
 
@@ -222,7 +222,5 @@ namespace PortPlanner.Services.Pianificazione
             Ruolo = ruolo,
             Anomalie = anomalie
         };
-
-        private static string NomeBreve(Utente utente) => $"{utente.Nome[0]}. {utente.Cognome}";
     }
 }

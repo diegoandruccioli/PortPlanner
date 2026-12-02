@@ -25,15 +25,17 @@ var Supervisore;
         }
         // Esegue il comando e prepara il toast; "Annulla" fa l'operazione inversa.
         async function esegui(azione, corpo, testo) {
-            await azioni.esegui(azione, corpo, testo, esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds }));
+            await azioni.esegui(azione, corpo, testo, esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds }));
         }
-        // Patente mancante e avvisi contrattuali non bloccano: si dicono nel messaggio.
+        // Patente mancante, avvisi contrattuali e capigruppo avvisati non bloccano: si dicono nel messaggio.
         function dettagli(esito) {
             const parti = [];
             if (esito.anomaliaDiRuolo)
                 parti.push(esito.anomaliaDiRuolo.toLowerCase());
             if (esito.avvisi.length > 0)
                 parti.push(esito.avvisi.length === 1 ? "con 1 avviso" : `con ${esito.avvisi.length} avvisi`);
+            if (esito.capigruppoAvvisati.length > 0)
+                parti.push(`${esito.capigruppoAvvisati.join(" e ")} avvisati`);
             return parti.map(p => ` · ${p}`).join("");
         }
         function filtra() {
