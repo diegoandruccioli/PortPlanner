@@ -17,6 +17,13 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
+        public virtual async Task<IActionResult> Dettaglio(Guid id)
+        {
+            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery(id, DateOnly.FromDateTime(DateTime.Today)));
+            return dipendente == null ? NotFound() : View(dipendente);
+        }
+
+        [HttpGet]
         public virtual async Task<IActionResult> Index(string ricerca, string team, Ruolo? ruolo,
             TipoContratto? tipoContratto, string filtroPatente, TipoPatente? tipoPatente, StatoFiltroPatente? statoPatente,
             bool soloConAvvisi, bool conAvvisiSuiTurni, OrdinamentoDipendenti ordinamento,
