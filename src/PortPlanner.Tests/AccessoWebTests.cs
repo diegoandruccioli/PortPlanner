@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using PortPlanner.Infrastructure;
 using PortPlanner.Web;
 using PortPlanner.Web.Areas.Capogruppo;
+using PortPlanner.Web.Areas.Dipendente;
 using PortPlanner.Web.Areas.Supervisore;
 
 namespace PortPlanner.Tests
@@ -17,6 +18,7 @@ namespace PortPlanner.Tests
         private const string Supervisore = "mario.rossi@portplanner.it";
         private const string Capogruppo = "anna.conti@portplanner.it";
         private const string Dipendente = "sara.fontana@portplanner.it";
+        private const string DipendenteAChiamata = "luigi.marini@portplanner.it";
 
         private static readonly string[] PagineSupervisore =
         {
@@ -30,6 +32,11 @@ namespace PortPlanner.Tests
             "/Capogruppo/Utenti", "/Capogruppo/Avvisi",
             // Gruppo «Per me».
             "/Capogruppo/Turni", "/Capogruppo/Ore", "/Capogruppo/Assenze", "/Capogruppo/Profilo",
+        };
+
+        private static readonly string[] PagineDipendente =
+        {
+            "/Dipendente/Turni",
         };
 
         private readonly WebApplicationFactory<Program> _app;
@@ -83,6 +90,7 @@ namespace PortPlanner.Tests
             var dati = new TheoryData<string, string>();
             foreach (var pagina in PagineSupervisore) dati.Add(Supervisore, pagina);
             foreach (var pagina in PagineCapogruppo) dati.Add(Capogruppo, pagina);
+            foreach (var pagina in PagineDipendente) dati.Add(Dipendente, pagina);
             return dati;
         }
 
@@ -127,6 +135,7 @@ namespace PortPlanner.Tests
         [Theory]
         [InlineData("/Supervisore/Utenti")]
         [InlineData("/Capogruppo/Avvisi")]
+        [InlineData("/Dipendente/Turni")]
         [InlineData("/AccessoNegato/Index")]
         public async Task Senza_accesso_si_va_al_login(string pagina)
         {
@@ -188,14 +197,55 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Il_dipendente_non_ha_la_barra_laterale()
+        public async Task La_pagina_turni_del_dipendente_non_ha_la_barra_laterale()
         {
             var client = await Collegato(Dipendente);
 
-            var html = await client.GetStringAsync("/Dashboard/Index");
+            var html = await client.GetStringAsync("/Dipendente/Turni");
 
             Assert.DoesNotContain("barraLaterale", html);
             Assert.Contains("Sara Fontana", html);
+            Assert.Contains("Prossimi turni", html);
+            Assert.DoesNotContain("Disponibilità", html);
+            Assert.Contains("Profilo", html);
+            Assert.Contains("aria-disabled=\"true\"", html);
+        }
+
+        [Fact]
+        public async Task La_navigazione_a_chiamata_mostra_solo_voci_non_implementate_inattive()
+        {
+            var client = await Collegato(DipendenteAChiamata);
+
+            var html = await client.GetStringAsync("/Dipendente/Turni");
+
+            Assert.Contains("Disponibilità", html);
+            Assert.Contains("Profilo", html);
+            Assert.Contains("aria-disabled=\"true\"", html);
+            Assert.DoesNotContain("Disponibilità non inviata", html);
+            Assert.DoesNotContain(">Imposta<", html);
+            Assert.DoesNotContain("Le mie ore", html);
+        }
+
+        [Theory]
+        [InlineData(Supervisore, "/Supervisore")]
+        [InlineData(Capogruppo, "/Capogruppo")]
+        public async Task Un_altro_profilo_nell_area_dipendente_va_alla_propria_home(string email, string home)
+        {
+            var client = await Collegato(email);
+
+            var risposta = await client.GetAsync("/Dipendente/Turni");
+
+            Assert.Equal(home, Destinazione(risposta));
+        }
+
+        [Fact]
+        public async Task La_dashboard_manda_il_dipendente_alla_schermata_turni()
+        {
+            var client = await Collegato(Dipendente);
+
+            var risposta = await client.GetAsync("/Dashboard/Index");
+
+            Assert.Equal("/Dipendente/Turni", Destinazione(risposta));
         }
 
         [Theory]
@@ -285,6 +335,7 @@ namespace PortPlanner.Tests
         [Theory]
         [InlineData("Supervisore", typeof(SupervisoreBaseController))]
         [InlineData("Capogruppo", typeof(CapogruppoBaseController))]
+        [InlineData("Dipendente", typeof(DipendenteBaseController))]
         public void Ogni_controller_di_un_area_e_protetto(string area, Type controllerBase)
         {
             var controller = typeof(Startup).Assembly.GetTypes()

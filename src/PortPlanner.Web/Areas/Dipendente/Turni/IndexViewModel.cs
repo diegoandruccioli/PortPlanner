@@ -1,0 +1,24 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using PortPlanner.Services.Turni;
+
+namespace PortPlanner.Web.Areas.Dipendente
+{
+    public class IndexViewModel
+    {
+        private static readonly CultureInfo CulturaItaliana = CultureInfo.GetCultureInfo("it-IT");
+
+        public string NomeCompleto { get; set; }
+        public string Iniziali { get; set; }
+        public DateOnly Oggi { get; set; }
+        public bool AChiamata { get; set; }
+        public List<TurnoDipendenteDTO> TurniOggi { get; set; } = new();
+        public List<TurniDipendenteGiornoDTO> ProssimiTurni { get; set; } = new();
+
+        public string EtichettaOggi => Oggi.ToString("ddd dd MMM", CulturaItaliana);
+
+        public string EtichettaGiorno(DateOnly data) =>
+            data.ToString("ddd dd MMM", CulturaItaliana).ToUpperInvariant();
+    }
+}
