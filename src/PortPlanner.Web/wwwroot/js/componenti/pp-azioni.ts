@@ -7,6 +7,7 @@ namespace PortPlanner {
         titolo: string;
         righe: string[];
         pulsante: string;
+        distruttiva?: boolean;
     }
 
     // Quello che serve al toast dopo il ricaricamento.
@@ -68,6 +69,8 @@ namespace PortPlanner {
 
             const si = <HTMLButtonElement>finestra.querySelector("[data-conferma]");
             si.textContent = conferma.pulsante;
+            si.classList.toggle("btn-danger", !!conferma.distruttiva);
+            si.classList.toggle("btn-primary", !conferma.distruttiva);
 
             const modale = bootstrapGlobale.Modal.getOrCreateInstance(finestra);
             return new Promise(risolvi => {
@@ -113,6 +116,7 @@ namespace PortPlanner {
         return {
             esegui: esegui,
             chiedi: chiedi,
+            mostraAnnullabile: (testo: string, annulla?: () => void) => mostra({ testo: testo }, annulla),
             mostraErrore: (testo: string) => mostra({ testo: testo, errore: true }),
             mostraSalvato: mostraSalvato
         };

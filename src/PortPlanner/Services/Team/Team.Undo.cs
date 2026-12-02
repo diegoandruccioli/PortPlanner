@@ -13,7 +13,8 @@ namespace PortPlanner.Services.GestioneTeam
     {
         Crea,
         Modifica,
-        Elimina
+        Elimina,
+        Appartenenza
     }
 
     public class TeamUndoSnapshot
@@ -27,8 +28,13 @@ namespace PortPlanner.Services.GestioneTeam
         public List<Guid> BarcheGestiteId { get; set; } = new();
         public List<TeamAssegnazioneSnapshot> Assegnazioni { get; set; } = new();
         public List<TeamRichiestaSnapshot> Richieste { get; set; } = new();
+        public Guid? DipendenteSpostatoId { get; set; }
+        public long VersioneAppartenenza { get; set; }
+        public TeamStatoSnapshot DestinazioneDopo { get; set; }
+        public List<Guid> AvvisiId { get; set; } = new();
 
-        public IEnumerable<Guid> ChiaviConcorrenza => new[] { TeamId }
+        public IEnumerable<Guid> ChiaviConcorrenza => new[] { TeamId, DestinazioneDopo?.Id ?? Guid.Empty,
+                DipendenteSpostatoId ?? Guid.Empty }
             .Concat(MembriId)
             .Concat(MembriDopoId)
             .Concat(BarcheGestiteId)
@@ -148,6 +154,9 @@ namespace PortPlanner.Services.GestioneTeam
                 case TipoAnnullamentoTeam.Elimina:
                     await AnnullaEliminazione(snapshot);
                     break;
+                case TipoAnnullamentoTeam.Appartenenza:
+                    await AnnullaAppartenenza(snapshot);
+                    break;
                 default:
                     throw new ConflittoUndoTeamException("Il tipo di annullamento non è riconosciuto.");
             }
@@ -172,7 +181,7 @@ namespace PortPlanner.Services.GestioneTeam
 
             leader.TeamId = null;
             _dbContext.Team.Remove(team);
-            await SalvaUndo();
+            await SalvaUndoAppartenenze(new[] { leader.Id });
         }
 
         private async Task AnnullaModifica(TeamUndoSnapshot snapshot)
@@ -200,7 +209,8 @@ namespace PortPlanner.Services.GestioneTeam
             var membri = await _dbContext.Dipendenti
                 .Where(d => snapshot.MembriId.Contains(d.Id))
                 .ToListAsync();
-            if (membri.Count != snapshot.MembriId.Count || membri.Any(m => m.TeamId != null))
+            if (membri.Count != snapshot.MembriId.Count || membri.Any(m => m.TeamId
+                != (m.Id == snapshot.DipendenteSpostatoId ? snapshot.DestinazioneDopo?.Id : null)))
                 throw new ConflittoUndoTeamException("Uno o più membri sono stati eliminati o assegnati a un altro team.");
 
             var barche = await _dbContext.GestioniBarche
@@ -285,6 +295,13 @@ namespace PortPlanner.Services.GestioneTeam
             if (leader == null)
                 throw new ConflittoUndoTeamException("Il capogruppo originale non è più disponibile.");
 
+            if (snapshot.DipendenteSpostatoId.HasValue)
+            {
+                if (leader.TipoContratto != TipoContratto.AContratto)
+                    throw new ConflittoUndoTeamException("Il capogruppo originale non è più idoneo.");
+                await PreparaUndoAppartenenza(snapshot, leader);
+            }
+
             // Tutti i conflitti sono stati verificati: il team archiviato viene riattivato in un unico passaggio.
             team.DataArchiviazione = null;
             team.Versione = Guid.NewGuid();
@@ -337,7 +354,69 @@ namespace PortPlanner.Services.GestioneTeam
                 richiesta.AssegnazionePersonaId = stato.AssegnazionePersonaId;
             }
 
-            await _mutationGate.SalvaSlot(_dbContext, snapshot.Assegnazioni.Select(a => a.Chiave), SalvaUndo);
+            await _mutationGate.SalvaSlot(_dbContext, snapshot.Assegnazioni.Select(a => a.Chiave),
+                () => SalvaUndoAppartenenze(snapshot.MembriId));
+        }
+
+        private async Task AnnullaAppartenenza(TeamUndoSnapshot snapshot)
+        {
+            var persona = await _dbContext.Dipendenti.SingleOrDefaultAsync(d => d.Id == snapshot.DipendenteSpostatoId);
+            Team provenienza = null;
+            if (snapshot.Dopo != null)
+            {
+                provenienza = await CaricaTeamPerUndo(snapshot.Dopo);
+                if (snapshot.Prima.CapogruppoId == snapshot.DipendenteSpostatoId
+                    && persona?.TipoContratto != TipoContratto.AContratto)
+                    throw new ConflittoUndoTeamException("Il capogruppo originale non è più idoneo.");
+            }
+
+            await PreparaUndoAppartenenza(snapshot, persona);
+            if (provenienza != null)
+            {
+                provenienza.CapogruppoId = snapshot.Prima.CapogruppoId;
+                provenienza.Versione = Guid.NewGuid();
+            }
+            persona.TeamId = provenienza?.Id;
+            persona.Team = provenienza;
+            await SalvaUndoAppartenenze(new[] { persona.Id });
+        }
+
+        private async Task PreparaUndoAppartenenza(TeamUndoSnapshot snapshot, Dipendente persona)
+        {
+            var destinazioneId = snapshot.DestinazioneDopo?.Id;
+            if (persona == null || persona.TeamId != destinazioneId
+                || !await _dbContext.Dipendenti.AnyAsync(d => d.Id == persona.Id && d.TeamId == destinazioneId)
+                || _mutationGate.VersioneAppartenenza(persona.Id) != snapshot.VersioneAppartenenza)
+                throw new ConflittoUndoTeamException("L'appartenenza del lavoratore è cambiata.");
+            var destinazione = snapshot.DestinazioneDopo == null ? null : await CaricaTeamPerUndo(snapshot.DestinazioneDopo);
+            var avvisi = await _dbContext.Avvisi.Where(a => snapshot.AvvisiId.Contains(a.Id)).ToListAsync();
+            if (destinazione != null)
+                destinazione.Versione = Guid.NewGuid();
+            _dbContext.Avvisi.RemoveRange(avvisi);
+        }
+
+        private async Task SalvaUndoAppartenenze(IEnumerable<Guid> dipendenti)
+        {
+            try
+            {
+                await SalvaUndo();
+            }
+            catch (ScritturaUndoTeamException ex) when (ex.Esito != EsitoErroreUndoTeam.StatoInvariato)
+            {
+                foreach (var id in dipendenti)
+                    _mutationGate.RegistraAppartenenza(id);
+                throw;
+            }
+            foreach (var id in dipendenti)
+                _mutationGate.RegistraAppartenenza(id);
+        }
+
+        private async Task<Team> CaricaTeamPerUndo(TeamStatoSnapshot stato)
+        {
+            var team = await _dbContext.Team.SingleOrDefaultAsync(t => t.Id == stato.Id && t.DataArchiviazione == null);
+            if (team == null || !StessoStato(team, stato) || !await VersioneCorrente(stato))
+                throw new ConflittoUndoTeamException("Uno dei team è cambiato: annullamento non applicato.");
+            return team;
         }
 
         private async Task SalvaUndo()

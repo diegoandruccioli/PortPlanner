@@ -184,7 +184,8 @@ La #29 aggiunge i controlli per gestire l’appartenenza al team.
 - **"+ Aggiungi":** dropdown con ricerca, in cima i senza team, poi i gruppi per patente; una persona senza team viene aggiunta subito, senza conferma, con toast. Chi è già in un altro team ("ora in Team 4") viene **spostato definitivamente** dopo conferma. Gestione team non crea né elimina lavoratori: quello è di Gestione utenti.
 - **Sposta:** per un membro non capogruppo si apre "Spostare Sara Fontana in un altro team" con la scelta del team (radio con capogruppo e membri), poi la conferma di spostamento definitivo (card "Da Team 4 → A Team 2", avviso che gli slot futuri restano assegnati, i due capigruppo avvisati), poi il toast.
 - **Rimuovere (X):** conferma "Rimuovere Sara Fontana dal Team 2?" con tre informazioni (resta in anagrafica senza team; slot futuri restano assegnati; il capogruppo sarà avvisato) e toast.
-- **Capogruppo:** rimuovere o spostare il capogruppo obbliga a scegliere un nuovo capogruppo (finestra con radio, pulsante disabilitato finché non si seleziona qualcuno). Rimuovere o spostare l'**ultimo membro** avvisa che verrà eliminato l'intero team ("Rimuovi ed elimina team").
+- **Capogruppo:** se restano membri, rimuovere o spostare il capogruppo richiede un sostituto a contratto tra i membri che rimangono (D23). Il pulsante resta disabilitato fino alla selezione e senza candidati l'operazione è bloccata. Con l'ultimo membro si archivia il team, si liberano solo i suoi slot futuri e si conservano turni già iniziati e ore storiche.
+- **Avvisi e Annulla:** l'aggiunta avvisa la destinazione, la rimozione il capogruppo che rimane e lo spostamento entrambi i team attivi. Il toast permette di ripristinare appartenenza e capogruppo, riattivare il team archiviato con i collegamenti della R2 e ritirare gli avvisi prodotti.
 
 ### 3.9 Gestione utenti
 
@@ -467,11 +468,11 @@ La richiesta resta "Inviata" finché il capogruppo del team della persona accett
 
 | Azione | Dove | Conferma | Cosa succede agli slot futuri | Chi viene avvisato |
 | --- | --- | --- | --- | --- |
-| Aggiungere una persona senza team | Gestione team | No | Nessun effetto | Nessuno |
+| Aggiungere una persona senza team | Gestione team | No | Nessun effetto | Capogruppo di destinazione |
 | Spostare da un altro team (definitivo) | Gestione team | Sì | Restano assegnati | Capigruppo dei due team |
 | Rimuovere dal team | Gestione team | Sì | Restano assegnati | Capogruppo del team |
-| Spostare o rimuovere il capogruppo | Gestione team | Sì, prima si sceglie il nuovo capogruppo | Restano assegnati | Capogruppo |
-| Rimuovere l'ultimo membro | Gestione team | Sì: l'intero team viene eliminato | Slot del team liberati | Nessuno (non ci sono più membri) |
+| Spostare o rimuovere il capogruppo con altri membri | Gestione team | Sì, si sceglie prima il nuovo capogruppo a contratto | Restano assegnati | Nuovo capogruppo di provenienza e, se presente, capogruppo di destinazione |
+| Rimuovere o spostare l'ultimo membro | Gestione team | Sì: il team viene archiviato | Solo gli slot futuri del team archiviato vengono liberati | Solo il capogruppo di destinazione, se presente |
 | Eliminare il lavoratore | Gestione utenti o Dettaglio utente | Sì, definitiva | Tolti dagli slot, richieste annullate, storico cancellato | Capogruppo del team |
 | Eliminare un capogruppo | Gestione utenti o Dettaglio utente | Sì, con scelta del nuovo capogruppo | Come sopra | Capogruppo nuovo |
 
