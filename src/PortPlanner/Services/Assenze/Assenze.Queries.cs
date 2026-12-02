@@ -96,7 +96,7 @@ namespace PortPlanner.Services.Assenze
 
             var turniTeam = await _dbContext.AssegnazioniTeam
                 .AsNoTracking()
-                .Where(a => a.Data >= qry.Dal && a.Data <= qry.Al)
+                .Where(a => a.Data >= qry.Dal && a.Data <= qry.Al && a.Team.DataArchiviazione == null)
                 .Select(a => new
                 {
                     a.TeamId,

@@ -20,13 +20,17 @@ namespace PortPlanner.Services.Richieste
         public DateOnly Data { get; set; }
         public Slot Slot { get; set; }
         public Ruolo Ruolo { get; set; }
-        public Guid TeamRichiedenteId { get; set; }
+        public Guid? TeamRichiedenteId { get; set; }
+        public Guid TeamRichiedenteIdStorico { get; set; }
+        public string TeamRichiedenteNomeStorico { get; set; }
         public Guid RichiedenteId { get; set; }
         public Guid DestinatarioId { get; set; }
         public StatoRichiesta Stato { get; set; }
         public Guid? DecisoreId { get; set; }
         public DateTimeOffset? DecisaIl { get; set; }
         public Guid? AssegnazionePersonaId { get; set; }
+        public Guid? AssegnazionePersonaIdStorico { get; set; }
+        public Guid? AssegnazioneDipendenteIdStorico { get; set; }
         public List<string> Avvisi { get; set; } = new();
     }
 
@@ -67,6 +71,14 @@ namespace PortPlanner.Services.Richieste
             var utc = TimeZoneInfo.ConvertTimeToUtc(oraSenzaFuso, FusoOrario);
             return new DateTimeOffset(utc, TimeSpan.Zero);
         }
+
+        public static bool DeveScadere(Richiesta richiesta, DateTimeOffset istante) =>
+            richiesta.Stato == StatoRichiesta.InAttesa
+            && InizioSlot(richiesta.Data, richiesta.Slot) <= istante;
+
+        public static bool BloccaEliminazioneTeam(Richiesta richiesta, DateTimeOffset istante) =>
+            (richiesta.Stato is StatoRichiesta.InAttesa or StatoRichiesta.Accettata or StatoRichiesta.Rifiutata)
+            && InizioSlot(richiesta.Data, richiesta.Slot) > istante;
     }
 
     public partial class RichiesteService
@@ -84,12 +96,20 @@ namespace PortPlanner.Services.Richieste
                     Slot = r.Slot,
                     Ruolo = r.Ruolo,
                     TeamRichiedenteId = r.TeamRichiedenteId,
+                    TeamRichiedenteIdStorico = r.TeamRichiedenteIdStorico == Guid.Empty
+                        ? (r.TeamRichiedenteId ?? Guid.Empty)
+                        : r.TeamRichiedenteIdStorico,
+                    TeamRichiedenteNomeStorico = r.TeamRichiedenteNomeStorico ?? (r.TeamRichiedente == null ? null : r.TeamRichiedente.Nome),
                     RichiedenteId = r.RichiedenteId,
                     DestinatarioId = r.DestinatarioId,
                     Stato = r.Stato,
                     DecisoreId = r.DecisoreId,
                     DecisaIl = r.DecisaIl,
-                    AssegnazionePersonaId = r.AssegnazionePersonaId
+                    AssegnazionePersonaId = r.AssegnazionePersonaId,
+                    AssegnazionePersonaIdStorico = r.AssegnazionePersonaIdStorico ?? r.AssegnazionePersonaId,
+                    AssegnazioneDipendenteIdStorico = r.AssegnazionePersonaIdStorico.HasValue
+                        ? r.AssegnazioneDipendenteIdStorico
+                        : r.AssegnazionePersona == null ? null : r.AssegnazionePersona.DipendenteId
                 })
                 .SingleAsync();
     }

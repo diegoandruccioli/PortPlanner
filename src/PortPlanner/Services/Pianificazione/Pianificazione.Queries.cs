@@ -111,7 +111,7 @@ namespace PortPlanner.Services.Pianificazione
                             Nome = b.Nome,
                             Arrivo = b.Arrivo,
                             Partenza = b.Partenza,
-                            TeamGestoreId = b.Gestione?.TeamGestoreId
+                            TeamGestoreId = b.Gestione?.TeamGestore?.DataArchiviazione == null ? b.Gestione?.TeamGestoreId : null
                         }).ToList(),
                         Giorni = giorni.Select(data => Giorno(delSito, data)).ToList()
                     };

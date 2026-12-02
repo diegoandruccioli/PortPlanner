@@ -37,6 +37,9 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D29 | Una `Richiesta` conserva richiedente, destinatario, decisore e stato. Gli slot si interpretano nel fuso `Europe/Rome`; è effettivamente in attesa solo prima dell'inizio dello slot. La scadenza persistita viene aggiornata dal comando esplicito, non da un worker né da una Query. |
 | D30 | `Annullata` distingue una richiesta in attesa resa inutile dalla rimozione dello slot da `Ritirata`, scelta del richiedente. Le annullate non contano nelle ore con richieste; il ripristino riapre le pendenti solo prima dell'inizio e ricollega le accettate solo se la persona è nuovamente assegnata. |
 | D31 | `Assenza` ha un periodo a giorni interi inclusivo e conserva stato, motivo del rifiuto e decisore. Ferie e permessi non si sovrappongono a un'altra assenza in attesa o approvata; la malattia, registrata dal supervisore già approvata, può sovrapporsi e resta visibile. Approvare non modifica i turni: quelli non ancora iniziati diventano scoperture. |
+| D32 | Una richiesta conserva `TeamRichiedenteIdStorico` e `TeamRichiedenteNomeStorico`; `TeamRichiedenteId` è il riferimento operativo nullable. Eliminando un team, il riferimento operativo viene azzerato senza cancellare la richiesta. L'eliminazione attende che siano risolte le richieste future modificabili. |
+| D33 | `AssegnazionePersonaIdStorico` e `AssegnazioneDipendenteIdStorico` conservano la prima assegnazione e il lavoratore sulla richiesta come valori scalari, indipendenti dalla FK operativa. |
+| D34 | L'eliminazione di un team esegue un'archiviazione logica (`Team.DataArchiviazione`): i membri e la barca gestita vengono scollegati operativamente, ma il record `Team` resta per lo storico. Usando `RichiesteTempo.InizioSlot(Data, Slot)`, gli slot già iniziati (`<= istante`) e le relative `AssegnazionePersona` restano intatti per non alterare ore lavorate e straordinari; gli slot futuri (`> istante`) vengono liberati. Il team archiviato è escluso dalle funzioni operative ma resta leggibile nello storico della 2.0 e 2.1 in sola lettura; l'Undo lo riattiva senza duplicare i turni passati. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -73,7 +76,7 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 
 **`Patente`**: `DipendenteId`, `Tipo` (`Gru`, `Muletto`), `Scadenza`. Nessuna riga = non posseduta. Lo stato si calcola dalla scadenza (`StatoAl(oggi)`): **Scaduta** dal giorno dopo la scadenza, **In scadenza** negli ultimi 30 giorni (scadenza compresa), altrimenti **Valida** (D11).
 
-**`Team`**: `Id`, `Nome`, `CapogruppoId` (un `Dipendente` del team). Un team ha sempre almeno un membro, il capogruppo.
+**`Team`**: `Id`, `Nome`, `Versione`, `DataArchiviazione` (opzionale: valorizzata all'eliminazione logica), `CapogruppoId` (un `Dipendente` del team attivo; resta per lo storico quando archiviato). Un team attivo ha sempre almeno un membro, il capogruppo.
 
 ### Siti e barche
 
@@ -104,13 +107,26 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 - La stessa persona non può stare in due siti nello stesso slot: è un blocco vero, da controllare nel servizio.
 - Un lavoratore fa un solo ruolo per slot.
 
-**`Richiesta`**: `Id`, `DipendenteId`, `BarcaId`, `Data`, `Slot`, `Ruolo`, `TeamRichiedenteId`, `RichiedenteId`, `DestinatarioId`, `Stato`, `DecisoreId`, `DecisaIl`, `AssegnazionePersonaId` (solo quando accettata).
+### Annullamento delle operazioni Team R2
+
+`TeamMutationGate` serializza i comandi Team, Richieste e Pianificazione che lo acquisiscono. Le query possono osservare uno stato parziale. Le precondizioni vengono rivalutate sotto il gate e gli slot si verificano secondo le regole della Pianificazione. Il token è in memoria, associato al supervisore, monouso e valido 8 secondi. Il toast resta visibile fino a circa 6 secondi entro la validità residua del token. Registrazione, invalidazione e acquisizione definitiva avvengono sotto il gate. Ogni nuova modifica o ripristino assegna una nuova versione al team, così il ritorno agli stessi valori non rende valido un vecchio snapshot.
+
+Ogni assegnazione futura liberata conserva nello snapshot la versione dello slot dopo l’eliminazione; gli slot storici conservati non sono toccati e non alterano i contatori ABA. Il gate mantiene in memoria un contatore per barca, data e fascia. I comandi che cambiano assegnazione, occupazione o blocco rileggono lo store con contesti indipendenti e confrontano lo stato prima e dopo ciascun salvataggio, nella stessa acquisizione del gate. Avanzano le versioni dei soli slot cambiati, anche dopo una scrittura parziale verificabile. Se il confronto è indeterminato, avanzano le versioni degli slot coinvolti e registrano il guasto nei log. Una scrittura fallita con stato verificato invariato conserva la versione e i token validi. Il confronto avviene a ogni comando, quindi un’assegnazione seguita da una rimozione avanza la versione due volte. L’Undo dell’eliminazione rifiuta una versione diversa anche quando lo slot è tornato libero. Gli slot estranei allo snapshot non influiscono.
+
+Il limite di atomicità di EF Core InMemory resta aperto. Le precondizioni proteggono dai conflitti rilevati prima della scrittura. Un errore in `SaveChangesAsync` può lasciare modifiche parziali e anche una compensazione potrebbe fallire. In caso di errore si confrontano le righe lette dallo store con i valori iniziali e quelli attesi. Uno stato verificato determina l’esito mostrato all’utente. Se lo stato è parziale oppure la verifica fallisce, l’esito è indeterminato, il token viene invalidato e la diagnostica resta nei log.
+
+### Richiesta e storico delle assegnazioni
+
+**`Richiesta`**: `Id`, `DipendenteId`, `BarcaId`, `Data`, `Slot`, `Ruolo`, `TeamRichiedenteId` (nullable, riferimento operativo), `TeamRichiedenteIdStorico` e `TeamRichiedenteNomeStorico` (identità del team al momento dell'invio), `RichiedenteId`, `DestinatarioId`, `Stato`, `DecisoreId`, `DecisaIl`, `AssegnazionePersonaId` (riferimento operativo nullable), `AssegnazionePersonaIdStorico` e `AssegnazioneDipendenteIdStorico`.
+
+Lo storico viene registrato alla prima accettazione o, per le righe legacy ancora collegate, prima del distacco dell’assegnazione. Le successive accettazioni e gli Undo preservano lo snapshot originale. Se una richiesta legacy punta a un’assegnazione già rimossa, conserva l’ID dell’assegnazione, lascia sconosciuto il lavoratore e azzera il riferimento operativo. Quando anche quel riferimento era già stato azzerato, l’identificativo originale non è più ricostruibile. Lo storico sopravvive alla scadenza del token e alla ricreazione di contesti e servizi sullo stesso store. Un riavvio del processo ricrea lo store InMemory, quindi perde i record effimeri, compreso lo storico.
 - Il richiedente è un `Utente` (capogruppo o supervisore); il destinatario è il capogruppo del team attuale della persona, oppure il supervisore se non ha team. Il supervisore può decidere al posto del destinatario.
+- Se il team richiedente viene eliminato, il riferimento operativo diventa nullo; ID e nome storici restano. Le richieste `InAttesa`, `Accettata` o `Rifiutata` con slot futuro impediscono l'eliminazione. Una `InAttesa` con slot iniziato viene portata a `Scaduta` usando la stessa regola di `ScadiRichiesteCommand`; `Scaduta`, `Ritirata` e `Annullata` non la impediscono.
 - Gli stati sono `InAttesa`, `Accettata`, `Rifiutata`, `Scaduta`, `Ritirata` e `Annullata`. Accettare crea l'`AssegnazionePersona` nello slot e nel team richiedente; annullare l'accettazione la rimuove e riporta la richiesta in attesa finché lo slot non è iniziato. Annullare una decisione è consentito solo al decisore registrato o a un supervisore.
 - L'inizio è `Data` più `Slot.OraInizio()`, interpretato nel fuso `Europe/Rome`. Se l'istante corrente è uguale o successivo all'inizio, la richiesta non è effettivamente in attesa: non si può decidere o ritirare e non conta nelle ore con richieste. `ScadiRichiesteCommand` persiste lo stato `Scaduta`, senza decisore e senza data di decisione; il comando è idempotente.
 - Una richiesta pendente dello stesso team per la stessa persona, data e slot è un doppione anche se riguarda un'altra barca; non si crea se la persona è già assegnata nello slot. La richiesta pendente di un altro team per la stessa persona e slot genera invece un avviso, non un blocco.
-- `AnnullaRichiesteSlotCommand` riceve barca, data, slot e team richiedente e, facoltativamente, `DipendenteId` per limitare l'operazione a una persona: porta le richieste in attesa selezionate a `Annullata`, scollega le accettate lasciandole `Accettata` e restituisce gli ID toccati. Lo scollegamento azzera esplicitamente navigazione `AssegnazionePersona` e FK `AssegnazionePersonaId`, perché il database in memoria non applica `SetNull`.
-- `RipristinaRichiesteSlotCommand` riceve gli ID e l'istante: riporta in attesa le annullate solo prima dell'inizio dello slot e ricollega le accettate a una nuova `AssegnazionePersona` solo se la persona è tornata nello stesso slot del team richiedente.
+- `AnnullaRichiesteSlotCommand` riceve barca, data, slot e team richiedente e, facoltativamente, `DipendenteId` per limitare l'operazione a una persona: porta le richieste in attesa selezionate a `Annullata`, scollega le accettate lasciandole `Accettata` e restituisce gli ID toccati. Lo scollegamento conserva lo snapshot della prima assegnazione prima di azzerare esplicitamente navigazione `AssegnazionePersona` e FK `AssegnazionePersonaId`, perché il database in memoria non applica `SetNull`.
+- `RipristinaRichiesteSlotCommand` riceve gli ID e l'istante: riporta in attesa le annullate solo prima dell'inizio dello slot e ricollega le accettate a una nuova `AssegnazionePersona` solo se la persona è tornata nello stesso slot del team richiedente. Entrambi i ripristini richiedono che il team operativo esista ancora. I comandi 2.0 e 2.1 mantengono il gate anche durante queste operazioni; le scritture sulle assegnazioni condividono il contatore dello slot con l’Undo Team.
 
 **`Assenza`**: `Id`, `DipendenteId`, `Tipo` (`Ferie`, `Permesso`, `Malattia`), `Dal`, `Al` (`DateOnly`, fine inclusa), `Motivo` (opzionale), `Stato` (`InAttesa`, `Approvata`, `Rifiutata`), `MotivoRifiuto` (opzionale), `DecisoreId` (opzionale), `DecisaIl` (opzionale).
 - `Al` non può precedere `Dal`. Il dipendente richiede ferie o permessi; il supervisore li approva o rifiuta. Il rifiuto può avere un motivo.
@@ -156,7 +172,7 @@ erDiagram
     Barca ||--o{ SlotNonLavorativo : "ha"
     Dipendente ||--o{ Richiesta : "è richiesto"
     Barca ||--o{ Richiesta : "slot richiesto"
-    Team ||--o{ Richiesta : "team richiedente"
+    Team o|--o{ Richiesta : "riferimento operativo team richiedente"
     Utente ||--o{ Richiesta : "richiedente, destinatario o decisore"
     Richiesta o|--o| AssegnazionePersona : "accettata crea"
 ```

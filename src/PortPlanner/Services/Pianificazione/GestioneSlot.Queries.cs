@@ -28,6 +28,7 @@ namespace PortPlanner.Services.Pianificazione
         // Vuoti se nello slot non c'è nessun team.
         public Guid? TeamId { get; set; }
         public string TeamNome { get; set; }
+        public bool TeamArchiviato { get; set; }
 
         public string CapogruppoNome { get; set; }
 
@@ -171,9 +172,10 @@ namespace PortPlanner.Services.Pianificazione
 
             dto.TeamId = assegnazione.TeamId;
             dto.TeamNome = assegnazione.Team.Nome;
+            dto.TeamArchiviato = assegnazione.Team.DataArchiviazione != null;
             dto.CapogruppoNome = $"{assegnazione.Team.Capogruppo.Utente.Nome} {assegnazione.Team.Capogruppo.Utente.Cognome}";
             var assenti = await Assenti(qry.Data);
-            dto.AssenzaCapogruppo = assenti.GetValueOrDefault(assegnazione.Team.CapogruppoId);
+            dto.AssenzaCapogruppo = dto.TeamArchiviato ? null : assenti.GetValueOrDefault(assegnazione.Team.CapogruppoId);
             dto.Sezioni = OrdineSezioni.Select(ruolo => new SezioneRuoloDTO
             {
                 Ruolo = ruolo,
@@ -196,9 +198,10 @@ namespace PortPlanner.Services.Pianificazione
 
             var assegnazione = await _dbContext.AssegnazioniTeam
                 .AsNoTracking()
+                .Include(a => a.Team)
                 .Include(a => a.Persone)
                 .SingleOrDefaultAsync(a => a.BarcaId == qry.BarcaId && a.Data == qry.Data && a.Slot == qry.Slot);
-            if (assegnazione == null)
+            if (assegnazione == null || assegnazione.Team.DataArchiviazione != null)
                 return null;
 
             var dipendenti = await _dbContext.Dipendenti

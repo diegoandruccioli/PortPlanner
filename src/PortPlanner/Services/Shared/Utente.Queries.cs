@@ -66,7 +66,7 @@ namespace PortPlanner.Services.Shared
                 throw new LoginException(MessaggioCredenziali);
 
             var dipendente = utente.Dipendente;
-            var isCapogruppo = await _dbContext.Team.AnyAsync(t => t.CapogruppoId == dipendente.Id);
+            var isCapogruppo = await _dbContext.Team.AnyAsync(t => t.DataArchiviazione == null && t.CapogruppoId == dipendente.Id);
 
             risultato.Profilo = isCapogruppo ? Profilo.Capogruppo : Profilo.Dipendente;
             risultato.DipendenteId = dipendente.Id;

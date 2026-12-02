@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using PortPlanner.Domain;
+
+namespace PortPlanner.Services.GestioneTeam
+{
+    // Serializza le scritture su team, richieste e slot nello store InMemory.
+    public sealed partial class TeamMutationGate
+    {
+        private readonly SemaphoreSlim _semaphore = new(1, 1);
+        private readonly Dictionary<ChiaveSlot, long> _versioniSlot = new();
+
+        public static TeamMutationGate Shared { get; } = new();
+
+        public async Task<IDisposable> EntraAsync()
+        {
+            await _semaphore.WaitAsync();
+            return new Uscita(_semaphore);
+        }
+
+        // Lettura e aggiornamento avvengono durante la stessa acquisizione usata per salvare lo slot.
+        internal long VersioneSlot(Guid barcaId, DateOnly data, Slot slot) =>
+            VersioneSlot(new ChiaveSlot(barcaId, data, slot));
+
+        private long VersioneSlot(ChiaveSlot slot) =>
+            _versioniSlot.TryGetValue(slot, out var versione) ? versione : 0;
+
+        private void RegistraMutazioneSlot(ChiaveSlot slot) =>
+            _versioniSlot[slot] = VersioneSlot(slot) + 1;
+
+        private sealed class Uscita : IDisposable
+        {
+            private SemaphoreSlim _semaphore;
+
+            public Uscita(SemaphoreSlim semaphore) => _semaphore = semaphore;
+
+            public void Dispose() => Interlocked.Exchange(ref _semaphore, null)?.Release();
+        }
+    }
+}

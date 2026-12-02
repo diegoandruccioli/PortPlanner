@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Pianificazione
@@ -67,6 +68,7 @@ namespace PortPlanner.Services.Pianificazione
     {
         public async Task<EsitoPersonaDTO> Handle(AggiungiPersonaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
             var entra = await PersonaCheEntra(cmd, turno, cmd.DipendenteId, cmd.Ruolo);
 
@@ -76,7 +78,7 @@ namespace PortPlanner.Services.Pianificazione
                 DipendenteId = entra.Id,
                 Ruolo = cmd.Ruolo
             });
-            await _dbContext.SaveChangesAsync();
+            await SalvaSlot(cmd);
 
             var esito = new EsitoPersonaDTO();
             await Descrivi(esito, cmd, entra, cmd.Ruolo);
@@ -86,18 +88,20 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoPersonaDTO> Handle(RimuoviPersonaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
             var esce = await PersonaNelTurno(turno, cmd.DipendenteId);
 
             var esito = new EsitoPersonaDTO();
             await Togli(esito, cmd, turno, esce);
-            await _dbContext.SaveChangesAsync();
+            await SalvaSlot(cmd);
 
             return esito;
         }
 
         public async Task<EsitoPersonaDTO> Handle(SostituisciPersonaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
             var esce = await PersonaNelTurno(turno, cmd.EsceId);
 
@@ -112,7 +116,7 @@ namespace PortPlanner.Services.Pianificazione
                 DipendenteId = entra.Id,
                 Ruolo = esce.Ruolo
             });
-            await _dbContext.SaveChangesAsync();
+            await SalvaSlot(cmd);
             await Descrivi(esito, cmd, entra, esito.Uscito.Ruolo);
 
             return esito;
@@ -120,6 +124,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoPersonaDTO> Handle(AnnullaPersonaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
 
             var daTogliere = cmd.Entrato == null ? null : await PersonaNelTurno(turno, cmd.Entrato.Value);
@@ -127,9 +132,12 @@ namespace PortPlanner.Services.Pianificazione
             if (cmd.Uscito != null)
                 daRimettere = await PersonaCheEntra(cmd, turno, cmd.Uscito.DipendenteId, cmd.Uscito.Ruolo);
 
-            // Togliere chi era appena entrato non tocca le richieste: non ne ha create.
+            // L'Undo non annulla richieste pendenti sopraggiunte, ma conserva ogni collegamento storico.
             if (daTogliere != null)
+            {
+                await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { daTogliere });
                 _dbContext.AssegnazioniPersone.Remove(daTogliere);
+            }
 
             if (daRimettere != null)
                 _dbContext.AssegnazioniPersone.Add(new AssegnazionePersona
@@ -139,7 +147,7 @@ namespace PortPlanner.Services.Pianificazione
                     Ruolo = cmd.Uscito.Ruolo,
                     NonSvolto = cmd.Uscito.NonSvolto
                 });
-            await _dbContext.SaveChangesAsync();
+            await SalvaSlot(cmd, daTogliere != null || daRimettere != null);
 
             if (daRimettere != null)
                 await RipristinaRichieste(cmd, turno.TeamId, cmd.RichiestaIds, daRimettere.Id);
@@ -200,6 +208,7 @@ namespace PortPlanner.Services.Pianificazione
                 .Select(d => d.Utente.Nome + " " + d.Utente.Cognome)
                 .SingleAsync();
 
+            await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { persona });
             _dbContext.AssegnazioniPersone.Remove(persona);
         }
 

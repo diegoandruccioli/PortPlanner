@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.GestioneTeam;
 
 namespace PortPlanner.Services.Richieste
 {
@@ -77,14 +78,17 @@ namespace PortPlanner.Services.Richieste
     public partial class RichiesteService
     {
         private readonly PortPlannerDbContext _dbContext;
+        private readonly TeamMutationGate _mutationGate;
 
-        public RichiesteService(PortPlannerDbContext dbContext)
+        public RichiesteService(PortPlannerDbContext dbContext, TeamMutationGate mutationGate = null)
         {
             _dbContext = dbContext;
+            _mutationGate = mutationGate ?? TeamMutationGate.Shared;
         }
 
         public async Task<RichiestaDTO> Handle(CreaRichiestaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             // Una richiesta non può nascere dopo l'inizio dello slot, perché non sarebbe più decidibile.
             if (RichiesteTempo.InizioSlot(cmd.Data, cmd.Slot) <= cmd.Istante)
                 throw new InvalidOperationException("Non è possibile creare una richiesta per uno slot già iniziato.");
@@ -95,7 +99,9 @@ namespace PortPlanner.Services.Richieste
                 .SingleAsync(d => d.Id == cmd.DipendenteId);
             var teamRichiedente = await _dbContext.Team
                 .Include(t => t.Capogruppo).ThenInclude(c => c.Utente)
-                .SingleAsync(t => t.Id == cmd.TeamRichiedenteId);
+                .SingleOrDefaultAsync(t => t.Id == cmd.TeamRichiedenteId && t.DataArchiviazione == null);
+            if (teamRichiedente == null)
+                throw new InvalidOperationException("Il team richiedente non esiste o è stato archiviato.");
             var richiedente = await _dbContext.Utenti
                 .Include(u => u.Dipendente).ThenInclude(d => d.Team)
                 .SingleAsync(u => u.Id == cmd.RichiedenteId);
@@ -133,7 +139,7 @@ namespace PortPlanner.Services.Richieste
             if (giaAssegnata)
                 throw new InvalidOperationException("La persona è già assegnata a un team nello slot richiesto.");
 
-            var destinatario = persona.Team == null
+            var destinatario = persona.Team == null || persona.Team.DataArchiviazione != null
                 ? await _dbContext.Utenti.SingleAsync(u => u.IsSupervisore)
                 : persona.Team.Capogruppo.Utente;
 
@@ -165,6 +171,8 @@ namespace PortPlanner.Services.Richieste
                 Slot = cmd.Slot,
                 Ruolo = cmd.Ruolo,
                 TeamRichiedente = teamRichiedente,
+                TeamRichiedenteIdStorico = teamRichiedente.Id,
+                TeamRichiedenteNomeStorico = teamRichiedente.Nome,
                 Richiedente = richiedente,
                 Destinatario = destinatario,
                 Stato = StatoRichiesta.InAttesa
@@ -178,10 +186,12 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AccettaRichiestaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             // L'accettazione registra la decisione e crea l'assegnazione puntuale nello slot del richiedente.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+            await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
             await VerificaDecisore(richiesta, cmd.DecisoreId);
 
             var assegnazione = await _dbContext.AssegnazioniTeam
@@ -207,19 +217,23 @@ namespace PortPlanner.Services.Richieste
                 Ruolo = richiesta.Ruolo
             };
             _dbContext.AssegnazioniPersone.Add(assegnazionePersona);
+            richiesta.ConservaAssegnazioneStorica(assegnazionePersona.Id, assegnazionePersona.DipendenteId);
             richiesta.AssegnazionePersona = assegnazionePersona;
             Decidi(richiesta, StatoRichiesta.Accettata, cmd.DecisoreId, cmd.Istante);
 
-            await _dbContext.SaveChangesAsync();
+            await _mutationGate.SalvaSlot(_dbContext,
+                new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
             return InDTO(richiesta);
         }
 
         public async Task<RichiestaDTO> Handle(RifiutaRichiestaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             // Il rifiuto conserva l'esito e chi lo ha deciso senza creare un'assegnazione.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+            await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
             await VerificaDecisore(richiesta, cmd.DecisoreId);
 
             Decidi(richiesta, StatoRichiesta.Rifiutata, cmd.DecisoreId, cmd.Istante);
@@ -229,10 +243,12 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(RitiraRichiestaCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             // Solo chi ha inviato la richiesta può ritirarla prima dell'inizio dello slot.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+            await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
             if (richiesta.RichiedenteId != cmd.RichiedenteId)
                 throw new InvalidOperationException("Solo il richiedente può ritirare la richiesta.");
 
@@ -243,10 +259,12 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AnnullaAccettazioneCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             // L'accettazione si annulla solo se l'assegnazione creata è ancora quella originale e lo slot è futuro.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Accettata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+            await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
             await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
 
             var assegnazionePersona = richiesta.AssegnazionePersonaId == null
@@ -262,24 +280,29 @@ namespace PortPlanner.Services.Richieste
                 && assegnazione.BarcaId == richiesta.BarcaId
                 && assegnazione.Data == richiesta.Data
                 && assegnazione.Slot == richiesta.Slot
-                && assegnazione.TeamId == richiesta.TeamRichiedenteId;
+                && richiesta.TeamRichiedenteId.HasValue
+                && assegnazione.TeamId == richiesta.TeamRichiedenteId.Value;
             if (assegnazioneCorretta == false)
                 throw new InvalidOperationException("La persona è stata spostata dopo l'accettazione.");
 
+            await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { assegnazionePersona });
             _dbContext.AssegnazioniPersone.Remove(assegnazionePersona);
             richiesta.AssegnazionePersona = null;
             richiesta.AssegnazionePersonaId = null;
             AnnullaDecisione(richiesta);
-            await _dbContext.SaveChangesAsync();
+            await _mutationGate.SalvaSlot(_dbContext,
+                new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
             return InDTO(richiesta);
         }
 
         public async Task<RichiestaDTO> Handle(AnnullaRifiutoCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             // L'annullamento del rifiuto riapre la richiesta senza alterare l'identità di chi l'aveva inviata.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Rifiutata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
+            await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
             await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
 
             var richiestaUgualeInAttesa = await _dbContext.Richieste.AnyAsync(r =>
@@ -309,6 +332,11 @@ namespace PortPlanner.Services.Richieste
                         || r.Stato == StatoRichiesta.Accettata && r.AssegnazionePersonaId != null))
                 .ToListAsync();
 
+            var assegnazioneIds = richieste.Where(r => r.AssegnazionePersonaId.HasValue)
+                .Select(r => r.AssegnazionePersonaId.Value).ToList();
+            var lavoratori = await _dbContext.AssegnazioniPersone.AsNoTracking()
+                .Where(a => assegnazioneIds.Contains(a.Id))
+                .ToDictionaryAsync(a => a.Id, a => a.DipendenteId);
             var toccate = new List<Guid>();
             foreach (var richiesta in richieste)
             {
@@ -319,8 +347,9 @@ namespace PortPlanner.Services.Richieste
                 }
                 else
                 {
-                    richiesta.AssegnazionePersona = null;
-                    richiesta.AssegnazionePersonaId = null;
+                    var dipendenteId = lavoratori.TryGetValue(richiesta.AssegnazionePersonaId.Value, out var lavoratore)
+                        ? (Guid?)lavoratore : null;
+                    richiesta.ScollegaAssegnazione(dipendenteId);
                     toccate.Add(richiesta.Id);
                 }
             }
@@ -343,9 +372,15 @@ namespace PortPlanner.Services.Richieste
             if (richieste.Count != ids.Count)
                 throw new InvalidOperationException("Una o più richieste da ripristinare non esistono.");
 
+            var teamIds = richieste.Select(r => r.TeamRichiedenteId).OfType<Guid>().Distinct().ToList();
+            var teamEsistenti = new HashSet<Guid>(await _dbContext.Team.AsNoTracking()
+                .Where(t => teamIds.Contains(t.Id) && t.DataArchiviazione == null).Select(t => t.Id).ToListAsync());
             var toccate = new List<Guid>();
             foreach (var richiesta in richieste)
             {
+                if (richiesta.TeamRichiedenteId is not Guid teamId || !teamEsistenti.Contains(teamId))
+                    continue;
+
                 if (richiesta.Stato == StatoRichiesta.Annullata
                     && RichiesteTempo.InizioSlot(richiesta.Data, richiesta.Slot) > cmd.Istante)
                 {
@@ -385,6 +420,7 @@ namespace PortPlanner.Services.Richieste
 
                 richiesta.AssegnazionePersona = assegnazionePersona;
                 richiesta.AssegnazionePersonaId = assegnazionePersona.Id;
+                richiesta.ConservaAssegnazioneStorica(assegnazionePersona.Id, assegnazionePersona.DipendenteId);
                 toccate.Add(richiesta.Id);
             }
 
@@ -396,13 +432,12 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<ScadiRichiesteDTO> Handle(ScadiRichiesteCommand cmd)
         {
+            using var operazione = await _mutationGate.EntraAsync();
             // La scadenza è esplicita e automatica: non registra un decisore né una decisione.
             var inAttesa = await _dbContext.Richieste
                 .Where(r => r.Stato == StatoRichiesta.InAttesa)
                 .ToListAsync();
-            var scadute = inAttesa
-                .Where(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) <= cmd.Istante)
-                .ToList();
+            var scadute = inAttesa.Where(r => RichiesteTempo.DeveScadere(r, cmd.Istante)).ToList();
 
             foreach (var richiesta in scadute)
                 richiesta.Stato = StatoRichiesta.Scaduta;
@@ -435,9 +470,17 @@ namespace PortPlanner.Services.Richieste
 
             if (decisore.Dipendente == null
                 || decisore.Dipendente.Team == null
+                || decisore.Dipendente.Team.DataArchiviazione != null
                 || decisore.Dipendente.Team.CapogruppoId != decisore.Dipendente.Id
                 || richiesta.DestinatarioId != decisore.Id)
                 throw new InvalidOperationException("Solo il destinatario o il supervisore può decidere la richiesta.");
+        }
+
+        private async Task VerificaTeamAttivo(Guid? teamId)
+        {
+            if (!teamId.HasValue
+                || !await _dbContext.Team.AnyAsync(t => t.Id == teamId.Value && t.DataArchiviazione == null))
+                throw new InvalidOperationException("Il team richiedente non esiste più.");
         }
 
         private async Task VerificaAutorizzazioneAnnullamento(Richiesta richiesta, Guid decisoreId)
@@ -486,12 +529,16 @@ namespace PortPlanner.Services.Richieste
                 Slot = richiesta.Slot,
                 Ruolo = richiesta.Ruolo,
                 TeamRichiedenteId = richiesta.TeamRichiedenteId,
+                TeamRichiedenteIdStorico = richiesta.TeamRichiedenteIdStorico,
+                TeamRichiedenteNomeStorico = richiesta.TeamRichiedenteNomeStorico,
                 RichiedenteId = richiesta.RichiedenteId,
                 DestinatarioId = richiesta.DestinatarioId,
                 Stato = richiesta.Stato,
                 DecisoreId = richiesta.DecisoreId,
                 DecisaIl = richiesta.DecisaIl,
                 AssegnazionePersonaId = richiesta.AssegnazionePersonaId,
+                AssegnazionePersonaIdStorico = richiesta.AssegnazionePersonaIdStorico,
+                AssegnazioneDipendenteIdStorico = richiesta.AssegnazioneDipendenteIdStorico,
                 Avvisi = avvisi ?? new System.Collections.Generic.List<string>()
             };
     }

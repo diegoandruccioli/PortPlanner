@@ -21,8 +21,14 @@ namespace PortPlanner.Domain
         public Slot Slot { get; set; }
         public Ruolo Ruolo { get; set; }
 
-        public Guid TeamRichiedenteId { get; set; }
+        // Riferimento operativo: diventa vuoto se il team viene eliminato.
+        public Guid? TeamRichiedenteId { get; set; }
         public Team TeamRichiedente { get; set; }
+
+        // Identità immutabile del team al momento dell'invio, anche dopo la sua eliminazione.
+        public Guid TeamRichiedenteIdStorico { get; set; }
+        [Required]
+        public string TeamRichiedenteNomeStorico { get; set; }
 
         public Guid RichiedenteId { get; set; }
         public Utente Richiedente { get; set; }
@@ -39,5 +45,26 @@ namespace PortPlanner.Domain
 
         public Guid? AssegnazionePersonaId { get; set; }
         public AssegnazionePersona AssegnazionePersona { get; set; }
+
+        public Guid? AssegnazionePersonaIdStorico { get; set; }
+        public Guid? AssegnazioneDipendenteIdStorico { get; set; }
+
+        internal void ConservaAssegnazioneStorica(Guid assegnazioneId, Guid? dipendenteId)
+        {
+            if (AssegnazionePersonaIdStorico.HasValue)
+                return;
+
+            AssegnazionePersonaIdStorico = assegnazioneId;
+            AssegnazioneDipendenteIdStorico = dipendenteId;
+        }
+
+        internal void ScollegaAssegnazione(Guid? dipendenteId)
+        {
+            if (AssegnazionePersonaId is Guid id)
+                ConservaAssegnazioneStorica(id, dipendenteId);
+
+            AssegnazionePersona = null;
+            AssegnazionePersonaId = null;
+        }
     }
 }

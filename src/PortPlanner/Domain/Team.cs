@@ -13,6 +13,10 @@ namespace PortPlanner.Domain
         public Guid Id { get; set; }
 
         public string Nome { get; set; }
+        public Guid Versione { get; set; }
+
+        // Valorizzata quando il team viene eliminato operativamente ma resta nello storico.
+        public DateTimeOffset? DataArchiviazione { get; set; }
 
         // Il capogruppo è un incarico fisso, senza sostituto. Può essere un membro qualsiasi del team.
         public Guid CapogruppoId { get; set; }

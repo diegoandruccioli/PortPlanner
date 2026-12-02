@@ -11,8 +11,8 @@
 
     string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Supervisore" });
 
-    // I giorni passati si guardano e basta.
-    var modificabile = Model.Data >= DateOnly.FromDateTime(DateTime.Today);
+    // I giorni passati o appartenenti a un team archiviato si guardano e basta.
+    var modificabile = Model.Data >= DateOnly.FromDateTime(DateTime.Today) && !Model.TeamArchiviato;
 
     (string Titolo, string Nessuno) Sezione(Ruolo ruolo) => ruolo switch
     {
@@ -30,7 +30,13 @@
     <a class="d-inline-block mb-3" href="@indirizzoGiorno"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-        <h1 class="h4 mb-0">@Model.TeamNome</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h1 class="h4 mb-0">@Model.TeamNome</h1>
+            @if (Model.TeamArchiviato)
+            {
+                <span class="badge text-bg-secondary">Archiviato</span>
+            }
+        </div>
         @if (modificabile)
         {
             <button type="button" class="btn btn-outline-primary" data-altri="si">
@@ -47,7 +53,11 @@
         </div>
     }
 
-    @if (!modificabile)
+    @if (Model.TeamArchiviato)
+    {
+        <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Team archiviato: sola lettura.</p>
+    }
+    else if (!modificabile)
     {
         <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
     }

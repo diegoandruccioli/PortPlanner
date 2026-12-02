@@ -103,13 +103,25 @@ namespace PortPlanner.Tests
         {
             var richiesta = Di("Longo", StatoRichiesta.Accettata);
             var cmd = Accettata(new RimuoviTeamCommand());
+            Scrivi(c =>
+            {
+                var legacy = c.Richieste.Single(r => r.Id == richiesta.Id);
+                legacy.AssegnazionePersonaIdStorico = null;
+                legacy.AssegnazioneDipendenteIdStorico = null;
+            });
 
             var esito = await Esegui(s => s.Handle(cmd));
-            Assert.Null(Ricarica(richiesta.Id).AssegnazionePersonaId);
+            var scollegata = Ricarica(richiesta.Id);
+            Assert.Null(scollegata.AssegnazionePersonaId);
+            Assert.Equal(richiesta.AssegnazionePersonaId, scollegata.AssegnazionePersonaIdStorico);
+            Assert.Equal(richiesta.DipendenteId, scollegata.AssegnazioneDipendenteIdStorico);
             Assert.Equal(StatoRichiesta.Accettata, Ricarica(richiesta.Id).Stato);
 
             await Esegui(s => s.Handle(Annulla(cmd, esito, 3, Slot.Dalle6Alle12)));
-            Assert.NotNull(Ricarica(richiesta.Id).AssegnazionePersonaId);
+            var ricollegata = Ricarica(richiesta.Id);
+            Assert.NotNull(ricollegata.AssegnazionePersonaId);
+            Assert.NotEqual(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaId);
+            Assert.Equal(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaIdStorico);
 
             using var contesto = new PortPlannerDbContext(_opzioni);
             var annullata = await new RichiesteService(contesto).Handle(new AnnullaAccettazioneCommand
@@ -224,6 +236,8 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = richiesta.DipendenteId, BarcaId = richiesta.BarcaId, Data = richiesta.Data,
                 Slot = richiesta.Slot, Ruolo = richiesta.Ruolo, TeamRichiedenteId = richiesta.TeamRichiedenteId,
+                TeamRichiedenteIdStorico = richiesta.TeamRichiedenteIdStorico,
+                TeamRichiedenteNomeStorico = richiesta.TeamRichiedenteNomeStorico,
                 RichiedenteId = richiesta.RichiedenteId, DestinatarioId = richiesta.DestinatarioId,
                 Stato = StatoRichiesta.InAttesa
             }));

@@ -25,7 +25,7 @@ namespace PortPlanner.Services.Richieste
                 .HasOne(r => r.TeamRichiedente)
                 .WithMany()
                 .HasForeignKey(r => r.TeamRichiedenteId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.SetNull);
 
             builder
                 .HasOne(r => r.Richiedente)

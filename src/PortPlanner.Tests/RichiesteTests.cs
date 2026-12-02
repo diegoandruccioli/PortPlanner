@@ -627,7 +627,9 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await Accetta(ambiente, richiesta.Id);
+            var prima = await Accetta(ambiente, richiesta.Id);
+            Assert.Equal(prima.AssegnazionePersonaId, prima.AssegnazionePersonaIdStorico);
+            Assert.Equal(richiesta.DipendenteId, prima.AssegnazioneDipendenteIdStorico);
 
             var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
             {
@@ -641,6 +643,11 @@ namespace PortPlanner.Tests
             Assert.Null(annullata.DecisaIl);
             Assert.Null(annullata.AssegnazionePersonaId);
             Assert.Empty(ambiente.Db.AssegnazioniPersone);
+            Assert.Equal(prima.AssegnazionePersonaId, annullata.AssegnazionePersonaIdStorico);
+            Assert.Equal(richiesta.DipendenteId, annullata.AssegnazioneDipendenteIdStorico);
+            var seconda = await Accetta(ambiente, richiesta.Id);
+            Assert.NotEqual(prima.AssegnazionePersonaId, seconda.AssegnazionePersonaId);
+            Assert.Equal(prima.AssegnazionePersonaId, seconda.AssegnazionePersonaIdStorico);
         }
 
         [Fact]
@@ -941,6 +948,8 @@ namespace PortPlanner.Tests
                 Slot = SlotRichiesto,
                 Ruolo = Ruolo.Operaio,
                 TeamRichiedente = ambiente.TeamRichiedente,
+                TeamRichiedenteIdStorico = ambiente.TeamRichiedente.Id,
+                TeamRichiedenteNomeStorico = ambiente.TeamRichiedente.Nome,
                 Richiedente = ambiente.Richiedente,
                 Destinatario = ambiente.Destinatario,
                 Stato = StatoRichiesta.InAttesa

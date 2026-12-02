@@ -14,6 +14,7 @@ namespace PortPlanner.Web
             container.AddScoped<IPublishDomainEvents, SignalrPublishDomainEvents>();
 
             RegistraAnagrafica(container);
+            RegistraTeam(container);
             RegistraPianificazione(container);
             RegistraTurni(container);
             RegistraRichieste(container);

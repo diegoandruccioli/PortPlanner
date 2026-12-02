@@ -73,6 +73,7 @@ namespace PortPlanner.Services.Pianificazione
         public Guid Id { get; set; }
         public string Nome { get; set; }
         public string Capogruppo { get; set; }
+        public bool Archiviato { get; set; }
         public List<PersonaDettaglioDTO> Membri { get; set; }
 
         // Le anomalie anagrafiche dei membri.
@@ -102,7 +103,7 @@ namespace PortPlanner.Services.Pianificazione
             if (barca == null || qry.Data < barca.Arrivo || qry.Data > barca.Partenza)
                 return null;
 
-            var team = await _dbContext.Team
+            var tuttiITeam = await _dbContext.Team
                 .AsNoTracking()
                 .Include(t => t.Capogruppo).ThenInclude(c => c.Utente)
                 .Include(t => t.Membri).ThenInclude(m => m.Utente)
@@ -126,7 +127,8 @@ namespace PortPlanner.Services.Pianificazione
                 .Select(s => s.Slot)
                 .ToListAsync();
 
-            var teamDto = team.Select(t => DettaglioTeam(t, qry.Data)).ToList();
+            var teamPerId = tuttiITeam.ToDictionary(t => t.Id, t => DettaglioTeam(t, qry.Data));
+            var teamOperativi = tuttiITeam.Where(t => t.DataArchiviazione == null).Select(t => teamPerId[t.Id]).ToList();
             var assenti = await Assenti(qry.Data);
 
             var inAttesa = await _dbContext.Richieste
@@ -134,6 +136,8 @@ namespace PortPlanner.Services.Pianificazione
                 .Where(r => r.BarcaId == barca.Id && r.Data == qry.Data && r.Stato == StatoRichiesta.InAttesa)
                 .Select(r => new { r.Slot, r.TeamRichiedenteId })
                 .ToListAsync();
+
+            var gestoreAttivo = barca.Gestione?.TeamGestore?.DataArchiviazione == null ? barca.Gestione?.TeamGestore : null;
 
             return new DettaglioGiornoDTO
             {
@@ -143,9 +147,9 @@ namespace PortPlanner.Services.Pianificazione
                 Data = qry.Data,
                 Arrivo = barca.Arrivo,
                 Partenza = barca.Partenza,
-                TeamGestoreNome = barca.Gestione?.TeamGestore?.Nome,
-                TeamGestoreId = barca.Gestione?.TeamGestoreId,
-                Team = teamDto,
+                TeamGestoreNome = gestoreAttivo?.Nome,
+                TeamGestoreId = gestoreAttivo?.Id,
+                Team = teamOperativi,
                 Slot = Enum.GetValues<Slot>().Select(slot =>
                 {
                     var assegnazione = assegnazioni.SingleOrDefault(a => a.BarcaId == barca.Id && a.Slot == slot);
@@ -157,7 +161,7 @@ namespace PortPlanner.Services.Pianificazione
                         RichiesteInAttesa = assegnazione == null || RichiesteTempo.InizioSlot(qry.Data, slot) <= qry.Istante
                             ? 0
                             : inAttesa.Count(r => r.Slot == slot && r.TeamRichiedenteId == assegnazione.TeamId),
-                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamDto, assegnazioni, assenti)
+                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamPerId, assegnazioni, assenti)
                     };
                 }).ToList()
             };
@@ -175,12 +179,13 @@ namespace PortPlanner.Services.Pianificazione
                 Id = team.Id,
                 Nome = team.Nome,
                 Capogruppo = NomeBreve(team.Capogruppo.Utente),
+                Archiviato = team.DataArchiviazione != null,
                 Membri = membri.Select(m => Persona(m.Dipendente, m.Dipendente.RuoloPrincipale, m.Anomalie)).ToList(),
                 Anomalie = membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({NomeBreve(m.Dipendente.Utente)})")).ToList()
             };
         }
 
-        private static TurnoDTO DettaglioTurno(AssegnazioneTeam assegnazione, List<TeamDettaglioDTO> team,
+        private static TurnoDTO DettaglioTurno(AssegnazioneTeam assegnazione, Dictionary<Guid, TeamDettaglioDTO> teamPerId,
             List<AssegnazioneTeam> delGiorno, Dictionary<Guid, AssenzaDelGiornoDTO> assenti)
         {
             var persone = assegnazione.Persone
@@ -201,7 +206,7 @@ namespace PortPlanner.Services.Pianificazione
 
             return new TurnoDTO
             {
-                Team = team.Single(t => t.Id == assegnazione.TeamId),
+                Team = teamPerId[assegnazione.TeamId],
                 Origine = assegnazione.Origine,
                 AltriSiti = delGiorno
                     .Where(a => a.TeamId == assegnazione.TeamId && a.Slot == assegnazione.Slot && a.BarcaId != assegnazione.BarcaId)
