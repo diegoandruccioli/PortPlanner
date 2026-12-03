@@ -83,7 +83,6 @@
         max-width: fit-content;
     }
 }
-
 @charset "UTF-8";
 /*!
  * Bootstrap  v5.3.3 (https://getbootstrap.com/)
@@ -12539,4 +12538,248 @@ a.pp-griglia-cella:focus-visible {
   .pp-disponibilita-giorno {
     padding-inline: 8px;
   }
+}
+.pp-profilo,
+.pp-profilo-preferenze {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pp-profilo-identita {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.pp-profilo-identita h2, .pp-profilo-identita .h2,
+.pp-profilo-identita p {
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pp-profilo-identita h2, .pp-profilo-identita .h2 {
+  font-size: 1.25rem;
+}
+
+.pp-profilo-identita p,
+.pp-profilo-card small,
+.pp-profilo-card .small,
+.pp-profilo-patenti small,
+.pp-profilo-patenti .small {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+.pp-profilo-avatar {
+  display: inline-flex;
+  width: 64px;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.pp-profilo-card {
+  display: block;
+  min-width: 0;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-white);
+  color: var(--bs-body-color);
+  overflow-wrap: anywhere;
+}
+
+.pp-profilo-card h3, .pp-profilo-card .h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.pp-profilo-card p {
+  margin: 4px 0 0;
+}
+
+.pp-profilo-card dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.pp-profilo-card dt {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.pp-profilo-card dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.pp-profilo-card dd a {
+  color: inherit;
+}
+
+.pp-profilo-link {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.pp-profilo-link span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.pp-profilo-link > i {
+  flex: 0 0 auto;
+  color: var(--bs-primary);
+}
+
+.pp-profilo-patenti {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp-profilo-patenti li {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.pp-profilo-patente {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pp-profilo-patente-valida {
+  background: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
+}
+
+.pp-profilo-patente-in-scadenza {
+  background: var(--bs-warning-bg-subtle);
+  color: var(--bs-warning-text-emphasis);
+}
+
+.pp-profilo-patente-scaduta,
+.pp-profilo-patente-assente {
+  background: var(--bs-secondary-bg);
+  color: var(--bs-secondary-color);
+}
+
+.pp-profilo-nota {
+  margin: 12px 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.pp-profilo-esci {
+  margin-top: 16px;
+}
+
+.pp-profilo-esci .btn,
+.pp-profilo-salva {
+  min-height: 48px;
+}
+
+.pp-profilo-preferenze > h2, .pp-profilo-preferenze > .h2 {
+  margin: 20px 0 8px;
+  font-size: 1.125rem;
+}
+
+.pp-profilo-indietro {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  color: var(--bs-link-color);
+  text-decoration: none;
+}
+
+.pp-profilo-preferenze fieldset {
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.pp-profilo-preferenze legend {
+  margin-bottom: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.pp-profilo-slot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pp-profilo-slot-chip {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--bs-secondary-color);
+  border-radius: 999px;
+  background: var(--bs-white);
+  color: var(--bs-body-color);
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.pp-profilo-slot-chip i {
+  display: none;
+}
+
+.pp-profilo-preferenze .btn-check:checked + .pp-profilo-slot-chip {
+  border-color: var(--bs-primary);
+  background: var(--bs-primary);
+  color: var(--bs-white);
+}
+
+.pp-profilo-preferenze .btn-check:checked + .pp-profilo-slot-chip i {
+  display: inline-block;
+}
+
+.pp-profilo-preferenze .btn-check:focus-visible + .pp-profilo-slot-chip {
+  outline: 3px solid var(--bs-primary-border-subtle);
+  outline-offset: 2px;
+}
+
+.pp-profilo-salva {
+  margin-top: 28px;
 }
