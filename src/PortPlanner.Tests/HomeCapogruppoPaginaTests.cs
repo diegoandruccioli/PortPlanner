@@ -1,7 +1,12 @@
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
+using PortPlanner.Services;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web;
 using PortPlanner.Web.Areas.Capogruppo;
@@ -9,13 +14,32 @@ using PortPlanner.Web.Areas.Capogruppo;
 namespace PortPlanner.Tests
 {
     // Quello che la Home del capogruppo mette a video: griglia, riquadri e collegamenti.
-    public class HomeCapogruppoPaginaTests : IClassFixture<WebApplicationFactory<Program>>
+    public sealed class HomeCapogruppoPaginaTests : IDisposable
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
 
+        private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
 
-        public HomeCapogruppoPaginaTests(WebApplicationFactory<Program> app) => _app = app;
+        // Un database tutto suo: due app avviate insieme su quello predefinito possono seminarlo due volte.
+        public HomeCapogruppoPaginaTests()
+        {
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options;
+
+            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
+                services.AddSingleton(options);
+            }));
+        }
+
+        public void Dispose()
+        {
+            _app.Dispose();
+            _fabbrica.Dispose();
+        }
 
         private static readonly IndirizziHome Indirizzi = new(
             sito => $"sito/{sito}",
