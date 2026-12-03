@@ -12,6 +12,9 @@ namespace PortPlanner.Services.Pianificazione
     {
         public DateOnly Da { get; set; }
         public int Giorni { get; set; }
+
+        // Le anomalie costano altre letture: le chiede solo chi le mostra.
+        public bool ConAnomalie { get; set; }
     }
 
     public class GrigliaDTO
@@ -71,6 +74,10 @@ namespace PortPlanner.Services.Pianificazione
 
         // Può essere vero anche con un team: l'inserimento del supervisore vince e il blocco resta.
         public bool NonLavorativo { get; set; }
+
+        // Persone e vincoli contrattuali del turno, ognuna con il nome di chi riguarda.
+        // Vuote se nella query non sono state chieste.
+        public List<string> Anomalie { get; set; } = new();
     }
 
     public partial class PianificazioneService
@@ -94,7 +101,7 @@ namespace PortPlanner.Services.Pianificazione
                 .OrderBy(b => b.Arrivo)
                 .ToListAsync();
 
-            return new GrigliaDTO
+            var griglia = new GrigliaDTO
             {
                 Giorni = giorni,
                 Siti = siti.Select(sito =>
@@ -117,6 +124,11 @@ namespace PortPlanner.Services.Pianificazione
                     };
                 }).ToList()
             };
+
+            if (qry.ConAnomalie)
+                await AggiungiAnomalie(griglia, da, a);
+
+            return griglia;
         }
 
         // Su un sito c'è al massimo una barca al giorno: la partenza di una precede l'arrivo della successiva.

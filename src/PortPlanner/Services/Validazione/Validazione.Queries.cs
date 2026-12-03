@@ -34,6 +34,21 @@ namespace PortPlanner.Services.Validazione
         public List<AvvisoContrattualeDTO> AvvisiConRichieste { get; set; } = new();
     }
 
+    // Gli avvisi di tutti i turni confermati di un periodo, per le griglie con molti turni.
+    public class AvvisiTurniQuery
+    {
+        public DateOnly Dal { get; set; }
+        public DateOnly Al { get; set; }
+    }
+
+    public class AvvisiTurnoPersonaDTO
+    {
+        public Guid DipendenteId { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public List<AvvisoContrattualeDTO> Avvisi { get; set; }
+    }
+
     public class ConteggioAvvisiTurniQuery
     {
         public List<Guid> DipendenteIds { get; set; } = new();
@@ -158,21 +173,8 @@ namespace PortPlanner.Services.Validazione
             if (ids.Count == 0)
                 return new List<ConteggioAvvisiTurniDTO>();
 
-            var contratti = await _dbContext.Dipendenti.AsNoTracking()
-                .Where(d => ids.Contains(d.Id))
-                .Select(d => new
-                {
-                    d.Id,
-                    Dati = new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi, d.AnnoStraordinariPregressi)
-                })
-                .ToDictionaryAsync(d => d.Id, d => d.Dati);
-
-            var turniPerDipendente = (await _dbContext.AssegnazioniPersone.AsNoTracking()
-                    .Where(p => ids.Contains(p.DipendenteId) && p.NonSvolto == false)
-                    .Select(p => new { p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
-                    .ToListAsync())
-                .GroupBy(t => t.DipendenteId)
-                .ToDictionary(g => g.Key, g => g.Select(t => (t.Data, t.Slot)).Distinct().ToList());
+            var contratti = await Contratti(ids);
+            var turniPerDipendente = await TurniAssegnati(ids);
 
             return ids.Select(id =>
             {
@@ -190,6 +192,33 @@ namespace PortPlanner.Services.Validazione
 
                 return new ConteggioAvvisiTurniDTO { DipendenteId = id, NumeroAvvisi = avvisi.Count };
             }).ToList();
+        }
+
+        // Solo i turni con almeno un avviso. Contratti e turni si leggono una volta per tutte le persone.
+        public async Task<List<AvvisiTurnoPersonaDTO>> Query(AvvisiTurniQuery qry)
+        {
+            var ids = await _dbContext.AssegnazioniPersone.AsNoTracking()
+                .Where(p => p.NonSvolto == false
+                    && p.AssegnazioneTeam.Data >= qry.Dal && p.AssegnazioneTeam.Data <= qry.Al)
+                .Select(p => p.DipendenteId)
+                .Distinct()
+                .ToListAsync();
+
+            var contratti = await Contratti(ids);
+            var turniPerDipendente = await TurniAssegnati(ids);
+
+            return turniPerDipendente
+                .SelectMany(persona => persona.Value
+                    .Where(t => t.Data >= qry.Dal && t.Data <= qry.Al)
+                    .Select(t => new AvvisiTurnoPersonaDTO
+                    {
+                        DipendenteId = persona.Key,
+                        Data = t.Data,
+                        Slot = t.Slot,
+                        Avvisi = TuttiGliAvvisi(contratti[persona.Key], persona.Value, t.Data, t.Slot)
+                    }))
+                .Where(t => t.Avvisi.Count > 0)
+                .ToList();
         }
 
         public async Task<RiepilogoVincoliDTO> Query(RiepilogoVincoliQuery qry)
@@ -358,6 +387,25 @@ namespace PortPlanner.Services.Validazione
                 .Where(d => d.Id == dipendenteId)
                 .Select(d => new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi, d.AnnoStraordinariPregressi))
                 .SingleAsync();
+
+        private Task<Dictionary<Guid, DatiContratto>> Contratti(List<Guid> ids) =>
+            _dbContext.Dipendenti.AsNoTracking()
+                .Where(d => ids.Contains(d.Id))
+                .Select(d => new
+                {
+                    d.Id,
+                    Dati = new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi, d.AnnoStraordinariPregressi)
+                })
+                .ToDictionaryAsync(d => d.Id, d => d.Dati);
+
+        // Come per una persona sola, ma con una sola lettura. Chi non ha turni non compare.
+        private async Task<Dictionary<Guid, List<(DateOnly Data, Slot Slot)>>> TurniAssegnati(List<Guid> ids) =>
+            (await _dbContext.AssegnazioniPersone.AsNoTracking()
+                .Where(p => ids.Contains(p.DipendenteId) && p.NonSvolto == false)
+                .Select(p => new { p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
+                .ToListAsync())
+            .GroupBy(t => t.DipendenteId)
+            .ToDictionary(g => g.Key, g => g.Select(t => (t.Data, t.Slot)).Distinct().ToList());
 
         // Si guardano i turni su ogni sito e ogni team, perché il vincolo è sulla persona (D22).
         // Si caricano tutti: un blocco può estendersi su più giorni e una finestra fissa lo taglierebbe.

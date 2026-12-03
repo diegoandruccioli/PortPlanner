@@ -176,5 +176,101 @@ namespace PortPlanner.Tests
             Assert.Equal("Team 9", slot.TeamNome);
             Assert.True(slot.NonLavorativo);
         }
+
+        // Una sola barca di più giorni, con la stessa persona nei turni indicati. Restituisce quegli slot, in ordine.
+        private static async Task<List<SlotGrigliaDTO>> SlotConTurni(Dipendente persona, Ruolo ruolo,
+            Assenza assenza, params (int Giorno, Slot Slot)[] turni)
+        {
+            using var contesto = ContestoVuoto();
+            var team = new Team { Nome = "Team 9" };
+            var barca = new Barca { Nome = "Barca Z", Arrivo = Oggi, Partenza = Oggi.AddDays(6) };
+            foreach (var turno in turni)
+            {
+                barca.AssegnazioniTeam.Add(new AssegnazioneTeam
+                {
+                    Data = Oggi.AddDays(turno.Giorno), Slot = turno.Slot, Team = team,
+                    Persone = { new AssegnazionePersona { Dipendente = persona, Ruolo = ruolo } }
+                });
+            }
+            contesto.Siti.Add(new Sito { Nome = "Sito 1", Ordine = 1, Barche = { barca } });
+            if (assenza != null)
+            {
+                assenza.DipendenteId = persona.Id;
+                contesto.Assenze.Add(assenza);
+            }
+            await contesto.SaveChangesAsync();
+
+            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7, ConAnomalie = true });
+
+            return turni.Select(t => griglia.Siti.Single().Giorni[t.Giorno].Slot[(int)t.Slot]).ToList();
+        }
+
+        private static Dipendente Operaio(DateOnly? fineContratto = null) => new()
+        {
+            Id = Guid.NewGuid(),
+            Utente = new Utente { Nome = "Ada", Cognome = "Prova", Email = "ada@example.it" },
+            RuoloPrincipale = Ruolo.Operaio,
+            TipoContratto = TipoContratto.AContratto,
+            OreSettimanali = 36,
+            DataInizioContratto = Oggi.AddYears(-1),
+            DataFineContratto = fineContratto
+        };
+
+        [Fact]
+        public async Task Un_turno_in_regola_non_ha_anomalie()
+        {
+            var slot = await SlotConTurni(Operaio(), Ruolo.Operaio, null, (0, Slot.Dalle6Alle12));
+
+            Assert.Empty(slot[0].Anomalie);
+        }
+
+        [Fact]
+        public async Task Patente_competenza_e_contratto_sono_anomalie_del_turno()
+        {
+            var slot = await SlotConTurni(Operaio(Oggi.AddDays(-1)), Ruolo.Gruista, null, (0, Slot.Dalle6Alle12));
+
+            Assert.Contains("Contratto scaduto il 16/11 (A. Prova)", slot[0].Anomalie);
+            Assert.Contains("Assegnato come gruista senza competenza né patente gru (A. Prova)", slot[0].Anomalie);
+        }
+
+        [Fact]
+        public async Task Chi_e_assente_rende_scoperto_solo_il_turno_di_quel_giorno()
+        {
+            var assenza = new Assenza { Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = Oggi, Al = Oggi };
+
+            var slot = await SlotConTurni(Operaio(), Ruolo.Operaio, assenza, (0, Slot.Dalle6Alle12), (2, Slot.Dalle6Alle12));
+
+            Assert.Equal("In malattia 17 nov · turno scoperto (A. Prova)", Assert.Single(slot[0].Anomalie));
+            Assert.Empty(slot[1].Anomalie);
+        }
+
+        [Fact]
+        public async Task I_turni_consecutivi_e_il_riposo_breve_sono_anomalie()
+        {
+            var slot = await SlotConTurni(Operaio(), Ruolo.Operaio, null,
+                (0, Slot.Dalle12Alle18), (1, Slot.Dalle0Alle6), (3, Slot.Dalle6Alle12), (3, Slot.Dalle12Alle18));
+
+            Assert.Contains(slot[1].Anomalie, a => a.StartsWith("Riposo di 6 h") && a.EndsWith("(A. Prova)"));
+            Assert.Contains(slot[2].Anomalie, a => a.StartsWith("12 h di lavoro consecutive"));
+        }
+
+        [Fact]
+        public async Task Le_ore_oltre_il_monte_settimanale_sono_anomalie()
+        {
+            // Sette turni da 6 ore tra martedì e domenica: 42 h su 36.
+            var slot = await SlotConTurni(Operaio(), Ruolo.Operaio, null,
+                (0, Slot.Dalle6Alle12), (1, Slot.Dalle6Alle12), (2, Slot.Dalle6Alle12), (3, Slot.Dalle6Alle12),
+                (4, Slot.Dalle6Alle12), (5, Slot.Dalle6Alle12), (5, Slot.Dalle18Alle24));
+
+            Assert.Contains(slot[0].Anomalie, a => a.StartsWith("42 h nella settimana"));
+        }
+
+        [Fact]
+        public async Task Se_non_sono_chieste_le_anomalie_non_si_calcolano()
+        {
+            var griglia = await GrigliaDelSeed(7);
+
+            Assert.All(griglia.Siti.SelectMany(s => s.Giorni).SelectMany(g => g.Slot), s => Assert.Empty(s.Anomalie));
+        }
     }
 }

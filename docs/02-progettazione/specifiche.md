@@ -107,7 +107,7 @@ Bozze: 61 (7 giorni, superata), 62 (31 giorni), 63 (evidenzia un team), 64 (solo
 
 - **Struttura:** colonne = giorni, righe = i siti; ogni sito ha una riga sottile con la barra barca e 4 righe di slot. Un solo team per slot.
 - **Periodo:** solo 31 giorni da oggi (indicazione del docente, 02/12/2026); celle compatte ("T2"), scorrimento orizzontale e verticale, giorni fissi in alto, etichette di sito e slot fisse a sinistra.
-- **Cella:** nome del team su sfondo azzurro; scudo se assegnato dal supervisore; triangolo giallo se il team ha un'anomalia; grigio a righe se non lavorativo; bianca se vuota.
+- **Cella:** nome del team su sfondo azzurro; scudo se assegnato dal supervisore; triangolo giallo se il turno ha un'anomalia (patente, contratto, competenza, assenza o vincolo contrattuale); grigio a righe se non lavorativo; bianca se vuota.
 - **Strumenti:** menu "Team: tutti" (scegliendo un team si evidenziano i suoi slot e si attenuano gli altri), chip "Solo con anomalie"; la griglia non ha legenda.
 - **Collegamenti:** cella (anche vuota) → 2.0 di quel giorno e barca; barra barca → 3.0. Non c'è assegnazione diretta dalla griglia: per assegnare si passa dalla 2.0.
 

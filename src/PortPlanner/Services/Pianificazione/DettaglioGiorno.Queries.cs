@@ -188,18 +188,7 @@ namespace PortPlanner.Services.Pianificazione
         private static TurnoDTO DettaglioTurno(AssegnazioneTeam assegnazione, Dictionary<Guid, TeamDettaglioDTO> teamPerId,
             List<AssegnazioneTeam> delGiorno, Dictionary<Guid, AssenzaDelGiornoDTO> assenti)
         {
-            var persone = assegnazione.Persone
-                .OrderBy(p => p.Ruolo).ThenBy(p => p.Dipendente.Utente.Cognome).ThenBy(p => p.Dipendente.Utente.Nome)
-                .Select(p =>
-                {
-                    var anomalie = p.Dipendente.AnomalieDiTurno(p.Ruolo, assegnazione.Data);
-                    // Chi è assente resta assegnato: il turno è scoperto finché il supervisore non lo sostituisce.
-                    if (assenti.TryGetValue(p.DipendenteId, out var assenza))
-                        anomalie.Add($"In {assenza.Tipo.ToString().ToLowerInvariant()} {assenza.Periodo} · turno scoperto");
-
-                    return (p.Dipendente, p.Ruolo, Anomalie: anomalie);
-                })
-                .ToList();
+            var persone = AnomaliePersone(assegnazione, assenti);
 
             return new TurnoDTO
             {
@@ -211,7 +200,7 @@ namespace PortPlanner.Services.Pianificazione
                     .Select(a => a.Barca.Sito.Nome)
                     .ToList(),
                 Persone = persone.Select(p => Persona(p.Dipendente, p.Ruolo, p.Anomalie)).ToList(),
-                Anomalie = persone.SelectMany(p => p.Anomalie.Select(a => $"{a} ({p.Dipendente.Utente.NomeBreve})")).ToList()
+                Anomalie = AnomalieConNome(persone)
             };
         }
 
