@@ -243,7 +243,7 @@ Corrisponde al punto "2" del doc. Bozza: [02-pagina-2-0-dettaglio-barca-giorno-1
 - **Slot cambiato nel frattempo:** se lo slot non è più come si vede a schermo, l'azione viene rifiutata e si chiede di ricaricare la pagina.
 - **Durata del toast nella 2.0:** circa 10 secondi, perché può elencare chi non è entrato nello slot e deve lasciare il tempo di premere Annulla.
 - **Senza trascinare:** si assegna anche con il clic sulla card team e poi sullo slot.
-- **Anomalia nella 2.0:** patenti scadute o in scadenza (entro 30 giorni, con testo distinto), contratto scaduto o non iniziato e, per chi è già nello slot, ruolo senza patente. Si valutano al giorno mostrato. Il calcolo delle anomalie anagrafiche è lo stesso di Gestione utenti, che lo valuta a oggi. Gli avvisi sui vincoli contrattuali dei turni non sono ancora compresi.
+- **Anomalia nella 2.0:** patenti scadute o in scadenza (entro 30 giorni, con testo distinto), contratto scaduto o non iniziato e, per chi è già nello slot, ruolo senza patente. Si valutano al giorno mostrato. Il calcolo delle anomalie anagrafiche è lo stesso di Gestione utenti, che lo valuta a oggi. Compaiono anche gli avvisi sui vincoli contrattuali dei turni confermati, accanto alle altre anomalie.
 
 ## Pagina 2.1 — Gestione team slot orario, supervisore
 

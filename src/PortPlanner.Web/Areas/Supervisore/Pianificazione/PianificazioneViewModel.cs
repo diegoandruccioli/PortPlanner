@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
 using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -16,7 +15,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         public List<SitoPianificazioneViewModel> Siti { get; set; }
 
         // Le voci del menu "Team": quelli che hanno almeno un turno nel periodo.
-        public List<string> Team { get; set; }
+        public List<VoceTeamViewModel> Team { get; set; }
 
         // Gli indirizzi arrivano da fuori, così il modello si prova senza avviare l'app.
         public static PianificazioneViewModel Crea(GrigliaDTO griglia, DateOnly oggi,
@@ -25,10 +24,10 @@ namespace PortPlanner.Web.Areas.Supervisore
             Periodo = GrigliaViewModel.Periodo(griglia),
             Colonne = GrigliaViewModel.Colonne(griglia, oggi),
             Team = griglia.Siti.SelectMany(s => s.Giorni).SelectMany(g => g.Slot)
-                .Where(s => s.TeamNome != null)
-                .Select(s => s.TeamNome)
-                .Distinct()
-                .OrderBy(nome => nome.Length).ThenBy(nome => nome)
+                .Where(s => s.TeamId != null)
+                .GroupBy(s => s.TeamId.Value)
+                .Select(g => new VoceTeamViewModel { Id = g.Key, Nome = g.First().TeamNome })
+                .OrderBy(v => v.Nome.Length).ThenBy(v => v.Nome)
                 .ToList(),
             Siti = griglia.Siti.Select(sito => new SitoPianificazioneViewModel
             {
@@ -63,7 +62,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 Url = urlGiorno(barcaId, giorno.Data),
                 Team = Sigla(dati.TeamNome),
-                TeamNome = dati.TeamNome,
+                TeamId = dati.TeamId,
                 DaSupervisore = daSupervisore,
                 NonLavorativo = dati.NonLavorativo,
                 Anomalie = dati.Anomalie,
@@ -75,12 +74,13 @@ namespace PortPlanner.Web.Areas.Supervisore
         private static string Sigla(string team) =>
             team != null && team.StartsWith("Team ") ? $"T{team["Team ".Length..]}" : team;
 
-        // Il JSON finisce dentro un tag script: i caratteri dell'HTML vanno scritti come codici.
-        public string ToJson() => JsonConvert.SerializeObject(this, new JsonSerializerSettings
-        {
-            ContractResolver = new CamelCasePropertyNamesContractResolver(),
-            StringEscapeHandling = StringEscapeHandling.EscapeHtml
-        });
+        public string ToJson() => JsonPerPagina.Serializza(this);
+    }
+
+    public class VoceTeamViewModel
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
     }
 
     public class SitoPianificazioneViewModel
@@ -108,8 +108,8 @@ namespace PortPlanner.Web.Areas.Supervisore
         // La sigla del team, vuota se lo slot non ne ha.
         public string Team { get; set; }
 
-        // Il nome intero, confrontato con il filtro.
-        public string TeamNome { get; set; }
+        // Confrontato con il filtro.
+        public Guid? TeamId { get; set; }
 
         public bool DaSupervisore { get; set; }
         public bool NonLavorativo { get; set; }

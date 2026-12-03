@@ -12138,7 +12138,13 @@ a.pp-griglia-cella:focus-visible {
   min-height: 2rem;
 }
 
+.pp-piano-sfondo {
+  grid-row: 1;
+  border-right: 1px solid #adb5bd;
+}
+
 .pp-piano-barra {
+  position: relative;
   grid-row: 1;
   align-self: center;
   margin: 0.25rem 0.125rem;

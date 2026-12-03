@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.WebUtilities;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 
@@ -40,18 +39,15 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             var model = new IndexViewModel { UrlDati = Url.Action("Dati", "Home", new { area = "Supervisore" }) };
             model.SetGriglia(griglia, oggi,
-                (barcaId, data) => Indirizzo("DettaglioGiorno", new()
+                (barcaId, data) => Url.PaginaSupervisore("DettaglioGiorno", new()
                 {
                     ["barcaId"] = barcaId.ToString(),
                     ["data"] = data.PerIndirizzo()
                 }),
-                barcaId => Indirizzo("GestioneBarca", new() { ["barcaId"] = barcaId.ToString() }),
-                sitoId => Indirizzo("LiveSito", new() { ["sitoId"] = sitoId.ToString() }));
+                barcaId => Url.PaginaSupervisore("GestioneBarca", new() { ["barcaId"] = barcaId.ToString() }),
+                sitoId => Url.PaginaSupervisore("LiveSito", new() { ["sitoId"] = sitoId.ToString() }));
 
             return model;
         }
-
-        private string Indirizzo(string controller, Dictionary<string, string> parametri) =>
-            QueryHelpers.AddQueryString(Url.Action("Index", controller, new { area = "Supervisore" }), parametri);
     }
 }

@@ -215,7 +215,14 @@ $piano-giorno: 4rem;
     min-height: 2rem;
 }
 
+// Dietro le barche: porta nella loro riga le linee tra i giorni.
+.pp-piano-sfondo {
+    grid-row: 1;
+    border-right: $griglia-linea;
+}
+
 .pp-piano-barra {
+    position: relative;
     grid-row: 1;
     align-self: center;
     margin: .25rem .125rem;

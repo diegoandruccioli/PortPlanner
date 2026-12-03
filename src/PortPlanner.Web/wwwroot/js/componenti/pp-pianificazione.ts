@@ -10,7 +10,7 @@ Vue.component("pp-pianificazione", {
         colonne: { type: Array, required: true },
         siti: { type: Array, required: true },
         periodo: { type: String, default: null },
-        // I nomi per il menu "Team"; senza, il menu non compare.
+        // Le voci (id e nome) del menu "Team"; senza, il menu non compare.
         team: { type: Array, default: () => [] },
         // Su finestre basse restano comunque l'intestazione e circa due siti.
         altezzaMinima: { type: Number, default: 440 }
@@ -20,7 +20,7 @@ Vue.component("pp-pianificazione", {
     },
     created: function () {
         const salvato = this.leggiStato();
-        this.teamScelto = this.team.indexOf(salvato.team) >= 0 ? salvato.team : "";
+        this.teamScelto = this.team.some(t => t.id === salvato.team) ? salvato.team : "";
         this.soloAnomalie = salvato.anomalie === true;
     },
     mounted: function () {
@@ -65,7 +65,7 @@ Vue.component("pp-pianificazione", {
         // Con entrambi i filtri la cella deve rispettarli tutti e due.
         scelta: function (cella) {
             return !!cella.team
-                && (this.teamScelto === "" || cella.teamNome === this.teamScelto)
+                && (this.teamScelto === "" || cella.teamId === this.teamScelto)
                 && (!this.soloAnomalie || cella.anomalie.length > 0);
         },
         classi: function (cella) {
@@ -83,7 +83,7 @@ Vue.component("pp-pianificazione", {
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
             <select v-if="team.length" v-model="teamScelto" class="form-select w-auto" aria-label="Evidenzia un team">
                 <option value="">Team: tutti</option>
-                <option v-for="nome in team" :key="nome" :value="nome">Team: {{ nome }}</option>
+                <option v-for="voce in team" :key="voce.id" :value="voce.id">Team: {{ voce.nome }}</option>
             </select>
             <button type="button" class="btn rounded-pill" :class="soloAnomalie ? 'btn-primary' : 'btn-outline-primary'"
                     :aria-pressed="soloAnomalie ? 'true' : 'false'" @click="soloAnomalie = !soloAnomalie">
@@ -103,6 +103,8 @@ Vue.component("pp-pianificazione", {
             <div v-for="sito in siti" :key="sito.nome" class="pp-piano-blocco">
                 <div class="pp-piano-sito small fw-bold">{{ sito.nome }}</div>
                 <div class="pp-piano-orario pp-piano-riga-barche"></div>
+                <div v-for="(c, i) in colonne" :key="'sfondo' + i" class="pp-piano-sfondo" aria-hidden="true"
+                     :style="{ gridColumn: i + 3 }"></div>
                 <a v-for="barra in sito.barre" :key="barra.url" :href="barra.url" :title="barra.etichetta" :aria-label="barra.etichetta"
                    class="pp-piano-barra badge text-bg-primary text-start text-truncate text-decoration-none"
                    :style="{ gridColumn: (barra.inizio + 3) + ' / span ' + barra.durata }">
@@ -113,6 +115,7 @@ Vue.component("pp-pianificazione", {
                     <div v-for="(cella, i) in riga.celle" :key="r + '-' + i" class="pp-piano-cella small" :class="classi(cella)"
                          :style="{ gridRow: r + 2, gridColumn: i + 3 }">
                         <a v-if="cella.url" class="pp-piano-apri" :href="cella.url" :title="cella.descrizione" :aria-label="cella.descrizione"></a>
+                        <span v-else class="visually-hidden">{{ cella.descrizione }}</span>
                         <span v-if="cella.team" class="pp-piano-sigla fw-bold text-truncate mw-100" aria-hidden="true">{{ cella.team }}</span>
                         <span v-if="cella.daSupervisore || cella.anomalie.length" class="d-flex">
                             <button v-if="cella.daSupervisore" type="button" class="pp-piano-icona" data-nota tabindex="0"
