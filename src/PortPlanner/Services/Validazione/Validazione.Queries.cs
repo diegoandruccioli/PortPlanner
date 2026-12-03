@@ -115,6 +115,11 @@ namespace PortPlanner.Services.Validazione
 
     public class RiepilogoOreDTO
     {
+        public bool VicinoAlLimite => LimiteStraordinari is int limite && SuperaSoglia(StraordinariAnno, limite);
+        internal static bool SuperaSoglia(int ore, int limite) => ore * 5L > limite * 4L;
+        public int StraordinariSettimana => MonteOre is int monte ? Math.Max(0, OreSettimana - monte) : 0;
+        public int? ResiduoStraordinari => LimiteStraordinari is int limite ? Math.Max(0, limite - StraordinariAnno) : null;
+
         // Ore dei turni assegnati.
         public int OreSettimana { get; set; }
 
