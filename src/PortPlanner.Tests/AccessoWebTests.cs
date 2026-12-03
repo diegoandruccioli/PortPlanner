@@ -36,7 +36,7 @@ namespace PortPlanner.Tests
 
         private static readonly string[] PagineDipendente =
         {
-            "/Dipendente/Turni",
+            "/Dipendente/Turni", "/Dipendente/Profilo", "/Dipendente/Profilo/Preferenze"
         };
 
         private readonly WebApplicationFactory<Program> _app;
@@ -208,7 +208,7 @@ namespace PortPlanner.Tests
             Assert.Contains("Prossimi turni", html);
             Assert.DoesNotContain("Disponibilità", html);
             Assert.Contains("Profilo", html);
-            Assert.Contains("aria-disabled=\"true\"", html);
+            Assert.Contains("href=\"/Dipendente/Profilo\"", html);
         }
 
         [Fact]
@@ -221,10 +221,50 @@ namespace PortPlanner.Tests
             Assert.Contains("Disponibilità", html);
             Assert.Contains("href=\"/Dipendente/Disponibilita\"", html);
             Assert.Contains("Profilo", html);
-            Assert.Contains("aria-disabled=\"true\"", html);
+            Assert.Contains("href=\"/Dipendente/Profilo\"", html);
             Assert.DoesNotContain("Disponibilità non inviata", html);
             Assert.DoesNotContain(">Imposta<", html);
             Assert.DoesNotContain("Le mie ore", html);
+        }
+
+        [Theory]
+        [InlineData(Dipendente, true)]
+        [InlineData(DipendenteAChiamata, false)]
+        public async Task Il_profilo_e_le_preferenze_sono_raggiungibili_con_entrambi_i_contratti(string email, bool mostraOre)
+        {
+            var client = await Collegato(email);
+            var profilo = await client.GetAsync("/Dipendente/Profilo");
+            var htmlProfilo = await profilo.Content.ReadAsStringAsync();
+            var preferenze = await client.GetAsync("/Dipendente/Profilo/Preferenze");
+            var htmlPreferenze = await preferenze.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, profilo.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, preferenze.StatusCode);
+            Assert.Contains("href=\"/Dipendente/Profilo\" aria-current=\"page\"", htmlProfilo);
+            Assert.Contains("href=\"/Dipendente/Profilo\" aria-current=\"page\"", htmlPreferenze);
+            Assert.Equal(mostraOre, htmlProfilo.Contains("pp-profilo-ore", StringComparison.Ordinal));
+            Assert.Contains("Telefono", htmlProfilo);
+            Assert.Contains("Email", htmlProfilo);
+            Assert.Contains("Salva preferenze", htmlPreferenze);
+            Assert.Equal(4, Regex.Matches(htmlPreferenze, "class=\"pp-profilo-slot-chip\"").Count);
+            if (email == Dipendente)
+                Assert.Contains("Nessuna patente", htmlProfilo);
+        }
+
+        [Fact]
+        public async Task Il_pulsante_Esci_e_un_form_post_con_token_antiforgery()
+        {
+            var client = await Collegato(Dipendente);
+
+            var html = await client.GetStringAsync("/Dipendente/Profilo");
+            var form = Regex.Match(html,
+                "<form(?=[^>]*action=\"/Login/Logout\")[^>]*>.*?</form>",
+                RegexOptions.Singleline).Value;
+
+            Assert.NotEmpty(form);
+            Assert.Contains("method=\"post\"", form);
+            Assert.Contains("__RequestVerificationToken", form);
+            Assert.Contains(">Esci</button>", form);
         }
 
         [Fact]
