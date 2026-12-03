@@ -66,9 +66,8 @@ namespace PortPlanner.Services.Pianificazione
 
             var vincoli = await Vincoli(da, a);
 
-            var assentiPerGiorno = new Dictionary<DateOnly, Dictionary<Guid, AssenzaDelGiornoDTO>>();
-            foreach (var data in griglia.Giorni)
-                assentiPerGiorno[data] = await Assenti(data);
+            var assentiPerGiorno = (await _assenze.Query(new AssenzeDelPeriodoQuery { Dal = da, Al = a }))
+                .ToDictionary(g => g.Key, g => g.Value.ToDictionary(x => x.DipendenteId));
 
             foreach (var giorno in griglia.Siti.SelectMany(s => s.Giorni).Where(g => g.BarcaId != null))
             {

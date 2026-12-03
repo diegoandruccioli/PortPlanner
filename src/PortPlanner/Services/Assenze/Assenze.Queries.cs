@@ -36,6 +36,13 @@ namespace PortPlanner.Services.Assenze
         public DateOnly Data { get; set; }
     }
 
+    // Come AssenzeDelGiornoQuery, per tutti i giorni di un periodo con una sola lettura.
+    public class AssenzeDelPeriodoQuery
+    {
+        public DateOnly Dal { get; set; }
+        public DateOnly Al { get; set; }
+    }
+
     public class AssenzaDelGiornoDTO
     {
         public Guid DipendenteId { get; set; }
@@ -71,11 +78,30 @@ namespace PortPlanner.Services.Assenze
                 .Select(a => new AssenzaDelGiornoDTO { DipendenteId = a.DipendenteId, Tipo = a.Tipo, Dal = a.Dal, Al = a.Al })
                 .ToListAsync();
 
-            return assenze
+            return UnaPerPersona(assenze);
+        }
+
+        // Una voce per ogni giorno del periodo, anche se vuota.
+        public async Task<Dictionary<DateOnly, List<AssenzaDelGiornoDTO>>> Query(AssenzeDelPeriodoQuery qry)
+        {
+            var assenze = await _dbContext.Assenze
+                .AsNoTracking()
+                .Where(a => a.Stato == StatoAssenza.Approvata && a.Dal <= qry.Al && a.Al >= qry.Dal)
+                .Select(a => new AssenzaDelGiornoDTO { DipendenteId = a.DipendenteId, Tipo = a.Tipo, Dal = a.Dal, Al = a.Al })
+                .ToListAsync();
+
+            return Enumerable.Range(0, qry.Al.DayNumber - qry.Dal.DayNumber + 1)
+                .Select(i => qry.Dal.AddDays(i))
+                .ToDictionary(giorno => giorno,
+                    giorno => UnaPerPersona(assenze.Where(a => a.Dal <= giorno && a.Al >= giorno)));
+        }
+
+        // Se lo stesso giorno ne ha più di una vince la malattia, poi quella che finisce più tardi.
+        private static List<AssenzaDelGiornoDTO> UnaPerPersona(IEnumerable<AssenzaDelGiornoDTO> assenze) =>
+            assenze
                 .GroupBy(a => a.DipendenteId)
                 .Select(g => g.OrderByDescending(a => a.Tipo == TipoAssenza.Malattia).ThenByDescending(a => a.Al).First())
                 .ToList();
-        }
 
         // Restituisce gli incarichi della persona nel periodo, compresi quelli passati ma svolti.
         public async Task<List<TurnoCoinvoltoAssenzaDTO>> Query(TurniCoinvoltiAssenzaQuery qry)
