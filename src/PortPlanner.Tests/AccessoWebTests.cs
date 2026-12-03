@@ -104,6 +104,65 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
+        [InlineData("SalvaPreferenze", "Preferenze di slot aggiornate.", false)]
+        [InlineData("SalvaDisponibilita", "Disponibilità aggiornata.", false)]
+        [InlineData("SalvaPreferenze", null, true)]
+        [InlineData("SalvaDisponibilita", null, true)]
+        public async Task I_salvataggi_secondari_invalidano_l_annullamento_solo_se_riusciti(
+            string azione, string messaggio, bool fallisce)
+        {
+            using var client = await Collegato(Supervisore);
+            const string percorso = "/Supervisore/Utenti";
+            var token = TokenAntiforgery(await client.GetStringAsync($"{percorso}/Nuovo"));
+            var dati = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["Dati.Nome"] = "Giulia",
+                ["Dati.Cognome"] = "Prova",
+                ["Dati.Email"] = $"r14-{Guid.NewGuid():N}@portplanner.it",
+                ["Dati.RuoloPrincipale"] = nameof(Ruolo.Operaio),
+                ["Dati.TipoContratto"] = nameof(TipoContratto.AChiamata)
+            };
+            var dettaglio = Destinazione(await client.PostAsync($"{percorso}/Salva", new FormUrlEncodedContent(dati)));
+            var id = Regex.Match(dettaglio, "[0-9a-f-]{36}").Value;
+            var modulo = await client.GetStringAsync($"{percorso}/Modifica?id={id}");
+            dati["Dati.Versione"] = Regex.Match(modulo, "name=\"Dati.Versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+            dati["Dati.Nome"] = "Giuliana";
+            var modifica = await client.PostAsync($"{percorso}/Salva?id={id}", new FormUrlEncodedContent(dati));
+            Assert.Equal(dettaglio, Destinazione(modifica));
+
+            var campi = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+            if (azione == "SalvaPreferenze")
+                campi["slot"] = fallisce ? "slot-non-valido" : nameof(Slot.Dalle6Alle12);
+            else
+                campi["settimana"] = fallisce ? "2000-01-03" :
+                    Regex.Match(modulo, "type=\"hidden\" name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
+            var esito = await client.PostAsync($"{percorso}/{azione}?id={id}", new FormUrlEncodedContent(campi));
+            if (fallisce)
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, esito.StatusCode);
+                var html = await client.GetStringAsync(dettaglio);
+                Assert.Contains("AnnullaModifica", html);
+                var ripristino = await client.PostAsync($"{percorso}/AnnullaModifica?id={id}",
+                    new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                Assert.Contains("Dati precedenti ripristinati.", await client.GetStringAsync(Destinazione(ripristino)));
+                return;
+            }
+
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync(Destinazione(esito)));
+            Assert.Contains(messaggio, pagina);
+            Assert.Contains("Giuliana Prova", pagina);
+            Assert.DoesNotContain("AnnullaModifica", pagina);
+            Assert.DoesNotContain("AnnullaCreazione", pagina);
+            foreach (var annulla in new[] { "AnnullaModifica", "AnnullaCreazione" })
+            {
+                var obsoleto = await client.PostAsync($"{percorso}/{annulla}?id={id}",
+                    new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                Assert.Equal(HttpStatusCode.Conflict, obsoleto.StatusCode);
+            }
+        }
+
+        [Theory]
         [InlineData(Supervisore, "password sbagliata", "Email o password errate")]
         [InlineData("", "", "Inserisci l'email.")]
         [InlineData("", "", "Inserisci la password.")]

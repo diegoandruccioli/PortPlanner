@@ -9,6 +9,15 @@ namespace PortPlanner.Web.Areas.Supervisore
 {
     public partial class UtentiController
     {
+        private void ImpostaMessaggioDisponibilita(string messaggio)
+        {
+            TempData.Remove("LavoratoreUndoId");
+            TempData.Remove("LavoratoreUndoDati");
+            TempData.Remove("LavoratoreCreatoId");
+            TempData.Remove("LavoratoreCreatoVersione");
+            TempData["MessaggioLavoratore"] = messaggio;
+        }
+
         private async Task CaricaDisponibilita(Guid id, TipoContratto contratto, DateOnly? settimana)
         {
             var oggi = Oggi;
@@ -35,7 +44,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             try
             {
                 await _disponibilita.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = id, Slot = slot.ToList() });
-                TempData["MessaggioLavoratore"] = "Preferenze di slot aggiornate.";
+                ImpostaMessaggioDisponibilita("Preferenze di slot aggiornate.");
                 return RedirectToAction(nameof(Dettaglio), new { id });
             }
             catch (InvalidOperationException ex)
@@ -68,7 +77,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                         Data = g.Data, Disponibile = g.Modificabile ? disponibili.Contains(g.Data) : g.Disponibile
                     }).ToList()
                 });
-                TempData["MessaggioLavoratore"] = "Disponibilità aggiornata.";
+                ImpostaMessaggioDisponibilita("Disponibilità aggiornata.");
                 return RedirectToAction(nameof(Dettaglio), new { id, settimana });
             }
             catch (InvalidOperationException ex)
