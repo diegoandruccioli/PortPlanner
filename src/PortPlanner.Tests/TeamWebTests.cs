@@ -215,7 +215,7 @@ namespace PortPlanner.Tests
             {
                 TeamRichiedenteId = teamId, TeamRichiedenteIdStorico = teamId, TeamRichiedenteNomeStorico = "Team 3",
                 DipendenteId = lavoratore.Id, BarcaId = (await db.Barche.FirstAsync()).Id,
-                Data = DateOnly.FromDateTime(DateTime.Today).AddDays(1), Slot = Slot.Dalle6Alle12,
+                Data = Orologio.Oggi.AddDays(1), Slot = Slot.Dalle6Alle12,
                 Stato = StatoRichiesta.InAttesa, Ruolo = Ruolo.Operaio,
                 RichiedenteId = supervisore.Id, DestinatarioId = supervisore.Id
             });
@@ -369,7 +369,7 @@ namespace PortPlanner.Tests
             using var scope = app.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var team = await db.Team.Include(t => t.Capogruppo).SingleAsync(t => t.Nome == "Team 2");
-            var oggi = DateOnly.FromDateTime(DateTime.Today);
+            var oggi = Orologio.Oggi;
             db.Assenze.Add(new Assenza
             {
                 DipendenteId = team.CapogruppoId.Value,
@@ -400,7 +400,7 @@ namespace PortPlanner.Tests
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var team = await db.Team.SingleAsync(t => t.Nome == "Team 3");
                 teamId = team.Id;
-                var oggi = DateOnly.FromDateTime(DateTime.Today);
+                var oggi = Orologio.Oggi;
                 barcaId = await db.Barche.Where(b => b.Nome == "Barca B").Select(b => b.Id).SingleAsync();
                 dataPassata = oggi;
                 slotPassato = Slot.Dalle0Alle6;
