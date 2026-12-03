@@ -1,6 +1,6 @@
 namespace PortPlanner.Domain
 {
-    // Il profilo non è un campo del database: si calcola al login e finisce nel cookie.
+    // Il profilo non è un campo del database: si calcola al login, finisce nel cookie e si ricontrolla a ogni richiesta.
     // Decide la home e le pagine a cui si può accedere.
     public enum Profilo
     {
