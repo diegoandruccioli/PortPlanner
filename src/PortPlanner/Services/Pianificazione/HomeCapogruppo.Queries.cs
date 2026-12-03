@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
+
+namespace PortPlanner.Services.Pianificazione
+{
+    // La Home del capogruppo: la griglia con la sola programmazione del suo team e i dati dei due riquadri.
+    // Data e ora arrivano dal chiamante e devono riferirsi allo stesso momento.
+    public class HomeCapogruppoQuery
+    {
+        public Guid TeamId { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+
+        // Giorni della griglia, a partire da oggi.
+        public int Giorni { get; set; }
+    }
+
+    public class HomeCapogruppoDTO
+    {
+        public List<DateOnly> Giorni { get; set; }
+
+        // Nell'ordine delle schermate.
+        public List<SitoCapogruppoDTO> Siti { get; set; }
+
+        // Vuoto se in questo slot il team non lavora.
+        public TurnoDelTeamDTO AdessoInTurno { get; set; }
+
+        // Il primo slot non ancora iniziato in cui il team lavora, anche oltre la griglia. Vuoto se non ce ne sono.
+        public TurnoDelTeamDTO ProssimoTurno { get; set; }
+
+        // Le barche gestite con slot ancora da scegliere, in ordine di arrivo.
+        public List<DaPianificareDTO> DaPianificare { get; set; }
+    }
+
+    // Uno slot in cui il team lavora, con tutti i siti su cui è nello stesso momento.
+    public class TurnoDelTeamDTO
+    {
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public List<PostoDTO> Dove { get; set; }
+    }
+
+    public record PostoDTO(Guid SitoId, string Sito, Guid BarcaId, string Barca);
+
+    // Il conteggio vale per tutta la permanenza della barca, non solo per i giorni della griglia.
+    public record DaPianificareDTO(Guid BarcaId, string Barca, string Sito, DateOnly Arrivo, int SlotDaScegliere);
+
+    public class SitoCapogruppoDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public bool TeamAlLavoroAdesso { get; set; }
+
+        // Nella griglia il team non gestisce barche e non ha slot su questo sito.
+        public bool Attenuata { get; set; }
+
+        // Le barche che toccano la finestra, in ordine di arrivo.
+        public List<BarcaCapogruppoDTO> Barche { get; set; }
+
+        // Uno per ogni giorno della finestra.
+        public List<GiornoCapogruppoDTO> Giorni { get; set; }
+    }
+
+    public record BarcaCapogruppoDTO(Guid Id, string Nome, DateOnly Arrivo, DateOnly Partenza, bool GestitaDalTeam);
+
+    public class GiornoCapogruppoDTO
+    {
+        public DateOnly Data { get; set; }
+
+        // Vuoto se quel giorno il sito è libero.
+        public Guid? BarcaId { get; set; }
+
+        // Sempre quattro, nell'ordine della giornata.
+        public List<SegmentoDTO> Segmenti { get; set; }
+    }
+
+    public enum StatoSegmento
+    {
+        // Niente da mostrare al team.
+        Vuoto,
+        Scelto,
+        Imposto,
+        // Solo sulle barche gestite.
+        DaScegliere,
+        NonLavorativo,
+        AltroTeam
+    }
+
+    // Di un altro team si conosce solo il nome, e solo sulle barche gestite.
+    public record SegmentoDTO(Slot Slot, StatoSegmento Stato, string AltroTeam = null);
+
+    public partial class PianificazioneService
+    {
+        public async Task<HomeCapogruppoDTO> Query(HomeCapogruppoQuery qry)
+        {
+            if (qry.Giorni < 1)
+                throw new ArgumentOutOfRangeException(nameof(qry), "La griglia ha almeno un giorno.");
+
+            var giorni = Enumerable.Range(0, qry.Giorni).Select(i => qry.Oggi.AddDays(i)).ToList();
+            var ultimo = giorni[^1];
+
+            var siti = await _dbContext.Siti.AsNoTracking().OrderBy(s => s.Ordine).ToListAsync();
+
+            // Tutte le barche non ancora partite: il prossimo turno e quello che resta da scegliere vanno oltre la griglia.
+            var barche = await _dbContext.Barche.AsNoTracking()
+                .Where(b => b.Partenza >= qry.Oggi)
+                .Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
+                .Include(b => b.SlotNonLavorativi)
+                .Include(b => b.AssegnazioniTeam).ThenInclude(x => x.Team)
+                .OrderBy(b => b.Arrivo)
+                .ToListAsync();
+
+            bool Gestita(Barca b) => b.Gestione?.TeamGestoreId == qry.TeamId && b.Gestione.TeamGestore.DataArchiviazione == null;
+
+            bool Iniziato(DateOnly data, Slot slot) => RichiesteTempo.InizioSlot(data, slot) <= qry.Istante;
+
+            SegmentoDTO Segmento(Barca barca, DateOnly data, Slot slot)
+            {
+                var assegnazione = barca?.AssegnazioniTeam.SingleOrDefault(x => x.Data == data && x.Slot == slot);
+
+                // L'assegnazione vince sul blocco.
+                if (assegnazione?.TeamId == qry.TeamId)
+                {
+                    return new SegmentoDTO(slot, assegnazione.Origine == OrigineAssegnazione.Supervisore
+                        ? StatoSegmento.Imposto
+                        : StatoSegmento.Scelto);
+                }
+
+                if (barca == null || Gestita(barca) == false)
+                    return new SegmentoDTO(slot, StatoSegmento.Vuoto);
+
+                if (assegnazione != null)
+                    return new SegmentoDTO(slot, StatoSegmento.AltroTeam, assegnazione.Team.Nome);
+
+                if (barca.SlotNonLavorativi.Any(x => x.Data == data && x.Slot == slot))
+                    return new SegmentoDTO(slot, StatoSegmento.NonLavorativo);
+
+                return new SegmentoDTO(slot, Iniziato(data, slot) ? StatoSegmento.Vuoto : StatoSegmento.DaScegliere);
+            }
+
+            var nomiSiti = siti.ToDictionary(s => s.Id, s => s.Nome);
+
+            var turni = barche
+                .SelectMany(b => b.AssegnazioniTeam
+                    .Where(x => x.TeamId == qry.TeamId)
+                    .Select(x => (x.Data, x.Slot, Barca: b)))
+                .GroupBy(x => (x.Data, x.Slot))
+                .OrderBy(g => g.Key.Data).ThenBy(g => g.Key.Slot)
+                .Select(g => new TurnoDelTeamDTO
+                {
+                    Data = g.Key.Data,
+                    Slot = g.Key.Slot,
+                    Dove = siti
+                        .SelectMany(s => g.Where(x => x.Barca.SitoId == s.Id))
+                        .Select(x => new PostoDTO(x.Barca.SitoId, nomiSiti[x.Barca.SitoId], x.Barca.Id, x.Barca.Nome))
+                        .ToList()
+                })
+                .ToList();
+
+            var adesso = turni.SingleOrDefault(t =>
+                Iniziato(t.Data, t.Slot) && qry.Istante < RichiesteTempo.FineSlot(t.Data, t.Slot));
+
+            var daPianificare = barche
+                .Where(Gestita)
+                .Select(b =>
+                {
+                    var primo = b.Arrivo > qry.Oggi ? b.Arrivo : qry.Oggi;
+                    var daScegliere = Enumerable.Range(0, b.Partenza.DayNumber - primo.DayNumber + 1)
+                        .SelectMany(i => Enum.GetValues<Slot>().Select(s => Segmento(b, primo.AddDays(i), s)))
+                        .Count(s => s.Stato == StatoSegmento.DaScegliere);
+
+                    return new DaPianificareDTO(b.Id, b.Nome, nomiSiti[b.SitoId], b.Arrivo, daScegliere);
+                })
+                .Where(d => d.SlotDaScegliere > 0)
+                .ToList();
+
+            return new HomeCapogruppoDTO
+            {
+                Giorni = giorni,
+                AdessoInTurno = adesso,
+                ProssimoTurno = turni.FirstOrDefault(t => Iniziato(t.Data, t.Slot) == false),
+                DaPianificare = daPianificare,
+                Siti = siti.Select(sito =>
+                {
+                    var delSito = barche.Where(b => b.SitoId == sito.Id && b.Arrivo <= ultimo).ToList();
+
+                    var giorniDelSito = giorni.Select(data =>
+                    {
+                        // Su un sito c'è al massimo una barca al giorno.
+                        var barca = delSito.SingleOrDefault(b => b.Arrivo <= data && data <= b.Partenza);
+
+                        return new GiornoCapogruppoDTO
+                        {
+                            Data = data,
+                            BarcaId = barca?.Id,
+                            Segmenti = Enum.GetValues<Slot>().Select(s => Segmento(barca, data, s)).ToList()
+                        };
+                    }).ToList();
+
+                    return new SitoCapogruppoDTO
+                    {
+                        Id = sito.Id,
+                        Nome = sito.Nome,
+                        TeamAlLavoroAdesso = adesso?.Dove.Any(d => d.SitoId == sito.Id) == true,
+                        Attenuata = delSito.Any(Gestita) == false && giorniDelSito
+                            .SelectMany(g => g.Segmenti)
+                            .All(s => s.Stato is not (StatoSegmento.Scelto or StatoSegmento.Imposto)),
+                        Barche = delSito
+                            .Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, Gestita(b)))
+                            .ToList(),
+                        Giorni = giorniDelSito
+                    };
+                }).ToList()
+            };
+        }
+    }
+}

@@ -273,6 +273,9 @@ Bozza: 65. Corrisponde al "live sito modificato per la visualizzazione capogrupp
 - **Griglia "Programmazione del tuo team":** stessa struttura della home del supervisore (siti × giorni, solo 7 giorni, oggi in primario, scorrimento verticale) ma con la sola programmazione del suo team. Ogni giorno mostra **4 mini-segmenti** (uno per slot) e il testo "N slot": azzurro pieno = il team lavora (scelto dal capogruppo); scudo = imposto dal supervisore, non modificabile; a righe = non lavori (bloccato dal supervisore); tratteggio primario = da scegliere (solo barca gestita); grigio con "T1" = occupato da un altro team.
 - **Barre barca:** la barca gestita dal suo team è una barra primaria con "Barca A · Gestisci tu"; le altre barche sono barre grigie senza click. I siti dove il team non lavora hanno la riga grigia.
 - **Collegamenti:** "Pianifica" o barra "Gestisci tu" → 3.0 capogruppo (4.3); slot imposto dal supervisore (scudo) → 2.1 capogruppo (4.2); Richieste → 4.4; Avvisi → 4.5.
+- **Da scegliere:** solo slot non ancora iniziati, contati su tutta la permanenza della barca; una riga per barca gestita, primario "Pianifica" solo sulla prima che arriva. Riquadri senza dati restano con icona e testo.
+- **Più siti nello stesso slot:** "Adesso in turno" e "Prossimo turno" li elencano tutti.
+- **Slot nella griglia:** quello del team apre la 2.1, quello da scegliere la 3.0. Sulle barche non gestite si vedono solo gli slot del team.
 - **Maschera Live sito (141–142):** sola lettura come quella del supervisore; con il suo team nello slot compaiono il tag "Il tuo team" e, se la barca è sua, il link "Pianifica la barca" (3.0).
 - **Solo 7 giorni** (indicazione del docente, 02/12/2026): la vista a 31 giorni (bozza 144) non c'è più.
 
