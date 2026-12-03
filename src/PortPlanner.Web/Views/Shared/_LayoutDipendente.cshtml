@@ -4,6 +4,8 @@
     var iniziali = ViewData["InizialiDipendente"]?.ToString() ?? "";
     var aChiamata = ViewData["DipendenteAChiamata"] as bool? == true;
     var disponibilitaAttiva = ViewContext.RouteData.Values["controller"]?.ToString() == "Disponibilita";
+    var profiloAttivo = ViewContext.RouteData.Values["controller"]?.ToString() == "Profilo";
+    var turniAttivi = !disponibilitaAttiva && !profiloAttivo;
 }
 
 <div class="pp-dipendente-shell">
@@ -15,7 +17,7 @@
         @RenderBody()
     </main>
     <nav class="pp-dipendente-nav" aria-label="Navigazione dipendente">
-        <a class="pp-dipendente-nav-voce @(!disponibilitaAttiva ? "attiva" : "")" href="/Dipendente/Turni" aria-current="@(!disponibilitaAttiva ? "page" : null)">
+        <a class="pp-dipendente-nav-voce @(turniAttivi ? "attiva" : "")" href="/Dipendente/Turni" aria-current="@(turniAttivi ? "page" : null)">
             <i class="fa-regular fa-calendar" aria-hidden="true"></i>
             <span>Turni</span>
         </a>
@@ -26,9 +28,9 @@
                 <span>Disponibilità</span>
             </a>
         }
-        <span class="pp-dipendente-nav-voce inattiva" aria-disabled="true">
+        <a class="pp-dipendente-nav-voce @(profiloAttivo ? "attiva" : "")" href="/Dipendente/Profilo" aria-current="@(profiloAttivo ? "page" : null)">
             <i class="fa-regular fa-user" aria-hidden="true"></i>
             <span>Profilo</span>
-        </span>
+        </a>
     </nav>
 </div>

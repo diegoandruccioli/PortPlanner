@@ -102,6 +102,7 @@ namespace PortPlanner.Web.Features.Login
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public virtual IActionResult Logout()
         {
             HttpContext.SignOutAsync();

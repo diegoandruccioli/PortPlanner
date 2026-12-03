@@ -13,7 +13,7 @@ namespace PortPlanner.Web.Areas.Dipendente
         public override void OnActionExecuting(ActionExecutingContext context)
         {
             base.OnActionExecuting(context);
-            if (context.Result != null || Identita == null || Identita.Profilo == Profilo.Dipendente)
+            if (context.Result != null || Identita == null || Identita.Profilo == PortPlanner.Domain.Profilo.Dipendente)
                 return;
 
             context.Result = RedirectToAction("Index", "Home", new { area = Identita.Profilo.ToString() });
