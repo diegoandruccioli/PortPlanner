@@ -31,6 +31,7 @@ namespace PortPlanner.Services.Anagrafica
         public bool SenzaTeam { get; set; }
         public Ruolo? Ruolo { get; set; }
         public TipoContratto? TipoContratto { get; set; }
+        public IReadOnlyCollection<Guid> DipendenteIds { get; set; }
         public TipoPatente? TipoPatente { get; set; }
         public StatoFiltroPatente? StatoPatente { get; set; }
         public bool SoloConAvvisi { get; set; }
@@ -106,7 +107,9 @@ namespace PortPlanner.Services.Anagrafica
                 .Select(t => t.CapogruppoId)
                 .ToListAsync();
 
+            var ids = qry.DipendenteIds?.ToHashSet();
             var candidati = dipendenti.Where(d =>
+                (ids == null || ids.Contains(d.Id)) &&
                 (string.IsNullOrEmpty(ricerca)
                     || Contiene(d.Utente.Nome, ricerca)
                     || Contiene(d.Utente.Cognome, ricerca)

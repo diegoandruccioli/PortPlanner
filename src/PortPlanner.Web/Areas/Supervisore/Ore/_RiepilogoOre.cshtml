@@ -1,0 +1,148 @@
+@using System.Globalization
+@using PortPlanner.Domain
+@using PortPlanner.Web.Areas.Supervisore
+@model RiepilogoIndividualeOreViewModel
+@{
+    var italiano = CultureInfo.GetCultureInfo("it-IT");
+    var ore = Model.Ore;
+    var mese = Model.Lunedi.ToString("MMMM yyyy", italiano);
+    var anno = Model.Lunedi.Year;
+    var settimana = Model.TurniSettimana;
+    var turniMese = Model.TurniMese;
+    var turniAnno = Model.TurniAnno;
+}
+
+<div class="modal fade" id="riepilogoIndividualeOre" tabindex="-1" aria-labelledby="titoloRiepilogoOre" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <header class="modal-header">
+                <div>
+                    <h2 class="modal-title h5" id="titoloRiepilogoOre">Riepilogo ore di @Model.NomeCompleto</h2>
+                    <div class="text-body-secondary">
+                        @if (Model.Contratto == TipoContratto.AContratto)
+                        {
+                            <span>A contratto · @ore.MonteOre h a settimana · limite straordinari @ore.LimiteStraordinari h l’anno</span>
+                        }
+                        else
+                        {
+                            <span>A chiamata · nessun monte ore</span>
+                        }
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </header>
+            <div class="modal-body">
+                <div class="nav nav-tabs mb-3" role="tablist" aria-label="Periodo del riepilogo">
+                    <button class="nav-link active" id="schedaOreSettimana" type="button" data-bs-toggle="tab" data-bs-target="#oreSettimana" role="tab" aria-controls="oreSettimana" aria-selected="true">Settimana</button>
+                    <button class="nav-link" id="schedaOreMese" type="button" data-bs-toggle="tab" data-bs-target="#oreMese" role="tab" aria-controls="oreMese" aria-selected="false">Mese</button>
+                    <button class="nav-link" id="schedaOreAnno" type="button" data-bs-toggle="tab" data-bs-target="#oreAnno" role="tab" aria-controls="oreAnno" aria-selected="false">Anno</button>
+                </div>
+                <div class="tab-content">
+                    <section class="tab-pane active" id="oreSettimana" role="tabpanel" aria-labelledby="schedaOreSettimana" tabindex="0">
+                        <h3 class="h6">@Model.Lunedi.ToString("d MMM yyyy", italiano) – @Model.Domenica.ToString("d MMM yyyy", italiano)</h3>
+                        <dl class="row g-2 mb-3">
+                            <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Ore pianificate</dt><dd class="h4 mb-0">@ore.OreSettimana h</dd></div></div>
+                            @if (ore.MonteOre.HasValue)
+                            {
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Monte ore</dt><dd class="h4 mb-0">@ore.MonteOre h</dd></div></div>
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Straordinari</dt><dd class="h4 mb-0">@ore.StraordinariSettimana h</dd></div></div>
+                            }
+                            else
+                            {
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Giornate pianificate</dt><dd class="h4 mb-0">@RiepilogoIndividualeOreViewModel.Giornate(settimana)</dd></div></div>
+                            }
+                        </dl>
+                        @if (ore.MonteOre is int monte)
+                        {
+                            <progress class="w-100 mb-3" value="@Math.Min(ore.OreSettimana, monte)" max="@monte" aria-label="Monte ore settimanale"></progress>
+                        }
+                        @if (ore.OreSettimanaConRichieste > ore.OreSettimana)
+                        {
+                            <p class="text-primary"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> @ore.OreSettimanaConRichieste h con richieste in attesa</p>
+                        }
+                        <partial name="_TurniRiepilogoOre" model="settimana" />
+                    </section>
+                    <section class="tab-pane" id="oreMese" role="tabpanel" aria-labelledby="schedaOreMese" tabindex="0">
+                        <h3 class="h6">@mese</h3>
+                        <dl class="row g-2 mb-3">
+                            <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Ore pianificate</dt><dd class="h4 mb-0">@ore.OreMese h</dd></div></div>
+                            @if (ore.MonteOre.HasValue)
+                            {
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Straordinari del mese</dt><dd class="h4 mb-0">@ore.StraordinariPerMese[Model.Lunedi.Month - 1] h</dd></div></div>
+                            }
+                            else
+                            {
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Giornate pianificate</dt><dd class="h4 mb-0">@RiepilogoIndividualeOreViewModel.Giornate(turniMese)</dd></div></div>
+                            }
+                            <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Settimane pianificate</dt><dd class="h4 mb-0">@ore.SettimaneDelMese.Count</dd></div></div>
+                        </dl>
+                        @if (ore.SettimaneDelMese.Count > 0)
+                        {
+                            <h4 class="h6">Riepilogo settimanale nel mese</h4>
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead><tr><th scope="col">Settimana dal</th><th scope="col">Ore nel mese</th>
+                                        @if (ore.MonteOre.HasValue)
+                                        {
+                                            <th scope="col">Monte settimanale</th><th scope="col">Straordinari nel mese</th>
+                                        }
+                                    </tr></thead>
+                                    <tbody>
+                                        @foreach (var riga in ore.SettimaneDelMese)
+                                        {
+                                            <tr><th scope="row">@riga.Lunedi.ToString("d MMM yyyy", italiano)</th><td>@riga.Ore h</td>
+                                                @if (ore.MonteOre.HasValue)
+                                                {
+                                                    <td>@ore.MonteOre h</td><td>@riga.Straordinari h</td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        <partial name="_TurniRiepilogoOre" model="turniMese" />
+                    </section>
+                    <section class="tab-pane" id="oreAnno" role="tabpanel" aria-labelledby="schedaOreAnno" tabindex="0">
+                        <h3 class="h6">@anno</h3>
+                        <dl class="row g-2 mb-3">
+                            <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Ore pianificate</dt><dd class="h4 mb-0">@ore.OreAnno h</dd></div></div>
+                            @if (ore.LimiteStraordinari is int limite)
+                            {
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Straordinari annuali</dt><dd class="h4 mb-0">@ore.StraordinariAnno di @limite h</dd></div></div>
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Residuo</dt><dd class="h4 mb-0">@ore.ResiduoStraordinari h</dd></div></div>
+                            }
+                            else
+                            {
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Giornate pianificate</dt><dd class="h4 mb-0">@RiepilogoIndividualeOreViewModel.Giornate(turniAnno)</dd></div></div>
+                            }
+                        </dl>
+                        @if (ore.LimiteStraordinari is int limiteAnnuo)
+                        {
+                            <progress class="w-100 mb-3" value="@Math.Min(ore.StraordinariAnno, limiteAnnuo)" max="@limiteAnnuo" aria-label="Limite annuale degli straordinari"></progress>
+                            @if (ore.VicinoAlLimite)
+                            {
+                                <span class="badge text-bg-warning mb-2"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Vicino al limite</span>
+                            }
+                            var massimo = Math.Max(1, ore.StraordinariPerMese.Max());
+                            <h4 class="h6">Straordinari per mese</h4>
+                            <p class="small text-body-secondary">Il totale annuale include l’eventuale saldo iniziale. Il grafico mostra solo gli straordinari dei turni registrati.</p>
+                            <ul class="list-unstyled mb-3">
+                                @for (var i = 0; i < ore.StraordinariPerMese.Length; i++)
+                                {
+                                    var nomeMese = italiano.DateTimeFormat.GetMonthName(i + 1);
+                                    <li class="row align-items-center mb-1">
+                                        <span class="col-4 col-sm-3">@nomeMese</span>
+                                        <span class="col"><progress class="w-100" max="@massimo" value="@ore.StraordinariPerMese[i]" aria-label="Straordinari di @nomeMese"></progress></span>
+                                        <span class="col-3 col-sm-2 text-end">@ore.StraordinariPerMese[i] h</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <partial name="_TurniRiepilogoOre" model="turniAnno" />
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

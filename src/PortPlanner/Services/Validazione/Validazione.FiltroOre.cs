@@ -1,0 +1,27 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+
+namespace PortPlanner.Services.Validazione
+{
+    public record ViciniAlLimiteStraordinariQuery(int Anno);
+
+    public partial class ValidazioneService
+    {
+        public async Task<HashSet<Guid>> Query(ViciniAlLimiteStraordinariQuery qry)
+        {
+            var ids = await _dbContext.Dipendenti.AsNoTracking()
+                .Where(d => d.TipoContratto == TipoContratto.AContratto)
+                .Select(d => d.Id).ToListAsync();
+            var contratti = await Contratti(ids);
+            var turni = await TurniAssegnati(ids);
+            return contratti.Where(c => RiepilogoOreDTO.SuperaSoglia(
+                    RegoleContrattuali.StraordinariNellAnno(c.Value, turni.GetValueOrDefault(c.Key) ?? new(), qry.Anno),
+                    RegoleContrattuali.LimiteStraordinari(c.Value.OreSettimanali.Value)))
+                .Select(c => c.Key).ToHashSet();
+        }
+    }
+}

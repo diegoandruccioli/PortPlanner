@@ -45,6 +45,41 @@ namespace PortPlanner.Tests
 
         private HttpClient Anonimo() => _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        [Fact]
+        public async Task Ore_filtra_la_lista_e_mantiene_la_settimana()
+        {
+            using var client = await Collegato(Supervisore);
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync(
+                "/Supervisore/Ore?ricerca=Luigi%20Marini&tipoContratto=AChiamata&settimana=2027-01-02&pagina=12"));
+            Assert.Contains("Luigi Marini</a>", html);
+            Assert.Contains("Nessuno straordinario (a chiamata)", html);
+            Assert.Contains("settimana=2026-12-21", html);
+            Assert.Contains("settimana=2027-01-04", html);
+            Assert.Contains("settimana=2026-12-28", html);
+            Assert.Contains("tipoContratto=AChiamata", html);
+            Assert.Contains("1–1 di 1 lavoratori", html);
+            var link = Regex.Match(html, "href=\"([^\"]+[?&]lavoratore=[^\"]+)\"").Groups[1].Value;
+            var dettaglio = WebUtility.HtmlDecode(await client.GetStringAsync(link));
+            Assert.Contains("Riepilogo ore di Luigi Marini", dettaglio);
+            Assert.Contains("schedaOreSettimana", dettaglio);
+            Assert.Contains("schedaOreMese", dettaglio);
+            Assert.Contains("schedaOreAnno", dettaglio);
+            Assert.DoesNotContain("Straordinari per mese", dettaglio);
+        }
+
+        [Fact]
+        public async Task Ore_paginate_mantengono_i_filtri_e_gestiscono_zero_risultati()
+        {
+            using var client = await Collegato(Supervisore);
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync("/Supervisore/Ore?tipoContratto=AContratto&settimana=2026-11-18"));
+            Assert.Contains("1–10 di ", pagina);
+            Assert.Contains("pagina=2", pagina);
+            Assert.Contains("tipoContratto=AContratto", pagina);
+            Assert.Contains("settimana=2026-11-16", pagina);
+            var vuota = await client.GetStringAsync("/Supervisore/Ore?tipoContratto=AChiamata&viciniAlLimite=true&settimana=2026-11-18");
+            Assert.Contains("Nessun lavoratore corrisponde ai filtri", vuota);
+        }
+
         [Theory]
         [InlineData(Capogruppo)]
         [InlineData(Dipendente)]

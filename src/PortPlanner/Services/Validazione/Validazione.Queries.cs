@@ -111,10 +111,17 @@ namespace PortPlanner.Services.Validazione
         public Guid DipendenteId { get; set; }
         public DateOnly Data { get; set; }
         public required DateTimeOffset Istante { get; set; }
+        public bool IncludiSettimaneDelMese { get; set; }
     }
+
+    public record SettimanaOreDTO(DateOnly Lunedi, int Ore, int Straordinari);
 
     public class RiepilogoOreDTO
     {
+        public bool VicinoAlLimite => LimiteStraordinari is int limite && SuperaSoglia(StraordinariAnno, limite);
+        internal static bool SuperaSoglia(int ore, int limite) => ore * 5L > limite * 4L;
+        public int? ResiduoStraordinari => LimiteStraordinari is int limite ? Math.Max(0, limite - StraordinariAnno) : null;
+
         // Ore dei turni assegnati.
         public int OreSettimana { get; set; }
 
@@ -134,6 +141,7 @@ namespace PortPlanner.Services.Validazione
 
         // Dodici valori, da gennaio, calcolati dai turni: il saldo iniziale non ha un mese.
         public int[] StraordinariPerMese { get; set; }
+        public IReadOnlyList<SettimanaOreDTO> SettimaneDelMese { get; set; } = Array.Empty<SettimanaOreDTO>();
     }
 
     public partial class ValidazioneService
@@ -292,6 +300,11 @@ namespace PortPlanner.Services.Validazione
                 foreach (var s in straordinari.Where(s => s.Data.Year == qry.Data.Year))
                     perMese[s.Data.Month - 1] += s.Ore;
             }
+            bool NelMese(DateOnly data) => data.Year == qry.Data.Year && data.Month == qry.Data.Month;
+            var turniMese = turni.Where(t => NelMese(t.Data)).ToList();
+            var straordinariSettimane = qry.IncludiSettimaneDelMese
+                ? straordinari.Where(s => NelMese(s.Data)).ToLookup(s => RegoleContrattuali.InizioSettimana(s.Data))
+                : null;
 
             var inizioSettimana = RegoleContrattuali.InizioSettimana(qry.Data);
             var fineSettimana = inizioSettimana.AddDays(6);
@@ -302,12 +315,18 @@ namespace PortPlanner.Services.Validazione
                 StraordinariSettimana = straordinari
                     .Where(s => s.Data >= inizioSettimana && s.Data <= fineSettimana)
                     .Sum(s => s.Ore),
-                OreMese = turni.Count(t => t.Data.Year == qry.Data.Year && t.Data.Month == qry.Data.Month) * SlotExtensions.OreDiUnoSlot,
+                OreMese = turniMese.Count * SlotExtensions.OreDiUnoSlot,
                 OreAnno = turni.Count(t => t.Data.Year == qry.Data.Year) * SlotExtensions.OreDiUnoSlot,
                 MonteOre = aContratto ? contratto.OreSettimanali : null,
                 LimiteStraordinari = aContratto ? RegoleContrattuali.LimiteStraordinari(contratto.OreSettimanali.Value) : null,
                 StraordinariAnno = RegoleContrattuali.StraordinariNellAnno(contratto, turni, qry.Data.Year),
-                StraordinariPerMese = perMese
+                StraordinariPerMese = perMese,
+                SettimaneDelMese = qry.IncludiSettimaneDelMese
+                    ? turniMese.GroupBy(t => RegoleContrattuali.InizioSettimana(t.Data)).OrderBy(g => g.Key)
+                        .Select(g => new SettimanaOreDTO(g.Key,
+                            RegoleContrattuali.OreNellaSettimana(g, g.Key),
+                            straordinariSettimane[g.Key].Sum(s => s.Ore))).ToArray()
+                    : Array.Empty<SettimanaOreDTO>()
             };
         }
 
