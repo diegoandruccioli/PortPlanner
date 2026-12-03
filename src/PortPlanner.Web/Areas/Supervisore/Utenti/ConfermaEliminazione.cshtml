@@ -1,0 +1,40 @@
+@using PortPlanner.Services.Anagrafica
+@model AnteprimaEliminazioneDTO
+@{
+    ViewData["Title"] = "Conferma eliminazione";
+    var ritorno = ViewData["Ritorno"] as string;
+}
+<a asp-action="Dettaglio" asp-route-id="@Model.Id">← Dettaglio lavoratore</a>
+<section class="card card-body mt-3">
+    <h1 class="h4">Eliminare @Model.Nome?</h1>
+    <p class="text-danger"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> L'eliminazione è definitiva e non si può annullare.</p>
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <dl>
+        <dt>Team di appartenenza</dt>
+        <dd>@(Model.Team == null ? "Senza team" : Model.ArchiviaTeam ? $"{Model.Team} sarà archiviato." : $"Il lavoratore verrà rimosso da {Model.Team}.")</dd>
+        <dt>Turni futuri</dt><dd>@Model.TurniFuturi turni coinvolti</dd>
+        <dt>Richieste in sospeso</dt><dd>@Model.RichiestePendenti richieste da annullare</dd>
+        <dt>Storico</dt><dd>@Model.TurniPassati turni passati e relative ore lavorate verranno cancellati.</dd>
+    </dl>
+    <form asp-action="Elimina" asp-route-id="@Model.Id" method="post">
+        <input type="hidden" name="versione" value="@Model.Versione" />
+        <input type="hidden" name="ritorno" value="@ritorno" />
+        @if (Model.RichiedeSostituto && Model.Candidati.Count > 0)
+        {
+            <label for="nuovoCapogruppo" class="form-label">Nuovo capogruppo *</label>
+            <select id="nuovoCapogruppo" name="sostitutoId" class="form-select mb-3" required>
+                <option value="">Seleziona un membro</option>
+                @foreach (var candidato in Model.Candidati)
+                {
+                    <option value="@candidato.Id">@candidato.Nome</option>
+                }
+            </select>
+        }
+        else if (Model.RichiedeSostituto)
+        {
+            <p class="alert alert-warning">Il team ha altri membri, ma nessun membro a contratto può diventare capogruppo.</p>
+        }
+        <a href="@(Url.IsLocalUrl(ritorno) ? ritorno : Url.Action("Dettaglio", new { id = Model.Id }))" class="btn btn-outline-secondary">Annulla</a>
+        <button type="submit" class="btn btn-danger" disabled="@(Model.RichiedeSostituto && Model.Candidati.Count == 0)">@(Model.RichiedeSostituto ? "Elimina e nomina capogruppo" : "Elimina definitivamente")</button>
+    </form>
+</section>

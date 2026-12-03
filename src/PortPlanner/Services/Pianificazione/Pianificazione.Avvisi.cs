@@ -48,7 +48,7 @@ namespace PortPlanner.Services.Pianificazione
 
             await _avvisi.Handle(new CreaAvvisoCommand
             {
-                CapogruppoId = barca.Gestione.TeamGestore.CapogruppoId,
+                CapogruppoId = barca.Gestione.TeamGestore.CapogruppoId.Value,
                 Tipo = tipo,
                 Titolo = titolo,
                 Dettaglio = $"{dettaglio} Barca: {barca.Nome}.",

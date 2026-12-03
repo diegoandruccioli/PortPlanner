@@ -1,0 +1,55 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Disponibilita
+@model (Guid Id, bool Modifica)
+@{
+    var preferenze = (PreferenzeSlotDTO)ViewData["Preferenze"];
+    var disponibilita = ViewData["Disponibilita"] as DisponibilitaSettimanaDTO;
+    var settimana = disponibilita?.InizioSettimana;
+    var corrente = (DateOnly)ViewData["SettimanaCorrente"];
+}
+<section class="card card-body mt-3">
+    <h2 class="h5">Preferenze di slot</h2>
+    <form method="post" asp-action="SalvaPreferenze" asp-route-id="@Model.Id">
+        <div class="d-flex flex-wrap gap-3">
+            @foreach (var slot in Enum.GetValues<Slot>())
+            {
+                <label><input class="form-check-input" type="checkbox" name="slot" value="@slot" checked="@preferenze.Slot.Contains(slot)" disabled="@(!Model.Modifica)" /> @slot.OraInizio()–@slot.OraFine()</label>
+            }
+        </div>
+        @if (Model.Modifica)
+        {
+            <button type="submit" class="btn btn-primary mt-3">Salva preferenze</button>
+        }
+    </form>
+</section>
+@if (disponibilita != null)
+{
+    <section class="card card-body mt-3">
+        <h2 class="h5">Disponibilità settimanale</h2>
+        <form method="get" asp-action="@(Model.Modifica ? "Modifica" : "Dettaglio")" asp-route-id="@Model.Id" class="d-flex gap-2 mb-3">
+            <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
+            <button type="submit" class="btn btn-outline-secondary">Mostra</button>
+        </form>
+        <form method="post" asp-action="SalvaDisponibilita" asp-route-id="@Model.Id">
+            <input type="hidden" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
+            @foreach (var giorno in disponibilita.Giorni)
+            {
+                <div class="form-check">
+                    <label class="form-check-label">
+                        <input class="form-check-input" type="checkbox" name="disponibili" value="@giorno.Data.ToString("yyyy-MM-dd")"
+                               checked="@giorno.Disponibile" disabled="@(!Model.Modifica || settimana < corrente || !giorno.Modificabile)" />
+                        @giorno.Data.ToString("ddd dd/MM") · @(giorno.Disponibile ? "Disponibile" : "Non disponibile")
+                        @if (giorno.HaAssenzaApprovata || giorno.GiornoPassato || giorno.HaTurno || settimana < corrente)
+                        {
+                            <span class="badge text-bg-secondary"><i class="fa-solid fa-lock" aria-hidden="true"></i> @(giorno.HaAssenzaApprovata ? "Assenza approvata" : giorno.GiornoPassato ? "Giorno passato" : giorno.HaTurno ? "Turno assegnato" : "Settimana passata")</span>
+                        }
+                    </label>
+                </div>
+            }
+            @if (Model.Modifica && settimana >= corrente)
+            {
+                <button type="submit" class="btn btn-primary mt-3">Salva disponibilità</button>
+            }
+        </form>
+    </section>
+}

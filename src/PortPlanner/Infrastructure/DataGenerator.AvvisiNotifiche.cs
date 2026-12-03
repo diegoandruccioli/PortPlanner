@@ -17,7 +17,7 @@ namespace PortPlanner.Infrastructure
             context.Avvisi.AddRange(
                 new Avviso
                 {
-                    CapogruppoId = team[0].CapogruppoId,
+                    CapogruppoId = team[0].CapogruppoId.Value,
                     Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                     Titolo = "Team inserito in barca gestita",
                     Dettaglio = "Il supervisore ha inserito un team in uno slot.",
@@ -25,7 +25,7 @@ namespace PortPlanner.Infrastructure
                 },
                 new Avviso
                 {
-                    CapogruppoId = team[1].CapogruppoId,
+                    CapogruppoId = team[1].CapogruppoId.Value,
                     Tipo = TipoAvvisoInformativo.SlotSegnatoNonLavorativo,
                     Titolo = "Slot segnato non lavorativo",
                     Data = IstanteSeed(oggi, -2),

@@ -60,13 +60,13 @@ namespace PortPlanner.Services.GestioneTeam
             var istante = cmd.Istante ?? DateTimeOffset.UtcNow;
             var avvisi = new List<Avviso>();
             if (provenienza != null && !archivia)
-                avvisi.Add(AvvisoMembro(sostituto?.Id ?? provenienza.CapogruppoId,
+                avvisi.Add(AvvisoMembro(sostituto?.Id ?? provenienza.CapogruppoId.Value,
                     destinazione == null ? TipoAvvisoInformativo.MembroRimossoDalTeam : TipoAvvisoInformativo.MembroSpostatoNelTeam,
                     destinazione == null ? "Membro rimosso dal team" : "Membro spostato dal team",
                     destinazione == null ? $"{nome} è stato rimosso da {provenienza.Nome}."
                         : $"{nome} è stato spostato da {provenienza.Nome} a {destinazione.Nome}.", istante));
             if (destinazione != null)
-                avvisi.Add(AvvisoMembro(destinazione.CapogruppoId,
+                avvisi.Add(AvvisoMembro(destinazione.CapogruppoId.Value,
                     provenienza == null ? TipoAvvisoInformativo.MembroAggiuntoAlTeam : TipoAvvisoInformativo.MembroSpostatoNelTeam,
                     provenienza == null ? "Membro aggiunto al team" : "Membro spostato nel team",
                     provenienza == null ? $"{nome} è stato aggiunto a {destinazione.Nome}."
@@ -147,7 +147,7 @@ namespace PortPlanner.Services.GestioneTeam
 
         private static TeamStatoSnapshot StatoTeam(Team team) => team == null ? null : new()
         {
-            Id = team.Id, Versione = team.Versione, Nome = team.Nome, CapogruppoId = team.CapogruppoId
+            Id = team.Id, Versione = team.Versione, Nome = team.Nome, CapogruppoId = team.CapogruppoId.Value
         };
 
         private static Avviso AvvisoMembro(Guid destinatario, TipoAvvisoInformativo tipo, string titolo,

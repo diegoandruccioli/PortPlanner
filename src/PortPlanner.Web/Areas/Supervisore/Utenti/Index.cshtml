@@ -8,8 +8,14 @@
 <div class="pp-r1-utenti">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
     <h1 class="h4 mb-0">Gestione utenti</h1>
+    <a asp-action="Nuovo" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuovo lavoratore</a>
 </div>
 
+@if (TempData["LavoratoreEliminato"] is string messaggio)
+{
+    ViewData["MessaggioAvvisoServer"] = messaggio;
+    @await Html.PartialAsync("_ConfermaEAvviso")
+}
 <section class="mb-3" aria-label="Ricerca e filtri lavoratori">
     <form id="filtriUtenti" method="get" asp-area="Supervisore" asp-controller="Utenti" asp-action="Index">
             <input type="hidden" name="ordinamento" value="@Model.Ordinamento" />
@@ -154,12 +160,12 @@ else
                 <tbody>
                     @foreach (var dipendente in Model.Dipendenti)
                     {
-                        <tr>
+                        <tr class="position-relative">
                             <th scope="row">
                                 <span class="utenti-avatar rounded-circle bg-primary-subtle text-primary fw-bold d-inline-flex align-items-center justify-content-center me-2" aria-hidden="true">
                                     @dipendente.Nome.Substring(0, 1)@dipendente.Cognome.Substring(0, 1)
                                 </span>
-                                @dipendente.NomeCompleto
+                                <a asp-action="Dettaglio" asp-route-id="@dipendente.Id" class="stretched-link">@dipendente.NomeCompleto</a>
                                 @if (dipendente.HaAnomaliaAnagrafica)
                                 {
                                     var motivi = string.Join("; ", dipendente.AnomalieAnagrafiche);
@@ -224,6 +230,10 @@ else
                                         </span>
                                     }
                                 }
+                                <span class="position-relative z-1 ms-2 d-inline-flex">
+                                    <a asp-action="Modifica" asp-route-id="@dipendente.Id" class="btn btn-sm btn-outline-secondary" aria-label="Modifica @dipendente.NomeCompleto"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                                    <a asp-action="ConfermaEliminazione" asp-route-id="@dipendente.Id" asp-route-ritorno="@(Context.Request.Path.Value + Context.Request.QueryString.Value)" class="btn btn-sm btn-outline-danger ms-1" aria-label="Elimina @dipendente.NomeCompleto"><i class="fa-solid fa-trash" aria-hidden="true"></i></a>
+                                </span>
                             </td>
                         </tr>
                     }
