@@ -1,4 +1,99 @@
+@model PortPlanner.Web.Areas.Capogruppo.IndexViewModel
 @{
     ViewData["Title"] = "Home";
 }
-<partial name="_InSviluppo" />
+<h1 class="visually-hidden">Home</h1>
+
+<div id="home" v-cloak>
+    <section class="card mb-4" aria-labelledby="titoloVistaLive">
+        <div class="card-body">
+            <h2 class="h5" id="titoloVistaLive">Vista Live</h2>
+            <div class="row row-cols-2 row-cols-lg-4 g-3">
+                <div class="col" v-for="s in sitiAdesso" :key="s.sito">
+                    <pp-card-barca :sito="s.sito" :barca="s.barca" :url="s.url"
+                                   :evidenziata="s.evidenziata" :etichetta="s.etichetta"></pp-card-barca>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* I nomi arrivano dai dati: Vue non deve leggerli come espressioni. *@
+    <div class="row g-3 mb-4" v-pre>
+        <div class="col-lg-6">
+            <section class="card h-100" aria-labelledby="titoloProssimo">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <i class="fa-solid fa-calendar-days fa-lg text-primary" aria-hidden="true"></i>
+                    <div>
+                        <h2 class="small text-secondary fw-normal mb-1" id="titoloProssimo">Prossimo turno del tuo team</h2>
+                        <p class="fw-bold mb-0">@(Model.ProssimoTurno ?? "Nessun turno in programma")</p>
+                        @if (Model.AdessoInTurno != null)
+                        {
+                            <p class="small text-secondary mb-0">Adesso in turno: @Model.AdessoInTurno</p>
+                        }
+                    </div>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card h-100 @(Model.DaPianificare.Count > 0 ? "bg-warning-subtle border-warning-subtle" : "")"
+                     aria-labelledby="titoloDaPianificare">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <i class="fa-solid fa-lg @(Model.DaPianificare.Count > 0 ? "fa-triangle-exclamation text-warning-emphasis" : "fa-circle-check text-success")" aria-hidden="true"></i>
+                    <div class="flex-grow-1">
+                        <h2 class="small text-secondary fw-normal mb-1" id="titoloDaPianificare">Da pianificare</h2>
+                        @if (Model.DaPianificare.Count == 0)
+                        {
+                            <p class="fw-bold mb-0">Niente da pianificare</p>
+                        }
+                        @for (var i = 0; i < Model.DaPianificare.Count; i++)
+                        {
+                            var barca = Model.DaPianificare[i];
+                            <div class="d-flex align-items-center justify-content-between gap-3 @(i > 0 ? "mt-2" : "")">
+                                <span class="fw-bold text-warning-emphasis">@barca.Testo</span>
+                                <a class="btn btn-sm @(i == 0 ? "btn-primary" : "btn-outline-primary")" href="@barca.Url">Pianifica</a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <section class="card" aria-labelledby="titoloGriglia">
+        <div class="card-body">
+            <h2 class="h5 mb-3" id="titoloGriglia">Programmazione del tuo team</h2>
+            <pp-griglia :colonne="griglia.colonne" :righe="griglia.righe" :periodo="griglia.periodo">
+                <template v-slot:cella="{ cella }">
+                    <div v-if="cella.segmenti.length" class="pp-segmenti">
+                        <div class="d-flex justify-content-center gap-1">
+                            <component :is="s.url ? 'a' : 'span'" v-for="(s, i) in cella.segmenti" :key="i" :href="s.url"
+                                       class="pp-segmento" :class="'pp-segmento-' + s.stato" :title="s.descrizione">
+                                <i v-if="s.icona" class="fa-solid" :class="s.icona" aria-hidden="true"></i>
+                                <span v-if="s.sigla" aria-hidden="true">{{ s.sigla }}</span>
+                                <span class="visually-hidden">{{ s.descrizione }}</span>
+                            </component>
+                        </div>
+                        <div class="pp-segmenti-testo small fw-bold">{{ cella.riepilogo }}</div>
+                    </div>
+                </template>
+            </pp-griglia>
+        </div>
+    </section>
+</div>
+
+@section scripts{
+    <script src="~/js/bundle-vue.js" asp-append-version="true"></script>
+    <script src="~/js/componenti/pp-card-barca.js" asp-append-version="true"></script>
+    <script src="~/js/componenti/pp-altezza.js" asp-append-version="true"></script>
+    <script src="~/js/componenti/pp-griglia.js" asp-append-version="true"></script>
+
+    <script type="application/json" id="Seed_JSON">
+        @Html.Raw(Model.ToJson())
+    </script>
+    <script type="text/javascript">
+        new Vue({
+            el: '#home',
+            data: JSON.parse(document.getElementById("Seed_JSON").innerText)
+        });
+    </script>
+}

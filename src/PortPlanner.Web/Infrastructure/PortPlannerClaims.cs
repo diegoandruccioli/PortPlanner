@@ -15,6 +15,8 @@ namespace PortPlanner.Web.Infrastructure
         // Presente solo per chi ha un team.
         public const string TeamId = "PortPlanner.TeamId";
 
+        public const string TeamNome = "PortPlanner.TeamNome";
+
         // Quello che il cookie dice di chi è collegato: lo usano il login e il controllo a ogni richiesta.
         public static ClaimsPrincipal CreaPrincipale(UtenteAutenticatoDTO utente)
         {
@@ -31,6 +33,9 @@ namespace PortPlanner.Web.Infrastructure
 
             if (utente.TeamId.HasValue)
                 claims.Add(new Claim(TeamId, utente.TeamId.Value.ToString()));
+
+            if (utente.TeamNome != null)
+                claims.Add(new Claim(TeamNome, utente.TeamNome));
 
             return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
         }
