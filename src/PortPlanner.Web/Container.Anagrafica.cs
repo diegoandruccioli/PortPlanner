@@ -8,6 +8,7 @@ namespace PortPlanner.Web
         private static void RegistraAnagrafica(IServiceCollection container)
         {
             container.AddScoped<AnagraficaService>();
+            container.AddScoped<ProfiloService>();
         }
     }
 }
