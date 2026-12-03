@@ -85,6 +85,27 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
+        [InlineData("0001-01-01", HttpStatusCode.OK, false, true)]
+        [InlineData("0001-01-14", HttpStatusCode.OK, true, true)]
+        [InlineData("9999-12-26", HttpStatusCode.OK, true, false)]
+        [InlineData("9999-12-27", HttpStatusCode.BadRequest, false, false)]
+        [InlineData("9999-12-31", HttpStatusCode.BadRequest, false, false)]
+        [InlineData("non-valida", HttpStatusCode.BadRequest, false, false)]
+        public async Task Ore_accetta_solo_settimane_complete(
+            string data, HttpStatusCode atteso, bool precedente, bool successiva)
+        {
+            using var client = await Collegato(Supervisore);
+            var risposta = await client.GetAsync($"/Supervisore/Ore?settimana={data}");
+            Assert.Equal(atteso, risposta.StatusCode);
+            if (atteso == HttpStatusCode.OK)
+            {
+                var html = await risposta.Content.ReadAsStringAsync();
+                Assert.Equal(precedente, html.Contains("aria-label=\"Settimana precedente\""));
+                Assert.Equal(successiva, html.Contains("aria-label=\"Settimana successiva\""));
+            }
+        }
+
+        [Theory]
         [InlineData(Capogruppo)]
         [InlineData(Dipendente)]
         public async Task Gestione_lavoratori_e_riservata_al_supervisore(string email)

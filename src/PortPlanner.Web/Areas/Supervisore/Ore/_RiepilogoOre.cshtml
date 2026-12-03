@@ -5,8 +5,8 @@
 @{
     var italiano = CultureInfo.GetCultureInfo("it-IT");
     var ore = Model.Ore;
-    var mese = Model.Lunedi.ToString("MMMM yyyy", italiano);
-    var anno = Model.Lunedi.Year;
+    var mese = Model.DataRiferimento.ToString("MMMM yyyy", italiano);
+    var anno = Model.DataRiferimento.Year;
     var settimana = Model.TurniSettimana;
     var turniMese = Model.TurniMese;
     var turniAnno = Model.TurniAnno;
@@ -68,7 +68,7 @@
                             <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Ore pianificate</dt><dd class="h4 mb-0">@ore.OreMese h</dd></div></div>
                             @if (ore.MonteOre.HasValue)
                             {
-                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Straordinari del mese</dt><dd class="h4 mb-0">@ore.StraordinariPerMese[Model.Lunedi.Month - 1] h</dd></div></div>
+                                <div class="col"><div class="bg-body-tertiary rounded p-3"><dt>Straordinari del mese</dt><dd class="h4 mb-0">@ore.StraordinariPerMese[Model.DataRiferimento.Month - 1] h</dd></div></div>
                             }
                             else
                             {
