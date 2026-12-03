@@ -78,6 +78,7 @@ namespace PortPlanner.Web.Areas
                 Profilo = profilo,
                 DipendenteId = Guid.TryParse(Claim(PortPlannerClaims.DipendenteId), out var dipendenteId) ? dipendenteId : null,
                 TeamId = Guid.TryParse(Claim(PortPlannerClaims.TeamId), out var teamId) ? teamId : null,
+                TeamNome = Claim(PortPlannerClaims.TeamNome),
             };
         }
     }

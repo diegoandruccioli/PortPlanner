@@ -361,7 +361,7 @@ Bozze: [11 in attesa](<../03-mockup/svg/11-richieste-supervisore-in-attesa-1440x
 # Parte 4 — Capogruppo (desktop 1440×900)
 
 ## Capogruppo — Live page (home)
-Utente di esempio: **Anna Conti**, capogruppo del Team 2 (sidebar: avatar "AC", "Anna Conti · Capogruppo"). Bozza: [65](<../03-mockup/svg/65-capogruppo-live-page-1440x900.svg>).
+Utente di esempio: **Anna Conti**, capogruppo del Team 2 (sidebar: avatar "AC", "Anna Conti" e sotto "Capogruppo · Team 2", col nome del team; le bozze mostrano solo "Capogruppo"). Bozza: [65](<../03-mockup/svg/65-capogruppo-live-page-1440x900.svg>).
 
 - **Sidebar:** Home, Pianificazione, Team, Richieste, Utenti, Avvisi; sezione «Per me»: I miei turni, Le mie ore, Le mie assenze, Profilo. Badge su Richieste e Avvisi. Pagine e regole nuove in [specifiche.md](<./specifiche.md>), sezioni 4.6–4.9; le bozze 65–79 mostrano ancora il menu a tre voci.
 - **Vista Live:** uguale a quella del supervisore (una card per sito, click = maschera Live sito) con il **sito dove lavora ora il suo team evidenziato** (bordo primario più spesso + pill "Il tuo team").

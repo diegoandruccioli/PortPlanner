@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -83,6 +84,20 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task La_barra_laterale_del_capogruppo_mostra_il_team_anche_dopo_un_cambio_di_nome()
+        {
+            using var capogruppo = await Collegato(Capogruppo);
+            using var supervisore = await Collegato("mario.rossi@portplanner.it");
+
+            Assert.Equal("Capogruppo · Team 2", await ProfiloNellaBarra(capogruppo, "/Capogruppo/Home"));
+            Assert.Equal("Supervisore", await ProfiloNellaBarra(supervisore, "/Supervisore/Home"));
+
+            await Modifica(async db => (await db.Team.SingleAsync(t => t.Nome == "Team 2")).Nome = "Squadra Nord");
+
+            Assert.Equal("Capogruppo · Squadra Nord", await ProfiloNellaBarra(capogruppo, "/Capogruppo/Home"));
+        }
+
+        [Fact]
         public async Task Senza_cambiamenti_il_cookie_non_viene_riscritto()
         {
             using var client = await Collegato(Dipendente);
@@ -105,6 +120,17 @@ namespace PortPlanner.Tests
 
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Contains("/Login/Login", risposta.Headers.Location.OriginalString);
+        }
+
+        // La seconda riga sotto il nome, senza i tag.
+        private static async Task<string> ProfiloNellaBarra(HttpClient client, string pagina)
+        {
+            var html = await client.GetStringAsync(pagina);
+            var riga = Regex.Match(html, "<span class=\"d-block fw-bold\">[^<]*</span>\\s*<span class=\"d-block\">(.*?)</span>\\s*</span>\\s*</button>",
+                RegexOptions.Singleline).Groups[1].Value;
+            // Il tag di chiusura dell'ultimo elemento interno resta fuori dal gruppo: i tag si tolgono tutti.
+            var testo = WebUtility.HtmlDecode(Regex.Replace(riga, "<[^>]*>?", " "));
+            return Regex.Replace(testo, "\\s+", " ").Trim();
         }
 
         private async Task<HttpClient> Collegato(string email)

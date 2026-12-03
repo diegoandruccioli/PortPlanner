@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
@@ -30,6 +31,9 @@ namespace PortPlanner.Services.Shared
 
         // Vuoto per il Supervisore e per i lavoratori senza team.
         public Guid? TeamId { get; set; }
+
+        // Il nome del team, per mostrarlo accanto al profilo.
+        public string TeamNome { get; set; }
     }
 
     public partial class SharedService
@@ -91,6 +95,10 @@ namespace PortPlanner.Services.Shared
             risultato.Profilo = isCapogruppo ? Profilo.Capogruppo : Profilo.Dipendente;
             risultato.DipendenteId = dipendente.Id;
             risultato.TeamId = dipendente.TeamId;
+            risultato.TeamNome = await _dbContext.Team
+                .Where(t => t.Id == dipendente.TeamId && t.DataArchiviazione == null)
+                .Select(t => t.Nome)
+                .FirstOrDefaultAsync();
             return risultato;
         }
     }

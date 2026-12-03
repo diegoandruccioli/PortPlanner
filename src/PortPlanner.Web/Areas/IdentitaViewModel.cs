@@ -21,6 +21,8 @@ namespace PortPlanner.Web.Areas
         // Vuoto per il Supervisore e per i lavoratori senza team.
         public Guid? TeamId { get; set; }
 
+        public string TeamNome { get; set; }
+
         // Iniziali della prima e dell'ultima parola del nome, per il cerchio nel menu utente.
         public string Iniziali
         {
