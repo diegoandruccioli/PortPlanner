@@ -71,7 +71,7 @@ else
 }
 @if (identitaCorrente != null)
 {
-    <form method="post" action="@Url.Action(MVC.Login.Logout())" id="POST_LogOut"></form>
+    <form method="post" action="@Url.Action(MVC.Login.Logout())" id="POST_LogOut">@Html.AntiForgeryToken()</form>
 }
 @section googlehead{
     @*<script async src="https://www.googletagmanager.com/gtag/js?id=UA-"></script>

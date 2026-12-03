@@ -321,6 +321,25 @@ namespace PortPlanner.Tests
             Assert.Contains(">Esci</button>", form);
         }
 
+        // Il form di uscita del desktop sta nel layout, quello del dipendente nel profilo: vanno provati entrambi.
+        [Theory]
+        [InlineData(Supervisore, "/Supervisore/Home")]
+        [InlineData(Capogruppo, "/Capogruppo/Home")]
+        public async Task Esci_dal_desktop_chiude_la_sessione(string email, string pagina)
+        {
+            using var client = await Collegato(email);
+
+            var html = await client.GetStringAsync(pagina);
+            var form = Regex.Match(html, "<form[^>]*id=\"POST_LogOut\"[^>]*>.*?</form>", RegexOptions.Singleline).Value;
+            var gettone = Regex.Match(form, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+
+            var uscita = await client.PostAsync("/Login/Logout",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = gettone }));
+
+            Assert.Equal(HttpStatusCode.Redirect, uscita.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync(pagina)).StatusCode);
+        }
+
         [Fact]
         public async Task Dipendente_a_chiamata_apre_la_disponibilita()
         {
