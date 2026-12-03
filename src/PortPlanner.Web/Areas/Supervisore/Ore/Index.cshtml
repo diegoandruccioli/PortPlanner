@@ -1,4 +1,164 @@
+@using System.Globalization
+@using PortPlanner.Domain
+@using PortPlanner.Services.Anagrafica
+@model PortPlanner.Web.Areas.Supervisore.OreIndexViewModel
 @{
     ViewData["Title"] = "Ore e straordinari";
+    var italiano = CultureInfo.GetCultureInfo("it-IT");
+    var assenti = Model.Assenze.SelectMany(g => g.Value).Select(a => a.DipendenteId).ToHashSet();
+    var assentiVisibili = Model.Righe.Where(r => assenti.Contains(r.Persona.Id)).Select(r => r.Persona.NomeCompleto).ToList();
+    var da = (Model.Pagina - 1) * ElencoDipendentiDTO.ElementiPerPaginaFissi + 1;
+    var a = da + Model.Righe.Count - 1;
+    var filtriAttivi = !string.IsNullOrWhiteSpace(Model.Ricerca) || Model.TipoContratto.HasValue || Model.ViciniAlLimite;
 }
-<partial name="_InSviluppo" />
+
+<header class="mb-3">
+    <h1 class="h4">Ore e straordinari</h1>
+    <p class="text-body-secondary mb-0">Ore pianificate; ogni turno vale 6 h. Straordinario = ore oltre il monte settimanale.</p>
+</header>
+
+<nav class="d-flex align-items-center gap-3 mb-3" aria-label="Settimana">
+    @if (Model.Lunedi >= DateOnly.MinValue.AddDays(7))
+    {
+        <a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi.AddDays(-7), 1)" class="btn btn-outline-secondary" aria-label="Settimana precedente"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+    }
+    <span class="fw-semibold">@Model.Lunedi.ToString("d MMM yyyy", italiano) – @Model.Domenica.ToString("d MMM yyyy", italiano)</span>
+    @if (Model.Lunedi <= DateOnly.MaxValue.AddDays(-7))
+    {
+        <a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi.AddDays(7), 1)" class="btn btn-outline-secondary" aria-label="Settimana successiva"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+    }
+</nav>
+
+<form asp-action="Index" method="get" class="card card-body mb-3" aria-label="Filtri ore">
+    <input type="hidden" name="settimana" value="@Model.Lunedi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label for="ricercaOre" class="form-label">Cerca per nome e cognome</label>
+            <input id="ricercaOre" type="search" name="ricerca" class="form-control" value="@Model.Ricerca" />
+        </div>
+        <div class="col-md-3">
+            <label for="contrattoOre" class="form-label">Contratto</label>
+            <select id="contrattoOre" name="tipoContratto" class="form-select">
+                <option value="">Tutti</option>
+                <option value="AContratto" selected="@(Model.TipoContratto == TipoContratto.AContratto)">A contratto</option>
+                <option value="AChiamata" selected="@(Model.TipoContratto == TipoContratto.AChiamata)">A chiamata</option>
+            </select>
+        </div>
+        <div class="col-md-auto py-2">
+            <label class="form-check-label"><input class="form-check-input" type="checkbox" name="viciniAlLimite" value="true" checked="@Model.ViciniAlLimite" /> Vicini al limite annuo (80%)</label>
+        </div>
+        <div class="col-md-auto">
+            <button type="submit" class="btn btn-primary">Filtra</button>
+            @if (filtriAttivi)
+            {
+                <a asp-action="Index" asp-route-settimana="@Model.Lunedi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-outline-secondary">Cancella filtri</a>
+            }
+        </div>
+    </div>
+</form>
+
+@if (assenti.Count > 0)
+{
+    <div class="alert alert-info py-2" role="note">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        Assenze approvate nella settimana per @assenti.Count @(assenti.Count == 1 ? "lavoratore" : "lavoratori").
+        @if (assentiVisibili.Count > 0)
+        {
+            <span>In questa pagina: @string.Join(", ", assentiVisibili).</span>
+        }
+    </div>
+}
+
+<section class="card" aria-label="Ore per lavoratore">
+    @if (Model.Righe.Count == 0)
+    {
+        <p class="card-body mb-0">Nessun lavoratore corrisponde ai filtri.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Nome e cognome</th>
+                        <th scope="col">Contratto</th>
+                        <th scope="col">Settimana selezionata</th>
+                        <th scope="col">Mese · @Model.Lunedi.ToString("MMMM", italiano)</th>
+                        <th scope="col">Straordinari · @Model.Lunedi.Year</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var riga in Model.Righe)
+                    {
+                        var ore = riga.Ore;
+                        var monte = ore.MonteOre;
+                        <tr>
+                            <th scope="row">
+                                @riga.Persona.NomeCompleto
+                                @if (assenti.Contains(riga.Persona.Id))
+                                {
+                                    <span class="badge text-bg-info"><i class="fa-solid fa-calendar-minus" aria-hidden="true"></i> Assenza approvata</span>
+                                }
+                            </th>
+                            <td>@(riga.Persona.TipoContratto == TipoContratto.AContratto ? "A contratto" : "A chiamata")</td>
+                            <td>
+                                @if (monte is int monteOre)
+                                {
+                                    <div><strong>@ore.OreSettimana / @monteOre h</strong></div>
+                                    <progress class="w-100" value="@Math.Min(ore.OreSettimana, monteOre)" max="@monteOre" aria-label="Monte ore settimanale"></progress>
+                                    @if (ore.StraordinariSettimana > 0)
+                                    {
+                                        <span class="badge text-bg-warning"><i class="fa-solid fa-clock" aria-hidden="true"></i> +@ore.StraordinariSettimana h straordinario</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <strong>@ore.OreSettimana h</strong>
+                                    <div class="small text-body-secondary">Nessun monte ore</div>
+                                }
+                                @if (ore.OreSettimanaConRichieste > ore.OreSettimana)
+                                {
+                                    <div class="small text-primary"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> @ore.OreSettimanaConRichieste h con richieste in attesa</div>
+                                }
+                            </td>
+                            <td>@ore.OreMese h</td>
+                            <td>
+                                @if (ore.LimiteStraordinari is int limite)
+                                {
+                                    <div><strong>@ore.StraordinariAnno di @limite h</strong></div>
+                                    @if (ore.VicinoAlLimite)
+                                    {
+                                        <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Vicino al limite</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="small text-body-secondary">Nessuno straordinario (a chiamata)</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <footer class="card-body d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <span class="text-body-secondary">@(Model.Totale == 0 ? "0 lavoratori" : $"{da}–{a} di {Model.Totale} lavoratori")</span>
+        @if (Model.NumeroPagine > 1)
+        {
+            <nav aria-label="Pagine lavoratori">
+                <ul class="pagination pagination-sm mb-0">
+                    @if (Model.Pagina > 1)
+                    {
+                        <li class="page-item"><a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi, Model.Pagina - 1)" class="page-link" aria-label="Pagina precedente">‹</a></li>
+                    }
+                    <li class="page-item active"><span class="page-link" aria-current="page">@Model.Pagina di @Model.NumeroPagine</span></li>
+                    @if (Model.Pagina < Model.NumeroPagine)
+                    {
+                        <li class="page-item"><a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi, Model.Pagina + 1)" class="page-link" aria-label="Pagina successiva">›</a></li>
+                    }
+                </ul>
+            </nav>
+        }
+    </footer>
+</section>
