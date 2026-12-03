@@ -3,12 +3,11 @@
     ViewData["Title"] = "Pianificazione";
 }
 <h1 class="h4">Pianificazione</h1>
-<p class="text-secondary">@Model.Periodo</p>
 
 <div id="pianificazione" v-cloak>
     <section class="card" aria-label="Griglia di pianificazione">
         <div class="card-body">
-            <pp-pianificazione :colonne="model.colonne" :siti="model.siti" :periodo="model.periodo"></pp-pianificazione>
+            <pp-pianificazione :colonne="model.colonne" :siti="model.siti" :periodo="model.periodo" :team="model.team"></pp-pianificazione>
         </div>
     </section>
 </div>

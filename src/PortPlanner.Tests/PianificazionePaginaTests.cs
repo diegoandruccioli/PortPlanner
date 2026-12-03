@@ -10,6 +10,7 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
         private static readonly Guid BarcaId = Guid.NewGuid();
+        private static readonly Guid TeamId = Guid.NewGuid();
 
         // Due giorni: la barca c'è solo il primo. Lo slot 6 - 12 è quello indicato, gli altri sono vuoti.
         private static PianificazioneViewModel Pagina(SlotGrigliaDTO slot)
@@ -46,7 +47,7 @@ namespace PortPlanner.Tests
         private static SlotGrigliaDTO Mattina(string team = null, OrigineAssegnazione? origine = null, bool nonLavorativo = false,
             params string[] anomalie) => new()
         {
-            Slot = Slot.Dalle6Alle12, TeamNome = team, Origine = origine, NonLavorativo = nonLavorativo, Anomalie = anomalie.ToList()
+            Slot = Slot.Dalle6Alle12, TeamId = team == null ? null : TeamId, TeamNome = team, Origine = origine, NonLavorativo = nonLavorativo, Anomalie = anomalie.ToList()
         };
 
         [Fact]
@@ -65,9 +66,49 @@ namespace PortPlanner.Tests
             var cella = Cella(Mattina("Team 2", OrigineAssegnazione.Supervisore, anomalie: "Contratto scaduto"));
 
             Assert.Equal("T2", cella.Team);
+            Assert.Equal(TeamId, cella.TeamId);
             Assert.True(cella.DaSupervisore);
             Assert.Equal($"giorno/{BarcaId}/2026-11-17", cella.Url);
             Assert.Equal("Sito 1, Mar 17, 6 - 12, Barca A: Team 2, assegnato dal supervisore, anomalie: Contratto scaduto", cella.Descrizione);
+        }
+
+        [Fact]
+        public void Il_menu_dei_team_elenca_quelli_con_un_turno()
+        {
+            var voce = Assert.Single(Pagina(Mattina("Team 2")).Team);
+            Assert.Equal((TeamId, "Team 2"), (voce.Id, voce.Nome));
+            Assert.Empty(Pagina(Mattina()).Team);
+        }
+
+        [Fact]
+        public void Due_team_con_lo_stesso_nome_restano_due_voci_del_menu()
+        {
+            var griglia = new GrigliaDTO
+            {
+                Giorni = new() { Oggi },
+                Siti = new()
+                {
+                    new SitoGrigliaDTO
+                    {
+                        Nome = "Sito 1",
+                        Barche = new(),
+                        Giorni = new()
+                        {
+                            new GiornoSitoDTO
+                            {
+                                Data = Oggi,
+                                Slot = Enum.GetValues<Slot>()
+                                    .Select(s => new SlotGrigliaDTO { Slot = s, TeamId = Guid.NewGuid(), TeamNome = "Team 2" })
+                                    .ToList()
+                            }
+                        }
+                    }
+                }
+            };
+
+            var model = PianificazioneViewModel.Crea(griglia, Oggi, (_, _) => "", _ => "");
+
+            Assert.Equal(4, model.Team.Select(v => v.Id).Distinct().Count());
         }
 
         [Fact]

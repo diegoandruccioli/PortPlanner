@@ -50,6 +50,25 @@ namespace PortPlanner.Tests
             });
 
         [Fact]
+        public async Task Le_assenze_del_periodo_coincidono_con_quelle_chieste_giorno_per_giorno()
+        {
+            using var contesto = ContestoConSeed();
+            var servizio = new AssenzeService(contesto);
+
+            var periodo = await servizio.Query(new AssenzeDelPeriodoQuery { Dal = Oggi.AddDays(-7), Al = Oggi.AddDays(30) });
+
+            Assert.Equal(38, periodo.Count);
+            Assert.Contains(periodo.Values, v => v.Count > 0);
+            foreach (var (data, assenti) in periodo)
+            {
+                var delGiorno = await servizio.Query(new AssenzeDelGiornoQuery { Data = data });
+                Assert.Equal(
+                    delGiorno.Select(a => (a.DipendenteId, a.Tipo, a.Dal, a.Al)).OrderBy(a => a.DipendenteId),
+                    assenti.Select(a => (a.DipendenteId, a.Tipo, a.Dal, a.Al)).OrderBy(a => a.DipendenteId));
+            }
+        }
+
+        [Fact]
         public void Seed_contiene_quattro_assenze()
         {
             using var contesto = ContestoConSeed();

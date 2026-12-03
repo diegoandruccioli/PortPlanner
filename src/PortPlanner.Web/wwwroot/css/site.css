@@ -12075,8 +12075,8 @@ a.pp-griglia-cella:focus-visible {
 
 .pp-piano-blocco {
   display: grid;
-  grid-template-columns: 4rem 3.5rem repeat(var(--pp-colonne), minmax(2.5rem, 1fr));
-  min-width: calc(4rem + 3.5rem + var(--pp-colonne) * 2.5rem);
+  grid-template-columns: 4rem 3.5rem repeat(var(--pp-colonne), minmax(4rem, 1fr));
+  min-width: calc(4rem + 3.5rem + var(--pp-colonne) * 4rem);
   border-bottom: 2px solid #6c757d;
 }
 
@@ -12138,28 +12138,60 @@ a.pp-griglia-cella:focus-visible {
   min-height: 2rem;
 }
 
+.pp-piano-sfondo {
+  grid-row: 1;
+  border-right: 1px solid #adb5bd;
+}
+
 .pp-piano-barra {
+  position: relative;
   grid-row: 1;
   align-self: center;
   margin: 0.25rem 0.125rem;
 }
 
 .pp-piano-cella {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: 3.5rem;
   line-height: 1.2;
-  text-decoration: none;
   border-top: 1px solid #adb5bd;
   border-right: 1px solid #adb5bd;
 }
 
-a.pp-piano-cella:hover,
-a.pp-piano-cella:focus-visible {
+.pp-piano-apri {
+  position: absolute;
+  inset: 0;
+}
+.pp-piano-apri:hover, .pp-piano-apri:focus-visible {
   box-shadow: inset 0 0 0 2px #0d6efd;
+}
+
+.pp-piano-sigla {
+  pointer-events: none;
+}
+
+.pp-piano-icona {
+  position: relative;
+  z-index: 1;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+}
+.pp-piano-icona:hover, .pp-piano-icona:focus-visible {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.pp-piano-attenuata {
+  opacity: 0.3;
 }
 
 .pp-piano-minuto {
