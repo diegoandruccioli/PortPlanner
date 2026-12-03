@@ -121,6 +121,7 @@ namespace PortPlanner.Services.Validazione
         // Ore della settimana se le richieste in attesa fossero accettate.
         public int OreSettimanaConRichieste { get; set; }
 
+        public int StraordinariSettimana { get; set; }
         public int OreMese { get; set; }
         public int OreAnno { get; set; }
 
@@ -284,17 +285,23 @@ namespace PortPlanner.Services.Validazione
             var aContratto = contratto.Tipo == TipoContratto.AContratto;
 
             var perMese = new int[12];
+            var straordinari = new List<(DateOnly Data, int Ore)>();
             if (aContratto)
             {
-                var straordinari = RegoleContrattuali.Straordinari(turni, contratto.OreSettimanali.Value);
+                straordinari = RegoleContrattuali.Straordinari(turni, contratto.OreSettimanali.Value);
                 foreach (var s in straordinari.Where(s => s.Data.Year == qry.Data.Year))
                     perMese[s.Data.Month - 1] += s.Ore;
             }
 
+            var inizioSettimana = RegoleContrattuali.InizioSettimana(qry.Data);
+            var fineSettimana = inizioSettimana.AddDays(6);
             return new RiepilogoOreDTO
             {
                 OreSettimana = RegoleContrattuali.OreNellaSettimana(turni, qry.Data),
                 OreSettimanaConRichieste = RegoleContrattuali.OreNellaSettimana(turni.Concat(inAttesa), qry.Data),
+                StraordinariSettimana = straordinari
+                    .Where(s => s.Data >= inizioSettimana && s.Data <= fineSettimana)
+                    .Sum(s => s.Ore),
                 OreMese = turni.Count(t => t.Data.Year == qry.Data.Year && t.Data.Month == qry.Data.Month) * SlotExtensions.OreDiUnoSlot,
                 OreAnno = turni.Count(t => t.Data.Year == qry.Data.Year) * SlotExtensions.OreDiUnoSlot,
                 MonteOre = aContratto ? contratto.OreSettimanali : null,

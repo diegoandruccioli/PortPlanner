@@ -1,0 +1,46 @@
+@using PortPlanner.Domain
+@model PortPlanner.Web.Areas.Dipendente.Profilo.PreferenzeViewModel
+@{
+    Layout = "_LayoutDipendente";
+    ViewData["Title"] = "Preferenze";
+    ViewData["NomeDipendente"] = Model.NomeCompleto;
+    ViewData["InizialiDipendente"] = Model.Iniziali;
+    ViewData["DipendenteAChiamata"] = Model.AChiamata;
+    var opzioni = new[]
+    {
+        (Slot.Dalle0Alle6, "0 – 6"),
+        (Slot.Dalle6Alle12, "6 – 12"),
+        (Slot.Dalle12Alle18, "12 – 18"),
+        (Slot.Dalle18Alle24, "18 – 24")
+    };
+}
+
+<section class="pp-profilo-preferenze" aria-labelledby="titoloPreferenze">
+    <a class="pp-profilo-indietro" href="/Dipendente/Profilo">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+        Torna al profilo
+    </a>
+    <h2 id="titoloPreferenze">Preferenze di slot</h2>
+    <p class="text-body-secondary">Scegli gli slot in cui preferisci lavorare. Il supervisore li usa come indicazione quando assegna i turni.</p>
+
+    <form asp-action="Preferenze" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <fieldset>
+            <legend>Slot preferiti</legend>
+            <div class="pp-profilo-slot">
+                @foreach (var opzione in opzioni)
+                {
+                    <input class="btn-check" type="checkbox" id="slot-@opzione.Item1"
+                           name="Slot" value="@opzione.Item1" checked="@Model.Slot.Contains(opzione.Item1)" />
+                    <label class="pp-profilo-slot-chip" for="slot-@opzione.Item1">
+                        <i class="fa-regular fa-circle-check" aria-hidden="true"></i>
+                        @opzione.Item2
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <p class="pp-profilo-nota">Nessuna preferenza: va bene qualsiasi slot.</p>
+        <button class="btn btn-primary w-100 pp-profilo-salva" type="submit">Salva preferenze</button>
+    </form>
+</section>

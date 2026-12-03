@@ -1,0 +1,97 @@
+@using PortPlanner.Domain
+@model PortPlanner.Web.Areas.Dipendente.Profilo.ProfiloViewModel
+@{
+    Layout = "_LayoutDipendente";
+    ViewData["Title"] = "Profilo";
+    ViewData["NomeDipendente"] = Model.Dati.NomeCompleto;
+    ViewData["InizialiDipendente"] = Model.Iniziali;
+    ViewData["DipendenteAChiamata"] = Model.AChiamata;
+}
+
+<section class="pp-profilo" aria-labelledby="titoloProfilo">
+    <h2 class="visually-hidden" id="titoloProfilo">Il tuo profilo</h2>
+    <header class="pp-profilo-identita">
+        <span class="pp-profilo-avatar" aria-hidden="true">@Model.Iniziali</span>
+        <h2>@Model.Dati.NomeCompleto</h2>
+        <p>@Model.EtichettaRuoli · @Model.EtichettaContratto</p>
+    </header>
+
+    <section class="pp-profilo-card" aria-labelledby="titoloTeam">
+        <h3 id="titoloTeam"><i class="fa-solid fa-people-group" aria-hidden="true"></i> Team</h3>
+        @if (string.IsNullOrEmpty(Model.Dati.TeamNome))
+        {
+            <p>Nessun team</p>
+        }
+        else
+        {
+            <strong>@Model.Dati.TeamNome</strong>
+            @if (!string.IsNullOrEmpty(Model.Dati.CapogruppoNome))
+            {
+                <p>Capogruppo @Model.Dati.CapogruppoNome</p>
+            }
+        }
+    </section>
+
+    <section class="pp-profilo-card" aria-labelledby="titoloPatenti">
+        <h3 id="titoloPatenti">Patenti</h3>
+        @if (Model.Dati.Patenti.Count == 0)
+        {
+            <span class="pp-profilo-patente pp-profilo-patente-assente">
+                <i class="fa-solid fa-minus-circle" aria-hidden="true"></i>
+                Nessuna patente
+            </span>
+        }
+        else
+        {
+            <ul class="pp-profilo-patenti">
+                @foreach (var patente in Model.Dati.Patenti)
+                {
+                    <li>
+                        <span class="pp-profilo-patente @Model.ClasseStatoPatente(patente.Stato)">
+                            <i class="@Model.IconaStatoPatente(patente.Stato)" aria-hidden="true"></i>
+                            @Model.EtichettaTipoPatente(patente.Tipo) @Model.EtichettaStatoPatente(patente.Stato)
+                        </span>
+                        <small>Scade il @Model.ScadenzaPatente(patente.Scadenza)</small>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <a class="pp-profilo-card pp-profilo-link" href="/Dipendente/Profilo/Preferenze">
+        <span>
+            <strong>Preferenze di slot</strong>
+            <small>@Model.EtichettaPreferenze</small>
+        </span>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+    </a>
+
+    @if (!Model.AChiamata)
+    {
+        <section class="pp-profilo-card pp-profilo-ore" aria-labelledby="titoloOre">
+            <h3 id="titoloOre">Ore e straordinari</h3>
+            <p>Questa settimana: <strong>@Model.Dati.OreSettimana di @Model.Dati.OreSettimanali h</strong></p>
+            <p>Straordinari: @Model.Dati.StraordinariSettimana h questa settimana · @Model.Dati.StraordinariAnno di @Model.Dati.LimiteStraordinari h nell'anno</p>
+        </section>
+    }
+
+    <section class="pp-profilo-card pp-profilo-contatti" aria-labelledby="titoloContatti">
+        <h3 id="titoloContatti">Contatti</h3>
+        <dl>
+            <div>
+                <dt>Telefono</dt>
+                <dd><a href="tel:@Model.Dati.Telefono">@Model.Dati.Telefono</a></dd>
+            </div>
+            <div>
+                <dt>Email</dt>
+                <dd><a href="mailto:@Model.Dati.Email">@Model.Dati.Email</a></dd>
+            </div>
+        </dl>
+    </section>
+
+    <p class="pp-profilo-nota">Per modificare i tuoi dati contatta il supervisore.</p>
+    <form class="pp-profilo-esci" method="post" action="/Login/Logout">
+        @Html.AntiForgeryToken()
+        <button class="btn btn-outline-secondary w-100" type="submit">Esci</button>
+    </form>
+</section>

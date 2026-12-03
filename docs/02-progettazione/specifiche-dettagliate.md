@@ -464,6 +464,7 @@ Pagine SVG 141–152.
 - **Anna Conti (assente Mer 18 – Ven 20 nov):** nelle 2.1 del capogruppo (Gio 19, Ven 20) compare con il badge "Assente 18 – 20 nov"; il suo Dettaglio non ha turni in quei giorni (prossimi: Mar 17, Mar 24, Mer 25); in Ore ha 12 di 36 h nella settimana. Oggi (Mar 17) è presente e pianifica in anticipo.
 
 # Punti aperti
+- **Pagina completa «Le mie ore» del dipendente (specifica 5.6):** questa issue mostra solo il riepilogo nel Profilo; il dettaglio delle ore e dei turni resta da realizzare.
 - Stato visivo del giorno con turno assegnato: la specifica 5.4 e il mockup lo mostrano acceso; la scelta di implementazione lo rende acceso ma non modificabile, con l'etichetta «Turno assegnato». Da confermare con il gruppo.
 
 Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
