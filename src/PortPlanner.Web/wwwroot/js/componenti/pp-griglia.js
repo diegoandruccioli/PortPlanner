@@ -30,7 +30,7 @@ Vue.component("pp-griglia", {
                     </template>
                 </div>
             </div>
-            <div v-for="riga in righe" :key="riga.nome" class="pp-griglia-riga">
+            <div v-for="riga in righe" :key="riga.nome" class="pp-griglia-riga" :class="{ 'pp-griglia-attenuata': riga.attenuata }">
                 <div class="pp-griglia-sito small fw-bold">{{ riga.nome }}</div>
                 <component :is="cella.url ? 'a' : 'div'" v-for="(cella, i) in riga.celle" :key="'cella' + i"
                            :href="cella.url" :title="cella.url ? cella.descrizione : null" :aria-label="cella.url ? cella.descrizione : null"
@@ -38,11 +38,13 @@ Vue.component("pp-griglia", {
                            :style="{ gridColumn: i + 2 }">
                     <slot name="cella" :cella="cella"></slot>
                 </component>
-                <a v-for="barra in riga.barre" :key="barra.url" :href="barra.url" :title="barra.etichetta" :aria-label="barra.etichetta"
-                   class="pp-griglia-barra badge text-bg-primary text-start text-truncate text-decoration-none"
-                   :style="{ gridColumn: (barra.inizio + 2) + ' / span ' + barra.durata }">
+                <component :is="barra.url ? 'a' : 'div'" v-for="barra in riga.barre" :key="'barra' + barra.inizio" :href="barra.url"
+                           :title="barra.etichetta" :aria-label="barra.url ? barra.etichetta : null"
+                           class="pp-griglia-barra badge text-start text-truncate text-decoration-none"
+                           :class="barra.secondaria ? 'text-bg-secondary' : 'text-bg-primary'"
+                           :style="{ gridColumn: (barra.inizio + 2) + ' / span ' + barra.durata }">
                     <i class="fa-solid fa-ship" aria-hidden="true"></i>&nbsp;{{ barra.etichetta }}
-                </a>
+                </component>
             </div>
         </div>
         <p v-if="periodo && daScorrere" class="pp-griglia-scorri small text-secondary text-end mt-1 mb-0">

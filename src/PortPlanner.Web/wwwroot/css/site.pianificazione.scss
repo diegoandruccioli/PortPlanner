@@ -119,6 +119,90 @@ a.pp-griglia-cella:focus-visible {
     }
 }
 
+// Home del capogruppo: i siti su cui il team non ha niente sono grigi.
+.pp-griglia-attenuata {
+    background-color: $gray-100;
+
+    .pp-griglia-sito {
+        background-color: $gray-100;
+        color: $secondary;
+    }
+}
+
+// La barra della barca sta in alto: la cella con i segmenti le lascia il posto.
+.pp-griglia-cella:has(.pp-segmenti) {
+    padding-top: 2.75rem;
+    padding-bottom: .5rem;
+}
+
+// I quattro slot di un giorno: stato con colore, icona e testo per chi non vede la griglia.
+.pp-segmenti {
+    width: 100%;
+    padding: 0 .25rem;
+    text-align: center;
+}
+
+.pp-segmenti-testo {
+    font-size: .75rem;
+    color: $body-color;
+}
+
+.pp-segmento {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    max-width: 1.75rem;
+    height: 1.25rem;
+    border: $border-width solid transparent;
+    border-radius: $border-radius-sm;
+    font-size: .65rem;
+    font-weight: $font-weight-bold;
+    text-decoration: none;
+}
+
+a.pp-segmento:hover,
+a.pp-segmento:focus-visible {
+    box-shadow: 0 0 0 .15rem rgba($primary, .4);
+}
+
+.pp-segmento-scelto {
+    background-color: $primary;
+    color: $white;
+
+    &:hover {
+        color: $white;
+    }
+}
+
+.pp-segmento-imposto {
+    background-color: $blue-100;
+    border-color: $primary;
+    color: $blue-800;
+}
+
+.pp-segmento-da-scegliere {
+    border: $border-width dashed $primary;
+    background-color: $white;
+    color: $primary;
+}
+
+.pp-segmento-non-lavorativo {
+    border-color: $gray-500;
+    background-image: repeating-linear-gradient(45deg, $gray-400, $gray-400 .2rem, $gray-100 .2rem, $gray-100 .4rem);
+    color: $gray-900;
+}
+
+.pp-segmento-altro-team {
+    background-color: $gray-300;
+    color: $gray-800;
+}
+
+.pp-segmento-vuoto {
+    background-color: $gray-100;
+    border-color: $gray-300;
+}
+
 // Pagina 2.0: slot libero tratteggiato, slot non lavorativo grigio a righe.
 .pp-slot-vuoto {
     border: $border-width dashed $gray-500;
