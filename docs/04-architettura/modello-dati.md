@@ -20,7 +20,7 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D12 | Le date (`Arrivo`, `Partenza`, `Data`, scadenze, contratto) sono `DateOnly`. |
 | D13 | Su un sito la partenza di una barca precede l'arrivo della successiva: mai lo stesso giorno. |
 | D14 | `TipoMerce` è un `enum`. |
-| D15 | Al login il cookie contiene i claim `Profilo`, `DipendenteId` e `TeamId` (se esiste). Se cambia il capogruppo serve un nuovo accesso. |
+| D15 | Al login il cookie contiene i claim `Profilo`, `DipendenteId` e `TeamId` (se esiste). A ogni richiesta i claim vengono ricalcolati: se cambiano capogruppo, team o nome, il cookie si aggiorna senza un nuovo accesso. |
 | D16 | Il seed ha sette barche (D ed E arrivano dopo 7 giorni, F e G dopo la seconda settimana per la vista a 31 giorni), nessuno storico, e la griglia del Team 2 su Barca A identica alle specifiche. |
 | D17 | `DataGenerator.Initialize(context, oggi)` riceve la data: l'app passa quella di sistema, i test una fissa. Il seed parte da `Startup` all'avvio, non dal costruttore del `DbContext`, così i test dei modelli partono da un database vuoto. |
 | D18 | `SlotNonLavorativo` appartiene alla barca, non a un team: la chiave è barca, data e slot. Cambiando il team gestore i blocchi restano; un'assegnazione del supervisore in uno slot bloccato vince e il blocco resta. |
@@ -50,7 +50,7 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 - Profilo **Supervisore**: `Utente.IsSupervisore = true`, nessun `Dipendente`.
 - Profilo **Capogruppo**: non è un campo. Un `Dipendente` è capogruppo se compare in `Team.CapogruppoId`.
 - Profilo **Dipendente**: tutti gli altri lavoratori.
-- Il profilo si calcola al login (`CheckLoginCredentialsQuery`, enum `Profilo`) e finisce nel cookie: `ClaimTypes.Role` contiene il profilo, più `ClaimTypes.Name` (nome e cognome), `PortPlanner.DipendenteId` e `PortPlanner.TeamId` (assenti per chi non li ha). Il menu cambia di conseguenza.
+- Il profilo si calcola al login (`CheckLoginCredentialsQuery`, enum `Profilo`) e finisce nel cookie: `ClaimTypes.Role` contiene il profilo, più `ClaimTypes.Name` (nome e cognome), `PortPlanner.DipendenteId` e `PortPlanner.TeamId` (assenti per chi non li ha). Il menu cambia di conseguenza. A ogni richiesta (`AccountCollegatoQuery`) i dati vengono riletti; un account che non può più usare l'app viene scollegato.
 - Se cambia il capogruppo o il team di una persona, il suo cookie resta com'era finché non rientra (D15). Un cookie senza profilo, come quelli emessi prima di questa regola, porta a un nuovo login.
 - Email e password errate, o un account che non è né supervisore né lavoratore, danno lo stesso messaggio ("Email o password errate"): non si capisce quali email esistono. L'email si confronta senza maiuscole né spazi.
 - Le pagine del Supervisore e del Capogruppo stanno in due aree (`Areas/Supervisore`, `Areas/Capogruppo`). Il controller base di ogni area ha `[Authorize(Roles = ...)]` con le costanti `Profili.Supervisore`, `Profili.Capogruppo` e `Profili.Dipendente`. Ogni profilo apre solo la propria area: il supervisore non apre le pagine del capogruppo.

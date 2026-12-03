@@ -12,7 +12,8 @@ namespace PortPlanner.Services.Shared
         public string Password { get; set; }
     }
 
-    public record EsistenzaAccountQuery(Guid UtenteId);
+    // I dati di adesso di chi è già collegato, per tenere aggiornato il cookie.
+    public record AccountCollegatoQuery(Guid UtenteId);
 
     // Chi ha fatto il login: i dati che finiscono nel cookie.
     public class UtenteAutenticatoDTO
@@ -37,8 +38,15 @@ namespace PortPlanner.Services.Shared
         // così non si capisce quali email esistono.
         private const string MessaggioCredenziali = "Email o password errate";
 
-        public Task<bool> Query(EsistenzaAccountQuery qry) =>
-            _dbContext.Utenti.AsNoTracking().AnyAsync(u => u.Id == qry.UtenteId);
+        // Vuoto se l'account non esiste più o non può più usare l'app.
+        public async Task<UtenteAutenticatoDTO> Query(AccountCollegatoQuery qry)
+        {
+            var utente = await _dbContext.Utenti.AsNoTracking()
+                .Include(u => u.Dipendente)
+                .FirstOrDefaultAsync(u => u.Id == qry.UtenteId);
+
+            return utente == null ? null : await Autenticato(utente);
+        }
 
         // Controlla email e password e calcola il profilo di chi entra.
         // Lancia LoginException se le credenziali non sono valide.
@@ -53,6 +61,12 @@ namespace PortPlanner.Services.Shared
             if (utente == null || utente.IsMatchWithPassword(qry.Password) == false)
                 throw new LoginException(MessaggioCredenziali);
 
+            return await Autenticato(utente) ?? throw new LoginException(MessaggioCredenziali);
+        }
+
+        // Profilo e team di un account. Vuoto se non è né supervisore né lavoratore: non ha niente da fare nell'app.
+        private async Task<UtenteAutenticatoDTO> Autenticato(Utente utente)
+        {
             var risultato = new UtenteAutenticatoDTO
             {
                 Id = utente.Id,
@@ -68,9 +82,8 @@ namespace PortPlanner.Services.Shared
                 return risultato;
             }
 
-            // Un account che non è né supervisore né lavoratore non ha niente da fare nell'app.
             if (utente.Dipendente == null)
-                throw new LoginException(MessaggioCredenziali);
+                return null;
 
             var dipendente = utente.Dipendente;
             var isCapogruppo = await _dbContext.Team.AnyAsync(t => t.DataArchiviazione == null && t.CapogruppoId == dipendente.Id);

@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using System;
-using System.Collections.Generic;
-using System.Security.Claims;
 using PortPlanner.Services.Shared;
 using System.Threading.Tasks;
 using PortPlanner.Infrastructure;
@@ -29,23 +27,7 @@ namespace PortPlanner.Web.Features.Login
 
         private ActionResult LoginAndRedirect(UtenteAutenticatoDTO utente, string returnUrl, bool rememberMe)
         {
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.NameIdentifier, utente.Id.ToString()),
-                new Claim(ClaimTypes.Email, utente.Email),
-                new Claim(ClaimTypes.Name, utente.NomeCompleto),
-                new Claim(ClaimTypes.Role, utente.Profilo.ToString())
-            };
-
-            if (utente.DipendenteId.HasValue)
-                claims.Add(new Claim(PortPlannerClaims.DipendenteId, utente.DipendenteId.Value.ToString()));
-
-            if (utente.TeamId.HasValue)
-                claims.Add(new Claim(PortPlannerClaims.TeamId, utente.TeamId.Value.ToString()));
-
-            var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-
-            HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(claimsIdentity), new AuthenticationProperties
+            HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, PortPlannerClaims.CreaPrincipale(utente), new AuthenticationProperties
             {
                 ExpiresUtc = (rememberMe) ? DateTimeOffset.UtcNow.AddMonths(3) : null,
                 IsPersistent = rememberMe,
