@@ -1,0 +1,181 @@
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+using PortPlanner.Infrastructure;
+using PortPlanner.Services;
+using PortPlanner.Services.Anagrafica;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Turni;
+using PortPlanner.Services.Validazione;
+using PortPlanner.Web.Areas.Supervisore;
+
+namespace PortPlanner.Tests
+{
+    public class OreSupervisoreTests
+    {
+        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Lunedi = new(2026, 11, 16);
+        private static readonly DateTimeOffset Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12);
+
+        private static PortPlannerDbContext Contesto()
+        {
+            var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            var db = new PortPlannerDbContext(opzioni);
+            DataGenerator.Initialize(db, Oggi);
+            return db;
+        }
+
+        [Theory]
+        [InlineData("Conti", 36, 300)]
+        [InlineData("Riva", 38, 250)]
+        [InlineData("Marini", null, null)]
+        public async Task I_riepiloghi_applicano_il_contratto(string cognome, int? monte, int? limite)
+        {
+            using var db = Contesto();
+            var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == cognome);
+            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = persona.Id, Data = Lunedi, Istante = Istante, IncludiSettimaneDelMese = true
+            });
+            Assert.Equal(monte, ore.MonteOre);
+            Assert.Equal(limite, ore.LimiteStraordinari);
+            Assert.Equal(ore.OreMese, ore.SettimaneDelMese.Sum(s => s.Ore));
+            Assert.Equal(ore.StraordinariPerMese[Lunedi.Month - 1], ore.SettimaneDelMese.Sum(s => s.Straordinari));
+            Assert.Equal(monte.HasValue ? persona.StraordinariPregressi : 0, ore.StraordinariAnno - ore.StraordinariPerMese.Sum());
+        }
+
+        [Fact]
+        public async Task Richieste_in_attesa_si_aggiungono_alle_ore_confermate_una_volta()
+        {
+            using var db = Contesto();
+            var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
+            var barca = await db.Barche.FirstAsync();
+            var supervisore = await db.Utenti.SingleAsync(u => u.IsSupervisore);
+            var team = await db.Team.FirstAsync();
+            var data = new DateOnly(2027, 1, 5);
+            db.AssegnazioniTeam.Add(new AssegnazioneTeam
+            {
+                BarcaId = barca.Id, TeamId = team.Id, Data = data, Slot = Slot.Dalle6Alle12,
+                Persone = { new AssegnazionePersona { DipendenteId = persona.Id, Ruolo = persona.RuoloPrincipale } }
+            });
+            foreach (var slot in new[] { Slot.Dalle6Alle12, Slot.Dalle12Alle18, Slot.Dalle12Alle18 })
+                db.Richieste.Add(new Richiesta
+                {
+                    DipendenteId = persona.Id, BarcaId = barca.Id, Data = data, Slot = slot,
+                    TeamRichiedenteId = team.Id, TeamRichiedenteNomeStorico = team.Nome,
+                    RichiedenteId = supervisore.Id, DestinatarioId = supervisore.Id, Stato = StatoRichiesta.InAttesa
+                });
+            await db.SaveChangesAsync();
+            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = persona.Id, Data = data, Istante = Istante
+            });
+            Assert.Equal(6, ore.OreSettimana);
+            Assert.Equal(12, ore.OreSettimanaConRichieste);
+            Assert.Equal(6, ore.OreMese);
+        }
+
+        [Fact]
+        public async Task Il_filtro_applica_la_soglia_prima_della_paginazione()
+        {
+            using var db = Contesto();
+            var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
+            persona.StraordinariPregressi = 240;
+            persona.AnnoStraordinariPregressi = Oggi.Year;
+            await db.SaveChangesAsync();
+            var validazione = new ValidazioneService(db);
+            Assert.DoesNotContain(persona.Id, await validazione.Query(new ViciniAlLimiteStraordinariQuery(Oggi.Year)));
+            persona.StraordinariPregressi++;
+            await db.SaveChangesAsync();
+            var ids = await validazione.Query(new ViciniAlLimiteStraordinariQuery(Oggi.Year));
+            var anagrafica = new AnagraficaService(db, validazione);
+            var elenco = await anagrafica.Query(new ElencoDipendentiQuery { DipendenteIds = ids, Oggi = Oggi });
+            Assert.Contains(elenco.Dipendenti, d => d.Id == persona.Id);
+            var chiamati = await anagrafica.Query(new ElencoDipendentiQuery
+            {
+                DipendenteIds = ids, Oggi = Oggi, TipoContratto = TipoContratto.AChiamata, Pagina = 20
+            });
+            Assert.Empty(chiamati.Dipendenti);
+            Assert.Equal(1, chiamati.Pagina);
+        }
+
+        [Fact]
+        public async Task La_settimana_riporta_solo_assenze_approvate()
+        {
+            using var db = Contesto();
+            var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
+            var altra = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Ricci");
+            db.Assenze.AddRange(
+                new Assenza { DipendenteId = persona.Id, Dal = Lunedi.AddDays(-1), Al = Lunedi, Stato = StatoAssenza.Approvata },
+                new Assenza { DipendenteId = altra.Id, Dal = Lunedi, Al = Lunedi, Stato = StatoAssenza.InAttesa });
+            await db.SaveChangesAsync();
+            var assenze = await new AssenzeService(db).Query(new AssenzeDelPeriodoQuery { Dal = Lunedi, Al = Lunedi.AddDays(6) });
+            Assert.Equal(7, assenze.Count);
+            Assert.Contains(assenze[Lunedi], a => a.DipendenteId == persona.Id);
+            Assert.DoesNotContain(assenze[Lunedi], a => a.DipendenteId == altra.Id);
+        }
+
+        [Fact]
+        public async Task I_turni_mantengono_lo_stato_e_i_periodi_a_cavallo_d_anno()
+        {
+            using var db = Contesto();
+            var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
+            var team = await db.Team.FirstAsync();
+            var barca = await db.Barche.FirstAsync();
+            var lunedi = new DateOnly(2026, 12, 28);
+            var domenica = lunedi.AddDays(6);
+            var istante = RichiesteTempo.InizioSlot(lunedi.AddDays(3), Slot.Dalle6Alle12);
+            foreach (var (data, slot, nonSvolto) in new[]
+            {
+                (lunedi, Slot.Dalle6Alle12, false), (lunedi.AddDays(3), Slot.Dalle0Alle6, true),
+                (lunedi.AddDays(3), Slot.Dalle6Alle12, false), (lunedi.AddDays(4), Slot.Dalle6Alle12, false)
+            })
+                db.AssegnazioniTeam.Add(new AssegnazioneTeam
+                {
+                    BarcaId = barca.Id, TeamId = team.Id, Data = data, Slot = slot,
+                    Persone = { new AssegnazionePersona { DipendenteId = persona.Id, Ruolo = persona.RuoloPrincipale, NonSvolto = nonSvolto } }
+                });
+            await db.SaveChangesAsync();
+            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = persona.Id, Data = lunedi, Istante = istante, IncludiSettimaneDelMese = true
+            });
+            var turni = await new TurniService(db).Query(new TurniRiepilogoOreQuery(persona.Id, lunedi, domenica, istante));
+            var riepilogo = new RiepilogoIndividualeOreViewModel("Marta Pini", persona.TipoContratto, lunedi, domenica, ore, turni);
+            Assert.Equal(new[] { StatoTurnoRiepilogo.Svolto, StatoTurnoRiepilogo.NonSvolto, StatoTurnoRiepilogo.InCorso, StatoTurnoRiepilogo.Previsto },
+                riepilogo.TurniSettimana.Select(t => t.Stato));
+            Assert.Equal(0, riepilogo.TurniSettimana[1].Ore);
+            Assert.Equal(3, riepilogo.TurniAnno.Count);
+            Assert.Equal(3, riepilogo.TurniMese.Count);
+            Assert.Equal(18, ore.OreSettimana);
+            Assert.Equal(12, ore.OreMese);
+        }
+
+        [Fact]
+        public async Task Lo_straordinario_a_cavallo_d_anno_compare_nel_mese_del_turno()
+        {
+            using var db = Contesto();
+            var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
+            var team = await db.Team.FirstAsync();
+            var barca = await db.Barche.FirstAsync();
+            var lunedi = new DateOnly(2026, 12, 28);
+            foreach (var giorno in Enumerable.Range(0, 7))
+                db.AssegnazioniTeam.Add(new AssegnazioneTeam
+                {
+                    BarcaId = barca.Id, TeamId = team.Id, Data = lunedi.AddDays(giorno), Slot = Slot.Dalle6Alle12,
+                    Persone = { new AssegnazionePersona { DipendenteId = persona.Id, Ruolo = persona.RuoloPrincipale } }
+                });
+            await db.SaveChangesAsync();
+            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            {
+                DipendenteId = persona.Id, Data = new DateOnly(2027, 1, 1), Istante = Istante, IncludiSettimaneDelMese = true
+            });
+            Assert.Equal(42, ore.OreSettimana);
+            Assert.Equal(18, ore.OreMese);
+            Assert.Equal(6, ore.StraordinariAnno);
+            Assert.Equal(6, ore.StraordinariPerMese[0]);
+            Assert.Equal(new SettimanaOreDTO(lunedi, 18, 6), Assert.Single(ore.SettimaneDelMese));
+        }
+    }
+}

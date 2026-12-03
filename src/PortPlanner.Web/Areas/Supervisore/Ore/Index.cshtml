@@ -92,9 +92,12 @@
                     {
                         var ore = riga.Ore;
                         var monte = ore.MonteOre;
-                        <tr>
+                        var parametri = Model.Parametri(Model.Lunedi, Model.Pagina);
+                        parametri["lavoratore"] = riga.Persona.Id.ToString();
+                        <tr class="position-relative">
                             <th scope="row">
-                                @riga.Persona.NomeCompleto
+                                <span class="badge rounded-pill bg-body-secondary text-body me-1" aria-hidden="true">@riga.Persona.Nome[0]@riga.Persona.Cognome[0]</span>
+                                <a asp-action="Index" asp-all-route-data="@parametri" class="stretched-link link-body-emphasis text-decoration-none">@riga.Persona.NomeCompleto</a>
                                 @if (assenti.Contains(riga.Persona.Id))
                                 {
                                     <span class="badge text-bg-info"><i class="fa-solid fa-calendar-minus" aria-hidden="true"></i> Assenza approvata</span>
@@ -126,6 +129,7 @@
                                 @if (ore.LimiteStraordinari is int limite)
                                 {
                                     <div><strong>@ore.StraordinariAnno di @limite h</strong></div>
+                                    <progress class="w-100" value="@Math.Min(ore.StraordinariAnno, limite)" max="@limite" aria-label="Limite annuale degli straordinari"></progress>
                                     @if (ore.VicinoAlLimite)
                                     {
                                         <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Vicino al limite</span>
@@ -162,3 +166,29 @@
         }
     </footer>
 </section>
+
+@if (Model.Riepilogo != null)
+{
+    <partial name="_RiepilogoOre" model="Model.Riepilogo" />
+}
+
+@section scripts {
+    @if (Model.Riepilogo != null)
+    {
+        <script>
+            window.addEventListener("load", () => {
+                const finestra = document.getElementById("riepilogoIndividualeOre");
+                const url = new URL(window.location.href);
+                const lavoratore = url.searchParams.get("lavoratore");
+                url.searchParams.delete("lavoratore");
+                finestra.addEventListener("hidden.bs.modal", () => {
+                    history.replaceState(null, "", url);
+                    const riga = Array.from(document.querySelectorAll("a.stretched-link"))
+                        .find(link => new URL(link.href).searchParams.get("lavoratore") === lavoratore);
+                    riga?.focus();
+                }, { once: true });
+                bootstrap.Modal.getOrCreateInstance(finestra).show();
+            }, { once: true });
+        </script>
+    }
+}

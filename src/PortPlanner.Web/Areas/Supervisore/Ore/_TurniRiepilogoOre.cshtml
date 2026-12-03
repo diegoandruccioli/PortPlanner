@@ -1,0 +1,38 @@
+@using System.Globalization
+@using PortPlanner.Domain
+@using PortPlanner.Services.Turni
+@model IReadOnlyList<TurnoRiepilogoOreDTO>
+
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">Nessun turno nel periodo.</p>
+}
+else
+{
+    <h4 class="h6">Turni del periodo</h4>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead class="table-light"><tr><th scope="col">Giorno</th><th scope="col">Barca e sito</th><th scope="col">Slot</th><th scope="col">Ruolo</th><th scope="col">Ore</th><th scope="col">Stato</th></tr></thead>
+            <tbody>
+                @foreach (var turno in Model)
+                {
+                    var (testo, colore, icona) = turno.Stato switch
+                    {
+                        StatoTurnoRiepilogo.Svolto => ("Svolto", "success", "circle-check"),
+                        StatoTurnoRiepilogo.InCorso => ("In corso", "primary", "clock"),
+                        StatoTurnoRiepilogo.NonSvolto => ("Non svolto", "danger", "circle-xmark"),
+                        _ => ("Previsto", "secondary", "calendar")
+                    };
+                    <tr>
+                        <th scope="row">@turno.Data.ToString("ddd d MMM yyyy", CultureInfo.GetCultureInfo("it-IT"))</th>
+                        <td>@turno.Barca · @turno.Sito</td>
+                        <td class="text-nowrap">@turno.Slot.OraInizio()–@turno.Slot.OraFine()</td>
+                        <td>@turno.Ruolo</td>
+                        <td>@turno.Ore h</td>
+                        <td><span class="badge text-bg-@colore"><i class="fa-solid fa-@icona" aria-hidden="true"></i> @testo</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

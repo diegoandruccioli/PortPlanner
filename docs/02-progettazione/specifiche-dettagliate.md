@@ -428,6 +428,8 @@ Pagine: supervisore 103–108, dipendente 109–114.
 
 ### Ore e straordinari (supervisore)
 - **Voce "Ore" nella sidebar** (sotto Utenti) → pagina 103: tabella per lavoratore con contratto, ore della settimana su monte (barra), ore del mese, straordinari nell'anno su limite (300 h con 36 h, 250 h con 38 h; fonte CCNL porti art. 8). Pill "Vicino al limite" oltre l'80 %. Filtro "Vicini al limite annuo", filtro contratto, frecce settimana.
+- **R5:** confermate e con richieste in attesa sono due valori distinti. Si può cercare per nome e cognome e sfogliare 10 lavoratori alla volta. Le assenze approvate della settimana sono segnalate anche sulle righe. Le ore e gli straordinari vengono da D2.
+- **Riepilogo dalla lista:** il modal apre Settimana, Mese e Anno. La settimana va da lunedì a domenica. Nel mese le ore sono raggruppate per settimana e gli straordinari sono attribuiti alla data del turno che li produce. L'anno mostra il residuo e un grafico mensile, che riporta solo gli straordinari dei turni registrati. Il totale annuo include anche l'eventuale saldo iniziale. I turni non svolti restano consultabili con 0 h.
 - **Scheda Dettaglio utente:** link "Ore e straordinari" nei Turni futuri → modal 104 (Settimana), 108 (Mese), 105 (Anno, grafico mensile).
 - **Ore = pianificate** (ogni turno vale 6 h) **con correzione del supervisore**: dal menu ⋯ di un turno passato/in corso "Segna come non svolto" → conferma 106 (mostra effetto sulle ore, avviso al dipendente, annullabile) → toast 107 con Annulla.
 - **Straordinario** = ore oltre il monte settimanale. I chiamati non hanno monte né straordinari: solo ore e giornate.
