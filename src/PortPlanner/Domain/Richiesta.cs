@@ -11,8 +11,9 @@ namespace PortPlanner.Domain
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public Guid Id { get; set; }
 
-        public Guid DipendenteId { get; set; }
+        public Guid? DipendenteId { get; set; }
         public Dipendente Dipendente { get; set; }
+        public Guid? DipendenteIdStorico { get; set; }
 
         public Guid BarcaId { get; set; }
         public Barca Barca { get; set; }
@@ -30,10 +31,10 @@ namespace PortPlanner.Domain
         [Required]
         public string TeamRichiedenteNomeStorico { get; set; }
 
-        public Guid RichiedenteId { get; set; }
+        public Guid? RichiedenteId { get; set; }
         public Utente Richiedente { get; set; }
 
-        public Guid DestinatarioId { get; set; }
+        public Guid? DestinatarioId { get; set; }
         public Utente Destinatario { get; set; }
 
         public StatoRichiesta Stato { get; set; }

@@ -1,0 +1,63 @@
+@using PortPlanner.Services.Anagrafica
+@using PortPlanner.Services.Validazione
+@{
+    var turni = (TurniLavoratoreDTO)ViewData["Turni"];
+    var vincoli = (RiepilogoVincoliDTO)ViewData["Vincoli"];
+    var ore = (RiepilogoOreDTO)ViewData["Ore"];
+}
+<section class="card card-body mt-3">
+    <h2 class="h5">Turni futuri</h2>
+    @await Html.PartialAsync("_RigheTurni", (turni.Futuri.Take(5).AsEnumerable(), true))
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#tuttiTurni">Vedi tutti i turni</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vincoliLavoratore">@vincoli.RigheConAvviso avvisi · Vincoli contrattuali</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#oreLavoratore">Ore e straordinari</button>
+    </div>
+</section>
+<div class="modal fade" id="tuttiTurni" tabindex="-1" aria-labelledby="titoloTurni">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title h5" id="titoloTurni">Tutti i turni</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+        <div class="modal-body">
+            <div class="nav nav-tabs mb-3" role="tablist">
+                <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#turniFuturi" role="tab">Futuri (@turni.Futuri.Count)</button>
+                <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#turniPassati" role="tab">Passati (@turni.Passati.Count)</button>
+            </div>
+            <div class="tab-content">
+                <div class="tab-pane active" id="turniFuturi" role="tabpanel">@await Html.PartialAsync("_RigheTurni", (turni.Futuri.AsEnumerable(), true))</div>
+                <div class="tab-pane" id="turniPassati" role="tabpanel">@await Html.PartialAsync("_RigheTurni", (turni.Passati.AsEnumerable(), false))</div>
+            </div>
+        </div>
+    </div></div>
+</div>
+<div class="modal fade" id="vincoliLavoratore" tabindex="-1" aria-labelledby="titoloVincoli">
+    <div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title h5" id="titoloVincoli">Vincoli contrattuali</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+        <div class="modal-body">
+            @foreach (var riga in vincoli.Righe.Where(r => r.Stato != StatoVincolo.NonApplicabile))
+            {
+                var avviso = riga.Stato == StatoVincolo.ConAvviso;
+                <h3 class="h6">@riga.Tipo</h3>
+                <span class="badge @(avviso ? "text-bg-warning" : "text-bg-success")"><i class="fa-solid @(avviso ? "fa-triangle-exclamation" : "fa-circle-check")" aria-hidden="true"></i> @(avviso ? "Con avviso" : "Nei limiti")</span>
+                <span>@riga.Valore</span>
+                <p>@riga.Dettaglio</p>
+            }
+        </div>
+    </div></div>
+</div>
+<div class="modal fade" id="oreLavoratore" tabindex="-1" aria-labelledby="titoloOre">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title h5" id="titoloOre">Ore e straordinari</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
+        <div class="modal-body">
+            <dl class="mb-0">
+                <dt>Ore pianificate · settimana</dt><dd>@ore.OreSettimana h</dd>
+                <dt>Ore pianificate · mese</dt><dd>@ore.OreMese h</dd>
+                <dt>Ore pianificate · anno</dt><dd>@ore.OreAnno h</dd>
+                @if (ore.MonteOre.HasValue)
+                {
+                    <dt>Monte ore settimanale</dt><dd>@ore.MonteOre h</dd>
+                    <dt>Straordinari annuali</dt><dd>@ore.StraordinariAnno di @ore.LimiteStraordinari h</dd>
+                }
+            </dl>
+        </div>
+    </div></div>
+</div>

@@ -1,0 +1,99 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Anagrafica
+@using PortPlanner.Services.Pianificazione
+@model DettaglioDipendenteDTO
+@{
+    ViewData["Title"] = Model.NomeCompleto;
+    var contratto = Model.TipoContratto == TipoContratto.AContratto ? "A contratto" : "A chiamata";
+}
+
+<a asp-action="Index">← Gestione utenti</a>
+<header class="my-3">
+    <div class="float-end d-flex gap-2">
+        <a asp-action="Modifica" asp-route-id="@Model.Id" class="btn btn-primary">Modifica</a>
+        <a asp-action="ConfermaEliminazione" asp-route-id="@Model.Id" class="btn btn-outline-danger">Elimina</a>
+    </div>
+    <h1 class="h4">@Model.NomeCompleto
+        @if (Model.Anomalie.Count > 0)
+        {
+            <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Anomalia</span>
+        }
+        @if (Model.IsCapogruppo)
+        {
+            <span class="badge text-bg-primary"><i class="fa-solid fa-user-check" aria-hidden="true"></i> Capogruppo</span>
+        }
+    </h1>
+    <p class="text-body-secondary">@string.Join(" · ", Model.Ruoli) · @contratto</p>
+</header>
+@if (TempData["MessaggioLavoratore"] is string messaggio)
+{
+    var prefisso = $"lavoratore:{Model.Id}";
+    ViewData["MessaggioAvvisoServer"] = messaggio;
+    ViewData["IdAnnullaAvvisoServer"] = Model.Id;
+    ViewData["AzioneAnnullaAvvisoServer"] = TempData.Peek("LavoratoreUndoId") as string == prefisso ? "AnnullaModifica"
+        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? "AnnullaCreazione" : null;
+    @await Html.PartialAsync("_ConfermaEAvviso")
+}
+@if (Model.Anomalie.Count > 0)
+{
+    <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> @string.Join(" · ", Model.Anomalie)</div>
+}
+<div class="row g-3">
+    <div class="col-lg-6">
+        <section class="card card-body mb-3">
+            <h2 class="h5">Anagrafica</h2>
+            <dl class="mb-0">
+                <dt>Nome</dt><dd>@Model.Nome</dd>
+                <dt>Cognome</dt><dd>@Model.Cognome</dd>
+                <dt>Ruoli abilitati</dt>
+                <dd>
+                    @for (var i = 0; i < Model.Ruoli.Count; i++)
+                    {
+                        <span class="badge @(i == 0 ? "text-bg-primary" : "text-bg-light border")">@Model.Ruoli[i] @(i == 0 ? "(principale)" : "")</span>
+                    }
+                </dd>
+                <dt>Tipo di contratto</dt><dd>@contratto</dd>
+                <dt>Data di assunzione</dt><dd>@Model.DataAssunzione.ToString("dd/MM/yyyy")</dd>
+                <dt>Ore settimanali</dt>
+                <dd>@(Model.TipoContratto == TipoContratto.AChiamata ? "Nessun monte ore (a chiamata)" : $"{Model.OreSettimanali} h")</dd>
+            </dl>
+        </section>
+        <section class="card card-body mb-3">
+            <h2 class="h5">Patenti</h2>
+            <dl class="mb-0">
+                @foreach (var patente in Model.Patenti)
+                {
+                    <dt>@patente.Tipo</dt>
+                    <dd>
+                        @if (patente.Scadenza.HasValue)
+                        {
+                            @await Html.PartialAsync("~/Areas/Supervisore/GestioneSlot/_Patente.cshtml", new PatenteRuoloDTO { Tipo = patente.Tipo, Posseduta = true, Stato = patente.Stato })
+                            <span class="ms-2">Scadenza @patente.Scadenza.Value.ToString("dd/MM/yyyy")</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary"><i class="fa-solid fa-ban" aria-hidden="true"></i> Non posseduta</span>
+                        }
+                    </dd>
+                }
+            </dl>
+        </section>
+        <section class="card card-body">
+            <h2 class="h5">Contatti</h2>
+            <dl class="mb-0"><dt>Telefono</dt><dd>@(Model.Telefono ?? "—")</dd><dt>Email</dt><dd>@Model.Email</dd></dl>
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="card card-body">
+            <h2 class="h5">Team</h2>
+            <p class="mb-1">@(Model.Team ?? "Senza team")</p>
+            @if (Model.Capogruppo != null)
+            {
+                <p>Capogruppo: @Model.Capogruppo</p>
+            }
+            <a asp-controller="Team" asp-action="Index">Gestione team</a>
+        </section>
+        @await Html.PartialAsync("_TurniLavoratore")
+        @await Html.PartialAsync("_DisponibilitaLavoratore", (Model.Id, false))
+    </div>
+</div>

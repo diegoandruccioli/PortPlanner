@@ -80,9 +80,9 @@ namespace PortPlanner.Tests
             Assert.Equal(cambiaCapogruppo ? sostituto.Id : capogruppo, origine.CapogruppoId);
             var destinatari = new List<Guid>();
             if (!aggiunta)
-                destinatari.Add(origine.CapogruppoId);
+                destinatari.Add(origine.CapogruppoId.Value);
             if (!rimozione)
-                destinatari.Add(destinazione.CapogruppoId);
+                destinatari.Add(destinazione.CapogruppoId.Value);
             Assert.Equal(destinatari.OrderBy(id => id), db.Avvisi.AsNoTracking()
                 .Where(a => !avvisiIniziali.Contains(a.Id)).Select(a => a.CapogruppoId).ToArray().OrderBy(id => id));
             Assert.Equal(turni, db.AssegnazioniPersone.AsNoTracking().OrderBy(a => a.Id)
@@ -116,14 +116,14 @@ namespace PortPlanner.Tests
             {
                 case "inesistente": comando.DipendenteId = Guid.NewGuid(); break;
                 case "stesso team":
-                    comando.DipendenteId = destinazione.CapogruppoId;
+                    comando.DipendenteId = destinazione.CapogruppoId.Value;
                     comando.ProvenienzaId = destinazione.Id;
                     break;
                 case "archiviato": destinazione.DataArchiviazione = DateTimeOffset.UtcNow; break;
                 case "ruolo": comando.RuoloSezione = senzaTeam.RuoloPrincipale == Ruolo.Gruista ? Ruolo.Operaio : Ruolo.Gruista; break;
                 case "destinazione senza capogruppo": destinazione.CapogruppoId = senzaTeam.Id; break;
                 default:
-                    comando.DipendenteId = origine.CapogruppoId;
+                    comando.DipendenteId = origine.CapogruppoId.Value;
                     comando.ProvenienzaId = origine.Id;
                     comando.Confermata = scenario != "non confermato";
                     if (scenario == "sostituto a chiamata")
@@ -160,13 +160,13 @@ namespace PortPlanner.Tests
             db.AssegnazioniTeam.AddRange(passato, futuro);
             db.AssegnazioniPersone.Add(new AssegnazionePersona
             {
-                AssegnazioneTeam = futuro, DipendenteId = team.CapogruppoId, Ruolo = Ruolo.Operaio
+                AssegnazioneTeam = futuro, DipendenteId = team.CapogruppoId.Value, Ruolo = Ruolo.Operaio
             });
             await db.SaveChangesAsync();
             TeamUndoSnapshot undo = null;
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
             {
-                DipendenteId = team.CapogruppoId, ProvenienzaId = team.Id,
+                DipendenteId = team.CapogruppoId.Value, ProvenienzaId = team.Id,
                 DestinazioneId = sposta ? destinazione.Id : null, Confermata = true,
                 Istante = RichiesteTempo.InizioSlot(passato.Data, passato.Slot)
             }, s => undo = s);
@@ -207,7 +207,7 @@ namespace PortPlanner.Tests
             using var verifica = new PortPlannerDbContext(opzioni);
             var modificato = await verifica.Team.SingleAsync(t => t.Id == undo.TeamId);
             await new TeamService(verifica, gate).Handle(new ModificaTeamCommand
-            { TeamId = modificato.Id, Nome = "Nome cambiato", CapogruppoId = modificato.CapogruppoId });
+            { TeamId = modificato.Id, Nome = "Nome cambiato", CapogruppoId = modificato.CapogruppoId.Value });
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
                 new TeamService(verifica, gate).Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
         }
@@ -414,7 +414,7 @@ namespace PortPlanner.Tests
             {
                 TeamId = team.Id,
                 Nome = " ",
-                CapogruppoId = team.CapogruppoId
+                CapogruppoId = team.CapogruppoId.Value
             }));
 
             Assert.Equal("Team 1", context.Team.Single(t => t.Id == team.Id).Nome);
@@ -594,9 +594,9 @@ namespace PortPlanner.Tests
             var team = TeamSeed(context, "Team 1");
             var leader = team.CapogruppoId;
             var servizio = Servizio(context);
-            var prima = new ModificaTeamCommand { TeamId = team.Id, Nome = "Prima", CapogruppoId = leader };
+            var prima = new ModificaTeamCommand { TeamId = team.Id, Nome = "Prima", CapogruppoId = leader.Value };
             await servizio.Handle(prima);
-            await servizio.Handle(new ModificaTeamCommand { TeamId = team.Id, Nome = "Seconda", CapogruppoId = leader });
+            await servizio.Handle(new ModificaTeamCommand { TeamId = team.Id, Nome = "Seconda", CapogruppoId = leader.Value });
 
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = prima.Ripristino }));
 
@@ -781,10 +781,10 @@ namespace PortPlanner.Tests
             Task primo = flusso switch
             {
                 "richiesta" => new RichiesteService(db1).Handle(new RitiraRichiestaCommand
-                    { RichiestaId = richiesta.Id, RichiedenteId = richiesta.RichiedenteId, Istante = istante }),
+                    { RichiestaId = richiesta.Id, RichiedenteId = richiesta.RichiedenteId.Value, Istante = istante }),
                 "pianificazione" => Pianificazione(db1).Handle(new RimuoviTeamCommand
                     { BarcaId = turno.BarcaId, Data = turno.Data, Oggi = turno.Data, Slot = turno.Slot, TeamAttualeId = team.Id }),
-                "undo" => team1.Handle(new CreaTeamCommand { Nome = "Altro team", CapogruppoId = team.CapogruppoId }),
+                "undo" => team1.Handle(new CreaTeamCommand { Nome = "Altro team", CapogruppoId = team.CapogruppoId.Value }),
                 _ => team1.Handle(elimina)
             };
             Task secondo;
@@ -796,7 +796,7 @@ namespace PortPlanner.Tests
                     "undo" => Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
                         team2.Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino })),
                     "stesso team" => Assert.ThrowsAsync<InvalidOperationException>(() =>
-                        team2.Handle(new ModificaTeamCommand { TeamId = team.Id, Nome = "Modificato", CapogruppoId = team.CapogruppoId })),
+                        team2.Handle(new ModificaTeamCommand { TeamId = team.Id, Nome = "Modificato", CapogruppoId = team.CapogruppoId.Value })),
                     _ => team2.Handle(elimina)
                 };
                 Assert.False(secondo.IsCompleted);
@@ -899,7 +899,7 @@ namespace PortPlanner.Tests
             var ora = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
             var store = new TeamUndoStore(() => ora);
             var proprietario = Guid.NewGuid();
-            var prima = new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId, Nome = "B" };
+            var prima = new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "B" };
             await new TeamService(seed, gate).Handle(prima);
             Assert.True(store.ProvaRegistra(proprietario, prima.Ripristino, out var vecchioToken));
             Assert.True(store.MillisecondiRimanenti(vecchioToken, proprietario) > 0);
@@ -909,7 +909,7 @@ namespace PortPlanner.Tests
             string ultimoToken = null;
             pausa.Attiva = true;
             var scrittura = new TeamService(modifiche, gate).Handle(
-                new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId, Nome = "C" },
+                new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "C" },
                 snapshot => Assert.True(store.ProvaRegistra(proprietario, snapshot, out ultimoToken)));
 
             TeamUndoLease lease = null;
@@ -951,7 +951,7 @@ namespace PortPlanner.Tests
             var proprietario = Guid.NewGuid();
             string primoToken = null, intermedioToken = null, ultimoToken = null;
             await new TeamService(seed, gate).Handle(
-                new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId, Nome = "B" },
+                new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "B" },
                 s => Assert.True(store.ProvaRegistra(proprietario, s, out primoToken)));
             Assert.True(store.ProvaAcquisisci(primoToken, proprietario, out var vecchioLease));
 
@@ -960,10 +960,10 @@ namespace PortPlanner.Tests
             Task<Team> seconda = null;
             var ordine = new List<string>();
             await new TeamService(intermedia, gate).Handle(
-                new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId, Nome = "C" }, snapshot =>
+                new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "C" }, snapshot =>
                 {
                     seconda = new TeamService(ultima, gate).Handle(
-                        new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId, Nome = "B" }, s =>
+                        new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "B" }, s =>
                         {
                             ordine.Add(s.Dopo.Nome);
                             Assert.True(store.ProvaRegistra(proprietario, s, out ultimoToken));
@@ -1409,7 +1409,7 @@ namespace PortPlanner.Tests
             };
             var servizio = Servizio(context);
             await servizio.Handle(comando);
-            var secondoTeam = await servizio.Handle(new CreaTeamCommand { Nome = "Altro team", CapogruppoId = leader });
+            var secondoTeam = await servizio.Handle(new CreaTeamCommand { Nome = "Altro team", CapogruppoId = leader.Value });
 
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = comando.Ripristino }));
 
@@ -1525,7 +1525,7 @@ namespace PortPlanner.Tests
             }));
             await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new ModificaTeamCommand
             {
-                TeamId = team.Id, Nome = "Nuovo nome", CapogruppoId = team.CapogruppoId
+                TeamId = team.Id, Nome = "Nuovo nome", CapogruppoId = team.CapogruppoId.Value
             }));
         }
 
@@ -1608,7 +1608,7 @@ namespace PortPlanner.Tests
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => new AvvisiService(context).Handle(new CreaAvvisoCommand
             {
-                CapogruppoId = team.CapogruppoId, Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
+                CapogruppoId = team.CapogruppoId.Value, Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                 Titolo = "Titolo", Data = istante
             }));
 

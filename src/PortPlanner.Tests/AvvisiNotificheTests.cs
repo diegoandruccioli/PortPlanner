@@ -30,7 +30,7 @@ namespace PortPlanner.Tests
         }
 
         private static Guid CapogruppoId(PortPlannerDbContext contesto) =>
-            contesto.Team.Select(t => t.CapogruppoId).First();
+            contesto.Team.Select(t => t.CapogruppoId.Value).First();
 
         private static Guid DipendenteId(PortPlannerDbContext contesto) =>
             contesto.Dipendenti.Select(d => d.Id).First();
@@ -226,7 +226,7 @@ namespace PortPlanner.Tests
             var notifica = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                servizioAvvisi.SegnaComeLetto(avviso.Id, altroCapogruppoId));
+                servizioAvvisi.SegnaComeLetto(avviso.Id, altroCapogruppoId.Value));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 servizioNotifiche.SegnaComeLetto(notifica.Id, altroDipendenteId));
 
@@ -244,16 +244,16 @@ namespace PortPlanner.Tests
                 .First(id => contesto.Notifiche.Any(n => n.DipendenteId == id) == false);
             var servizioAvvisi = new AvvisiService(contesto);
             var servizioNotifiche = new NotificheService(contesto);
-            var avvisoLetto = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId));
-            var avvisoNonLetto = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId));
+            var avvisoLetto = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId.Value));
+            var avvisoNonLetto = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId.Value));
             var notificaLetta = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
             var notificaNonLetta = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
-            await servizioAvvisi.SegnaComeLetto(avvisoLetto.Id, capogruppoId);
+            await servizioAvvisi.SegnaComeLetto(avvisoLetto.Id, capogruppoId.Value);
             await servizioNotifiche.SegnaComeLetto(notificaLetta.Id, dipendenteId);
 
-            var avvisiNonLetti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId, SoloNonLetti = true });
-            var avvisiTutti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId, SoloNonLetti = false });
-            var avvisiDefault = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId });
+            var avvisiNonLetti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId.Value, SoloNonLetti = true });
+            var avvisiTutti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId.Value, SoloNonLetti = false });
+            var avvisiDefault = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId.Value });
             var notificheNonLette = await servizioNotifiche.Query(new NotificheQuery { DipendenteId = dipendenteId, SoloNonLetti = true });
             var notificheTutte = await servizioNotifiche.Query(new NotificheQuery { DipendenteId = dipendenteId, SoloNonLetti = false });
             var notificheDefault = await servizioNotifiche.Query(new NotificheQuery { DipendenteId = dipendenteId });

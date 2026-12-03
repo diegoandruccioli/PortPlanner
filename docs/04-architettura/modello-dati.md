@@ -76,7 +76,7 @@ La password è SHA-256 senza sale, come nel template: va bene solo per la demo.
 
 **`Patente`**: `DipendenteId`, `Tipo` (`Gru`, `Muletto`), `Scadenza`. Nessuna riga = non posseduta. Lo stato si calcola dalla scadenza (`StatoAl(oggi)`): **Scaduta** dal giorno dopo la scadenza, **In scadenza** negli ultimi 30 giorni (scadenza compresa), altrimenti **Valida** (D11).
 
-**`Team`**: `Id`, `Nome`, `Versione`, `DataArchiviazione` (opzionale: valorizzata all'eliminazione logica), `CapogruppoId` (un `Dipendente` del team attivo; resta per lo storico quando archiviato). Un team attivo ha sempre almeno un membro, il capogruppo.
+**`Team`**: `Id`, `Nome`, `Versione`, `DataArchiviazione` e `CapogruppoId`. Un team attivo ha sempre un capogruppo tra i membri. Se il capogruppo di un team archiviato viene eliminato, il riferimento operativo viene svuotato e `CapogruppoStorico` mantiene il nome per i turni storici.
 
 ### Siti e barche
 
@@ -126,6 +126,7 @@ Lo storico viene registrato alla prima accettazione o, per le righe legacy ancor
 - L'inizio è `Data` più `Slot.OraInizio()`, interpretato nel fuso `Europe/Rome`. Se l'istante corrente è uguale o successivo all'inizio, la richiesta non è effettivamente in attesa: non si può decidere o ritirare e non conta nelle ore con richieste. `ScadiRichiesteCommand` persiste lo stato `Scaduta`, senza decisore e senza data di decisione; il comando è idempotente.
 - Una richiesta pendente dello stesso team per la stessa persona, data e slot è un doppione anche se riguarda un'altra barca; non si crea se la persona è già assegnata nello slot. La richiesta pendente di un altro team per la stessa persona e slot genera invece un avviso, non un blocco.
 - `AnnullaRichiesteSlotCommand` riceve barca, data, slot e team richiedente e, facoltativamente, `DipendenteId` per limitare l'operazione a una persona: porta le richieste in attesa selezionate a `Annullata`, scollega le accettate lasciandole `Accettata` e restituisce gli ID toccati. Lo scollegamento conserva lo snapshot della prima assegnazione prima di azzerare esplicitamente navigazione `AssegnazionePersona` e FK `AssegnazionePersonaId`, perché il database in memoria non applica `SetNull`.
+- L'eliminazione definitiva del lavoratore annulla le richieste pendenti che lo coinvolgono e scollega le FK verso il dipendente, l'account e le assegnazioni rimosse. `DipendenteIdStorico` mantiene l'identità della persona richiesta senza imporre un legame verso un record eliminato.
 - `RipristinaRichiesteSlotCommand` riceve gli ID e l'istante: riporta in attesa le annullate solo prima dell'inizio dello slot e ricollega le accettate a una nuova `AssegnazionePersona` solo se la persona è tornata nello stesso slot del team richiedente. Entrambi i ripristini richiedono che il team operativo esista ancora. I comandi 2.0 e 2.1 mantengono il gate anche durante queste operazioni; le scritture sulle assegnazioni condividono il contatore dello slot con l’Undo Team.
 
 **`Assenza`**: `Id`, `DipendenteId`, `Tipo` (`Ferie`, `Permesso`, `Malattia`), `Dal`, `Al` (`DateOnly`, fine inclusa), `Motivo` (opzionale), `Stato` (`InAttesa`, `Approvata`, `Rifiutata`), `MotivoRifiuto` (opzionale), `DecisoreId` (opzionale), `DecisaIl` (opzionale).

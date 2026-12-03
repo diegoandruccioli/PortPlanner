@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
+
+namespace PortPlanner.Services.Anagrafica
+{
+    public record DettaglioDipendenteQuery(Guid DipendenteId, DateOnly Oggi);
+
+    public record DettaglioPatenteDTO(TipoPatente Tipo, DateOnly? Scadenza, StatoPatente? Stato);
+
+    public record DettaglioDipendenteDTO(
+        Guid Id, string Nome, string Cognome, string NomeCompleto, string Email, string Telefono,
+        TipoContratto TipoContratto, DateOnly DataAssunzione, int? OreSettimanali,
+        IReadOnlyList<Ruolo> Ruoli, IReadOnlyList<DettaglioPatenteDTO> Patenti,
+        string Team, string Capogruppo, bool IsCapogruppo, IReadOnlyList<string> Anomalie);
+
+    public partial class AnagraficaService
+    {
+        public async Task<DettaglioDipendenteDTO> Query(DettaglioDipendenteQuery qry)
+        {
+            var d = await _dbContext.Dipendenti.AsNoTracking()
+                .Include(x => x.Utente)
+                .Include(x => x.Ruoli)
+                .Include(x => x.Patenti)
+                .Include(x => x.Team).ThenInclude(t => t.Capogruppo).ThenInclude(c => c.Utente)
+                .FirstOrDefaultAsync(x => x.Id == qry.DipendenteId);
+            if (d == null)
+                return null;
+
+            var patenti = Enum.GetValues<TipoPatente>().Select(tipo =>
+            {
+                var patente = d.Patenti.SingleOrDefault(p => p.Tipo == tipo);
+                return new DettaglioPatenteDTO(tipo, patente?.Scadenza, patente?.StatoAl(qry.Oggi));
+            }).ToArray();
+            var team = d.Team?.DataArchiviazione == null ? d.Team : null;
+            var responsabile = team?.Capogruppo?.Utente;
+            return new DettaglioDipendenteDTO(d.Id, d.Utente.Nome, d.Utente.Cognome, d.Utente.NomeCompleto,
+                d.Utente.Email, d.Telefono, d.TipoContratto, d.DataInizioContratto,
+                d.OreSettimanali, RuoliDel(d), patenti, team?.Nome,
+                responsabile?.NomeCompleto,
+                team?.CapogruppoId == d.Id, d.AnomalieAnagraficheAl(qry.Oggi));
+        }
+    }
+}

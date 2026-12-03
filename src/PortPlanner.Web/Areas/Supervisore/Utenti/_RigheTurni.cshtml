@@ -1,0 +1,39 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Anagrafica
+@model (IEnumerable<TurnoLavoratoreDTO> Turni, bool Futuri)
+@if (!Model.Turni.Any())
+{
+    <p class="text-body-secondary">Nessun turno assegnato</p>
+}
+else
+{
+    <div class="table-responsive"><table class="table table-sm">
+        <thead><tr><th>Giorno</th><th>Barca e sito</th><th>Slot</th><th>Ruolo</th></tr></thead>
+        <tbody>
+        @foreach (var turno in Model.Turni)
+        {
+            <tr>
+                <td>@turno.Data.ToString("ddd dd/MM/yyyy")</td>
+                <td>
+                    @if (Model.Futuri)
+                    {
+                        <a asp-controller="DettaglioGiorno" asp-action="Index" asp-route-barcaId="@turno.BarcaId" asp-route-data="@turno.Data.ToString("yyyy-MM-dd")">@turno.Barca · @turno.Sito</a>
+                    }
+                    else
+                    {
+                        <span>@turno.Barca · @turno.Sito</span>
+                    }
+                </td>
+                <td>@turno.Slot.OraInizio()–@turno.Slot.OraFine()</td>
+                <td>
+                    @turno.Ruolo
+                    @if (turno.Anomalia != null)
+                    {
+                        <span class="badge text-bg-warning text-wrap"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> @turno.Anomalia</span>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+}

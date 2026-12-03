@@ -176,9 +176,9 @@ namespace PortPlanner.Services.Pianificazione
             dto.TeamId = assegnazione.TeamId;
             dto.TeamNome = assegnazione.Team.Nome;
             dto.TeamArchiviato = assegnazione.Team.DataArchiviazione != null;
-            dto.CapogruppoNome = assegnazione.Team.Capogruppo.Utente.NomeCompleto;
+            dto.CapogruppoNome = assegnazione.Team.Capogruppo?.Utente.NomeCompleto ?? assegnazione.Team.CapogruppoStorico;
             var assenti = await Assenti(qry.Data);
-            dto.AssenzaCapogruppo = dto.TeamArchiviato ? null : assenti.GetValueOrDefault(assegnazione.Team.CapogruppoId);
+            dto.AssenzaCapogruppo = dto.TeamArchiviato ? null : assenti.GetValueOrDefault(assegnazione.Team.CapogruppoId.Value);
             dto.Sezioni = OrdineSezioni.Select(ruolo => new SezioneRuoloDTO
             {
                 Ruolo = ruolo,

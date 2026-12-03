@@ -213,7 +213,7 @@ namespace PortPlanner.Services.Richieste
             var assegnazionePersona = new AssegnazionePersona
             {
                 AssegnazioneTeam = assegnazione,
-                DipendenteId = richiesta.DipendenteId,
+                DipendenteId = richiesta.DipendenteId.GetValueOrDefault(),
                 Ruolo = richiesta.Ruolo
             };
             _dbContext.AssegnazioniPersone.Add(assegnazionePersona);
@@ -265,6 +265,7 @@ namespace PortPlanner.Services.Richieste
             VerificaStato(richiesta, StatoRichiesta.Accettata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
             await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
+            VerificaPartecipantiPresenti(richiesta);
             await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
 
             var assegnazionePersona = richiesta.AssegnazionePersonaId == null
@@ -303,6 +304,7 @@ namespace PortPlanner.Services.Richieste
             VerificaStato(richiesta, StatoRichiesta.Rifiutata);
             VerificaSlotFuturo(richiesta, cmd.Istante);
             await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
+            VerificaPartecipantiPresenti(richiesta);
             await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
 
             var richiestaUgualeInAttesa = await _dbContext.Richieste.AnyAsync(r =>
@@ -318,6 +320,12 @@ namespace PortPlanner.Services.Richieste
             AnnullaDecisione(richiesta);
             await _dbContext.SaveChangesAsync();
             return InDTO(richiesta);
+        }
+
+        private static void VerificaPartecipantiPresenti(Richiesta richiesta)
+        {
+            if (!richiesta.DipendenteId.HasValue || !richiesta.RichiedenteId.HasValue || !richiesta.DestinatarioId.HasValue)
+                throw new InvalidOperationException("La richiesta non è riapribile perché un partecipante è stato eliminato.");
         }
 
         public async Task<List<Guid>> Handle(AnnullaRichiesteSlotCommand cmd)
@@ -382,6 +390,7 @@ namespace PortPlanner.Services.Richieste
                     continue;
 
                 if (richiesta.Stato == StatoRichiesta.Annullata
+                    && richiesta.DipendenteId.HasValue && richiesta.RichiedenteId.HasValue && richiesta.DestinatarioId.HasValue
                     && RichiesteTempo.InizioSlot(richiesta.Data, richiesta.Slot) > cmd.Istante)
                 {
                     // Se nel frattempo ne è nata una uguale, questa resta annullata: non devono essercene due.
@@ -450,8 +459,8 @@ namespace PortPlanner.Services.Richieste
                 Richieste = scadute.Select(r => new RichiestaScadutaDTO
                 {
                     Id = r.Id,
-                    RichiedenteId = r.RichiedenteId,
-                    DestinatarioId = r.DestinatarioId,
+                    RichiedenteId = r.RichiedenteId.GetValueOrDefault(),
+                    DestinatarioId = r.DestinatarioId.GetValueOrDefault(),
                     Data = r.Data,
                     Slot = r.Slot
                 }).ToList()
@@ -523,7 +532,7 @@ namespace PortPlanner.Services.Richieste
             new()
             {
                 Id = richiesta.Id,
-                DipendenteId = richiesta.DipendenteId,
+                DipendenteId = richiesta.DipendenteId.GetValueOrDefault(),
                 BarcaId = richiesta.BarcaId,
                 Data = richiesta.Data,
                 Slot = richiesta.Slot,
@@ -531,8 +540,8 @@ namespace PortPlanner.Services.Richieste
                 TeamRichiedenteId = richiesta.TeamRichiedenteId,
                 TeamRichiedenteIdStorico = richiesta.TeamRichiedenteIdStorico,
                 TeamRichiedenteNomeStorico = richiesta.TeamRichiedenteNomeStorico,
-                RichiedenteId = richiesta.RichiedenteId,
-                DestinatarioId = richiesta.DestinatarioId,
+                RichiedenteId = richiesta.RichiedenteId.GetValueOrDefault(),
+                DestinatarioId = richiesta.DestinatarioId.GetValueOrDefault(),
                 Stato = richiesta.Stato,
                 DecisoreId = richiesta.DecisoreId,
                 DecisaIl = richiesta.DecisaIl,

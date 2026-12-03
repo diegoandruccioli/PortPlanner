@@ -91,7 +91,7 @@ namespace PortPlanner.Services.Richieste
                 .Select(r => new RichiestaDTO
                 {
                     Id = r.Id,
-                    DipendenteId = r.DipendenteId,
+                    DipendenteId = r.DipendenteId ?? r.DipendenteIdStorico ?? Guid.Empty,
                     BarcaId = r.BarcaId,
                     Data = r.Data,
                     Slot = r.Slot,
@@ -101,8 +101,8 @@ namespace PortPlanner.Services.Richieste
                         ? (r.TeamRichiedenteId ?? Guid.Empty)
                         : r.TeamRichiedenteIdStorico,
                     TeamRichiedenteNomeStorico = r.TeamRichiedenteNomeStorico ?? (r.TeamRichiedente == null ? null : r.TeamRichiedente.Nome),
-                    RichiedenteId = r.RichiedenteId,
-                    DestinatarioId = r.DestinatarioId,
+                    RichiedenteId = r.RichiedenteId.GetValueOrDefault(),
+                    DestinatarioId = r.DestinatarioId.GetValueOrDefault(),
                     Stato = r.Stato,
                     DecisoreId = r.DecisoreId,
                     DecisaIl = r.DecisaIl,

@@ -256,7 +256,7 @@ namespace PortPlanner.Services.Pianificazione
             {
                 var nuovo = AvvisiService.Prepara(new CreaAvvisoCommand
                 {
-                    CapogruppoId = avviso.Destinatario.CapogruppoId,
+                    CapogruppoId = avviso.Destinatario.CapogruppoId.Value,
                     Tipo = TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot,
                     Titolo = avviso.Titolo,
                     Dettaglio = dettaglio,

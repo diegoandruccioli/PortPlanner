@@ -45,6 +45,25 @@ namespace PortPlanner.Tests
 
         private HttpClient Anonimo() => _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        [Theory]
+        [InlineData(Capogruppo)]
+        [InlineData(Dipendente)]
+        public async Task Gestione_lavoratori_e_riservata_al_supervisore(string email)
+        {
+            using var client = await Collegato(email);
+            var risposta = await client.GetAsync("/Supervisore/Utenti/Nuovo");
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+        }
+
+        [Fact]
+        public async Task Salvataggio_lavoratore_richiede_antiforgery()
+        {
+            using var client = await Collegato(Supervisore);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Supervisore/Utenti/Nuovo")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest,
+                (await client.PostAsync("/Supervisore/Utenti/Salva", new FormUrlEncodedContent(new Dictionary<string, string>()))).StatusCode);
+        }
+
         private static Task<HttpResponseMessage> InviaLogin(HttpClient client, string email, string returnUrl = null)
         {
             var campi = new Dictionary<string, string>

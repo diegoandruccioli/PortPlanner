@@ -264,8 +264,6 @@
 <rect x="928" y="820" width="480" height="56" rx="6" fill="#D1E7DD" stroke="#A3CFBB"/>
 <g id="Toast-eliminato-icona" transform="translate(944 836) scale(1.5)" fill="none" stroke="#146C43" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2 L7.2 10.4 L11 6"/></g>
 <text x="980" y="854" font-family="Inter, system-ui, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#0A3622" text-anchor="start">Giorgio Neri eliminato</text>
-<text x="1352" y="854" font-family="Inter, system-ui, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#146C43" text-anchor="end">Annulla</text>
-<line x1="1310" y1="858" x2="1352" y2="858" stroke="#146C43" stroke-width="1.2"/>
 <g id="Toast-eliminato-chiudi" transform="translate(1372 840) scale(1)" fill="none" stroke="#146C43" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3 L13 13 M13 3 L3 13"/></g>
 </g>
 </svg>

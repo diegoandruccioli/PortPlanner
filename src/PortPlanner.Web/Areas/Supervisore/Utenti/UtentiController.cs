@@ -3,6 +3,8 @@ using System;
 using System.Threading.Tasks;
 using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
+using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
@@ -11,9 +13,29 @@ namespace PortPlanner.Web.Areas.Supervisore
     {
         private readonly AnagraficaService _anagrafica;
 
-        public UtentiController(AnagraficaService anagrafica)
+        private readonly DisponibilitaService _disponibilita;
+        private readonly ValidazioneService _validazione;
+
+        public UtentiController(AnagraficaService anagrafica, DisponibilitaService disponibilita, ValidazioneService validazione)
         {
             _anagrafica = anagrafica;
+            _disponibilita = disponibilita;
+            _validazione = validazione;
+        }
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Dettaglio(Guid id, DateOnly? settimana)
+        {
+            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery(id, Orologio.Oggi));
+            if (dipendente == null)
+                return NotFound();
+
+            var istante = Orologio.Adesso;
+            ViewData["Turni"] = await _anagrafica.Query(new TurniLavoratoreQuery(id, istante));
+            ViewData["Vincoli"] = await _validazione.Query(new RiepilogoVincoliQuery { DipendenteId = id, Data = Oggi, Istante = istante });
+            ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery { DipendenteId = id, Data = Oggi, Istante = istante });
+            await CaricaDisponibilita(id, dipendente.TipoContratto, settimana);
+            return View(dipendente);
         }
 
         [HttpGet]
