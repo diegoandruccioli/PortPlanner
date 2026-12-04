@@ -26,7 +26,9 @@ var PortPlanner;
         }
         // Esegue il comando e prepara il toast; "Annulla" fa l'operazione inversa.
         async function esegui(azione, corpo, testo) {
-            await azioni.esegui(azione, corpo, testo, esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds }));
+            await azioni.esegui(azione, corpo, testo, esito => esito.gettone
+                ? { gettone: esito.gettone }
+                : { ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds });
         }
         // Patente mancante, avvisi contrattuali e capigruppo avvisati non bloccano: si dicono nel messaggio.
         function dettagli(esito) {

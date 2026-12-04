@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web
 {
@@ -10,6 +11,7 @@ namespace PortPlanner.Web
         {
             container.AddScoped<PianificazioneService>();
             container.AddScoped<ValidazioneService>();
+            container.AddSingleton<AnnullaSlotStore>();
         }
     }
 }

@@ -58,26 +58,7 @@
 
     <partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model, Modificabile = modificabile }" />
 
-    <div class="offcanvas offcanvas-end pp-pannello" tabindex="-1" id="candidati" aria-labelledby="titoloCandidati">
-        <div class="offcanvas-header">
-            <h2 class="offcanvas-title h5" id="titoloCandidati"></h2>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Chiudi"></button>
-        </div>
-        <div class="offcanvas-body">
-            <label class="form-label visually-hidden" for="cercaCandidato">Cerca per nome</label>
-            <input type="search" class="form-control mb-2" id="cercaCandidato" placeholder="Cerca per nome">
-            <div data-filtro-ruolo>
-                <label class="form-label visually-hidden" for="ruoloCandidato">Ruolo</label>
-                <select class="form-select" id="ruoloCandidato">
-                    <option value="@((int)Ruolo.Gruista)">Gruista</option>
-                    <option value="@((int)Ruolo.Muletista)">Muletista</option>
-                    <option value="@((int)Ruolo.Operaio)">Operaio</option>
-                </select>
-            </div>
-            <div data-elenco aria-live="polite"></div>
-        </div>
-    </div>
-
+    <partial name="_PannelloCandidati" />
     <partial name="_ConfermaEAvviso" />
 </div>
 

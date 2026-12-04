@@ -13,6 +13,8 @@ namespace PortPlanner.Services.Pianificazione
     // I comandi della 2.1 cambiano le persone di un turno: il team e la sua origine restano quelli.
     public abstract class ComandoPersona : ComandoSlot
     {
+        // Per il capogruppo: si fanno entrare e uscire solo le persone di questo team. Lo decide il server.
+        public Guid? SoloDelTeam { get; set; }
     }
 
     public class AggiungiPersonaCommand : ComandoPersona
@@ -99,7 +101,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
-            var esce = await PersonaNelTurno(turno, cmd.DipendenteId);
+            var esce = await PersonaNelTurno(cmd, turno, cmd.DipendenteId);
 
             var esito = new EsitoPersonaDTO();
             await Togli(esito, cmd, turno, esce);
@@ -112,7 +114,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
-            var esce = await PersonaNelTurno(turno, cmd.EsceId);
+            var esce = await PersonaNelTurno(cmd, turno, cmd.EsceId);
 
             // Si controlla chi entra prima di toccare qualunque cosa.
             var entra = await PersonaCheEntra(cmd, turno, cmd.EntraId, esce.Ruolo);
@@ -137,7 +139,7 @@ namespace PortPlanner.Services.Pianificazione
             using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
 
-            var daTogliere = cmd.Entrato == null ? null : await PersonaNelTurno(turno, cmd.Entrato.Value);
+            var daTogliere = cmd.Entrato == null ? null : await PersonaNelTurno(cmd, turno, cmd.Entrato.Value);
             Dipendente daRimettere = null;
             if (cmd.Uscito != null)
                 daRimettere = await PersonaCheEntra(cmd, turno, cmd.Uscito.DipendenteId, cmd.Uscito.Ruolo);
@@ -192,17 +194,26 @@ namespace PortPlanner.Services.Pianificazione
             await SlotModificabile(cmd)
             ?? throw new OperazioneNonConsentitaException("Nello slot non c'è un team.");
 
-        private Task<AssegnazionePersona> PersonaNelTurno(AssegnazioneTeam turno, Guid dipendenteId)
+        private async Task<AssegnazionePersona> PersonaNelTurno(ComandoPersona cmd, AssegnazioneTeam turno, Guid dipendenteId)
         {
             var persona = turno.Persone.SingleOrDefault(p => p.DipendenteId == dipendenteId)
                 ?? throw new OperazioneNonConsentitaException("La persona non è più nello slot: ricarica la pagina.");
 
-            return Task.FromResult(persona);
+            await VerificaDelTeam(cmd, dipendenteId);
+
+            return persona;
+        }
+
+        private async Task VerificaDelTeam(ComandoPersona cmd, Guid dipendenteId)
+        {
+            if (cmd.SoloDelTeam != null
+                && !await _dbContext.Dipendenti.AnyAsync(d => d.Id == dipendenteId && d.TeamId == cmd.SoloDelTeam))
+                throw new OperazioneNonConsentitaException("Puoi gestire solo le persone del tuo team.");
         }
 
         // I blocchi veri: un ruolo per slot e mai due siti nello stesso slot.
         // Competenze, patente mancante e contratto scaduto sono avvisi e non fermano.
-        private async Task<Dipendente> PersonaCheEntra(ComandoSlot cmd, AssegnazioneTeam turno, Guid dipendenteId, Ruolo ruolo)
+        private async Task<Dipendente> PersonaCheEntra(ComandoPersona cmd, AssegnazioneTeam turno, Guid dipendenteId, Ruolo ruolo)
         {
             if (!Enum.IsDefined(ruolo))
                 throw new OperazioneNonConsentitaException("Il ruolo non esiste.");
@@ -213,6 +224,7 @@ namespace PortPlanner.Services.Pianificazione
                 .Include(d => d.Patenti)
                 .SingleOrDefaultAsync(d => d.Id == dipendenteId)
                 ?? throw new OperazioneNonConsentitaException("La persona non esiste più.");
+            await VerificaDelTeam(cmd, dipendenteId);
             var nome = dipendente.Utente.NomeCompleto;
 
             if (turno.Persone.Any(p => p.DipendenteId == dipendenteId))
