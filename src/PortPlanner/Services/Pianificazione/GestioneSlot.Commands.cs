@@ -149,11 +149,8 @@ namespace PortPlanner.Services.Pianificazione
                 _dbContext.AssegnazioniPersone.Remove(daTogliere);
             }
 
-            // Gli id arrivano da fuori: si tolgono solo gli avvisi di questo tipo, destinati ai capigruppo dei due team.
-            if (cmd.AvvisiIds.Count > 0)
-                _dbContext.Avvisi.RemoveRange(await _dbContext.Avvisi
-                    .Where(a => cmd.AvvisiIds.Contains(a.Id) && a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot)
-                    .ToListAsync());
+            if (daTogliere != null && cmd.AvvisiIds?.Count > 0)
+                await TogliAvvisi(cmd.AvvisiIds, turno.TeamId, daTogliere.DipendenteId);
 
             if (daRimettere != null)
                 _dbContext.AssegnazioniPersone.Add(new AssegnazionePersona
@@ -166,9 +163,28 @@ namespace PortPlanner.Services.Pianificazione
             await SalvaSlot(cmd, daTogliere != null || daRimettere != null);
 
             if (daRimettere != null)
-                await RipristinaRichieste(cmd, turno.TeamId, cmd.RichiestaIds, daRimettere.Id);
+                await RipristinaRichieste(cmd, turno.TeamId, cmd.RichiestaIds ?? new List<Guid>(), daRimettere.Id);
 
             return new EsitoPersonaDTO();
+        }
+
+        // Gli id arrivano da fuori: si tolgono solo gli avvisi di questo tipo, destinati ai capigruppo dei due team.
+        private async Task TogliAvvisi(List<Guid> avvisiIds, Guid teamDelTurno, Guid entratoId)
+        {
+            var teamDiOrigine = await _dbContext.Dipendenti
+                .Where(d => d.Id == entratoId)
+                .Select(d => d.TeamId)
+                .SingleAsync();
+            var capigruppo = await _dbContext.Team
+                .Where(t => t.Id == teamDelTurno || t.Id == teamDiOrigine)
+                .Select(t => t.CapogruppoId)
+                .ToListAsync();
+
+            _dbContext.Avvisi.RemoveRange(await _dbContext.Avvisi
+                .Where(a => avvisiIds.Contains(a.Id)
+                    && a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot
+                    && capigruppo.Contains(a.CapogruppoId))
+                .ToListAsync());
         }
 
         // Il turno su cui agire: lo slot si deve poter modificare e avere ancora il team che si vede.

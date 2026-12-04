@@ -64,6 +64,10 @@ namespace Supervisore.GestioneSlot {
         });
     }
 
+    // La lettura in corso: una nuova annulla la precedente, così una risposta in ritardo non sostituisce
+    // l'elenco del ruolo scelto dopo.
+    let lettura: AbortController = null;
+
     async function carica() {
         const parametri = new URLSearchParams({
             barcaId: pagina.dataset.barcaId,
@@ -75,15 +79,29 @@ namespace Supervisore.GestioneSlot {
         });
         elenco.textContent = "Caricamento…";
 
-        const risposta = await fetch(`${pagina.dataset.urlCandidati}?${parametri}`, { credentials: "same-origin" });
-        if (!risposta.ok) {
-            elenco.textContent = "Non è stato possibile leggere i candidati: ricarica la pagina.";
-            return;
-        }
+        lettura?.abort();
+        const questa = lettura = new AbortController();
+        try {
+            // Con questa intestazione, a sessione scaduta il server risponde 401 e non con la pagina di accesso.
+            const risposta = await fetch(`${pagina.dataset.urlCandidati}?${parametri}`, {
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+                signal: questa.signal
+            });
+            if (!risposta.ok)
+                throw new Error(`${risposta.status}`);
 
-        // HTML scritto dal nostro server con Razor, che codifica i testi.
-        elenco.innerHTML = await risposta.text();
-        filtra();
+            const html = await risposta.text();
+            if (questa.signal.aborted)
+                return;
+
+            // HTML scritto dal nostro server con Razor, che codifica i testi.
+            elenco.innerHTML = html;
+            filtra();
+        } catch {
+            if (!questa.signal.aborted)
+                elenco.textContent = "Non è stato possibile leggere i candidati: ricarica la pagina.";
+        }
     }
 
     // Lo stesso pannello serve per aggiungere, sostituire e cercare in altri team: cambiano titolo e ordine.

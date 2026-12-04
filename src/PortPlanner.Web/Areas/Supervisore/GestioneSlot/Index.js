@@ -44,6 +44,9 @@ var Supervisore;
                 voce.hidden = !voce.dataset.nome.toLowerCase().includes(testo);
             });
         }
+        // La lettura in corso: una nuova annulla la precedente, così una risposta in ritardo non sostituisce
+        // l'elenco del ruolo scelto dopo.
+        let lettura = null;
         async function carica() {
             const parametri = new URLSearchParams({
                 barcaId: pagina.dataset.barcaId,
@@ -54,14 +57,28 @@ var Supervisore;
                 altriTeam: String(altriTeam)
             });
             elenco.textContent = "Caricamento…";
-            const risposta = await fetch(`${pagina.dataset.urlCandidati}?${parametri}`, { credentials: "same-origin" });
-            if (!risposta.ok) {
-                elenco.textContent = "Non è stato possibile leggere i candidati: ricarica la pagina.";
-                return;
+            lettura === null || lettura === void 0 ? void 0 : lettura.abort();
+            const questa = lettura = new AbortController();
+            try {
+                // Con questa intestazione, a sessione scaduta il server risponde 401 e non con la pagina di accesso.
+                const risposta = await fetch(`${pagina.dataset.urlCandidati}?${parametri}`, {
+                    credentials: "same-origin",
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    signal: questa.signal
+                });
+                if (!risposta.ok)
+                    throw new Error(`${risposta.status}`);
+                const html = await risposta.text();
+                if (questa.signal.aborted)
+                    return;
+                // HTML scritto dal nostro server con Razor, che codifica i testi.
+                elenco.innerHTML = html;
+                filtra();
             }
-            // HTML scritto dal nostro server con Razor, che codifica i testi.
-            elenco.innerHTML = await risposta.text();
-            filtra();
+            catch {
+                if (!questa.signal.aborted)
+                    elenco.textContent = "Non è stato possibile leggere i candidati: ricarica la pagina.";
+            }
         }
         // Lo stesso pannello serve per aggiungere, sostituire e cercare in altri team: cambiano titolo e ordine.
         function apri(ruoloScelto, titolo, sostituito, daAltri = false) {

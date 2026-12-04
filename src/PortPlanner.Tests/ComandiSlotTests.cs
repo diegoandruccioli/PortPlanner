@@ -246,6 +246,50 @@ namespace PortPlanner.Tests
             Assert.Equal(prima, Cognomi(Turno(Slot.Dalle6Alle12)));
         }
 
+        [Theory]
+        [InlineData("persone mancanti")]
+        [InlineData("persona vuota")]
+        [InlineData("ruolo inesistente")]
+        [InlineData("origine inesistente")]
+        public async Task Ripristinare_una_fotografia_non_valida_viene_rifiutato_senza_modifiche(string caso)
+        {
+            var prima = Cognomi(Turno(Slot.Dalle6Alle12));
+            var esito = await Esegui(s => s.Handle(Comando<BloccaSlotCommand>(Slot.Dalle6Alle12, "Team 2")));
+            var foto = esito.Precedente;
+            if (caso == "persone mancanti")
+                foto.Persone = null;
+            else if (caso == "persona vuota")
+                foto.Persone.Add(null);
+            else if (caso == "ruolo inesistente")
+                foto.Persone[0].Ruolo = (Ruolo)99;
+            else
+                foto.Origine = (OrigineAssegnazione)99;
+
+            var annullo = Comando<RipristinaSlotCommand>(Slot.Dalle6Alle12, null);
+            annullo.Precedente = foto;
+            annullo.NonLavorativo = false;
+
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(annullo)));
+            Assert.NotEmpty(prima);
+            Assert.Null(Turno(Slot.Dalle6Alle12));
+            Assert.True(Bloccato(Slot.Dalle6Alle12));
+        }
+
+        [Fact]
+        public async Task Ripristina_senza_elenco_di_richieste_funziona()
+        {
+            var prima = Cognomi(Turno(Slot.Dalle6Alle12));
+            var esito = await Esegui(s => s.Handle(Comando<BloccaSlotCommand>(Slot.Dalle6Alle12, "Team 2")));
+
+            var annullo = Comando<RipristinaSlotCommand>(Slot.Dalle6Alle12, null);
+            annullo.Precedente = esito.Precedente;
+            annullo.NonLavorativo = false;
+            annullo.RichiestaIds = null;
+            await Esegui(s => s.Handle(annullo));
+
+            Assert.Equal(prima, Cognomi(Turno(Slot.Dalle6Alle12)));
+        }
+
         [Fact]
         public async Task Bloccando_uno_slot_inserito_dal_supervisore_il_turno_resta()
         {
