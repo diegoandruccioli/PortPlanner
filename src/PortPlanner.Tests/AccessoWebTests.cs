@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Web;
@@ -763,6 +764,153 @@ namespace PortPlanner.Tests
 
             Assert.NotEmpty(controller);
             Assert.All(controller, t => Assert.True(controllerBase.IsAssignableFrom(t), $"{t.Name} non deriva da {controllerBase.Name}"));
+        }
+
+        private Guid AggiungiNotifica(string email, TipoNotifica tipo, string titolo, string link = null, bool letto = false)
+        {
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var dipendenteId = db.Dipendenti
+                .Where(d => d.Utente.Email == email)
+                .Select(d => d.Id)
+                .Single();
+            var notifica = new Notifica
+            {
+                DipendenteId = dipendenteId,
+                Tipo = tipo,
+                Titolo = titolo,
+                Dettaglio = "Dettaglio di prova.",
+                Link = link,
+                Letto = letto,
+                Data = DateTimeOffset.UtcNow
+            };
+            db.Notifiche.Add(notifica);
+            db.SaveChanges();
+            return notifica.Id;
+        }
+
+        [Fact]
+        public async Task Notifiche_click_con_link_non_valido_usa_mappatura_per_tipo()
+        {
+            var idAssoluto = AggiungiNotifica(Dipendente, TipoNotifica.ContrattoCambiato, "Contratto cambiato", "https://sito-esterno.example/phish");
+            var idVuoto = AggiungiNotifica(Dipendente, TipoNotifica.FerieApprovate, "Ferie approvate", "");
+            using var client = await Collegato(Dipendente);
+
+            var pagina = await client.GetAsync("/Dipendente/Notifiche");
+            Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
+            var token = TokenAntiforgery(await pagina.Content.ReadAsStringAsync());
+
+            var clickContratto = await client.PostAsync("/Dipendente/Notifiche/Apri", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["id"] = idAssoluto.ToString()
+                }));
+            Assert.Equal("/Dipendente/Profilo", Destinazione(clickContratto));
+
+            var clickFerie = await client.PostAsync("/Dipendente/Notifiche/Apri", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["id"] = idVuoto.ToString()
+                }));
+            Assert.Equal("/Dipendente/Turni", Destinazione(clickFerie));
+
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            Assert.True(db.Notifiche.Single(n => n.Id == idAssoluto).Letto);
+            Assert.True(db.Notifiche.Single(n => n.Id == idVuoto).Letto);
+        }
+
+        [Fact]
+        public async Task Notifiche_annulla_segna_tutte_lette_e_monouso()
+        {
+            var id1 = AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Nuovo turno 1");
+            var id2 = AggiungiNotifica(Dipendente, TipoNotifica.TurnoModificato, "Turno modificato 2");
+            using var client = await Collegato(Dipendente);
+
+            var pagina = await client.GetAsync("/Dipendente/Notifiche");
+            Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
+            var htmlIniziale = await pagina.Content.ReadAsStringAsync();
+            var token = TokenAntiforgery(htmlIniziale);
+
+            var segnaTutte = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+            Assert.Equal("/Dipendente/Notifiche", Destinazione(segnaTutte));
+
+            var htmlDopo = WebUtility.HtmlDecode(await client.GetStringAsync("/Dipendente/Notifiche"));
+            var formAnnulla = Regex.Match(htmlDopo,
+                "<form(?=[^>]*action=\"[^\"]*AnnullaSegnaTutteLette\")[^>]*>.*?</form>", RegexOptions.Singleline).Value;
+            Assert.NotEmpty(formAnnulla);
+            var tokenAnnulla = TokenAntiforgery(formAnnulla);
+
+            var primoAnnulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = tokenAnnulla }));
+            Assert.Equal("/Dipendente/Notifiche", Destinazione(primoAnnulla));
+
+            using (var scope = _app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                Assert.False(db.Notifiche.Single(n => n.Id == id1).Letto);
+                Assert.False(db.Notifiche.Single(n => n.Id == id2).Letto);
+            }
+
+            var secondoAnnulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = tokenAnnulla }));
+            var esitoSecondo = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(secondoAnnulla))).Content.ReadAsStringAsync());
+            Assert.Contains("L'annullamento non è più disponibile.", esitoSecondo);
+        }
+
+        [Fact]
+        public async Task Notifiche_annulla_rifiuta_snapshot_di_altro_utente()
+        {
+            var idAltro = AggiungiNotifica(DipendenteAChiamata, TipoNotifica.NuovoTurno, "Turno chiamato");
+            using var client = await Collegato(DipendenteAChiamata);
+
+            var paginaChiamato = await client.GetAsync("/Dipendente/Notifiche");
+            Assert.Equal(HttpStatusCode.OK, paginaChiamato.StatusCode);
+            var htmlChiamato = await paginaChiamato.Content.ReadAsStringAsync();
+            var segna = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(htmlChiamato) }));
+            Assert.Equal(HttpStatusCode.Redirect, segna.StatusCode);
+
+            var logout = await client.PostAsync("/Login/Logout", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(htmlChiamato) }));
+            Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, (await InviaLogin(client, Dipendente)).StatusCode);
+
+            var paginaDipendente = await client.GetStringAsync("/Dipendente/Profilo");
+            var annulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(paginaDipendente) }));
+            var esito = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(annulla))).Content.ReadAsStringAsync());
+            Assert.Contains("L'annullamento non è più disponibile.", esito);
+
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            Assert.True(db.Notifiche.Single(n => n.Id == idAltro).Letto);
+        }
+
+        [Fact]
+        public async Task Notifiche_segna_tutte_lette_non_tocca_notifiche_altrui()
+        {
+            var idMio = AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Mia notifica");
+            var idAltro = AggiungiNotifica(DipendenteAChiamata, TipoNotifica.NuovoTurno, "Altra notifica");
+            using var client = await Collegato(Dipendente);
+
+            var pagina = await client.GetAsync("/Dipendente/Notifiche");
+            Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
+            var token = TokenAntiforgery(await pagina.Content.ReadAsStringAsync());
+
+            var segna = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+            Assert.Equal(HttpStatusCode.Redirect, segna.StatusCode);
+
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            Assert.True(db.Notifiche.Single(n => n.Id == idMio).Letto);
+            Assert.False(db.Notifiche.Single(n => n.Id == idAltro).Letto);
         }
     }
 }
