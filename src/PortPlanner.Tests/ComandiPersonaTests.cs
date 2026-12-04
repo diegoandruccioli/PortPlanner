@@ -369,6 +369,47 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Annullando_non_si_tolgono_gli_avvisi_di_altri_capigruppo()
+        {
+            var estraneo = new Avviso
+            {
+                CapogruppoId = Capogruppo("Team 1"),
+                Tipo = TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot,
+                Titolo = "Avviso di un altro team",
+                Dettaglio = "Non va toccato.",
+                Data = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
+            };
+            using (var contesto = new PortPlannerDbContext(_opzioni))
+            {
+                contesto.Avvisi.Add(estraneo);
+                await contesto.SaveChangesAsync();
+            }
+
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Villa"), Ruolo = Ruolo.Operaio });
+            var esito = await Esegui(s => s.Handle(cmd));
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Entrato = esito.Entrato, AvvisiIds = esito.AvvisiIds.Append(estraneo.Id).ToList()
+            })));
+
+            Assert.Equal(estraneo.Id, Assert.Single(AvvisiDiSlot()).Id);
+        }
+
+        [Fact]
+        public async Task Annulla_senza_elenchi_di_richieste_e_avvisi_funziona()
+        {
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Operaio });
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Entrato = esito.Entrato, AvvisiIds = null, RichiestaIds = null
+            })));
+
+            Assert.DoesNotContain((cmd.DipendenteId, Ruolo.Operaio), NelloSlot(cmd));
+        }
+
+        [Fact]
         public async Task Tutti_i_comandi_2_1_attendono_il_gate_e_aggiornano_la_versione_dello_slot()
         {
             var barcaId = Leggi(c => c.Barche.Single(b => b.Nome == "Barca A").Id);

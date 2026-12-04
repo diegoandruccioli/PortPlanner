@@ -234,6 +234,8 @@ namespace PortPlanner.Services.Pianificazione
         // su un altro sito non rientra.
         public async Task<EsitoSlotDTO> Handle(RipristinaSlotCommand cmd)
         {
+            VerificaFotografia(cmd.Precedente);
+
             using var operazione = await _mutationGate.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             var precedente = Fotografia(attuale);
@@ -287,7 +289,8 @@ namespace PortPlanner.Services.Pianificazione
             if (turno != null)
             {
                 // Se torna lo stesso team, anche ciò che si è appena scollegato va ricollegato.
-                var daRipristinare = attuale?.TeamId == turno.TeamId ? cmd.RichiestaIds.Concat(scollegate) : cmd.RichiestaIds;
+                var richieste = cmd.RichiestaIds ?? new List<Guid>();
+                var daRipristinare = attuale?.TeamId == turno.TeamId ? richieste.Concat(scollegate) : richieste;
                 await RipristinaRichieste(cmd, turno.TeamId, daRipristinare.ToList());
             }
 
@@ -298,6 +301,17 @@ namespace PortPlanner.Services.Pianificazione
                 NumeroPersone = turno?.Persone.Count ?? 0,
                 Esclusi = esclusi
             };
+        }
+
+        // La fotografia torna dal browser: un valore inesistente finirebbe salvato, un elenco mancante darebbe errore.
+        private static void VerificaFotografia(TurnoSalvatoDTO foto)
+        {
+            if (foto == null)
+                return;
+
+            if (!Enum.IsDefined(foto.Origine) || foto.Persone == null
+                || foto.Persone.Any(p => p == null || !Enum.IsDefined(p.Ruolo)))
+                throw new OperazioneNonConsentitaException("I dati da ripristinare non sono validi: ricarica la pagina.");
         }
 
         private Task SalvaSlot(ComandoSlot cmd, bool modificaSlot = true) => modificaSlot
