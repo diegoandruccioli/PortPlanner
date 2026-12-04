@@ -58,6 +58,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Le richieste toccate dall'azione che si annulla.
         public List<Guid> RichiestaIds { get; set; } = new();
+
+        // Gli avvisi di vincolo creati dall'azione che si annulla.
+        public List<Guid> AvvisiIds { get; set; } = new();
     }
 
     // La fotografia di un turno, quanto basta per ricrearlo.
@@ -91,6 +94,12 @@ namespace PortPlanner.Services.Pianificazione
 
         // Le richieste annullate o scollegate perché il turno è stato tolto: servono per "Annulla".
         public List<Guid> RichiestaIds { get; set; } = new();
+
+        // Gli avvisi di vincolo mandati ai capigruppo, uno per persona: l'"Annulla" li ritira.
+        public List<Guid> AvvisiIds { get; set; } = new();
+
+        // Chi li ha ricevuti, come "R. Costa (Team 5)", ognuno una volta sola.
+        public List<string> CapigruppoAvvisati { get; set; } = new();
     }
 
     // Una regola che impedisce davvero l'operazione. Il messaggio è per l'utente.
@@ -149,10 +158,26 @@ namespace PortPlanner.Services.Pianificazione
                 Origine = OrigineAssegnazione.Supervisore,
                 Persone = persone
             });
+
+            var avvisiIds = new List<Guid>();
+            var avvisati = new List<string>();
+            var entrati = persone.Select(p => p.DipendenteId).ToHashSet();
+            foreach (var membro in team.Membri.Where(m => entrati.Contains(m.Id)))
+            {
+                if (await PreparaAvvisoDiVincolo(cmd, membro) is not { } avviso)
+                    continue;
+
+                avvisiIds.Add(avviso.Id);
+                if (!avvisati.Contains(avviso.Capogruppo))
+                    avvisati.Add(avviso.Capogruppo);
+            }
+
             await SalvaSlot(cmd);
 
             return new EsitoSlotDTO
             {
+                AvvisiIds = avvisiIds,
+                CapigruppoAvvisati = avvisati,
                 Precedente = precedente,
                 EraNonLavorativo = await Blocco(cmd) != null,
                 NumeroPersone = persone.Count,
@@ -280,6 +305,9 @@ namespace PortPlanner.Services.Pianificazione
                 _dbContext.SlotNonLavorativi.Add(new SlotNonLavorativo { BarcaId = cmd.BarcaId, Data = cmd.Data, Slot = cmd.Slot });
             else if (cmd.NonLavorativo == false && blocco != null)
                 _dbContext.SlotNonLavorativi.Remove(blocco);
+
+            if (attuale != null && cmd.AvvisiIds?.Count > 0)
+                await TogliAvvisiDiVincolo(cmd.AvvisiIds, attuale.Persone.Select(p => p.DipendenteId).ToList());
 
             if (!invariato)
                 await Sostituisci(cmd, attuale, turno);

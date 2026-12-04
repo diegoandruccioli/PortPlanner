@@ -295,6 +295,10 @@ namespace PortPlanner.Tests
             Assert.Contains(contesto.Notifiche, n => n.Data == dueGiorniFa);
         }
 
+        // Gli avvisi che non riguardano i vincoli contrattuali di chi entra nello slot.
+        private static IQueryable<Avviso> SenzaVincoli(PortPlannerDbContext contesto) =>
+            contesto.Avvisi.Where(a => a.Tipo != TipoAvvisoInformativo.VincoloContrattualeViolato);
+
         [Fact]
         public async Task Assegnare_un_team_a_una_barca_gestita_crea_avviso_con_istante_del_comando()
         {
@@ -303,7 +307,7 @@ namespace PortPlanner.Tests
                 .First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var teamId = contesto.Team.Select(t => t.Id).First(id => id != barca.Gestione.TeamGestoreId);
-            var prima = contesto.Avvisi.Count();
+            var prima = SenzaVincoli(contesto).Count();
             var servizio = Pianificazione(contesto);
 
             await servizio.AssegnaTeamConAvviso(new AssegnaTeamCommand
@@ -312,8 +316,8 @@ namespace PortPlanner.Tests
                 Oggi = Oggi, Istante = Istante
             });
 
-            var avviso = contesto.Avvisi.OrderByDescending(a => a.Data).First();
-            Assert.Equal(prima + 1, contesto.Avvisi.Count());
+            var avviso = SenzaVincoli(contesto).OrderByDescending(a => a.Data).First();
+            Assert.Equal(prima + 1, SenzaVincoli(contesto).Count());
             Assert.Equal(barca.Gestione.TeamGestore.CapogruppoId, avviso.CapogruppoId);
             Assert.Equal(TipoAvvisoInformativo.TeamInseritoInBarcaGestita, avviso.Tipo);
             Assert.Equal(Istante, avviso.Data);
@@ -333,7 +337,7 @@ namespace PortPlanner.Tests
                 BarcaId = barca.Id, Data = data, Slot = slot, TeamId = teamId, Oggi = Oggi, Istante = Istante
             });
 
-            var avviso = contesto.Avvisi.OrderByDescending(a => a.Data).First();
+            var avviso = SenzaVincoli(contesto).OrderByDescending(a => a.Data).First();
             Assert.Contains($"slot {slot.OraInizio():00}:00–{slot.OraFine():00}:00 del {data:dd/MM/yyyy}", avviso.Dettaglio);
             Assert.DoesNotContain(slot.ToString(), avviso.Dettaglio);
         }
@@ -344,7 +348,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
-            var prima = contesto.Avvisi.Count();
+            var prima = SenzaVincoli(contesto).Count();
 
             await Pianificazione(contesto).AssegnaTeamConAvviso(new AssegnaTeamCommand
             {
@@ -352,7 +356,7 @@ namespace PortPlanner.Tests
                 Oggi = Oggi, Istante = Istante
             });
 
-            Assert.Equal(prima, contesto.Avvisi.Count());
+            Assert.Equal(prima, SenzaVincoli(contesto).Count());
         }
 
         [Fact]

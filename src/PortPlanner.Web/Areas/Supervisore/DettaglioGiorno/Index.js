@@ -25,7 +25,8 @@ var Supervisore;
                 teamAttualeId: teamDopo(esito),
                 precedente: esito.precedente,
                 nonLavorativo: esito.eraNonLavorativo,
-                richiestaIds: esito.richiestaIds
+                richiestaIds: esito.richiestaIds,
+                avvisiIds: esito.avvisiIds
             }));
         }
         function intervallo(slot) {
@@ -80,6 +81,10 @@ var Supervisore;
                     parti.push(`fuori: ${esito.esclusi.join(", ")}`);
                 if (bloccato)
                     parti.push("attenzione: slot non lavorativo per il team gestore");
+                if (esito.avvisiIds.length > 0) {
+                    parti.push(esito.avvisiIds.length === 1 ? "1 persona con avvisi" : `${esito.avvisiIds.length} persone con avvisi`);
+                    parti.push(`${esito.capigruppoAvvisati.join(" e ")} ${esito.capigruppoAvvisati.length === 1 ? "avvisato" : "avvisati"}`);
+                }
                 return parti.join(" · ");
             });
         }
