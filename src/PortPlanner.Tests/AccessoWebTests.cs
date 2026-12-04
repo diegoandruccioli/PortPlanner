@@ -154,6 +154,10 @@ namespace PortPlanner.Tests
             return url.IsAbsoluteUri ? url.AbsolutePath : url.OriginalString;
         }
 
+        private static string TokenAntiforgery(string html) =>
+            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")
+                .Groups[1].Value;
+
         // Gli indirizzi delle voci della barra laterale, nell'ordine in cui compaiono.
         private static string[] VociDelMenu(string html)
         {
@@ -378,6 +382,122 @@ namespace PortPlanner.Tests
             Assert.Contains("Salva disponibilità", html);
             Assert.Contains("aria-current=\"page\"", html);
             Assert.Equal(7, Regex.Matches(html, "role=\"switch\"").Count);
+        }
+
+        [Fact]
+        public async Task Toast_dipendente_mostra_esito_errore_e_annulla_POST()
+        {
+            using var client = await Collegato(DipendenteAChiamata);
+            var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
+            var salvata = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(pagina),
+                    ["Slot"] = "Dalle6Alle12"
+                }));
+            var htmlSuccesso = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(salvata))).Content.ReadAsStringAsync());
+            var formAnnulla = Regex.Match(htmlSuccesso,
+                "<form(?=[^>]*action=\"[^\"]*AnnullaPreferenze\")[^>]*>.*?</form>", RegexOptions.Singleline).Value;
+
+            Assert.Contains("text-bg-success", htmlSuccesso);
+            Assert.Contains("fa-circle-check", htmlSuccesso);
+            Assert.Contains("Preferenze di slot salvate correttamente", htmlSuccesso);
+            Assert.NotEmpty(formAnnulla);
+            Assert.Contains("method=\"post\"", formAnnulla);
+            Assert.Contains("__RequestVerificationToken", formAnnulla);
+
+            using var clientErrore = await Collegato(DipendenteAChiamata);
+            var paginaErrore = await clientErrore.GetStringAsync("/Dipendente/Profilo/Preferenze");
+            var errore = await clientErrore.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(paginaErrore),
+                    ["Slot"] = "SlotNonValido"
+                }));
+            var htmlErrore = WebUtility.HtmlDecode(
+                await (await clientErrore.GetAsync(Destinazione(errore))).Content.ReadAsStringAsync());
+
+            Assert.Contains("text-bg-danger", htmlErrore);
+            Assert.Contains("fa-circle-exclamation", htmlErrore);
+            Assert.Contains("Le preferenze inviate non sono valide.", htmlErrore);
+        }
+
+        [Fact]
+        public async Task Annulla_monouso_rifiuta_secondo_utilizzo()
+        {
+            using var client = await Collegato(DipendenteAChiamata);
+            var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
+            await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(pagina),
+                    ["Slot"] = "Dalle6Alle12"
+                }));
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Dipendente/Profilo"));
+            var form = Regex.Match(html,
+                "<form(?=[^>]*action=\"[^\"]*AnnullaPreferenze\")[^>]*>.*?</form>", RegexOptions.Singleline).Value;
+            Assert.NotEmpty(form);
+            var token = TokenAntiforgery(form);
+            var contenuto = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token
+            });
+
+            var primo = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze", contenuto);
+            Assert.Equal(HttpStatusCode.Redirect, primo.StatusCode);
+            var secondo = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+            Assert.Equal(HttpStatusCode.Redirect, secondo.StatusCode);
+            var risposta = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(secondo))).Content.ReadAsStringAsync());
+            Assert.Contains("L'annullamento non è più disponibile.", risposta);
+        }
+
+        [Fact]
+        public async Task Snapshot_non_applicabile_ad_altro_dipendente()
+        {
+            using var client = await Collegato(DipendenteAChiamata);
+            var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
+            var tokenPreferenze = TokenAntiforgery(pagina);
+            var profilo = await client.GetStringAsync("/Dipendente/Profilo");
+            var tokenLogout = TokenAntiforgery(profilo);
+            var salvata = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = tokenPreferenze,
+                    ["Slot"] = "Dalle6Alle12"
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, salvata.StatusCode);
+
+            var logout = await client.PostAsync("/Login/Logout", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = tokenLogout }));
+            Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, (await InviaLogin(client, Dipendente)).StatusCode);
+
+            var paginaAltro = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
+            var annulla = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(paginaAltro) }));
+
+            Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
+            var esito = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(annulla))).Content.ReadAsStringAsync());
+            Assert.Contains("L'annullamento non è più disponibile.", esito);
+        }
+
+        [Fact]
+        public async Task Disponibilita_fuori_intervallo_reindirizza()
+        {
+            using var client = await Collegato(DipendenteAChiamata);
+
+            var risposta = await client.GetAsync("/Dipendente/Disponibilita?inizioSettimana=9999-12-27");
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            var destinazione = Destinazione(risposta);
+            Assert.StartsWith("/Dipendente/Disponibilita", destinazione);
+            Assert.DoesNotContain("9999-12-27", destinazione);
+            var pagina = WebUtility.HtmlDecode(await (await client.GetAsync(destinazione)).Content.ReadAsStringAsync());
+            Assert.Contains("fuori dall'intervallo", pagina);
         }
 
         [Fact]
