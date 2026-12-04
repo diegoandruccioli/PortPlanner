@@ -1,8 +1,9 @@
 declare var bootstrap: any;
 
-// Pagina 2.1: aggiungere, sostituire e togliere le persone di un turno.
+// Pagina 2.1: aggiungere, sostituire e togliere le persone di un turno. La view deve avere l'elemento
+// #gestioneSlot, il pannello #candidati e la parziale _ConfermaEAvviso.
 // Dopo ogni azione la pagina si ricarica e il toast con "Annulla" viene mostrato dopo il caricamento.
-namespace Supervisore.GestioneSlot {
+namespace PortPlanner.GestioneSlot {
 
     interface Esito {
         entrato: string;
