@@ -317,58 +317,6 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Ripristino_disponibilita_rifiuta_stato_modificato()
-        {
-            using var contesto = ContestoConSeed();
-            var luigi = Persona(contesto, "Luigi");
-            var servizio = Servizio(contesto);
-            var precedente = Giorni(SettimanaTest, giorno => giorno == 1);
-            var dopoSalvataggio = Giorni(SettimanaTest, giorno => giorno == 4);
-            await servizio.Handle(new SalvaDisponibilitaCommand
-            {
-                DipendenteId = luigi.Id, InizioSettimana = SettimanaTest, Oggi = Oggi, Giorni = dopoSalvataggio
-            });
-            var riga = contesto.DisponibilitaGiorni.Single(d =>
-                d.DipendenteId == luigi.Id && d.Data == SettimanaTest.AddDays(4));
-            riga.Disponibile = false;
-            await contesto.SaveChangesAsync();
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                servizio.Handle(new RipristinaDisponibilitaCommand
-                {
-                    DipendenteId = luigi.Id,
-                    InizioSettimana = SettimanaTest,
-                    GiorniPrecedenti = precedente,
-                    GiorniDopoSalvataggio = dopoSalvataggio
-                }));
-
-            Assert.False(riga.Disponibile);
-        }
-
-        [Fact]
-        public async Task Ripristino_preferenze_rifiuta_stato_modificato()
-        {
-            using var contesto = ContestoConSeed();
-            var luigi = Persona(contesto, "Luigi");
-            var servizio = Servizio(contesto);
-            var precedenti = new List<Slot> { Slot.Dalle0Alle6 };
-            var dopoSalvataggio = new List<Slot> { Slot.Dalle6Alle12 };
-            await servizio.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = luigi.Id, Slot = dopoSalvataggio });
-            contesto.PreferenzeSlot.Single(p => p.DipendenteId == luigi.Id).Slot = Slot.Dalle18Alle24;
-            await contesto.SaveChangesAsync();
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                servizio.Handle(new RipristinaPreferenzeSlotCommand
-                {
-                    DipendenteId = luigi.Id,
-                    PreferenzePrecedenti = precedenti,
-                    PreferenzeDopoSalvataggio = dopoSalvataggio
-                }));
-
-            Assert.Equal(Slot.Dalle18Alle24, contesto.PreferenzeSlot.Single(p => p.DipendenteId == luigi.Id).Slot);
-        }
-
-        [Fact]
         public async Task Servizio_rifiuta_salvataggio_fuori_intervallo()
         {
             using var contesto = ContestoConSeed();

@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Infrastructure;
+using PortPlanner.Services;
 using PortPlanner.Web;
 using PortPlanner.Web.Areas.Capogruppo;
 using PortPlanner.Web.Areas.Dipendente;
@@ -486,12 +489,119 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Ripristino_disponibilita_rifiuta_stato_modificato()
+        {
+            using var client = await Collegato(DipendenteAChiamata);
+            var html = await client.GetStringAsync("/Dipendente/Disponibilita");
+            var token = TokenAntiforgery(html);
+            var settimana = Regex.Match(html, "name=\"InizioSettimana\" value=\"([^\"]+)\"").Groups[1].Value;
+            var date = Regex.Matches(html, "name=\"Giorni\\[(\\d+)\\]\\.Data\" value=\"([^\"]+)\"");
+            var campi = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["InizioSettimana"] = settimana
+            };
+            var modificabili = new List<(int Indice, DateOnly Data, bool Disponibile)>();
+            foreach (Match match in date)
+            {
+                var indice = int.Parse(match.Groups[1].Value);
+                var data = DateOnly.Parse(match.Groups[2].Value);
+                var interruttore = Regex.Match(html, $"<input[^>]*id=\"giorno-{indice}\"[^>]*>");
+                var disponibile = interruttore.Value.Contains("checked", StringComparison.Ordinal);
+                campi[$"Giorni[{indice}].Data"] = data.ToString("yyyy-MM-dd");
+                campi[$"Giorni[{indice}].Disponibile"] = disponibile.ToString().ToLowerInvariant();
+                if (!interruttore.Value.Contains("disabled", StringComparison.Ordinal))
+                    modificabili.Add((indice, data, disponibile));
+            }
+
+            var salvataggio = await client.PostAsync("/Dipendente/Disponibilita/Salva", new FormUrlEncodedContent(campi));
+            Assert.Equal(HttpStatusCode.Redirect, salvataggio.StatusCode);
+            var giorno = Assert.Single(modificabili.OrderBy(g => g.Indice).Take(1));
+            bool statoModificato;
+            using (var scope = _app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                var dipendente = await db.Dipendenti.Include(d => d.Utente)
+                    .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
+                var riga = await db.DisponibilitaGiorni.SingleOrDefaultAsync(d =>
+                    d.DipendenteId == dipendente.Id && d.Data == giorno.Data);
+                statoModificato = !giorno.Disponibile;
+                if (riga == null)
+                    db.DisponibilitaGiorni.Add(new PortPlanner.Domain.DisponibilitaGiorno
+                    {
+                        DipendenteId = dipendente.Id, Data = giorno.Data, Disponibile = statoModificato
+                    });
+                else
+                    riga.Disponibile = statoModificato;
+                await db.SaveChangesAsync();
+            }
+
+            var annulla = await client.PostAsync("/Dipendente/Disponibilita/AnnullaDisponibilita",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["InizioSettimana"] = settimana
+                }));
+
+            Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
+            using var verifica = _app.Services.CreateScope();
+            var dbVerifica = verifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var persona = await dbVerifica.Dipendenti.Include(d => d.Utente)
+                .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
+            Assert.Equal(statoModificato, await dbVerifica.DisponibilitaGiorni
+                .Where(d => d.DipendenteId == persona.Id && d.Data == giorno.Data)
+                .Select(d => d.Disponibile).SingleAsync());
+        }
+
+        [Fact]
+        public async Task Ripristino_preferenze_rifiuta_stato_modificato()
+        {
+            using var client = await Collegato(DipendenteAChiamata);
+            var html = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
+            var token = TokenAntiforgery(html);
+            var salvataggio = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["Slot"] = "Dalle6Alle12"
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, salvataggio.StatusCode);
+
+            using (var scope = _app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                var dipendente = await db.Dipendenti.Include(d => d.Utente)
+                    .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
+                var riga = await db.PreferenzeSlot.SingleAsync(p => p.DipendenteId == dipendente.Id);
+                riga.Slot = PortPlanner.Domain.Slot.Dalle12Alle18;
+                await db.SaveChangesAsync();
+            }
+
+            var annulla = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token
+                }));
+
+            Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
+            using var verifica = _app.Services.CreateScope();
+            var dbVerifica = verifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var persona = await dbVerifica.Dipendenti.Include(d => d.Utente)
+                .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
+            Assert.Equal(PortPlanner.Domain.Slot.Dalle12Alle18, await dbVerifica.PreferenzeSlot
+                .Where(p => p.DipendenteId == persona.Id).Select(p => p.Slot).SingleAsync());
+        }
+
+        [Fact]
         public async Task Disponibilita_fuori_intervallo_reindirizza()
         {
             using var client = await Collegato(DipendenteAChiamata);
 
-            var risposta = await client.GetAsync("/Dipendente/Disponibilita?inizioSettimana=9999-12-27");
+            HttpResponseMessage risposta = null;
+            var errore = await Record.ExceptionAsync(async () =>
+                risposta = await client.GetAsync("/Dipendente/Disponibilita?inizioSettimana=9999-12-27"));
 
+            Assert.Null(errore);
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             var destinazione = Destinazione(risposta);
             Assert.StartsWith("/Dipendente/Disponibilita", destinazione);

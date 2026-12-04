@@ -103,7 +103,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoConSeed();
             var dipendente = Persona(contesto, "Elena");
-            var altroDipendente = contesto.Dipendenti.Single(d => d.Id != dipendente.Id);
+            var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);
             var data = Oggi.AddDays(30);
 
             var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
