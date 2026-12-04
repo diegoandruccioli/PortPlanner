@@ -18,7 +18,7 @@ namespace PortPlanner.Services.Pianificazione
                 var team = await _dbContext.Team.SingleAsync(t => t.Id == cmd.TeamId);
                 await AvvisaGestore(cmd.BarcaId, cmd.Istante, TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                     "Team inserito in barca gestita",
-                    $"Il team {team.Nome} è stato inserito nello slot {cmd.Slot} del {cmd.Data:dd/MM/yyyy}.",
+                    $"Il team {team.Nome} è stato inserito nello slot {cmd.Slot.OraInizio():00}:00–{cmd.Slot.OraFine():00}:00 del {cmd.Data:dd/MM/yyyy}.",
                     cmd.TeamId);
             }
 
@@ -30,7 +30,7 @@ namespace PortPlanner.Services.Pianificazione
             var esito = await Handle(cmd);
             await AvvisaGestore(cmd.BarcaId, cmd.Istante, TipoAvvisoInformativo.SlotSegnatoNonLavorativo,
                 "Slot segnato non lavorativo",
-                $"Lo slot {cmd.Slot} del {cmd.Data:dd/MM/yyyy} è stato segnato non lavorativo.");
+                $"Lo slot {cmd.Slot.OraInizio():00}:00–{cmd.Slot.OraFine():00}:00 del {cmd.Data:dd/MM/yyyy} è stato segnato non lavorativo.");
             return esito;
         }
 
