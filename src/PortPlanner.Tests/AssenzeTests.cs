@@ -99,6 +99,29 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Richiesta_assenza_riguarda_solo_dipendente()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = Persona(contesto, "Elena");
+            var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);
+            var data = Oggi.AddDays(30);
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                {
+                    DipendenteId = dipendente.Id,
+                    Tipo = TipoAssenza.Ferie,
+                    Dal = data,
+                    Al = data,
+                    RichiedenteId = altroDipendente.UtenteId,
+                    Istante = Istante
+                }));
+
+            Assert.Equal("Solo il dipendente interessato può richiedere un'assenza.", errore.Message);
+            Assert.Empty(contesto.Assenze.Where(a => a.DipendenteId == dipendente.Id && a.Dal == data));
+        }
+
+        [Fact]
         public async Task Richiedi_rifiuta_un_periodo_invertito()
         {
             using var contesto = ContestoConSeed();

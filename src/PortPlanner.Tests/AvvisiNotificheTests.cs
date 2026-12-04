@@ -320,6 +320,25 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Avviso_team_inserito_usa_orari()
+        {
+            using var contesto = ContestoConSeed();
+            var barca = contesto.Barche.Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
+                .First(b => b.Gestione.TeamGestoreId != null);
+            var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
+            var teamId = contesto.Team.Select(t => t.Id).First(id => id != barca.Gestione.TeamGestoreId);
+
+            await Pianificazione(contesto).AssegnaTeamConAvviso(new AssegnaTeamCommand
+            {
+                BarcaId = barca.Id, Data = data, Slot = slot, TeamId = teamId, Oggi = Oggi, Istante = Istante
+            });
+
+            var avviso = contesto.Avvisi.OrderByDescending(a => a.Data).First();
+            Assert.Contains($"slot {slot.OraInizio():00}:00–{slot.OraFine():00}:00 del {data:dd/MM/yyyy}", avviso.Dettaglio);
+            Assert.DoesNotContain(slot.ToString(), avviso.Dettaglio);
+        }
+
+        [Fact]
         public async Task Assegnare_il_team_gestore_alla_propria_barca_non_crea_avvisi()
         {
             using var contesto = ContestoConSeed();
@@ -355,6 +374,24 @@ namespace PortPlanner.Tests
             Assert.Equal(barca.Gestione.TeamGestore.CapogruppoId, avviso.CapogruppoId);
             Assert.Equal(TipoAvvisoInformativo.SlotSegnatoNonLavorativo, avviso.Tipo);
             Assert.Equal(Istante, avviso.Data);
+        }
+
+        [Fact]
+        public async Task Avviso_slot_non_lavorativo_usa_orari()
+        {
+            using var contesto = ContestoConSeed();
+            var barca = contesto.Barche.Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
+                .First(b => b.Gestione.TeamGestoreId != null);
+            var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
+
+            await Pianificazione(contesto).BloccaSlotConAvviso(new BloccaSlotCommand
+            {
+                BarcaId = barca.Id, Data = data, Slot = slot, Oggi = Oggi, Istante = Istante
+            });
+
+            var avviso = contesto.Avvisi.OrderByDescending(a => a.Data).First();
+            Assert.Contains($"slot {slot.OraInizio():00}:00–{slot.OraFine():00}:00 del {data:dd/MM/yyyy}", avviso.Dettaglio);
+            Assert.DoesNotContain(slot.ToString(), avviso.Dettaglio);
         }
 
         [Fact]

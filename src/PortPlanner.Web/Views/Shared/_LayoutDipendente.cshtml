@@ -1,11 +1,45 @@
+@using JsonSerializer = System.Text.Json.JsonSerializer
+@using PortPlanner.Web.Areas
+@using PortPlanner.Web.Areas.Dipendente
+@using PortPlanner.Web.Infrastructure
+@using PortPlanner.Services.Disponibilita
 @{
     Layout = "_LayoutHtml";
     var nome = ViewData["NomeDipendente"]?.ToString() ?? "";
     var iniziali = ViewData["InizialiDipendente"]?.ToString() ?? "";
     var aChiamata = ViewData["DipendenteAChiamata"] as bool? == true;
+    var identita = ViewData[IdentitaViewModel.VIEWDATA_IDENTITACORRENTE_KEY] as IdentitaViewModel;
+    var alerts = ViewData[Alerts.ALERTS_KEY] as AlertsDto;
     var disponibilitaAttiva = ViewContext.RouteData.Values["controller"]?.ToString() == "Disponibilita";
     var profiloAttivo = ViewContext.RouteData.Values["controller"]?.ToString() == "Profilo";
     var turniAttivi = !disponibilitaAttiva && !profiloAttivo;
+    var snapshotDisponibilitaJson = alerts?.HasAlerts == true
+        ? TempData.Peek(DipendenteBaseController.SnapshotDisponibilitaTempDataKey) as string
+        : null;
+    var snapshotPreferenzeJson = alerts?.HasAlerts == true
+        ? TempData.Peek(DipendenteBaseController.SnapshotPreferenzeTempDataKey) as string
+        : null;
+    var snapshotDisponibilita = snapshotDisponibilitaJson == null
+        ? null
+        : JsonSerializer.Deserialize<RipristinaDisponibilitaCommand>(snapshotDisponibilitaJson);
+    var snapshotPreferenze = snapshotPreferenzeJson == null
+        ? null
+        : JsonSerializer.Deserialize<RipristinaPreferenzeSlotCommand>(snapshotPreferenzeJson);
+    if (alerts?.HasAlerts != true)
+    {
+        TempData.Remove(DipendenteBaseController.SnapshotDisponibilitaTempDataKey);
+        TempData.Remove(DipendenteBaseController.SnapshotPreferenzeTempDataKey);
+    }
+    if (snapshotDisponibilita != null && snapshotDisponibilita.DipendenteId != identita?.DipendenteId)
+    {
+        TempData.Remove(DipendenteBaseController.SnapshotDisponibilitaTempDataKey);
+        snapshotDisponibilita = null;
+    }
+    if (snapshotPreferenze != null && snapshotPreferenze.DipendenteId != identita?.DipendenteId)
+    {
+        TempData.Remove(DipendenteBaseController.SnapshotPreferenzeTempDataKey);
+        snapshotPreferenze = null;
+    }
 }
 
 <div class="pp-dipendente-shell">
@@ -34,3 +68,39 @@
         </a>
     </nav>
 </div>
+@if (alerts?.HasAlerts == true)
+{
+    <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3">
+        @foreach (var alert in alerts.List)
+        {
+            var (colore, icona) = alert.Level switch
+            {
+                AlertsDto.AlertLevelEnum.success => ("text-bg-success", "fa-circle-check"),
+                AlertsDto.AlertLevelEnum.error => ("text-bg-danger", "fa-circle-exclamation"),
+                AlertsDto.AlertLevelEnum.warning => ("text-bg-warning", "fa-triangle-exclamation"),
+                _ => ("text-bg-info", "fa-circle-info")
+            };
+            <div class="toast show @colore" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="toast-body d-flex align-items-center gap-2">
+                    <i class="fa-solid @icona" aria-hidden="true"></i>
+                    <span>@alert.Value</span>
+                    @if (alert.Level == AlertsDto.AlertLevelEnum.success && snapshotDisponibilita != null)
+                    {
+                        <form class="ms-auto" method="post" action="/Dipendente/Disponibilita/AnnullaDisponibilita">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="InizioSettimana" value="@snapshotDisponibilita.InizioSettimana.ToString("yyyy-MM-dd")" />
+                            <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
+                        </form>
+                    }
+                    else if (alert.Level == AlertsDto.AlertLevelEnum.success && snapshotPreferenze != null)
+                    {
+                        <form class="ms-auto" method="post" action="/Dipendente/Profilo/AnnullaPreferenze">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}

@@ -1,4 +1,5 @@
 using System;
+using JsonSerializer = System.Text.Json.JsonSerializer;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
@@ -73,6 +74,8 @@ namespace PortPlanner.Web.Areas.Dipendente
         {
             if (Identita.DipendenteId == null)
                 return Forbid();
+            TempData.Remove(SnapshotDisponibilitaTempDataKey);
+            TempData.Remove(SnapshotPreferenzeTempDataKey);
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "Le preferenze inviate non sono valide.", 6000);
@@ -81,11 +84,12 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             try
             {
-                await _disponibilita.Handle(new SalvaPreferenzeSlotCommand
+                var salvate = await _disponibilita.Handle(new SalvaPreferenzeSlotCommand
                 {
                     DipendenteId = Identita.DipendenteId.Value,
                     Slot = model.Slot
                 });
+                TempData[SnapshotPreferenzeTempDataKey] = JsonSerializer.Serialize(salvate.Snapshot);
             }
             catch (InvalidOperationException ex)
             {
@@ -94,6 +98,38 @@ namespace PortPlanner.Web.Areas.Dipendente
             }
 
             Alerts.AddSuccess(this, "Preferenze di slot salvate correttamente", 4000);
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> AnnullaPreferenze()
+        {
+            if (Identita.DipendenteId == null)
+                return Forbid();
+
+            var dipendenteId = Identita.DipendenteId.Value;
+            TempData.Remove(SnapshotDisponibilitaTempDataKey);
+            var json = TempData[SnapshotPreferenzeTempDataKey] as string;
+            TempData.Remove(SnapshotPreferenzeTempDataKey);
+            var snapshot = json == null ? null : JsonSerializer.Deserialize<RipristinaPreferenzeSlotCommand>(json);
+            if (snapshot == null || snapshot.DipendenteId != dipendenteId)
+            {
+                Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                await _disponibilita.Handle(snapshot);
+            }
+            catch (InvalidOperationException)
+            {
+                Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
+                return RedirectToAction(nameof(Index));
+            }
+
+            Alerts.AddSuccess(this, "Preferenze di slot ripristinate.", 4000);
             return RedirectToAction(nameof(Index));
         }
     }

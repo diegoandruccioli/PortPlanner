@@ -13,7 +13,7 @@ namespace PortPlanner.Tests
     public class DisponibilitaTests
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
-        private static readonly DateOnly SettimanaTest = new(2030, 1, 7);
+        private static readonly DateOnly SettimanaTest = new(2026, 11, 23);
 
         private static PortPlannerDbContext ContestoConSeed()
         {
@@ -40,11 +40,42 @@ namespace PortPlanner.Tests
                 })
                 .ToList();
 
+        private static async Task RimuoviVincoliDellaSettimana(PortPlannerDbContext contesto, Guid dipendenteId)
+        {
+            var fineSettimana = SettimanaTest.AddDays(6);
+            var assegnazioni = await contesto.AssegnazioniPersone
+                .Where(a => a.DipendenteId == dipendenteId
+                    && a.AssegnazioneTeam.Data >= SettimanaTest
+                    && a.AssegnazioneTeam.Data <= fineSettimana)
+                .ToListAsync();
+            var assenze = await contesto.Assenze
+                .Where(a => a.DipendenteId == dipendenteId
+                    && a.Dal <= fineSettimana && a.Al >= SettimanaTest)
+                .ToListAsync();
+            contesto.AssegnazioniPersone.RemoveRange(assegnazioni);
+            contesto.Assenze.RemoveRange(assenze);
+            await contesto.SaveChangesAsync();
+        }
+
+        private static async Task<List<(DateOnly Data, bool Disponibile)>> DisponibilitaPersistita(
+            PortPlannerDbContext contesto,
+            Guid dipendenteId)
+        {
+            var righe = await contesto.DisponibilitaGiorni
+                .Where(d => d.DipendenteId == dipendenteId
+                    && d.Data >= SettimanaTest && d.Data <= SettimanaTest.AddDays(6))
+                .OrderBy(d => d.Data)
+                .Select(d => new { d.Data, d.Disponibile })
+                .ToListAsync();
+            return righe.Select(d => (d.Data, d.Disponibile)).ToList();
+        }
+
         [Fact]
         public async Task Salvataggio_e_aggiornamento_sostituiscono_i_sette_giorni()
         {
             using var contesto = ContestoConSeed();
             var luigi = Persona(contesto, "Luigi");
+            await RimuoviVincoliDellaSettimana(contesto, luigi.Id);
             var servizio = Servizio(contesto);
 
             var salvata = await servizio.Handle(new SalvaDisponibilitaCommand
@@ -116,6 +147,7 @@ namespace PortPlanner.Tests
             Assert.False(giorno.Modificabile);
             Assert.True(giorno.HaAssenzaApprovata);
 
+            var righePrima = await DisponibilitaPersistita(contesto, luigi.Id);
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 servizio.Handle(new SalvaDisponibilitaCommand
                 {
@@ -124,8 +156,7 @@ namespace PortPlanner.Tests
                     Oggi = Oggi,
                     Giorni = Giorni(SettimanaTest, indice => indice == 2)
                 }));
-            Assert.Empty(contesto.DisponibilitaGiorni.Where(d =>
-                d.DipendenteId == luigi.Id && d.Data >= SettimanaTest && d.Data <= SettimanaTest.AddDays(6)));
+            Assert.Equal(righePrima, await DisponibilitaPersistita(contesto, luigi.Id));
         }
 
         [Fact]
@@ -150,6 +181,7 @@ namespace PortPlanner.Tests
             Assert.False(giorno.Modificabile);
             Assert.True(giorno.HaTurno);
 
+            var righePrima = await DisponibilitaPersistita(contesto, luigi.Id);
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 servizio.Handle(new SalvaDisponibilitaCommand
                 {
@@ -158,8 +190,7 @@ namespace PortPlanner.Tests
                     Oggi = Oggi,
                     Giorni = Giorni(SettimanaTest)
                 }));
-            Assert.Empty(contesto.DisponibilitaGiorni.Where(d =>
-                d.DipendenteId == luigi.Id && d.Data >= SettimanaTest && d.Data <= SettimanaTest.AddDays(6)));
+            Assert.Equal(righePrima, await DisponibilitaPersistita(contesto, luigi.Id));
         }
 
         [Fact]
@@ -264,6 +295,79 @@ namespace PortPlanner.Tests
                     Oggi = Oggi,
                     Giorni = Giorni(inizioNonLunedi)
                 }));
+        }
+
+        [Fact]
+        public async Task Annulla_disponibilita_ripristina_snapshot()
+        {
+            using var contesto = ContestoConSeed();
+            var luigi = Persona(contesto, "Luigi");
+            await RimuoviVincoliDellaSettimana(contesto, luigi.Id);
+            var servizio = Servizio(contesto);
+            var statoPrecedente = await servizio.Handle(new SalvaDisponibilitaCommand
+            {
+                DipendenteId = luigi.Id,
+                InizioSettimana = SettimanaTest,
+                Oggi = Oggi,
+                Giorni = Giorni(SettimanaTest, giorno => giorno == 1)
+            });
+            var statoDopoSalvataggio = await servizio.Handle(new SalvaDisponibilitaCommand
+            {
+                DipendenteId = luigi.Id,
+                InizioSettimana = SettimanaTest,
+                Oggi = Oggi,
+                Giorni = Giorni(SettimanaTest, giorno => giorno == 4)
+            });
+
+            await servizio.Handle(statoDopoSalvataggio.Snapshot);
+
+            Assert.Equal(
+                statoPrecedente.Snapshot.GiorniDopoSalvataggio.Select(g => new { g.Id, g.Data, g.Disponibile }),
+                contesto.DisponibilitaGiorni
+                    .Where(g => g.DipendenteId == luigi.Id && g.Data >= SettimanaTest && g.Data <= SettimanaTest.AddDays(6))
+                    .OrderBy(g => g.Data)
+                    .Select(g => new { g.Id, g.Data, g.Disponibile }));
+        }
+
+        [Fact]
+        public async Task Annulla_preferenze_ripristina_snapshot()
+        {
+            using var contesto = ContestoConSeed();
+            var luigi = Persona(contesto, "Luigi");
+            var servizio = Servizio(contesto);
+            var precedenti = new List<Slot> { Slot.Dalle0Alle6, Slot.Dalle12Alle18 };
+            var dopoSalvataggio = new List<Slot> { Slot.Dalle6Alle12 };
+            await servizio.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = luigi.Id, Slot = precedenti });
+            var salvata = await servizio.Handle(new SalvaPreferenzeSlotCommand
+            {
+                DipendenteId = luigi.Id,
+                Slot = dopoSalvataggio
+            });
+
+            var ripristinate = await servizio.Handle(salvata.Snapshot);
+
+            Assert.Equal(salvata.Snapshot.PreferenzePrecedenti, ripristinate.Slot);
+        }
+
+        [Fact]
+        public async Task Servizio_rifiuta_salvataggio_fuori_intervallo()
+        {
+            using var contesto = ContestoConSeed();
+            var luigi = Persona(contesto, "Luigi");
+            var fuoriIntervallo = DisponibilitaService.InizioSettimana(Oggi).AddDays(91);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Servizio(contesto).Handle(new SalvaDisponibilitaCommand
+                {
+                    DipendenteId = luigi.Id,
+                    InizioSettimana = fuoriIntervallo,
+                    Oggi = Oggi,
+                    Giorni = Giorni(fuoriIntervallo, giorno => giorno == 2)
+                }));
+
+            Assert.DoesNotContain(
+                contesto.DisponibilitaGiorni.Where(d => d.DipendenteId == luigi.Id),
+                d => d.Data >= fuoriIntervallo && d.Data <= fuoriIntervallo.AddDays(6));
         }
 
         [Fact]

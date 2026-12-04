@@ -1,4 +1,5 @@
 using System;
+using JsonSerializer = System.Text.Json.JsonSerializer;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
@@ -32,7 +33,13 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (await EContratto(dipendenteId, oggi))
                 return RedirectToAction("Index", "Turni");
 
-            var inizio = inizioSettimana ?? DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            var settimanaPredefinita = DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            var inizio = inizioSettimana ?? settimanaPredefinita;
+            if (!DisponibilitaService.SettimanaNellIntervallo(inizio, oggi))
+            {
+                Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
+                return RedirectToAction(nameof(Index), new { inizioSettimana = settimanaPredefinita });
+            }
             if (inizio.DayOfWeek != DayOfWeek.Monday)
                 return BadRequest("La settimana deve iniziare di lunedì.");
 
@@ -66,15 +73,25 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (await EContratto(dipendenteId, oggi))
                 return RedirectToAction("Index", "Turni");
 
+            TempData.Remove(SnapshotDisponibilitaTempDataKey);
+            TempData.Remove(SnapshotPreferenzeTempDataKey);
+            var settimanaPredefinita = DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            if (!DisponibilitaService.SettimanaNellIntervallo(model.InizioSettimana, oggi))
+            {
+                Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
+                return RedirectToAction(nameof(Index), new { inizioSettimana = settimanaPredefinita });
+            }
+
             try
             {
-                await _disponibilita.Handle(new SalvaDisponibilitaCommand
+                var salvata = await _disponibilita.Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = dipendenteId,
                     InizioSettimana = model.InizioSettimana,
                     Oggi = oggi,
                     Giorni = model.Giorni
                 });
+                TempData[SnapshotDisponibilitaTempDataKey] = JsonSerializer.Serialize(salvata.Snapshot);
             }
             catch (InvalidOperationException ex)
             {
@@ -85,6 +102,39 @@ namespace PortPlanner.Web.Areas.Dipendente
             var fineSettimana = model.InizioSettimana.AddDays(6);
             Alerts.AddSuccess(this, $"Disponibilità salvata per {model.InizioSettimana:dd MMM} – {fineSettimana:dd MMM}", 4000);
             return RedirectToAction(nameof(Index), new { inizioSettimana = model.InizioSettimana });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> AnnullaDisponibilita(DateOnly inizioSettimana)
+        {
+            if (Identita.DipendenteId == null)
+                return Forbid();
+
+            var dipendenteId = Identita.DipendenteId.Value;
+            TempData.Remove(SnapshotPreferenzeTempDataKey);
+            var json = TempData[SnapshotDisponibilitaTempDataKey] as string;
+            TempData.Remove(SnapshotDisponibilitaTempDataKey);
+            var snapshot = json == null ? null : JsonSerializer.Deserialize<RipristinaDisponibilitaCommand>(json);
+            if (snapshot == null || snapshot.DipendenteId != dipendenteId
+                || snapshot.InizioSettimana != inizioSettimana)
+            {
+                Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
+                return RedirectToAction(nameof(Index), new { inizioSettimana });
+            }
+
+            try
+            {
+                await _disponibilita.Handle(snapshot);
+            }
+            catch (InvalidOperationException)
+            {
+                Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
+                return RedirectToAction(nameof(Index), new { inizioSettimana });
+            }
+
+            Alerts.AddSuccess(this, "Disponibilità ripristinata.", 4000);
+            return RedirectToAction(nameof(Index), new { inizioSettimana });
         }
 
         private async Task<bool> EContratto(Guid dipendenteId, DateOnly oggi)

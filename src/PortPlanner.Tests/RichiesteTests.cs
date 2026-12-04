@@ -485,6 +485,21 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Accettazione_rifiutata_se_persona_gia_assegnata()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            await AggiungiTurnoConfermato(ambiente, SlotRichiesto);
+
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Accetta(ambiente, richiesta.Id));
+
+            Assert.Contains("La persona è già assegnata", errore.Message);
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
+            Assert.Single(ambiente.Db.AssegnazioniPersone);
+        }
+
+        [Fact]
         public async Task Valuta_turno_restituisce_separatamente_gli_avvisi_dipendenti_dalle_richieste()
         {
             using var ambiente = new Ambiente();
