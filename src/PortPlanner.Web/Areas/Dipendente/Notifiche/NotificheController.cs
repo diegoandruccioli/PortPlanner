@@ -16,7 +16,6 @@ namespace PortPlanner.Web.Areas.Dipendente
     // Gestisce l'elenco delle notifiche personali del dipendente.
     public partial class NotificheController : DipendenteBaseController
     {
-        private const string SnapshotNotificheLetteTempDataKey = "DipendenteSnapshotNotificheLette";
         private readonly NotificheService _notifiche;
         private readonly TurniService _turni;
 

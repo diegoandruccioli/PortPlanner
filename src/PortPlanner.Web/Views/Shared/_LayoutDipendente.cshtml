@@ -1,6 +1,7 @@
 @using JsonSerializer = System.Text.Json.JsonSerializer
 @using PortPlanner.Web.Areas
 @using PortPlanner.Web.Areas.Dipendente
+@using PortPlanner.Web.Areas.Dipendente.Notifiche
 @using PortPlanner.Web.Infrastructure
 @using PortPlanner.Services.Disponibilita
 @{
@@ -12,12 +13,17 @@
     var alerts = ViewData[Alerts.ALERTS_KEY] as AlertsDto;
     var disponibilitaAttiva = ViewContext.RouteData.Values["controller"]?.ToString() == "Disponibilita";
     var profiloAttivo = ViewContext.RouteData.Values["controller"]?.ToString() == "Profilo";
+    var notificheAttive = ViewContext.RouteData.Values["controller"]?.ToString() == "Notifiche";
     var turniAttivi = !disponibilitaAttiva && !profiloAttivo;
+    var notificheNonLette = ViewData["NotificheNonLette"] as int? ?? 0;
     var snapshotDisponibilitaJson = alerts?.HasAlerts == true
         ? TempData.Peek(DipendenteBaseController.SnapshotDisponibilitaTempDataKey) as string
         : null;
     var snapshotPreferenzeJson = alerts?.HasAlerts == true
         ? TempData.Peek(DipendenteBaseController.SnapshotPreferenzeTempDataKey) as string
+        : null;
+    var snapshotNotificheJson = alerts?.HasAlerts == true
+        ? TempData.Peek(DipendenteBaseController.SnapshotNotificheLetteTempDataKey) as string
         : null;
     var snapshotDisponibilita = snapshotDisponibilitaJson == null
         ? null
@@ -25,10 +31,14 @@
     var snapshotPreferenze = snapshotPreferenzeJson == null
         ? null
         : JsonSerializer.Deserialize<RipristinaPreferenzeSlotCommand>(snapshotPreferenzeJson);
+    var snapshotNotifiche = snapshotNotificheJson == null
+        ? null
+        : JsonSerializer.Deserialize<RipristinaNotificheSnapshot>(snapshotNotificheJson);
     if (alerts?.HasAlerts != true)
     {
         TempData.Remove(DipendenteBaseController.SnapshotDisponibilitaTempDataKey);
         TempData.Remove(DipendenteBaseController.SnapshotPreferenzeTempDataKey);
+        TempData.Remove(DipendenteBaseController.SnapshotNotificheLetteTempDataKey);
     }
     if (snapshotDisponibilita != null && snapshotDisponibilita.DipendenteId != identita?.DipendenteId)
     {
@@ -40,12 +50,38 @@
         TempData.Remove(DipendenteBaseController.SnapshotPreferenzeTempDataKey);
         snapshotPreferenze = null;
     }
+    if (snapshotNotifiche != null && snapshotNotifiche.DipendenteId != identita?.DipendenteId)
+    {
+        TempData.Remove(DipendenteBaseController.SnapshotNotificheLetteTempDataKey);
+        snapshotNotifiche = null;
+    }
 }
 
 <div class="pp-dipendente-shell">
     <header class="pp-dipendente-header">
-        <h1 class="h5 mb-0">@ViewData["Title"]</h1>
-        <span class="pp-dipendente-avatar" aria-label="Profilo di @nome">@iniziali</span>
+        @if (notificheAttive)
+        {
+            <div class="d-flex align-items-center gap-2">
+                <a class="pp-dipendente-indietro" href="/Dipendente/Turni" aria-label="Torna ai turni">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                </a>
+                <h1 class="h5 mb-0">@ViewData["Title"]</h1>
+            </div>
+        }
+        else
+        {
+            <h1 class="h5 mb-0">@ViewData["Title"]</h1>
+            <div class="d-flex align-items-center gap-2">
+                <a class="pp-dipendente-campanella" href="/Dipendente/Notifiche" aria-label="Notifiche (@notificheNonLette non lette)">
+                    <i class="fa-regular fa-bell" aria-hidden="true"></i>
+                    @if (notificheNonLette > 0)
+                    {
+                        <span class="pp-dipendente-badge">@notificheNonLette</span>
+                    }
+                </a>
+                <span class="pp-dipendente-avatar" aria-label="Profilo di @nome">@iniziali</span>
+            </div>
+        }
     </header>
     <main class="pp-dipendente-main">
         @RenderBody()
@@ -95,6 +131,13 @@
                     else if (alert.Level == AlertsDto.AlertLevelEnum.success && snapshotPreferenze != null)
                     {
                         <form class="ms-auto" method="post" action="/Dipendente/Profilo/AnnullaPreferenze">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
+                        </form>
+                    }
+                    else if (alert.Level == AlertsDto.AlertLevelEnum.success && snapshotNotifiche != null)
+                    {
+                        <form class="ms-auto" method="post" action="/Dipendente/Notifiche/AnnullaSegnaTutteLette">
                             @Html.AntiForgeryToken()
                             <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
                         </form>
