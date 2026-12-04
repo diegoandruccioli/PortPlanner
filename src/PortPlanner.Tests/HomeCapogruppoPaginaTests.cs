@@ -150,15 +150,16 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
-        [InlineData("/Capogruppo/LiveSito?sitoId=00000000-0000-0000-0000-000000000001")]
-        [InlineData("/Capogruppo/GestioneBarca?barcaId=00000000-0000-0000-0000-000000000001")]
-        [InlineData("/Capogruppo/GestioneSlot?barcaId=00000000-0000-0000-0000-000000000001&data=2026-11-17&slot=1")]
-        public async Task Le_pagine_raggiunte_dalla_home_sono_solo_del_capogruppo(string pagina)
+        [InlineData("/Capogruppo/LiveSito?sitoId=00000000-0000-0000-0000-000000000001", HttpStatusCode.OK)]
+        [InlineData("/Capogruppo/GestioneBarca?barcaId=00000000-0000-0000-0000-000000000001", HttpStatusCode.OK)]
+        // La 2.1 con una barca che non esiste non si apre.
+        [InlineData("/Capogruppo/GestioneSlot?barcaId=00000000-0000-0000-0000-000000000001&data=2026-11-17&slot=1", HttpStatusCode.NotFound)]
+        public async Task Le_pagine_raggiunte_dalla_home_sono_solo_del_capogruppo(string pagina, HttpStatusCode perIlCapogruppo)
         {
             using var capogruppo = await Collegato("anna.conti@portplanner.it");
             using var dipendente = await Collegato("sara.fontana@portplanner.it");
 
-            Assert.Equal(HttpStatusCode.OK, (await capogruppo.GetAsync(pagina)).StatusCode);
+            Assert.Equal(perIlCapogruppo, (await capogruppo.GetAsync(pagina)).StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await dipendente.GetAsync(pagina)).StatusCode);
         }
 
