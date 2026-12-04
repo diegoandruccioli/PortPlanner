@@ -14,13 +14,6 @@
 
     // I giorni passati o appartenenti a un team archiviato si guardano e basta.
     var modificabile = Model.Data >= Orologio.Oggi && !Model.TeamArchiviato;
-
-    (string Titolo, string Nessuno) Sezione(Ruolo ruolo) => ruolo switch
-    {
-        Ruolo.Gruista => ("Gruisti", "Nessun gruista assegnato"),
-        Ruolo.Muletista => ("Mulettisti", "Nessun mulettista assegnato"),
-        _ => ("Operai", "Nessun operaio assegnato")
-    };
 }
 
 <div id="gestioneSlot" data-barca-id="@Model.BarcaId" data-data="@iso" data-slot="@((int)Model.Slot)" data-team-id="@Model.TeamId"
@@ -63,75 +56,7 @@
         <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
     }
 
-    @foreach (var sezione in Model.Sezioni)
-    {
-        var (titolo, nessuno) = Sezione(sezione.Ruolo);
-        var idTitolo = $"sezione-{(int)sezione.Ruolo}";
-
-        <section class="card mb-3" aria-labelledby="@idTitolo">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                    <h2 class="h5 mb-0" id="@idTitolo">@titolo <span class="text-body-secondary">(@sezione.Persone.Count)</span></h2>
-                    @if (modificabile)
-                    {
-                        <button type="button" class="btn btn-sm btn-outline-primary" data-aggiungi="@((int)sezione.Ruolo)" aria-label="Aggiungi tra i @titolo.ToLowerInvariant()">
-                            <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Aggiungi
-                        </button>
-                    }
-                </div>
-
-                @if (sezione.Persone.Count == 0)
-                {
-                    <div class="text-body-secondary border-top pt-2"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>@nessuno</div>
-                }
-                else
-                {
-                    <ul class="list-group list-group-flush">
-                        @foreach (var persona in sezione.Persone)
-                        {
-                            <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
-                                <div>
-                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <span class="fw-semibold">@persona.Nome</span>
-                                        @if (persona.Capogruppo)
-                                        {
-                                            <span class="badge rounded-pill text-bg-primary"><i class="fa-solid fa-user-tie me-1" aria-hidden="true"></i>Capogruppo</span>
-                                            @if (persona.Assenza != null)
-                                            {
-                                                <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente @persona.Assenza.Periodo</span>
-                                            }
-                                        }
-                                        <partial name="_Patente" model="persona.Patente" />
-                                        @if (persona.NonSvolto)
-                                        {
-                                            <span class="badge rounded-pill text-bg-light border"><i class="fa-solid fa-user-xmark me-1" aria-hidden="true"></i>Turno non svolto</span>
-                                        }
-                                    </div>
-                                    @if (persona.Assenza != null)
-                                    {
-                                        <div class="small text-danger-emphasis"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente: @persona.Assenza.Tipo.ToString().ToLowerInvariant() @persona.Assenza.Periodo · turno scoperto</div>
-                                    }
-                                    @foreach (var anomalia in persona.Anomalie)
-                                    {
-                                        <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia: @anomalia</div>
-                                    }
-                                </div>
-                                @if (modificabile)
-                                {
-                                    <div class="d-flex flex-shrink-0 align-items-center gap-1">
-                                        <button type="button" class="btn btn-sm btn-outline-primary" data-sostituisci="@persona.Id" data-nome="@persona.Nome" data-ruolo="@((int)sezione.Ruolo)" aria-label="Sostituisci @persona.Nome">Sostituisci</button>
-                                        <button type="button" class="btn btn-sm btn-link text-danger" data-rimuovi="@persona.Id" data-nome="@persona.Nome" aria-label="Rimuovi @persona.Nome dallo slot">
-                                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                }
-                            </li>
-                        }
-                    </ul>
-                }
-            </div>
-        </section>
-    }
+    <partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model, Modificabile = modificabile }" />
 
     <div class="offcanvas offcanvas-end pp-pannello" tabindex="-1" id="candidati" aria-labelledby="titoloCandidati">
         <div class="offcanvas-header">

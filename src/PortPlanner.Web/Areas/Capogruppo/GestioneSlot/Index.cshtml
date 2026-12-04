@@ -1,5 +1,35 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Pianificazione
+@model GestioneSlotDTO
 @{
-    ViewData["Title"] = "Gestione team slot";
+    ViewData["Title"] = Model.TeamNome;
+
+    // Il capogruppo assente che lavora nello slot ha già il badge accanto al nome.
+    var capogruppoNelloSlot = Model.Sezioni.Any(s => s.Persone.Any(p => p.Capogruppo));
 }
+
 <a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Capogruppo" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
-<partial name="_InSviluppo" />
+
+<h1 class="h4 mb-1">@Model.TeamNome</h1>
+<p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @Model.Data.PerTitolo() · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
+
+@if (Model.Origine == OrigineAssegnazione.Supervisore)
+{
+    <div class="alert alert-info" role="status">
+        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Slot assegnato dal supervisore: puoi scegliere chi del tuo team lavora, non il team.
+    </div>
+}
+
+@if (Model.AssenzaCapogruppo != null && !capogruppoNelloSlot)
+{
+    <div class="alert alert-warning" role="status">
+        <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Risulti assente @Model.AssenzaCapogruppo.Periodo: richieste e avvisi del team passano al supervisore.
+    </div>
+}
+
+@if (Model.Data < Orologio.Oggi)
+{
+    <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
+}
+
+<partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model }" />

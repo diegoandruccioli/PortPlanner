@@ -383,6 +383,9 @@ Bozze: [66 slot imposto](<../03-mockup/svg/66-capogruppo-pagina-2-1-slot-imposto
 - **Permessi su slot imposto dal supervisore:** il capogruppo **gestisce solo le persone del suo team** (Aggiungi, Sostituisci, X attivi); team e slot non si contestano. Banner azzurro con scudo: "Slot assegnato dal supervisore: puoi scegliere chi del tuo team lavora, non il team."
 - **Richiedi dipendenti da altri team:** disponibile anche al capogruppo, con il suo nome come richiedente ("da A. Conti" nella pagina Richieste); stesso offcanvas (bozze 67, 155, 156), la richiesta va al capogruppo dell'altro team (stato "Inviata"); solo le richieste del supervisore sono automatiche.
 - Sidebar capogruppo, stesse sezioni Gruisti/Mulettisti/Operai, stessi toast con Annulla.
+- **Quale slot si apre:** solo quello in cui lavora il proprio team, imposto dal supervisore o scelto dal capogruppo. Slot di altri team, slot liberi e indirizzi errati rispondono "pagina non trovata". Il banner compare solo sugli slot imposti.
+- **Persone di altri team già nello slot:** per il capogruppo sono in sola lettura. Si vedono nome, team di provenienza (o "Senza team"), patente del ruolo ed eventuale anomalia sul ruolo; non si vedono le anomalie anagrafiche e, se assenti, compare "Assente · turno scoperto" senza tipo né periodo.
+- **Capogruppo assente:** se lavora nello slot ha il badge "Assente" con il periodo accanto al nome; altrimenti la pagina dice "Risulti assente … richieste e avvisi del team passano al supervisore".
 
 ## Capogruppo — 3.0 Pianifica la barca
 Bozze: [68 base](<../03-mockup/svg/68-capogruppo-maschera-3-0-pianifica-barca-1440x900.svg>) · [69 slot scelto con toast](<../03-mockup/svg/69-capogruppo-maschera-3-0-slot-scelto-toast-1440x900.svg>) · [70 2.1 dello slot scelto, senza banner](<../03-mockup/svg/70-capogruppo-pagina-2-1-slot-scelto-1440x900.svg>).

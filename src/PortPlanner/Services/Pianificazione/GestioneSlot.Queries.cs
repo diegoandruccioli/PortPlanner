@@ -15,10 +15,16 @@ namespace PortPlanner.Services.Pianificazione
         public Guid BarcaId { get; set; }
         public DateOnly Data { get; set; }
         public Slot Slot { get; set; }
+
+        // Vero per il capogruppo: di chi è di un altro team non escono il tipo di assenza e le anomalie anagrafiche.
+        public bool DatiRidottiPerEsterni { get; set; }
     }
 
     public class GestioneSlotDTO
     {
+        // Chi ha messo il team nello slot; vuoto se lo slot non ha un team.
+        public OrigineAssegnazione? Origine { get; set; }
+
         public Guid BarcaId { get; set; }
         public string BarcaNome { get; set; }
         public string SitoNome { get; set; }
@@ -56,6 +62,12 @@ namespace PortPlanner.Services.Pianificazione
 
         // Se c'è, il turno è scoperto: la persona resta assegnata ma quel giorno non ci sarà.
         public AssenzaDelGiornoDTO Assenza { get; set; }
+
+        // Valorizzato solo per chi è di un altro team o senza team.
+        public string Provenienza { get; set; }
+
+        // Assente, ma chi guarda non deve sapere perché né fino a quando: Assenza resta vuota.
+        public bool AssenzaRiservata { get; set; }
     }
 
     // La patente che conta per il ruolo. Per l'operaio, che non ne ha bisogno, dice solo se ne ha una.
@@ -169,11 +181,13 @@ namespace PortPlanner.Services.Pianificazione
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Team)
                 .SingleOrDefaultAsync();
             if (assegnazione == null)
                 return dto;
 
             dto.TeamId = assegnazione.TeamId;
+            dto.Origine = assegnazione.Origine;
             dto.TeamNome = assegnazione.Team.Nome;
             dto.TeamArchiviato = assegnazione.Team.DataArchiviazione != null;
             dto.CapogruppoNome = assegnazione.Team.Capogruppo?.Utente.NomeCompleto ?? assegnazione.Team.CapogruppoStorico;
@@ -186,7 +200,7 @@ namespace PortPlanner.Services.Pianificazione
                     .Where(p => p.Ruolo == ruolo)
                     .OrderBy(p => GruppoPatente(PatentePer(p.Dipendente, ruolo, qry.Data)))
                     .ThenBy(p => p.Dipendente.Utente.Cognome).ThenBy(p => p.Dipendente.Utente.Nome)
-                    .Select(p => PersonaNelloSlot(p, assegnazione.Team, qry.Data, assenti.GetValueOrDefault(p.DipendenteId)))
+                    .Select(p => PersonaNelloSlot(p, assegnazione.Team, qry, assenti.GetValueOrDefault(p.DipendenteId)))
                     .ToList()
             }).ToList();
 
@@ -331,10 +345,17 @@ namespace PortPlanner.Services.Pianificazione
             return new PatenteRuoloDTO { Tipo = tipo, Posseduta = patente != null, Stato = patente?.StatoAl(data) };
         }
 
-        private static PersonaSlotDTO PersonaNelloSlot(AssegnazionePersona assegnazione, Team team, DateOnly data,
+        private static PersonaSlotDTO PersonaNelloSlot(AssegnazionePersona assegnazione, Team team, GestioneSlotQuery qry,
             AssenzaDelGiornoDTO assenza)
         {
             var dipendente = assegnazione.Dipendente;
+            var esterno = dipendente.TeamId != team.Id;
+            var ridotti = esterno && qry.DatiRidottiPerEsterni;
+
+            // Con i dati ridotti resta solo ciò che riguarda il ruolo ricoperto nello slot.
+            var diRuolo = dipendente.AnomaliaDiAssegnazione(assegnazione.Ruolo);
+            var anomalie = !ridotti ? dipendente.AnomalieDiTurno(assegnazione.Ruolo, qry.Data)
+                : diRuolo == null ? new List<string>() : new List<string> { diRuolo };
 
             return new PersonaSlotDTO
             {
@@ -342,9 +363,11 @@ namespace PortPlanner.Services.Pianificazione
                 Nome = dipendente.Utente.NomeCompleto,
                 Capogruppo = team.CapogruppoId == dipendente.Id,
                 NonSvolto = assegnazione.NonSvolto,
-                Patente = PatentePer(dipendente, assegnazione.Ruolo, data),
-                Anomalie = dipendente.AnomalieDiTurno(assegnazione.Ruolo, data),
-                Assenza = assenza
+                Patente = PatentePer(dipendente, assegnazione.Ruolo, qry.Data),
+                Anomalie = anomalie,
+                Assenza = ridotti ? null : assenza,
+                AssenzaRiservata = ridotti && assenza != null,
+                Provenienza = esterno && qry.DatiRidottiPerEsterni ? dipendente.Team?.Nome ?? "Senza team" : null
             };
         }
 
