@@ -54,6 +54,8 @@ namespace PortPlanner.Services.Disponibilita
         public async Task<DisponibilitaSettimanaDTO> Query(DisponibilitaSettimanaQuery qry)
         {
             VerificaInizioSettimana(qry.InizioSettimana);
+            if (qry.InizioSettimana > DateOnly.MaxValue.AddDays(-6))
+                throw new InvalidOperationException("La settimana richiesta non è valida.");
 
             var dipendente = await _dbContext.Dipendenti
                 .SingleOrDefaultAsync(d => d.Id == qry.DipendenteId);

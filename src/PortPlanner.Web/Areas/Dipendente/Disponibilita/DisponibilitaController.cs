@@ -32,7 +32,13 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (await EContratto(dipendenteId, oggi))
                 return RedirectToAction("Index", "Turni");
 
-            var inizio = inizioSettimana ?? DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            var settimanaPredefinita = DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            var inizio = inizioSettimana ?? settimanaPredefinita;
+            if (!DisponibilitaService.SettimanaNellIntervallo(inizio, oggi))
+            {
+                Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
+                return RedirectToAction(nameof(Index), new { inizioSettimana = settimanaPredefinita });
+            }
             if (inizio.DayOfWeek != DayOfWeek.Monday)
                 return BadRequest("La settimana deve iniziare di lunedì.");
 
@@ -65,6 +71,13 @@ namespace PortPlanner.Web.Areas.Dipendente
             var dipendenteId = Identita.DipendenteId.Value;
             if (await EContratto(dipendenteId, oggi))
                 return RedirectToAction("Index", "Turni");
+
+            var settimanaPredefinita = DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            if (!DisponibilitaService.SettimanaNellIntervallo(model.InizioSettimana, oggi))
+            {
+                Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
+                return RedirectToAction(nameof(Index), new { inizioSettimana = settimanaPredefinita });
+            }
 
             try
             {

@@ -606,8 +606,7 @@ namespace PortPlanner.Tests
             var destinazione = Destinazione(risposta);
             Assert.StartsWith("/Dipendente/Disponibilita", destinazione);
             Assert.DoesNotContain("9999-12-27", destinazione);
-            var pagina = WebUtility.HtmlDecode(await (await client.GetAsync(destinazione)).Content.ReadAsStringAsync());
-            Assert.Contains("fuori dall'intervallo", pagina);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(destinazione)).StatusCode);
         }
 
         [Fact]

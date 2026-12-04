@@ -43,6 +43,7 @@ namespace PortPlanner.Services.Disponibilita
         {
             using var accesso = await _gate.EntraAsync();
             VerificaInizioSettimana(cmd.InizioSettimana);
+            VerificaIntervallo(cmd.InizioSettimana, cmd.Oggi);
 
             var inizioSettimanaOggi = InizioSettimana(cmd.Oggi);
             if (cmd.InizioSettimana < inizioSettimanaOggi)
@@ -156,6 +157,19 @@ namespace PortPlanner.Services.Disponibilita
         {
             var giorniDaLunedi = ((int)data.DayOfWeek + 6) % 7;
             return data.AddDays(-giorniDaLunedi);
+        }
+
+        public static bool SettimanaNellIntervallo(DateOnly inizioSettimana, DateOnly oggi)
+        {
+            var inizioSettimanaOggi = InizioSettimana(oggi);
+            return inizioSettimana >= inizioSettimanaOggi.AddDays(-7)
+                && inizioSettimana <= inizioSettimanaOggi.AddDays(84);
+        }
+
+        private static void VerificaIntervallo(DateOnly inizioSettimana, DateOnly oggi)
+        {
+            if (!SettimanaNellIntervallo(inizioSettimana, oggi))
+                throw new InvalidOperationException("La settimana richiesta è fuori dall'intervallo consentito.");
         }
 
         private async Task<Dictionary<DateOnly, (bool HaAssenza, bool HaTurno)>> RilevaGiorni(

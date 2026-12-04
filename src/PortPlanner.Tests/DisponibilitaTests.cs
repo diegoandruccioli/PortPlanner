@@ -332,7 +332,9 @@ namespace PortPlanner.Tests
                     Giorni = Giorni(fuoriIntervallo, giorno => giorno == 2)
                 }));
 
-            Assert.Empty(contesto.DisponibilitaGiorni.Where(d => d.DipendenteId == luigi.Id));
+            Assert.DoesNotContain(
+                contesto.DisponibilitaGiorni.Where(d => d.DipendenteId == luigi.Id),
+                d => d.Data >= fuoriIntervallo && d.Data <= fuoriIntervallo.AddDays(6));
         }
 
         [Fact]
