@@ -6,7 +6,17 @@
 
     // Il capogruppo assente che lavora nello slot ha già il badge accanto al nome.
     var capogruppoNelloSlot = Model.Sezioni.Any(s => s.Persone.Any(p => p.Capogruppo));
+
+    // I giorni passati si guardano e basta.
+    var modificabile = Model.Data >= Orologio.Oggi;
+
+    string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Capogruppo" });
 }
+
+<div id="gestioneSlot" data-barca-id="@Model.BarcaId" data-data="@Model.Data.PerIndirizzo()" data-slot="@((int)Model.Slot)" data-team-id="@Model.TeamId"
+     data-url-candidati="@Azione("Candidati")" data-url-aggiungi="@Azione("Aggiungi")" data-url-sostituisci="@Azione("Sostituisci")"
+     data-url-rimuovi="@Azione("Rimuovi")" data-url-annulla="@Azione("Annulla")">
+@Html.AntiForgeryToken()
 
 <a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Capogruppo" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
 
@@ -27,9 +37,18 @@
     </div>
 }
 
-@if (Model.Data < Orologio.Oggi)
+@if (!modificabile)
 {
     <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
 }
 
-<partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model }" />
+<partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model, Modificabile = modificabile }" />
+
+<partial name="_PannelloCandidati" />
+<partial name="_ConfermaEAvviso" />
+</div>
+
+@section scripts{
+    <script src="~/js/componenti/pp-azioni.js" asp-append-version="true"></script>
+    <script src="~/js/componenti/pp-gestione-slot.js" asp-append-version="true"></script>
+}

@@ -15,6 +15,8 @@ namespace PortPlanner.GestioneSlot {
         nomeUscito: string;
         anomaliaDiRuolo: string;
         avvisi: string[];
+        // Presente per il capogruppo: i dati per annullare restano sul server.
+        gettone?: string;
     }
 
     const pagina = document.getElementById("gestioneSlot");
@@ -41,7 +43,9 @@ namespace PortPlanner.GestioneSlot {
     // Esegue il comando e prepara il toast; "Annulla" fa l'operazione inversa.
     async function esegui(azione: string, corpo: any, testo: (e: Esito) => string) {
         await azioni.esegui(azione, corpo, testo,
-            esito => ({ ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds }));
+            esito => esito.gettone
+                ? { gettone: esito.gettone }
+                : { ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds });
     }
 
     // Patente mancante, avvisi contrattuali e capigruppo avvisati non bloccano: si dicono nel messaggio.

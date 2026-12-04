@@ -70,7 +70,8 @@
                                     <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia: @anomalia</div>
                                 }
                             </div>
-                            @if (Model.Modificabile)
+                            @* Chi ha una provenienza è di un altro team: il capogruppo lo vede e basta. *@
+                            @if (Model.Modificabile && persona.Provenienza == null)
                             {
                                 <div class="d-flex flex-shrink-0 align-items-center gap-1">
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-sostituisci="@persona.Id" data-nome="@persona.Nome" data-ruolo="@((int)sezione.Ruolo)" aria-label="Sostituisci @persona.Nome">Sostituisci</button>
