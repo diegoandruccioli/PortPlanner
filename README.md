@@ -37,4 +37,12 @@ Gli altri utenti seguono lo stesso schema, `nome.cognome@portplanner.it`.
 
 ## Stato
 
-Template rinominato e compilato; modello dei dati, dati di esempio e login con i tre profili (Supervisore / Capogruppo / Dipendente) fatti; le schermate sono ancora da implementare seguendo il prototipo in `docs/03-mockup/`.
+Progetto in corso. Le schermate seguono il prototipo in `docs/03-mockup/`; le regole di ogni pagina sono in [specifiche-dettagliate.md](docs/02-progettazione/specifiche-dettagliate.md).
+
+| Profilo | Pagine realizzate | Pagine ancora da realizzare |
+|---|---|---|
+| Supervisore | Home, Pianificazione, dettaglio del giorno, gestione dello slot, Team, Utenti, Ore | gestione della barca, Live sito, Richieste, Assenze |
+| Capogruppo | Home | tutte le altre voci del menu e le pagine aperte dalla Home |
+| Dipendente | Turni, Disponibilità (a chiamata), Profilo e preferenze | notifiche, assenze, pagina «Le mie ore» |
+
+Sono pronti anche i servizi di Richieste, Assenze, Avvisi, Notifiche e Disponibilità. L'aggiornamento in tempo reale con SignalR non è ancora attivo. Le pagine mancanti sono nelle [issue aperte](https://github.com/diegoandruccioli/PortPlanner/issues).
