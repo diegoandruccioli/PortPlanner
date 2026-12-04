@@ -62,6 +62,12 @@ namespace PortPlanner.Services.Disponibilita
                     && d.Data >= cmd.InizioSettimana && d.Data <= fineSettimana)
                 .ToListAsync();
             VerificaUnicitaDisponibilita(righe);
+            var righePrecedenti = righe.Select(r => new DisponibilitaRigaSnapshotDTO
+            {
+                Id = r.Id,
+                Data = r.Data,
+                Disponibile = r.Disponibile
+            }).ToList();
 
             var rilevamenti = await RilevaGiorni(cmd.DipendenteId, cmd.InizioSettimana);
             var protetti = new Dictionary<DateOnly, bool>();
@@ -101,12 +107,31 @@ namespace PortPlanner.Services.Disponibilita
             }
 
             await _dbContext.SaveChangesAsync();
-            return await Query(new DisponibilitaSettimanaQuery
+            var settimana = await Query(new DisponibilitaSettimanaQuery
             {
                 DipendenteId = cmd.DipendenteId,
                 InizioSettimana = cmd.InizioSettimana,
                 Oggi = cmd.Oggi
             });
+            var righeDopoSalvataggio = await _dbContext.DisponibilitaGiorni
+                .Where(d => d.DipendenteId == cmd.DipendenteId
+                    && d.Data >= cmd.InizioSettimana && d.Data <= fineSettimana)
+                .OrderBy(d => d.Data)
+                .Select(d => new DisponibilitaRigaSnapshotDTO
+                {
+                    Id = d.Id,
+                    Data = d.Data,
+                    Disponibile = d.Disponibile
+                })
+                .ToListAsync();
+            settimana.Snapshot = new RipristinaDisponibilitaCommand
+            {
+                DipendenteId = cmd.DipendenteId,
+                InizioSettimana = cmd.InizioSettimana,
+                GiorniPrecedenti = righePrecedenti,
+                GiorniDopoSalvataggio = righeDopoSalvataggio
+            };
+            return settimana;
         }
 
         public async Task<PreferenzeSlotDTO> Handle(SalvaPreferenzeSlotCommand cmd)
@@ -120,11 +145,19 @@ namespace PortPlanner.Services.Disponibilita
             var esistenti = await _dbContext.PreferenzeSlot
                 .Where(p => p.DipendenteId == cmd.DipendenteId)
                 .ToListAsync();
+            var preferenzePrecedenti = esistenti.Select(p => p.Slot).OrderBy(s => s).ToList();
             _dbContext.PreferenzeSlot.RemoveRange(esistenti);
             _dbContext.PreferenzeSlot.AddRange(NuovePreferenze(cmd.DipendenteId, cmd.Slot));
 
             await _dbContext.SaveChangesAsync();
-            return await Query(new PreferenzeSlotQuery { DipendenteId = cmd.DipendenteId });
+            var preferenze = await Query(new PreferenzeSlotQuery { DipendenteId = cmd.DipendenteId });
+            preferenze.Snapshot = new RipristinaPreferenzeSlotCommand
+            {
+                DipendenteId = cmd.DipendenteId,
+                PreferenzePrecedenti = preferenzePrecedenti,
+                PreferenzeDopoSalvataggio = preferenze.Slot.ToList()
+            };
+            return preferenze;
         }
 
         internal static string ErrorePreferenze(IReadOnlyCollection<Slot> slot)

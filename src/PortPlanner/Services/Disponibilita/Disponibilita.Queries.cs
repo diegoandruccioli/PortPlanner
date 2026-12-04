@@ -33,6 +33,7 @@ namespace PortPlanner.Services.Disponibilita
         public Guid DipendenteId { get; set; }
         public DateOnly InizioSettimana { get; set; }
         public List<DisponibilitaGiornoDTO> Giorni { get; set; } = new();
+        public RipristinaDisponibilitaCommand Snapshot { get; set; }
     }
 
     // Parametri per leggere le preferenze di slot di un dipendente.
@@ -46,6 +47,7 @@ namespace PortPlanner.Services.Disponibilita
     {
         public Guid DipendenteId { get; set; }
         public List<Slot> Slot { get; set; } = new();
+        public RipristinaPreferenzeSlotCommand Snapshot { get; set; }
     }
 
     // Legge la disponibilità settimanale e le preferenze di slot.
