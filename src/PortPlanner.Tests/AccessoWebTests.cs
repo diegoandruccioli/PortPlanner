@@ -880,7 +880,7 @@ namespace PortPlanner.Tests
             Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await InviaLogin(client, Dipendente)).StatusCode);
 
-            var paginaDipendente = await client.GetStringAsync("/Dipendente/Notifiche");
+            var paginaDipendente = await client.GetStringAsync("/Dipendente/Profilo");
             var annulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(
                 new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(paginaDipendente) }));
             var esito = WebUtility.HtmlDecode(
