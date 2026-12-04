@@ -71,11 +71,50 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public void AnnullaDecisione_DopoApprovazione_RiportaInAttesaUnaSolaVolta()
+        public async Task AnnullaDecisione_DopoApprovazione_RiportaInAttesaUnaSolaVolta()
         {
-            // Rosso temporaneo: verifica via reflection finché AnnullaDecisioneAssenzaCommand non è implementato.
-            var tipoComando = typeof(AssenzeService).Assembly.GetType("PortPlanner.Services.Assenze.AnnullaDecisioneAssenzaCommand");
-            Assert.NotNull(tipoComando);
+            using var contesto = ContestoConSeed();
+            var servizio = new AssenzeService(contesto);
+            var supId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
+            var dip = contesto.Dipendenti.Include(d => d.Utente).First();
+
+            var creata = await servizio.Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dip.Id,
+                Tipo = TipoAssenza.Ferie,
+                Dal = Oggi.AddDays(5),
+                Al = Oggi.AddDays(6),
+                RichiedenteId = dip.UtenteId,
+                Istante = Istante
+            });
+
+            await servizio.Handle(new ApprovaAssenzaCommand
+            {
+                AssenzaId = creata.Id,
+                DecisoreId = supId,
+                Istante = Istante
+            });
+
+            var annullata = await servizio.Handle(new AnnullaDecisioneAssenzaCommand
+            {
+                AssenzaId = creata.Id,
+                DecisoreId = supId,
+                StatoPrima = StatoAssenza.InAttesa,
+                StatoDopo = StatoAssenza.Approvata,
+                Istante = Istante
+            });
+
+            Assert.Equal(StatoAssenza.InAttesa, annullata.Stato);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Handle(new AnnullaDecisioneAssenzaCommand
+                {
+                    AssenzaId = creata.Id,
+                    DecisoreId = supId,
+                    StatoPrima = StatoAssenza.InAttesa,
+                    StatoDopo = StatoAssenza.Approvata,
+                    Istante = Istante
+                }));
         }
 
         [Fact]
