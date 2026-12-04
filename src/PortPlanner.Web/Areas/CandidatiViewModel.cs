@@ -1,7 +1,7 @@
 using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 
-namespace PortPlanner.Web.Areas.Supervisore
+namespace PortPlanner.Web.Areas
 {
     // Il contenuto del pannello laterale: i candidati per un ruolo.
     public class CandidatiViewModel

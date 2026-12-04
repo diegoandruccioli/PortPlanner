@@ -1,8 +1,9 @@
 "use strict";
-// Pagina 2.1: aggiungere, sostituire e togliere le persone di un turno.
+// Pagina 2.1: aggiungere, sostituire e togliere le persone di un turno. La view deve avere l'elemento
+// #gestioneSlot, il pannello #candidati e la parziale _ConfermaEAvviso.
 // Dopo ogni azione la pagina si ricarica e il toast con "Annulla" viene mostrato dopo il caricamento.
-var Supervisore;
-(function (Supervisore) {
+var PortPlanner;
+(function (PortPlanner) {
     var GestioneSlot;
     (function (GestioneSlot) {
         const pagina = document.getElementById("gestioneSlot");
@@ -146,6 +147,6 @@ var Supervisore;
         cerca.addEventListener("input", filtra);
         ruolo.addEventListener("change", carica);
         azioni.mostraSalvato("Annulla", () => "Operazione annullata");
-    })(GestioneSlot = Supervisore.GestioneSlot || (Supervisore.GestioneSlot = {}));
-})(Supervisore || (Supervisore = {}));
-//# sourceMappingURL=Index.js.map
+    })(GestioneSlot = PortPlanner.GestioneSlot || (PortPlanner.GestioneSlot = {}));
+})(PortPlanner || (PortPlanner = {}));
+//# sourceMappingURL=pp-gestione-slot.js.map

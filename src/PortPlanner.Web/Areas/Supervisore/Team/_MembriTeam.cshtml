@@ -26,7 +26,7 @@
                   data-idoneo="@persona.IdoneoCapogruppo.ToString().ToLowerInvariant()">
             <span class="d-block fw-semibold">@persona.Nome</span>
             <span class="d-block small">@persona.Ruolo</span>
-            <partial name="~/Areas/Supervisore/GestioneSlot/_Patente.cshtml" model="persona.Patente" />
+            <partial name="_Patente" model="persona.Patente" />
         </template>
         <template data-turni="@persona.Id">
             @foreach (var turno in persona.TurniFuturi)

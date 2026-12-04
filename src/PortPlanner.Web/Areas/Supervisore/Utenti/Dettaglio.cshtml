@@ -67,7 +67,7 @@
                     <dd>
                         @if (patente.Scadenza.HasValue)
                         {
-                            @await Html.PartialAsync("~/Areas/Supervisore/GestioneSlot/_Patente.cshtml", new PatenteRuoloDTO { Tipo = patente.Tipo, Posseduta = true, Stato = patente.Stato })
+                            @await Html.PartialAsync("_Patente", new PatenteRuoloDTO { Tipo = patente.Tipo, Posseduta = true, Stato = patente.Stato })
                             <span class="ms-2">Scadenza @patente.Scadenza.Value.ToString("dd/MM/yyyy")</span>
                         }
                         else
