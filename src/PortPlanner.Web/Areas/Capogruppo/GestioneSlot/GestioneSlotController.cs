@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Richieste;
 using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Capogruppo
@@ -14,11 +15,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
     {
         private readonly PianificazioneService _pianificazione;
         private readonly AnnullaSlotStore _annulla;
+        private readonly RichiesteService _richieste;
 
-        public GestioneSlotController(PianificazioneService pianificazione, AnnullaSlotStore annulla)
+        public GestioneSlotController(PianificazioneService pianificazione, AnnullaSlotStore annulla, RichiesteService richieste)
         {
             _pianificazione = pianificazione;
             _annulla = annulla;
+            _richieste = richieste;
         }
 
         private Guid UtenteId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
@@ -37,9 +40,10 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return View(dettaglio);
         }
 
-        // Il pezzo di pagina che riempie il pannello laterale: solo i membri del proprio team.
+        // Il pezzo di pagina che riempie il pannello laterale: i membri del proprio team oppure, con altriTeam,
+        // chi si può richiedere.
         [HttpGet]
-        public virtual async Task<IActionResult> Candidati(Guid barcaId, DateOnly data, Slot? slot, Ruolo ruolo, bool sostituzione)
+        public virtual async Task<IActionResult> Candidati(Guid barcaId, DateOnly data, Slot? slot, Ruolo ruolo, bool sostituzione, bool altriTeam)
         {
             if (Identita.TeamId is not { } teamId)
                 return Forbid();
@@ -47,6 +51,20 @@ namespace PortPlanner.Web.Areas.Capogruppo
             var dettaglio = await SlotDelTeam(teamId, barcaId, data, slot);
             if (dettaglio == null)
                 return NotFound();
+
+            if (altriTeam)
+            {
+                var daRichiedere = await _pianificazione.Query(new CandidatiDaRichiedereQuery
+                {
+                    BarcaId = barcaId,
+                    Data = data,
+                    Slot = slot.Value,
+                    Ruolo = ruolo,
+                    TeamRichiedenteId = teamId,
+                    Istante = Orologio.Adesso
+                });
+                return daRichiedere == null ? NotFound() : PartialView("_DaRichiedere", daRichiedere);
+            }
 
             var candidati = await _pianificazione.Query(new CandidatiSlotQuery
             {
@@ -88,19 +106,66 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> Richiedi([FromBody] RichiediDipendenteCommand cmd)
+        {
+            if (Identita.TeamId is not { } teamId)
+                return Forbid();
+
+            if (cmd != null)
+            {
+                cmd.TeamAttualeId = teamId;
+                cmd.RichiedenteId = UtenteId;
+            }
+
+            return await Esegui(cmd, async () =>
+            {
+                var esito = await _pianificazione.Handle(cmd);
+                var gettone = _annulla.Registra(UtenteId, new RitiroDaToast(teamId, esito.RichiestaId));
+
+                return new { gettone, esito.CapogruppoDestinatario, esito.TeamDestinatario };
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Annulla([FromBody] RichiestaDiAnnullamento richiesta)
         {
             if (Identita.TeamId is not { } teamId)
                 return Forbid();
 
-            var cmd = _annulla.Prendi(richiesta?.Gettone, UtenteId);
-            // Se nel frattempo si è diventati capogruppo di un altro team, non si tocca lo slot di quello vecchio.
-            if (cmd == null || cmd.TeamAttualeId != teamId)
-                return BadRequest(new { errore = "Non è più possibile annullare." });
-
-            cmd.SoloDelTeam = teamId;
-            return await Esegui(cmd, () => _pianificazione.Handle(cmd));
+            // Se nel frattempo si è diventati capogruppo di un altro team, non si tocca niente di quello vecchio.
+            switch (_annulla.Prendi(richiesta?.Gettone, UtenteId))
+            {
+                case AnnullaPersonaCommand cmd when cmd.TeamAttualeId == teamId:
+                    cmd.SoloDelTeam = teamId;
+                    return await Esegui(cmd, () => _pianificazione.Handle(cmd));
+                case RitiroDaToast ritiro when ritiro.TeamId == teamId:
+                    return await Ritira(ritiro.RichiestaId);
+                default:
+                    return BadRequest(new { errore = "Non è più possibile annullare." });
+            }
         }
+
+        // L'"Annulla" di una richiesta la ritira.
+        private async Task<IActionResult> Ritira(Guid richiestaId)
+        {
+            try
+            {
+                await _richieste.Handle(new RitiraRichiestaCommand
+                {
+                    RichiestaId = richiestaId,
+                    RichiedenteId = UtenteId,
+                    Istante = Orologio.Adesso
+                });
+                return Json(new { });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { errore = ex.Message });
+            }
+        }
+
+        private sealed record RitiroDaToast(Guid TeamId, Guid RichiestaId);
 
         // Il browser dice barca, giorno, slot e persone; il team è sempre quello di chi è collegato.
         private async Task<IActionResult> EseguiSulMioTeam<TComando>(TComando cmd, Func<Task<EsitoPersonaDTO>> comando)

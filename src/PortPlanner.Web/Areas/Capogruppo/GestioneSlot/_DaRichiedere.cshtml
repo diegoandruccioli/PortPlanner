@@ -1,0 +1,87 @@
+@using PortPlanner.Services.Pianificazione
+@model List<CandidatoDaRichiedereDTO>
+@* Il pannello di "Richiedi dipendenti da altri team": solo i dati che il capogruppo può vedere. *@
+@{
+    var sezioni = new (GruppoCandidato Gruppo, string Titolo, string Icona)[]
+    {
+        (GruppoCandidato.Adatto, "Adatti", "fa-circle-check text-success"),
+        (GruppoCandidato.MenoAdatto, "Meno adatti", "fa-triangle-exclamation text-warning"),
+        (GruppoCandidato.Assente, "Assenti", "fa-calendar-xmark text-danger"),
+        (GruppoCandidato.NonDisponibile, "Non disponibili", "fa-lock text-secondary")
+    };
+}
+
+@if (!Model.Any(p => p.Gruppo == GruppoCandidato.Adatto))
+{
+    <div class="small text-body-secondary mt-3"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>Nessuna persona adatta tra quelle di altri team o senza team.</div>
+}
+
+@foreach (var sezione in sezioni)
+{
+    var voci = Model.Where(p => p.Gruppo == sezione.Gruppo).ToList();
+    if (voci.Count == 0)
+    {
+        continue;
+    }
+
+    <h3 class="h6 mt-3"><i class="fa-solid @sezione.Icona me-1" aria-hidden="true"></i>@sezione.Titolo <span class="text-body-secondary">(@voci.Count)</span></h3>
+
+    <ul class="list-group">
+        @foreach (var persona in voci)
+        {
+            var bloccata = persona.MotivoNonDisponibile != null;
+
+            <li class="list-group-item @(bloccata ? "bg-body-secondary text-body-secondary" : null)" data-candidato data-nome="@persona.Nome">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="fw-semibold">@persona.Nome</div>
+                        <div class="small text-body-secondary">@(persona.TeamNome ?? "Senza team · Al supervisore")</div>
+                    </div>
+                    @if (persona.Inviata)
+                    {
+                        <span class="badge rounded-pill text-bg-warning flex-shrink-0"><i class="fa-solid fa-paper-plane me-1" aria-hidden="true"></i>Inviata</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" data-scegli="@persona.Id" data-scelto="@persona.Nome"
+                                data-motivo="@(persona.Assente ? "Quel giorno risulta assente." : null)"
+                                disabled="@bloccata" aria-label="Richiedi @persona.Nome">Richiedi</button>
+                    }
+                </div>
+                @if (bloccata)
+                {
+                    <div class="small mt-1"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>@persona.MotivoNonDisponibile</div>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap gap-1 mt-1">
+                        @if (persona.Assente)
+                        {
+                            <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente</span>
+                        }
+                        else
+                        {
+                            <span class="badge rounded-pill text-bg-success"><i class="fa-solid fa-check me-1" aria-hidden="true"></i>Libero</span>
+                        }
+                        <partial name="_Patente" model="persona.Patente" />
+                    </div>
+                    @if (persona.HaAvvisiSuiTurni)
+                    {
+                        <div class="small text-warning-emphasis mt-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Ha un avviso sui turni</div>
+                    }
+                    @if (persona.RichiestaDaAltroTeam)
+                    {
+                        <div class="small text-body-secondary mt-1"><i class="fa-solid fa-clock me-1" aria-hidden="true"></i>Anche un altro team l'ha richiesta</div>
+                    }
+                    @if (persona.RifiutataInPrecedenza && !persona.Inviata)
+                    {
+                        <div class="small text-danger-emphasis mt-1"><i class="fa-solid fa-circle-xmark me-1" aria-hidden="true"></i>Richiesta precedente rifiutata</div>
+                    }
+                }
+            </li>
+        }
+    </ul>
+}
+
+<p class="small text-body-secondary mt-3 mb-1">In ogni sezione: patente del ruolo, vincoli contrattuali, ore da completare, preferenza di slot, poi alfabetico.</p>
+<p class="small text-body-secondary mb-0">La persona entra quando il capogruppo del suo team accetta la richiesta. Per chi è senza team decide il supervisore.</p>

@@ -98,13 +98,15 @@ var PortPlanner;
         // Chi è assente o fuori competenza si inserisce solo dopo una conferma. Il pannello si chiude per far posto
         // alla finestra.
         async function scegli(id, nome, motivo) {
+            // Il capogruppo non fa entrare chi è di un altro team: lo richiede.
+            const richiede = altriTeam && !!pagina.dataset.urlRichiedi;
             if (motivo) {
                 const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(pannello);
                 offcanvas.hide();
                 const si = await azioni.chiedi({
-                    titolo: `Inserire comunque ${nome}?`,
-                    righe: [`${motivo} Il turno resta con l'avviso.`],
-                    pulsante: "Inserisci comunque"
+                    titolo: richiede ? `Richiedere comunque ${nome}?` : `Inserire comunque ${nome}?`,
+                    righe: [richiede ? motivo : `${motivo} Il turno resta con l'avviso.`],
+                    pulsante: richiede ? "Richiedi comunque" : "Inserisci comunque"
                 });
                 if (!si) {
                     offcanvas.show();
@@ -112,7 +114,11 @@ var PortPlanner;
                     return;
                 }
             }
-            if (esce)
+            if (richiede)
+                await esegui("Richiedi", { ...comando(), dipendenteId: id, ruolo: Number(ruolo.value) }, e => e.teamDestinatario
+                    ? `Richiesta inviata al capogruppo del ${e.teamDestinatario} (${e.capogruppoDestinatario})`
+                    : "Richiesta inviata al supervisore");
+            else if (esce)
                 await esegui("Sostituisci", { ...comando(), esceId: esce, entraId: id }, e => `Al posto di ${e.nomeUscito} ora c'è ${e.nomeEntrato}${dettagli(e)}`);
             else
                 await esegui("Aggiungi", { ...comando(), dipendenteId: id, ruolo: Number(ruolo.value) }, e => `${nome} ora è nel turno${dettagli(e)}`);
@@ -134,7 +140,7 @@ var PortPlanner;
             if (dati.aggiungi)
                 apri(dati.aggiungi, "Aggiungi al turno", null);
             else if (dati.altri)
-                // Il supervisore non crea una richiesta: la persona entra subito.
+                // Per il supervisore la persona entra subito, per il capogruppo parte una richiesta.
                 apri("0", "Richiedi dipendenti da altri team", null, true);
             else if (dati.sostituisci)
                 apri(dati.ruolo, `Sostituisci ${dati.nome}`, dati.sostituisci);

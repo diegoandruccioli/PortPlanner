@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
-using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Web.Infrastructure
 {
@@ -14,7 +13,7 @@ namespace PortPlanner.Web.Infrastructure
         public static readonly TimeSpan Durata = TimeSpan.FromSeconds(10);
 
         private readonly object _gate = new();
-        private readonly Dictionary<string, (Guid UtenteId, AnnullaPersonaCommand Comando, DateTimeOffset ScadeIl)> _voci = new();
+        private readonly Dictionary<string, (Guid UtenteId, object Comando, DateTimeOffset ScadeIl)> _voci = new();
         private readonly Func<DateTimeOffset> _adesso;
 
         public AnnullaSlotStore() : this(() => DateTimeOffset.UtcNow)
@@ -26,7 +25,7 @@ namespace PortPlanner.Web.Infrastructure
             _adesso = adesso;
         }
 
-        public string Registra(Guid utenteId, AnnullaPersonaCommand comando)
+        public string Registra(Guid utenteId, object comando)
         {
             var gettone = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
@@ -42,7 +41,7 @@ namespace PortPlanner.Web.Infrastructure
         }
 
         // Restituisce il comando e lo toglie. Null se il gettone non esiste, è scaduto o è di un altro utente.
-        public AnnullaPersonaCommand Prendi(string gettone, Guid utenteId)
+        public object Prendi(string gettone, Guid utenteId)
         {
             if (string.IsNullOrEmpty(gettone))
                 return null;
