@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Assenze
@@ -113,6 +114,15 @@ namespace PortPlanner.Services.Assenze
             };
 
             _dbContext.Assenze.Add(assenza);
+            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = cmd.DipendenteId,
+                Tipo = TipoNotifica.MalattiaRegistrata,
+                Titolo = "Malattia registrata",
+                Dettaglio = FormattaPeriodo(cmd.Dal, cmd.Al),
+                Link = "/Dipendente/Turni",
+                Data = cmd.Istante
+            }));
             await _dbContext.SaveChangesAsync();
             return InDTO(assenza);
         }
@@ -133,6 +143,15 @@ namespace PortPlanner.Services.Assenze
                 .ToList();
 
             Decidi(assenza, StatoAssenza.Approvata, decisore, cmd.Istante);
+            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = assenza.DipendenteId,
+                Tipo = assenza.Tipo == TipoAssenza.Ferie ? TipoNotifica.FerieApprovate : TipoNotifica.PermessoApprovato,
+                Titolo = assenza.Tipo == TipoAssenza.Ferie ? "Ferie approvate" : "Permesso approvato",
+                Dettaglio = FormattaPeriodo(assenza.Dal, assenza.Al),
+                Link = "/Dipendente/Turni",
+                Data = cmd.Istante
+            }));
             await _dbContext.SaveChangesAsync();
 
             return new ApprovaAssenzaDTO
@@ -151,6 +170,21 @@ namespace PortPlanner.Services.Assenze
 
             Decidi(assenza, StatoAssenza.Rifiutata, decisore, cmd.Istante);
             assenza.MotivoRifiuto = cmd.MotivoRifiuto;
+            var periodo = FormattaPeriodo(assenza.Dal, assenza.Al);
+            var dettaglio = string.IsNullOrWhiteSpace(cmd.MotivoRifiuto)
+                ? periodo
+                : $"{periodo} · {cmd.MotivoRifiuto.Trim()}";
+            if (dettaglio.Length > 500)
+                dettaglio = dettaglio[..500];
+            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = assenza.DipendenteId,
+                Tipo = assenza.Tipo == TipoAssenza.Ferie ? TipoNotifica.FerieRifiutate : TipoNotifica.PermessoRifiutato,
+                Titolo = assenza.Tipo == TipoAssenza.Ferie ? "Ferie rifiutate" : "Permesso rifiutato",
+                Dettaglio = dettaglio,
+                Link = "/Dipendente/Turni",
+                Data = cmd.Istante
+            }));
             await _dbContext.SaveChangesAsync();
             return InDTO(assenza);
         }
@@ -175,6 +209,15 @@ namespace PortPlanner.Services.Assenze
             Decidi(assenza, StatoAssenza.Approvata, decisore, cmd.Istante);
 
             _dbContext.Assenze.Add(assenza);
+            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = cmd.DipendenteId,
+                Tipo = TipoNotifica.MalattiaRegistrata,
+                Titolo = "Malattia registrata",
+                Dettaglio = FormattaPeriodo(cmd.Dal, cmd.Al),
+                Link = "/Dipendente/Turni",
+                Data = cmd.Istante
+            }));
             await _dbContext.SaveChangesAsync();
             return InDTO(assenza);
         }
@@ -217,6 +260,9 @@ namespace PortPlanner.Services.Assenze
             if (al < dal)
                 throw new InvalidOperationException("La data finale dell'assenza non può precedere quella iniziale.");
         }
+
+        private static string FormattaPeriodo(DateOnly dal, DateOnly al) =>
+            dal == al ? $"{dal:dd/MM/yyyy}" : $"{dal:dd/MM/yyyy} – {al:dd/MM/yyyy}";
 
         // Solo una richiesta non ancora decisa può essere approvata o rifiutata.
         private static void VerificaStatoInAttesa(Assenza assenza)
