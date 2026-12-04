@@ -48,7 +48,7 @@ namespace PortPlanner.Services.Pianificazione
         // Le richieste toccate quando è uscito.
         public List<Guid> RichiestaIds { get; set; } = new();
 
-        // Gli avvisi mandati ai capigruppo quando è entrato: l'Annulla li toglie.
+        // Gli avvisi mandati ai capigruppo quando è entrato, vincoli violati compresi: l'Annulla li toglie.
         public List<Guid> AvvisiIds { get; set; } = new();
     }
 
@@ -60,7 +60,7 @@ namespace PortPlanner.Services.Pianificazione
         public List<Guid> RichiestaIds { get; set; } = new();
         public List<Guid> AvvisiIds { get; set; } = new();
 
-        // Chi è stato avvisato, come "R. Costa (Team 5)": vuoto se chi entra è del team dello slot o senza team.
+        // Chi è stato avvisato, come "R. Costa (Team 5)", ognuno una volta sola.
         public List<string> CapigruppoAvvisati { get; set; } = new();
 
         // I nomi per il messaggio.
@@ -90,6 +90,7 @@ namespace PortPlanner.Services.Pianificazione
                 Ruolo = cmd.Ruolo
             });
             await AvvisaCapigruppi(esito, cmd, turno, entra);
+            await AvvisaVincolo(esito, cmd, entra);
             await SalvaSlot(cmd);
 
             await Descrivi(esito, cmd, entra, cmd.Ruolo);
@@ -128,6 +129,7 @@ namespace PortPlanner.Services.Pianificazione
                 Ruolo = esce.Ruolo
             });
             await AvvisaCapigruppi(esito, cmd, turno, entra);
+            await AvvisaVincolo(esito, cmd, entra);
             await SalvaSlot(cmd);
             await Descrivi(esito, cmd, entra, esito.Uscito.Ruolo);
 
@@ -184,7 +186,8 @@ namespace PortPlanner.Services.Pianificazione
 
             _dbContext.Avvisi.RemoveRange(await _dbContext.Avvisi
                 .Where(a => avvisiIds.Contains(a.Id)
-                    && a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot
+                    && (a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot
+                        || a.Tipo == TipoAvvisoInformativo.VincoloContrattualeViolato)
                     && capigruppo.Contains(a.CapogruppoId))
                 .ToListAsync());
         }

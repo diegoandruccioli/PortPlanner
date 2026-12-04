@@ -320,6 +320,9 @@ namespace PortPlanner.Tests
             await Esegui(s => s.Handle(entraDaFuori));
             Assert.Equal(2, AvvisiDiSlot().Count);
 
+            // Senza altri turni Riva non ha vincoli violati, che darebbero un avviso a parte.
+            SenzaTurni("Riva");
+
             // Longo è del Team 1 ed è entrato in un turno del Team 2: chi lo sostituisce con un membro non avvisa nessuno.
             var esceDaFuori = ComandoDiLongo(new SostituisciPersonaCommand { EsceId = Persona("Longo"), EntraId = Persona("Riva") });
             var esito = await Esegui(s => s.Handle(esceDaFuori));
@@ -407,6 +410,168 @@ namespace PortPlanner.Tests
             })));
 
             Assert.DoesNotContain((cmd.DipendenteId, Ruolo.Operaio), NelloSlot(cmd));
+        }
+
+        private List<Avviso> AvvisiDiVincolo() => Leggi(c => c.Avvisi
+            .Where(a => a.Tipo == TipoAvvisoInformativo.VincoloContrattualeViolato)
+            .ToList());
+
+        private void SenzaTurni(string cognome)
+        {
+            using var contesto = new PortPlannerDbContext(_opzioni);
+            contesto.AssegnazioniPersone.RemoveRange(contesto.AssegnazioniPersone.Where(p => p.Dipendente.Utente.Cognome == cognome));
+            contesto.SaveChanges();
+        }
+
+        // Un turno su un'altra barca, per costruire il vincolo.
+        private void DaiTurno(string cognome, int daOggi, Slot slot)
+        {
+            using var contesto = new PortPlannerDbContext(_opzioni);
+            contesto.AssegnazioniTeam.Add(new AssegnazioneTeam
+            {
+                BarcaId = contesto.Barche.Single(b => b.Nome == "Barca B").Id,
+                Data = Oggi.AddDays(daOggi),
+                Slot = slot,
+                TeamId = contesto.Team.Single(t => t.Nome == "Team 5").Id,
+                Persone =
+                {
+                    new AssegnazionePersona
+                    {
+                        DipendenteId = contesto.Dipendenti.Single(d => d.Utente.Cognome == cognome).Id,
+                        Ruolo = Ruolo.Operaio
+                    }
+                }
+            });
+            contesto.SaveChanges();
+        }
+
+        // Chi ha già lo slot 12-18 e viene messo nel 6-12 fa 12 ore di fila.
+        private AggiungiPersonaCommand AggiuntaConVincolo(string cognome)
+        {
+            SenzaTurni(cognome);
+            DaiTurno(cognome, 0, Slot.Dalle12Alle18);
+            return Comando(new AggiungiPersonaCommand { DipendenteId = Persona(cognome), Ruolo = Ruolo.Operaio });
+        }
+
+        [Fact]
+        public async Task Con_un_vincolo_violato_si_avvisa_il_capogruppo_del_team_della_persona()
+        {
+            var cmd = AggiuntaConVincolo("Villa");
+
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            var avviso = Assert.Single(AvvisiDiVincolo());
+            Assert.Equal(Capogruppo("Team 3"), avviso.CapogruppoId);
+            Assert.Equal("Beatrice Villa assegnato con un avviso", avviso.Titolo);
+            Assert.Equal("Mar 17 nov · Slot 6 – 12 · Barca A. 12 h di lavoro consecutive (17/11 6–12 e 17/11 12–18).", avviso.Dettaglio);
+            Assert.Equal($"/Capogruppo/GestioneBarca?barcaId={cmd.BarcaId}", avviso.Link);
+            Assert.False(avviso.Letto);
+            Assert.Equal(cmd.Istante, avviso.Data);
+            Assert.Contains(avviso.Id, esito.AvvisiIds);
+            // Il suo capogruppo compare una volta sola anche con due avvisi.
+            Assert.Equal(new[] { "A. Conti (Team 2)", "A. Gallo (Team 3)" }, esito.CapigruppoAvvisati.Order());
+        }
+
+        [Fact]
+        public async Task Anche_chi_e_del_team_dello_slot_fa_avvisare_il_suo_capogruppo()
+        {
+            var cmd = AggiuntaConVincolo("Moro");
+
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            Assert.Equal(Capogruppo("Team 2"), Assert.Single(AvvisiDiVincolo()).CapogruppoId);
+            Assert.Equal(new[] { "A. Conti (Team 2)" }, esito.CapigruppoAvvisati);
+            Assert.Empty(AvvisiDiSlot());
+        }
+
+        [Fact]
+        public async Task Piu_vincoli_stanno_in_un_avviso_solo()
+        {
+            var cmd = AggiuntaConVincolo("Moro");
+            DaiTurno("Moro", -1, Slot.Dalle18Alle24);
+
+            await Esegui(s => s.Handle(cmd));
+
+            var avviso = Assert.Single(AvvisiDiVincolo());
+            Assert.Equal("Luca Moro assegnato con 2 avvisi", avviso.Titolo);
+            Assert.Contains("12 h di lavoro consecutive", avviso.Dettaglio);
+            Assert.Contains("Riposo di 6 h", avviso.Dettaglio);
+        }
+
+        [Fact]
+        public async Task Un_dettaglio_troppo_lungo_si_accorcia()
+        {
+            var cmd = AggiuntaConVincolo("Moro");
+            using (var contesto = new PortPlannerDbContext(_opzioni))
+            {
+                contesto.Barche.Single(b => b.Id == cmd.BarcaId).Nome = new string('x', 600);
+                contesto.SaveChanges();
+            }
+
+            await Esegui(s => s.Handle(cmd));
+
+            var dettaglio = Assert.Single(AvvisiDiVincolo()).Dettaglio;
+            Assert.Equal(500, dettaglio.Length);
+            Assert.EndsWith("…", dettaglio);
+        }
+
+        [Fact]
+        public async Task Senza_vincoli_violati_non_c_e_l_avviso()
+        {
+            SenzaTurni("Moro");
+
+            await Esegui(s => s.Handle(Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Moro"), Ruolo = Ruolo.Operaio })));
+
+            Assert.Empty(AvvisiDiVincolo());
+        }
+
+        [Fact]
+        public async Task Chi_e_senza_team_non_ha_un_capogruppo_da_avvisare()
+        {
+            var cmd = AggiuntaConVincolo("Pini");
+
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            Assert.NotEmpty(esito.Avvisi);
+            Assert.Empty(AvvisiDiVincolo());
+        }
+
+        [Fact]
+        public async Task I_comandi_del_capogruppo_non_creano_l_avviso_di_vincolo()
+        {
+            var cmd = AggiuntaConVincolo("Moro");
+            cmd.SoloDelTeam = cmd.TeamAttualeId;
+
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            Assert.NotEmpty(esito.Avvisi);
+            Assert.Empty(AvvisiDiVincolo());
+            Assert.Empty(esito.CapigruppoAvvisati);
+        }
+
+        [Fact]
+        public async Task Sostituendo_si_avvisa_per_chi_entra()
+        {
+            SenzaTurni("Moro");
+            DaiTurno("Moro", 0, Slot.Dalle12Alle18);
+
+            var esito = await Esegui(s => s.Handle(Comando(new SostituisciPersonaCommand { EsceId = Persona("Fontana"), EntraId = Persona("Moro") })));
+
+            Assert.Equal("Luca Moro assegnato con un avviso", Assert.Single(AvvisiDiVincolo()).Titolo);
+            Assert.Single(esito.AvvisiIds);
+        }
+
+        [Fact]
+        public async Task Annullando_si_toglie_anche_l_avviso_di_vincolo()
+        {
+            var cmd = AggiuntaConVincolo("Villa");
+            var tutti = Leggi(c => c.Avvisi.Count());
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand { Entrato = esito.Entrato, AvvisiIds = esito.AvvisiIds })));
+
+            Assert.Empty(AvvisiDiVincolo());
+            Assert.Equal(tutti, Leggi(c => c.Avvisi.Count()));
         }
 
         [Fact]
