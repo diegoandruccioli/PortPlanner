@@ -99,6 +99,32 @@ namespace PortPlanner.Tests
                 (await client.PostAsync("/Supervisore/Utenti/Salva", new FormUrlEncodedContent(new Dictionary<string, string>()))).StatusCode);
         }
 
+        [Theory]
+        [InlineData(Supervisore, "password sbagliata", "Email o password errate")]
+        [InlineData("", "", "Inserisci l'email.")]
+        [InlineData("", "", "Inserisci la password.")]
+        public async Task Un_accesso_non_riuscito_dice_perche(string email, string password, string atteso)
+        {
+            using var client = _app.CreateClient();
+
+            var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["Email"] = email, ["Password"] = password, ["RememberMe"] = "false" }));
+            var html = WebUtility.HtmlDecode(await risposta.Content.ReadAsStringAsync());
+
+            Assert.Contains(atteso, html);
+        }
+
+        [Fact]
+        public async Task Il_cambio_lingua_del_template_non_esiste_piu()
+        {
+            using var client = Anonimo();
+
+            var risposta = await client.PostAsync("/Home/ChangeLanguageTo",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["cultureName"] = "it-IT" }));
+
+            Assert.Equal(HttpStatusCode.NotFound, risposta.StatusCode);
+        }
+
         private static Task<HttpResponseMessage> InviaLogin(HttpClient client, string email, string returnUrl = null)
         {
             var campi = new Dictionary<string, string>
