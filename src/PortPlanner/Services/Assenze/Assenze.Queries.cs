@@ -67,6 +67,52 @@ namespace PortPlanner.Services.Assenze
         }
     }
 
+    // Query per il calendario mensile delle assenze approvate del supervisore.
+    public class CalendarioAssenzeMeseQuery
+    {
+        public int Anno { get; set; }
+        public int Mese { get; set; }
+    }
+
+    // Riga di una persona nel calendario mensile delle assenze.
+    public class RigaCalendarioAssenzaDTO
+    {
+        public Guid DipendenteId { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public List<AssenzaDelGiornoDTO> Assenze { get; set; } = new();
+    }
+
+    // Risultato del calendario mensile delle assenze approvate.
+    public class CalendarioAssenzeMeseDTO
+    {
+        public int Anno { get; set; }
+        public int Mese { get; set; }
+        public int NumeroGiorni { get; set; }
+        public List<RigaCalendarioAssenzaDTO> Persone { get; set; } = new();
+    }
+
+    // Query per le richieste di assenza in attesa di decisione.
+    public class RichiesteAssenzaInAttesaQuery
+    {
+        public DateTimeOffset Istante { get; set; }
+    }
+
+    // Card di una richiesta di assenza in attesa.
+    public class RichiestaAssenzaInAttesaDTO
+    {
+        public Guid Id { get; set; }
+        public Guid DipendenteId { get; set; }
+        public string NomeDipendente { get; set; } = string.Empty;
+        public TipoAssenza Tipo { get; set; }
+        public DateOnly Dal { get; set; }
+        public DateOnly Al { get; set; }
+        public string Periodo => new AssenzaDelGiornoDTO { Dal = Dal, Al = Al }.Periodo;
+        public string Motivo { get; set; }
+        public bool IsCapogruppo { get; set; }
+        public string NomeTeamCapogruppo { get; set; }
+        public List<TurnoCoinvoltoAssenzaDTO> TurniCoinvolti { get; set; } = new();
+    }
+
     public partial class AssenzeService
     {
         // Una sola assenza per persona. La malattia può stare sopra ferie o permesso, e in quel caso vale lei.
@@ -94,6 +140,92 @@ namespace PortPlanner.Services.Assenze
                 .Select(i => qry.Dal.AddDays(i))
                 .ToDictionary(giorno => giorno,
                     giorno => UnaPerPersona(assenze.Where(a => a.Dal <= giorno && a.Al >= giorno)));
+        }
+
+        // Restituisce le righe del calendario del mese con le sole assenze approvate.
+        public async Task<CalendarioAssenzeMeseDTO> Query(CalendarioAssenzeMeseQuery qry)
+        {
+            var inizio = new DateOnly(qry.Anno, qry.Mese, 1);
+            var numeroGiorni = DateTime.DaysInMonth(qry.Anno, qry.Mese);
+            var fine = new DateOnly(qry.Anno, qry.Mese, numeroGiorni);
+
+            var dipendenti = await _dbContext.Dipendenti
+                .AsNoTracking()
+                .Include(d => d.Utente)
+                .OrderBy(d => d.Utente.Nome)
+                .Select(d => new { d.Id, d.Utente.Nome })
+                .ToListAsync();
+
+            var assenze = await _dbContext.Assenze
+                .AsNoTracking()
+                .Where(a => a.Stato == StatoAssenza.Approvata && a.Dal <= fine && a.Al >= inizio)
+                .Select(a => new AssenzaDelGiornoDTO
+                {
+                    DipendenteId = a.DipendenteId,
+                    Tipo = a.Tipo,
+                    Dal = a.Dal,
+                    Al = a.Al
+                })
+                .ToListAsync();
+
+            var perPersona = assenze.GroupBy(a => a.DipendenteId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            return new CalendarioAssenzeMeseDTO
+            {
+                Anno = qry.Anno,
+                Mese = qry.Mese,
+                NumeroGiorni = numeroGiorni,
+                Persone = dipendenti.Select(d => new RigaCalendarioAssenzaDTO
+                {
+                    DipendenteId = d.Id,
+                    Nome = d.Nome,
+                    Assenze = perPersona.TryGetValue(d.Id, out var lista) ? lista : new List<AssenzaDelGiornoDTO>()
+                }).ToList()
+            };
+        }
+
+        // Restituisce le richieste in attesa con i turni futuri coinvolti e l'eventuale ruolo di capogruppo.
+        public async Task<List<RichiestaAssenzaInAttesaDTO>> Query(RichiesteAssenzaInAttesaQuery qry)
+        {
+            var richieste = await _dbContext.Assenze
+                .AsNoTracking()
+                .Include(a => a.Dipendente)
+                    .ThenInclude(d => d.Utente)
+                .Where(a => a.Stato == StatoAssenza.InAttesa)
+                .OrderBy(a => a.Dal)
+                .ToListAsync();
+
+            var teamCapogruppo = await _dbContext.Team
+                .AsNoTracking()
+                .Where(t => t.DataArchiviazione == null && t.CapogruppoId != null)
+                .ToDictionaryAsync(t => t.CapogruppoId!.Value, t => t.Nome);
+
+            var risultato = new List<RichiestaAssenzaInAttesaDTO>();
+            foreach (var r in richieste)
+            {
+                var turni = await Query(new TurniCoinvoltiAssenzaQuery
+                {
+                    DipendenteId = r.DipendenteId,
+                    Dal = r.Dal,
+                    Al = r.Al
+                });
+                var isCapogruppo = teamCapogruppo.TryGetValue(r.DipendenteId, out var nomeTeam);
+                risultato.Add(new RichiestaAssenzaInAttesaDTO
+                {
+                    Id = r.Id,
+                    DipendenteId = r.DipendenteId,
+                    NomeDipendente = r.Dipendente.Utente.Nome,
+                    Tipo = r.Tipo,
+                    Dal = r.Dal,
+                    Al = r.Al,
+                    Motivo = r.Motivo,
+                    IsCapogruppo = isCapogruppo,
+                    NomeTeamCapogruppo = nomeTeam,
+                    TurniCoinvolti = turni
+                });
+            }
+            return risultato;
         }
 
         // Se lo stesso giorno ne ha più di una vince la malattia, poi quella che finisce più tardi.
