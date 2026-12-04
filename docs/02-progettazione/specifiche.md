@@ -255,10 +255,10 @@ Bozze 135–137. Riposo di 11 h per tutti i turni, un turno al giorno e disponib
 Bozze 138–140 (badge anche in 01, 11, 23, 115). Il capogruppo resta un incarico fisso e **non ha sostituto**: se è assente, copre il supervisore.
 
 - **Richieste:** quelle destinate al capogruppo assente compaiono subito nella pagina Richieste del supervisore con il badge rosso "Assente 18 – 20 nov"; gli Avvisi restano al capogruppo fino al rientro.
-- **Evidenza:** badge accanto al capogruppo in Gestione team e nella 2.1, con la riga "Anna Conti (capogruppo) è assente: richieste e avvisi del team passano a te".
+- **Evidenza:** badge accanto al capogruppo in Gestione team e nella 2.1, con la riga "Anna Conti (capogruppo) è assente: le richieste del team passano a te".
 - **Barca gestita:** gli slot già scelti restano; il supervisore può modificarli dalla 2.0.
 - **Live page (01):** marcatore rosso sulle celle del team con capogruppo assente (Mer 18 – Ven 20); la nota "Capogruppo assente (team nello slot)" compare al click sul marcatore.
-- **Conferma di approvazione (139–140):** approvando le ferie di un capogruppo la finestra avvisa che richieste e avvisi del team passano al supervisore, senza sostituto.
+- **Conferma di approvazione (139–140):** approvando le ferie di un capogruppo la finestra avvisa che le richieste del team passano al supervisore, senza sostituto.
 
 ## 4. Ruolo Capogruppo (desktop 1440×900)
 
@@ -571,7 +571,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
 - **Contenuto della voce del dropdown dipendenti:** deciso (vedi 3.5).
 - **Vista a 31 giorni:** solo nella Pianificazione; quelle delle due Home (143, 144) sono superate.
 - **Notifiche, filtri e scadenza delle richieste** risolti (3.7, 4.4, 4.5), insieme alle notifiche al dipendente (5.7) e al riepilogo ore (3.11). Assenze (ferie, permessi, malattia) fatte: vedi 3.12, 5.8 e 6.8. Cambio contratto fatto: vedi 3.13. Vincoli dei chiamati fatti: vedi 3.14.
-- **Capogruppo assente:** deciso, nessun sostituto; richieste e avvisi passano al supervisore (vedi 3.15).
+- **Capogruppo assente:** deciso, nessun sostituto; le richieste passano al supervisore, gli avvisi restano al capogruppo (vedi 3.15).
 - **Non necessari (deciso):** login e scelta del ruolo, versioni tablet e mobile disegnate per gli altri ruoli (la sidebar diventa comunque un menu a scomparsa sotto i 992 px).
 - **Fuori ambito:** mockup in Figma. Il docente ha stabilito che il prototipo cliccabile lo sostituisce.
 
