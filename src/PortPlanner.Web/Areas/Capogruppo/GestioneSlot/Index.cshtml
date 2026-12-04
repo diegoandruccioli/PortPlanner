@@ -1,5 +1,6 @@
 @using PortPlanner.Domain
 @using PortPlanner.Services.Pianificazione
+@using PortPlanner.Services.Richieste
 @model GestioneSlotDTO
 @{
     ViewData["Title"] = Model.TeamNome;
@@ -10,17 +11,28 @@
     // I giorni passati si guardano e basta.
     var modificabile = Model.Data >= Orologio.Oggi;
 
+    // Le richieste valgono solo per slot non ancora iniziati.
+    var iniziato = RichiesteTempo.InizioSlot(Model.Data, Model.Slot) <= Orologio.Adesso;
+
     string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Capogruppo" });
 }
 
 <div id="gestioneSlot" data-barca-id="@Model.BarcaId" data-data="@Model.Data.PerIndirizzo()" data-slot="@((int)Model.Slot)" data-team-id="@Model.TeamId"
      data-url-candidati="@Azione("Candidati")" data-url-aggiungi="@Azione("Aggiungi")" data-url-sostituisci="@Azione("Sostituisci")"
-     data-url-rimuovi="@Azione("Rimuovi")" data-url-annulla="@Azione("Annulla")">
+     data-url-rimuovi="@Azione("Rimuovi")" data-url-annulla="@Azione("Annulla")" data-url-richiedi="@Azione("Richiedi")">
 @Html.AntiForgeryToken()
 
 <a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Capogruppo" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
 
-<h1 class="h4 mb-1">@Model.TeamNome</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+    <h1 class="h4 mb-0">@Model.TeamNome</h1>
+    @if (!iniziato)
+    {
+        <button type="button" class="btn btn-outline-primary" data-altri="si">
+            <i class="fa-solid fa-people-arrows me-1" aria-hidden="true"></i>Richiedi dipendenti da altri team
+        </button>
+    }
+</div>
 <p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @Model.Data.PerTitolo() · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
 
 @if (Model.Origine == OrigineAssegnazione.Supervisore)
@@ -40,6 +52,11 @@
 @if (!modificabile)
 {
     <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
+}
+
+@if (iniziato && modificabile)
+{
+    <p class="text-body-secondary small"><i class="fa-solid fa-clock me-1" aria-hidden="true"></i>Slot già iniziato: non si possono richiedere dipendenti da altri team.</p>
 }
 
 <partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model, Modificabile = modificabile }" />

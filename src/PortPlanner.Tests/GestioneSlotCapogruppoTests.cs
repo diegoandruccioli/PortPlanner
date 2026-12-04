@@ -95,7 +95,7 @@ namespace PortPlanner.Tests
             Assert.Contains("Gruisti", pagina);
             Assert.Contains((char)160 + "Home", pagina);
             Assert.Contains("data-aggiungi=", pagina);
-            Assert.DoesNotContain("data-altri=", pagina);
+            Assert.Contains("data-altri=", pagina);
         }
 
         [Fact]
@@ -203,7 +203,7 @@ namespace PortPlanner.Tests
             using var client = await Collegato();
 
             var pannello = WebUtility.HtmlDecode(await client.GetStringAsync(
-                $"{Pagina}/Candidati?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}&ruolo=2&altriTeam=true"));
+                $"{Pagina}/Candidati?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}&ruolo=2"));
 
             Assert.Contains("Sara Fontana", pannello);
             Assert.DoesNotContain("Davide Longo", pannello);
@@ -324,6 +324,7 @@ namespace PortPlanner.Tests
         [InlineData("Sostituisci")]
         [InlineData("Rimuovi")]
         [InlineData("Annulla")]
+        [InlineData("Richiedi")]
         public async Task I_comandi_vogliono_l_antiforgery_e_il_profilo_capogruppo(string azione)
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
