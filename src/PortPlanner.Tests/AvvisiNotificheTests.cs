@@ -489,5 +489,158 @@ namespace PortPlanner.Tests
 
             throw new InvalidOperationException("Non è stato trovato uno slot libero per il test.");
         }
+
+        [Fact]
+        public async Task TipoNotifica_include_permesso_approvato_e_ferie_rifiutate()
+        {
+            Assert.True(Enum.TryParse("PermessoApprovato", out TipoNotifica permessoApprovato),
+                "TipoNotifica.PermessoApprovato non è ancora definito.");
+            Assert.True(Enum.TryParse("FerieRifiutate", out TipoNotifica ferieRifiutate),
+                "TipoNotifica.FerieRifiutate non è ancora definito.");
+
+            using var contesto = ContestoConSeed();
+            var dipendenteId = DipendenteId(contesto);
+            var servizio = new NotificheService(contesto);
+
+            var permesso = await servizio.Handle(new CreaNotificaCommand
+            {
+                DipendenteId = dipendenteId,
+                Tipo = permessoApprovato,
+                Titolo = "Permesso approvato",
+                Data = Istante
+            });
+            var ferie = await servizio.Handle(new CreaNotificaCommand
+            {
+                DipendenteId = dipendenteId,
+                Tipo = ferieRifiutate,
+                Titolo = "Ferie rifiutate",
+                Data = Istante
+            });
+
+            Assert.Equal(permessoApprovato, permesso.Tipo);
+            Assert.Equal(ferieRifiutate, ferie.Tipo);
+        }
+
+        [Fact]
+        public async Task ApprovaAssenza_crea_FerieApprovate_o_PermessoApprovato()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = contesto.Dipendenti.Include(d => d.Utente).First();
+            var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
+            var assenze = new AssenzeService(contesto);
+            var notifiche = new NotificheService(contesto);
+
+            var ferie = await assenze.Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Tipo = TipoAssenza.Ferie,
+                Dal = Oggi.AddDays(10),
+                Al = Oggi.AddDays(12),
+                RichiedenteId = dipendente.UtenteId,
+                Istante = Istante
+            });
+            var permesso = await assenze.Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Tipo = TipoAssenza.Permesso,
+                Dal = Oggi.AddDays(15),
+                Al = Oggi.AddDays(15),
+                RichiedenteId = dipendente.UtenteId,
+                Istante = Istante
+            });
+
+            await assenze.Handle(new ApprovaAssenzaCommand
+            {
+                AssenzaId = ferie.Id,
+                DecisoreId = supervisoreId,
+                Istante = Istante
+            });
+            await assenze.Handle(new ApprovaAssenzaCommand
+            {
+                AssenzaId = permesso.Id,
+                DecisoreId = supervisoreId,
+                Istante = Istante
+            });
+
+            var elenco = await notifiche.Query(new NotificheQuery { DipendenteId = dipendente.Id });
+            Assert.Contains(elenco, n => n.Tipo == TipoNotifica.FerieApprovate && n.Link == "/Dipendente/Turni" && n.Data == Istante);
+            Assert.True(Enum.TryParse("PermessoApprovato", out TipoNotifica permessoApprovato),
+                "TipoNotifica.PermessoApprovato non è ancora definito.");
+            Assert.Contains(elenco, n => n.Tipo == permessoApprovato && n.Link == "/Dipendente/Turni" && n.Data == Istante);
+        }
+
+        [Fact]
+        public async Task RifiutaAssenza_crea_FerieRifiutate_o_PermessoRifiutato_con_motivo()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendente = contesto.Dipendenti.Include(d => d.Utente).First();
+            var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
+            var assenze = new AssenzeService(contesto);
+            var notifiche = new NotificheService(contesto);
+
+            var ferie = await assenze.Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Tipo = TipoAssenza.Ferie,
+                Dal = Oggi.AddDays(10),
+                Al = Oggi.AddDays(11),
+                RichiedenteId = dipendente.UtenteId,
+                Istante = Istante
+            });
+            var permesso = await assenze.Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Tipo = TipoAssenza.Permesso,
+                Dal = Oggi.AddDays(16),
+                Al = Oggi.AddDays(16),
+                RichiedenteId = dipendente.UtenteId,
+                Istante = Istante
+            });
+
+            await assenze.Handle(new RifiutaAssenzaCommand
+            {
+                AssenzaId = ferie.Id,
+                DecisoreId = supervisoreId,
+                Istante = Istante
+            });
+            await assenze.Handle(new RifiutaAssenzaCommand
+            {
+                AssenzaId = permesso.Id,
+                DecisoreId = supervisoreId,
+                MotivoRifiuto = "Copertura turno insufficiente",
+                Istante = Istante
+            });
+
+            var elenco = await notifiche.Query(new NotificheQuery { DipendenteId = dipendente.Id });
+            Assert.True(Enum.TryParse("FerieRifiutate", out TipoNotifica ferieRifiutate),
+                "TipoNotifica.FerieRifiutate non è ancora definito.");
+            Assert.Contains(elenco, n => n.Tipo == ferieRifiutate && n.Link == "/Dipendente/Turni" && n.Data == Istante);
+            Assert.Contains(elenco, n => n.Tipo == TipoNotifica.PermessoRifiutato
+                && n.Link == "/Dipendente/Turni"
+                && n.Dettaglio.Contains("Copertura turno insufficiente", StringComparison.Ordinal)
+                && n.Data == Istante);
+        }
+
+        [Fact]
+        public async Task RegistraMalattia_crea_MalattiaRegistrata()
+        {
+            using var contesto = ContestoConSeed();
+            var dipendenteId = DipendenteId(contesto);
+            var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
+            var assenze = new AssenzeService(contesto);
+            var notifiche = new NotificheService(contesto);
+
+            await assenze.Handle(new RegistraMalattiaCommand
+            {
+                DipendenteId = dipendenteId,
+                Dal = Oggi.AddDays(2),
+                Al = Oggi.AddDays(4),
+                DecisoreId = supervisoreId,
+                Istante = Istante
+            });
+
+            var elenco = await notifiche.Query(new NotificheQuery { DipendenteId = dipendenteId });
+            Assert.Contains(elenco, n => n.Tipo == TipoNotifica.MalattiaRegistrata && n.Link == "/Dipendente/Turni" && n.Data == Istante);
+        }
     }
 }
