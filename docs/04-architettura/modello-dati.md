@@ -137,7 +137,7 @@ Lo storico viene registrato alla prima accettazione o, per le righe legacy ancor
 
 ### Avvisi e notifiche
 
-`Avviso` è un messaggio informativo per il capogruppo, collegato a `Dipendente` tramite `CapogruppoId`; `Notifica` è un messaggio personale per il dipendente, collegato tramite `DipendenteId`. Entrambe hanno `Tipo`, `Titolo` obbligatorio (120 caratteri), `Dettaglio` facoltativo (500 caratteri), `Link` relativo facoltativo, `Letto` e `Data` (`DateTimeOffset`). Non prevedono risposte.
+`Avviso` è un messaggio informativo per il capogruppo, collegato a `Dipendente` tramite `CapogruppoId`; `Notifica` è un messaggio personale per il dipendente, collegato tramite `DipendenteId`. Entrambe hanno `Tipo`, `Titolo` obbligatorio (120 caratteri), `Dettaglio` facoltativo (500 caratteri), `Link` relativo facoltativo, `Letto` e `Data` (`DateTimeOffset`). Non prevedono risposte. Per le assenze del dipendente `TipoNotifica` distingue `FerieApprovate`, `PermessoApprovato`, `FerieRifiutate`, `PermessoRifiutato` e `MalattiaRegistrata`.
 
 ### Disponibilità e preferenze
 
