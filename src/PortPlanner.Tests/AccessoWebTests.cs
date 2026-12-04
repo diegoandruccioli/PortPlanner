@@ -409,6 +409,15 @@ namespace PortPlanner.Tests
             Assert.NotEmpty(formAnnulla);
             Assert.Contains("method=\"post\"", formAnnulla);
             Assert.Contains("__RequestVerificationToken", formAnnulla);
+            var annullamento = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(formAnnulla)
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, annullamento.StatusCode);
+            var htmlRipristino = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(annullamento))).Content.ReadAsStringAsync());
+            Assert.Contains("Preferenze di slot ripristinate.", htmlRipristino);
 
             using var clientErrore = await Collegato(DipendenteAChiamata);
             var paginaErrore = await clientErrore.GetStringAsync("/Dipendente/Profilo/Preferenze");
@@ -516,6 +525,20 @@ namespace PortPlanner.Tests
 
             var salvataggio = await client.PostAsync("/Dipendente/Disponibilita/Salva", new FormUrlEncodedContent(campi));
             Assert.Equal(HttpStatusCode.Redirect, salvataggio.StatusCode);
+            var annullaConSnapshot = await client.PostAsync("/Dipendente/Disponibilita/AnnullaDisponibilita",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["InizioSettimana"] = settimana
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, annullaConSnapshot.StatusCode);
+            var toastRipristino = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(annullaConSnapshot))).Content.ReadAsStringAsync());
+            Assert.Contains("Disponibilità ripristinata.", toastRipristino);
+
+            var nuovoSalvataggio = await client.PostAsync("/Dipendente/Disponibilita/Salva",
+                new FormUrlEncodedContent(campi));
+            Assert.Equal(HttpStatusCode.Redirect, nuovoSalvataggio.StatusCode);
             var giorno = Assert.Single(modificabili.OrderBy(g => g.Indice).Take(1));
             bool statoModificato;
             using (var scope = _app.Services.CreateScope())
@@ -606,7 +629,11 @@ namespace PortPlanner.Tests
             var destinazione = Destinazione(risposta);
             Assert.StartsWith("/Dipendente/Disponibilita", destinazione);
             Assert.DoesNotContain("9999-12-27", destinazione);
-            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(destinazione)).StatusCode);
+            var pagina = await client.GetAsync(destinazione);
+            Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
+            var html = WebUtility.HtmlDecode(await pagina.Content.ReadAsStringAsync());
+            Assert.Contains("text-bg-danger", html);
+            Assert.Contains("fuori dall'intervallo", html);
         }
 
         [Fact]

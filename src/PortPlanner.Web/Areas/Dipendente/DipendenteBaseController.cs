@@ -10,6 +10,9 @@ namespace PortPlanner.Web.Areas.Dipendente
     [Authorize]
     public partial class DipendenteBaseController : AuthenticatedBaseController
     {
+        public const string SnapshotDisponibilitaTempDataKey = "DipendenteSnapshotDisponibilita";
+        public const string SnapshotPreferenzeTempDataKey = "DipendenteSnapshotPreferenze";
+
         public override void OnActionExecuting(ActionExecutingContext context)
         {
             base.OnActionExecuting(context);
