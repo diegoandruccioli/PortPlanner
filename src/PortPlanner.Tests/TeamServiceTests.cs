@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
@@ -1186,7 +1187,10 @@ namespace PortPlanner.Tests
         public async Task La_versione_riflette_lo_stato_persistito_prima_di_usare_il_token(string scenario, bool undoRiesce)
         {
             var guasto = new GuastoAssegnazione(scenario);
+            // Una cache condivisa può essere ripopolata dai test paralleli dopo lo svuotamento.
+            using var provider = new ServiceCollection().AddEntityFrameworkInMemoryDatabase().BuildServiceProvider();
             var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInternalServiceProvider(provider)
                 .UseInMemoryDatabase(Guid.NewGuid().ToString()).AddInterceptors(guasto).Options;
             guasto.Opzioni = options;
             await using var seed = ContestoConSeed(options);
