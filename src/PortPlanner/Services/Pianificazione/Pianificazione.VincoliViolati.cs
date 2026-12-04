@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -77,6 +78,22 @@ namespace PortPlanner.Services.Pianificazione
             _dbContext.Avvisi.Add(avviso);
 
             return (avviso.Id, $"{team.Capogruppo.Utente.NomeBreve} ({team.Nome})");
+        }
+
+        // Per l'"Annulla" della 2.0. Gli id arrivano da fuori: si tolgono solo gli avvisi di vincolo
+        // destinati ai capigruppo di chi è nel turno che si sta annullando.
+        private async Task TogliAvvisiDiVincolo(List<Guid> avvisiIds, List<Guid> dipendenteIds)
+        {
+            var capigruppo = await _dbContext.Dipendenti
+                .Where(d => dipendenteIds.Contains(d.Id) && d.Team != null)
+                .Select(d => d.Team.CapogruppoId)
+                .ToListAsync();
+
+            _dbContext.Avvisi.RemoveRange(await _dbContext.Avvisi
+                .Where(a => avvisiIds.Contains(a.Id)
+                    && a.Tipo == TipoAvvisoInformativo.VincoloContrattualeViolato
+                    && capigruppo.Contains(a.CapogruppoId))
+                .ToListAsync());
         }
     }
 }
