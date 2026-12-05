@@ -1,0 +1,118 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Pianificazione
+@using PortPlanner.Web.Infrastructure
+@model GestioneBarcaDTO
+@{
+    var area = ViewContext.RouteData.Values["area"]?.ToString();
+    var oggi = Orologio.Oggi;
+    string Azione(string nome) => Url.Action(nome, "GestioneBarca", new { area });
+    string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
+    var fasce = Enum.GetValues<Slot>();
+}
+<div id="gestioneBarca" class="modal pp-modal-barca" tabindex="-1" aria-labelledby="titoloGestioneBarca"
+     data-barca="@Model.Id" data-versione="@Model.Versione" data-url-home="@Url.Action("Index", "Home", new { area })"
+     data-url-anteprima="@Azione("Anteprima")" data-url-modifica="@Azione("Modifica")" data-url-annulla="@Azione("Annulla")">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h1 class="modal-title h5" id="titoloGestioneBarca">@Model.Nome · @Model.Sito</h1>
+                    <p class="mb-0 small text-body-secondary">@Model.Arrivo.PerTitolo() → @Model.Partenza.PerTitolo() · @Model.Giorni.Length @(Model.Giorni.Length == 1 ? "giorno" : "giorni")</p>
+                </div>
+                <a class="btn-close" aria-label="Chiudi gestione barca" asp-area="@area" asp-controller="Home" asp-action="Index"></a>
+            </div>
+            <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
+                    <div class="flex-grow-1">
+                        <label class="form-label fw-semibold" for="teamGestore">Team che gestisce la barca</label>
+                        <select id="teamGestore" class="form-select" data-team-gestore
+                                aria-describedby="dettaglioGestore">
+                            <option value="" selected="@(Model.Gestore == null)" disabled>Seleziona un team</option>
+                            @foreach (var team in Model.TeamDisponibili)
+                            {
+                                <option value="@team.Id" selected="@(team.Id == Model.Gestore?.Id)">@team.Nome · @(team.Capogruppo ?? "Senza capogruppo") · @team.Membri @(team.Membri == 1 ? "membro" : "membri")@(team.Id == Model.Gestore?.Id ? " · Attuale" : "")</option>
+                            }
+                        </select>
+                        <p id="dettaglioGestore" class="small text-body-secondary mb-0 mt-1">
+                            @if (Model.Gestore == null)
+                            {
+                                <span>Assegna un team alla barca per tutto il periodo: poi potrai segnare gli slot in cui non deve lavorare.</span>
+                            }
+                            else
+                            {
+                                <span>Capogruppo: @(Model.Gestore.Capogruppo ?? "—") · @Model.Gestore.Membri @(Model.Gestore.Membri == 1 ? "membro" : "membri")</span>
+                            }
+                        </p>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge rounded-pill text-bg-success"><i class="fa-solid fa-check" aria-hidden="true"></i> @Model.SlotLavorabili slot lavorabili</span>
+                        <span class="badge rounded-pill text-bg-secondary"><i class="fa-solid fa-ban" aria-hidden="true"></i> @Model.SlotNonLavorativi non lavorativi</span>
+                    </div>
+                </div>
+                <div class="table-responsive" role="region" aria-label="Slot della permanenza" tabindex="0">
+                    <table class="table table-borderless align-middle text-center pp-griglia-barca mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Fascia</th>
+                                @foreach (var giorno in Model.Giorni)
+                                {
+                                    var bloccato = giorno.Celle.All(c => c.Bloccata);
+                                    <th scope="col">
+                                        <span class="d-block mb-1">@giorno.Data.PerTitolo()</span>
+                                        <button type="button" class="btn btn-sm @(bloccato ? "btn-outline-secondary" : "btn-outline-danger")"
+                                                data-azione-barca="@(bloccato ? (int)AzioneGestioneBarca.Ripristina : (int)AzioneGestioneBarca.Blocca)"
+                                                data-giorno="@giorno.Data.PerIndirizzo()" data-etichetta="@giorno.Data.PerTitolo()"
+                                                disabled="@(Model.Gestore == null || giorno.Data < oggi)">
+                                            <i class="fa-solid @(bloccato ? "fa-rotate-left" : "fa-ban")" aria-hidden="true"></i> @(bloccato ? "Ripristina giorno" : "Blocca giorno")
+                                        </button>
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fascia in fasce)
+                            {
+                                <tr>
+                                    <th scope="row">@Fascia(fascia)</th>
+                                    @foreach (var giorno in Model.Giorni)
+                                    {
+                                        var cella = giorno.Celle[(int)fascia];
+                                        var (stile, icona, stato) = cella.Origine switch
+                                        {
+                                            OrigineAssegnazione.Supervisore => ("pp-segmento-imposto", "fa-shield", "Inserito dal supervisore"),
+                                            OrigineAssegnazione.Capogruppo => ("pp-segmento-scelto", "fa-circle-check", "Deciso dal capogruppo"),
+                                            _ when cella.Bloccata => ("pp-segmento-non-lavorativo", "fa-ban", "Non lavorativo"),
+                                            _ => ("bg-body-tertiary", "fa-check", "Lavorabile")
+                                        };
+                                        <td>
+                                            @if (cella.Origine.HasValue)
+                                            {
+                                                <div class="pp-cella-barca rounded border @stile">
+                                                    <i class="fa-solid @icona" aria-hidden="true"></i>
+                                                    <strong class="small">@cella.Team</strong>
+                                                    <span class="small">@stato</span>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="btn btn-sm w-100 border pp-cella-barca @stile"
+                                                        data-azione-barca="@(cella.Bloccata ? (int)AzioneGestioneBarca.Ripristina : (int)AzioneGestioneBarca.Blocca)"
+                                                        data-giorno="@giorno.Data.PerIndirizzo()" data-slot="@((int)fascia)"
+                                                        data-etichetta="@($"{giorno.Data.PerTitolo()} · {Fascia(fascia)}")"
+                                                        disabled="@(Model.Gestore == null || giorno.Data < oggi)">
+                                                    <i class="fa-solid @icona" aria-hidden="true"></i> @stato
+                                                </button>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<partial name="_ConfermaEAvviso" />

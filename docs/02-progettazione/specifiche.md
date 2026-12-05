@@ -456,13 +456,14 @@ La richiesta resta "Inviata" finché il capogruppo del team della persona accett
 3. Se contiene slot scelti (esempio: Ven 20 con 6–12 e 12–18), si apre la conferma con tre riquadri: slot tolti, persone e richieste in attesa annullate, capogruppo avvisato.
 4. "Blocca comunque": i turni scelti dal Team 2 spariscono, il toast dice "Team 2 avvisato" e in Avvisi del capogruppo (4.5) compare "Slot segnato non lavorativo dal supervisore" con il link "Vedi la barca".
 5. Il capogruppo non può contestare; nella sua 3.0 (4.3) quegli slot sono "Non lavori".
+6. Un giorno bloccato ha quattro righe, una per fascia. «Ripristina giorno» le rimuove e Annulla ripristina lo stato precedente, anche se il giorno era già bloccato in parte. I blocchi appartengono alla barca (D18). Lo slot imposto dal supervisore prevale e il blocco sottostante torna visibile quando si toglie il turno. I giorni precedenti a oggi sono in sola lettura.
 
 ### 6.3 Il supervisore cambia il team gestore di una barca
 
 1. Nella 3.0 il supervisore apre il selettore "Team che gestisce la barca" e sceglie un altro team. Se la barca non aveva un team, l'assegnazione è immediata.
 2. Se c'era già un team, si apre la conferma "Cambiare il team che gestisce Barca A?": gli slot scelti dal vecchio team vengono tolti con persone e richieste; slot imposti dal supervisore e giorni non lavorativi restano; i due capigruppo vengono avvisati.
 3. "Cambia team": il selettore mostra il nuovo team e il toast "Barca A ora gestita dal Team 4 · 2 capigruppo avvisati" ha Annulla, che ripristina team, slot, persone e richieste.
-4. Il vecchio capogruppo riceve "Il tuo team non gestisce più Barca D"; il nuovo "Il tuo team gestisce ora Barca A" (4.5) e vede la barca "da pianificare" nella home (4.1).
+4. Se le due identità coincidono, si registra un solo avviso di nuova gestione. Il vecchio capogruppo riceve "Il tuo team non gestisce più Barca D"; il nuovo "Il tuo team gestisce ora Barca A" (4.5) e vede la barca "da pianificare" nella home (4.1).
 
 ### 6.4 Inserimento di un altro team in una barca gestita
 
