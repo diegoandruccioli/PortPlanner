@@ -96,6 +96,21 @@ namespace PortPlanner.Services.Pianificazione
 
     public partial class PianificazioneService
     {
+        private static SegmentoDTO SegmentoDelTeam(Slot slot, Guid teamId, bool gestita,
+            AssegnazioneTeam assegnazione, bool bloccato, bool iniziato)
+        {
+            // L'assegnazione prevale sul blocco.
+            if (assegnazione?.TeamId == teamId)
+                return new(slot, assegnazione.Origine == OrigineAssegnazione.Supervisore ? StatoSegmento.Imposto : StatoSegmento.Scelto);
+            if (!gestita)
+                return new(slot, StatoSegmento.Vuoto);
+            if (assegnazione != null)
+                return new(slot, StatoSegmento.AltroTeam, assegnazione.Team.Nome);
+            if (bloccato)
+                return new(slot, StatoSegmento.NonLavorativo);
+            return new(slot, iniziato ? StatoSegmento.Vuoto : StatoSegmento.DaScegliere);
+        }
+
         public async Task<HomeCapogruppoDTO> Query(HomeCapogruppoQuery qry)
         {
             if (qry.Giorni < 1)
@@ -123,24 +138,8 @@ namespace PortPlanner.Services.Pianificazione
             {
                 var assegnazione = barca?.AssegnazioniTeam.SingleOrDefault(x => x.Data == data && x.Slot == slot);
 
-                // L'assegnazione vince sul blocco.
-                if (assegnazione?.TeamId == qry.TeamId)
-                {
-                    return new SegmentoDTO(slot, assegnazione.Origine == OrigineAssegnazione.Supervisore
-                        ? StatoSegmento.Imposto
-                        : StatoSegmento.Scelto);
-                }
-
-                if (barca == null || Gestita(barca) == false)
-                    return new SegmentoDTO(slot, StatoSegmento.Vuoto);
-
-                if (assegnazione != null)
-                    return new SegmentoDTO(slot, StatoSegmento.AltroTeam, assegnazione.Team.Nome);
-
-                if (barca.SlotNonLavorativi.Any(x => x.Data == data && x.Slot == slot))
-                    return new SegmentoDTO(slot, StatoSegmento.NonLavorativo);
-
-                return new SegmentoDTO(slot, Iniziato(data, slot) ? StatoSegmento.Vuoto : StatoSegmento.DaScegliere);
+                var bloccato = barca?.SlotNonLavorativi.Any(x => x.Data == data && x.Slot == slot) == true;
+                return SegmentoDelTeam(slot, qry.TeamId, barca != null && Gestita(barca), assegnazione, bloccato, Iniziato(data, slot));
             }
 
             var nomiSiti = siti.ToDictionary(s => s.Id, s => s.Nome);

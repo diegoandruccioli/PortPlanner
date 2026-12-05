@@ -131,26 +131,7 @@ namespace PortPlanner.Services.Pianificazione
             if (team == null)
                 throw new OperazioneNonConsentitaException("Il team non esiste più.");
 
-            var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
-            var assenti = await Assenti(cmd.Data);
-            var persone = new List<PersonaSalvataDTO>();
-            var esclusi = new List<string>();
-
-            foreach (var membro in team.Membri.OrderBy(m => m.Utente.Cognome).ThenBy(m => m.Utente.Nome))
-            {
-                var nome = membro.Utente.NomeCompleto;
-
-                if (occupati.TryGetValue(membro.Id, out var sito))
-                    esclusi.Add($"{nome}: occupato su {sito}");
-                else if (membro.ContrattoScadutoAl(cmd.Data))
-                    esclusi.Add($"{nome}: contratto scaduto");
-                else if (membro.ContrattoNonIniziatoAl(cmd.Data))
-                    esclusi.Add($"{nome}: contratto non ancora iniziato");
-                else if (assenti.TryGetValue(membro.Id, out var assenza))
-                    esclusi.Add($"{nome}: in {assenza.Tipo.ToString().ToLowerInvariant()}");
-                else
-                    persone.Add(new PersonaSalvataDTO { DipendenteId = membro.Id, Ruolo = membro.RuoloPrincipale });
-            }
+            var (persone, esclusi) = await MembriPerSlot(cmd, team);
 
             var precedente = Fotografia(attuale);
             var richieste = await AnnullaRichieste(cmd, attuale);
@@ -186,6 +167,32 @@ namespace PortPlanner.Services.Pianificazione
                 Esclusi = esclusi,
                 RichiestaIds = richieste
             };
+        }
+
+        private async Task<(List<PersonaSalvataDTO> Persone, List<string> Esclusi)> MembriPerSlot(ComandoSlot cmd, Team team)
+        {
+            var occupati = await OccupatiAltrove(cmd.BarcaId, cmd.Data, cmd.Slot);
+            var assenti = await Assenti(cmd.Data);
+            var persone = new List<PersonaSalvataDTO>();
+            var esclusi = new List<string>();
+
+            foreach (var membro in team.Membri.OrderBy(m => m.Utente.Cognome).ThenBy(m => m.Utente.Nome))
+            {
+                var nome = membro.Utente.NomeCompleto;
+
+                if (occupati.TryGetValue(membro.Id, out var sito))
+                    esclusi.Add($"{nome}: occupato su {sito}");
+                else if (membro.ContrattoScadutoAl(cmd.Data))
+                    esclusi.Add($"{nome}: contratto scaduto");
+                else if (membro.ContrattoNonIniziatoAl(cmd.Data))
+                    esclusi.Add($"{nome}: contratto non ancora iniziato");
+                else if (assenti.TryGetValue(membro.Id, out var assenza))
+                    esclusi.Add($"{nome}: in {assenza.Tipo.ToString().ToLowerInvariant()}");
+                else
+                    persone.Add(new PersonaSalvataDTO { DipendenteId = membro.Id, Ruolo = membro.RuoloPrincipale });
+            }
+
+            return (persone, esclusi);
         }
 
         public async Task<EsitoSlotDTO> Handle(RimuoviTeamCommand cmd)
@@ -350,15 +357,15 @@ namespace PortPlanner.Services.Pianificazione
 
         // Le richieste di un team su questo slot, o di una sua persona sola: le pendenti si annullano, le
         // accettate si scollegano. Va fatto prima di cancellare le assegnazioni, altrimenti non si ritrovano più.
-        private Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, Guid teamId, Guid? dipendenteId = null) =>
-            _richieste.Handle(new AnnullaRichiesteSlotCommand
+        private Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, Guid teamId, Guid? dipendenteId = null, bool salva = true) =>
+            _richieste.AnnullaPerSlot(new AnnullaRichiesteSlotCommand
             {
                 BarcaId = cmd.BarcaId,
                 Data = cmd.Data,
                 Slot = cmd.Slot,
                 TeamRichiedenteId = teamId,
                 DipendenteId = dipendenteId
-            });
+            }, salva);
 
         private async Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, AssegnazioneTeam turno) =>
             turno == null ? new List<Guid>() : await AnnullaRichieste(cmd, turno.TeamId);
@@ -439,7 +446,7 @@ namespace PortPlanner.Services.Pianificazione
             return righe.GroupBy(r => r.DipendenteId).ToDictionary(g => g.Key, g => g.First().Sito);
         }
 
-        private async Task Sostituisci(ComandoSlot cmd, AssegnazioneTeam attuale, TurnoSalvatoDTO nuovo)
+        private async Task<AssegnazioneTeam> Sostituisci(ComandoSlot cmd, AssegnazioneTeam attuale, TurnoSalvatoDTO nuovo)
         {
             if (attuale != null)
             {
@@ -449,9 +456,9 @@ namespace PortPlanner.Services.Pianificazione
             }
 
             if (nuovo == null)
-                return;
+                return null;
 
-            _dbContext.AssegnazioniTeam.Add(new AssegnazioneTeam
+            var turno = new AssegnazioneTeam
             {
                 BarcaId = cmd.BarcaId,
                 Data = cmd.Data,
@@ -461,7 +468,9 @@ namespace PortPlanner.Services.Pianificazione
                 Persone = nuovo.Persone
                     .Select(p => new AssegnazionePersona { DipendenteId = p.DipendenteId, Ruolo = p.Ruolo, NonSvolto = p.NonSvolto })
                     .ToList()
-            });
+            };
+            _dbContext.AssegnazioniTeam.Add(turno);
+            return turno;
         }
 
         private static TurnoSalvatoDTO Fotografia(AssegnazioneTeam turno) => turno == null ? null : new TurnoSalvatoDTO
