@@ -18,6 +18,11 @@ namespace PortPlanner.Web.Areas
             cmd.Oggi = Orologio.Oggi;
             cmd.Istante = Orologio.Adesso;
 
+            return await Esegui(comando);
+        }
+
+        protected async Task<IActionResult> Esegui<TEsito>(Func<Task<TEsito>> comando)
+        {
             try
             {
                 return Json(await comando());

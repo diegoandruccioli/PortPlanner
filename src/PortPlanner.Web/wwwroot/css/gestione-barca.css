@@ -1,0 +1,47 @@
+.pp-modal-barca {
+    --bs-modal-width: 1040px;
+}
+
+.pp-griglia-barca td,
+.pp-griglia-barca thead th {
+    min-width: 9.5rem;
+}
+
+.pp-griglia-barca tbody th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    white-space: nowrap;
+    background: var(--bs-body-bg);
+}
+
+.pp-cella-barca {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    min-height: 4.5rem;
+}
+
+.pp-cella-barca.pp-segmento-scelto {
+    background-color: var(--bs-info-bg-subtle);
+    color: var(--bs-info-text-emphasis);
+}
+
+.pp-cella-barca.pp-segmento-non-lavorativo {
+    background-image: repeating-linear-gradient(45deg, var(--bs-tertiary-bg), var(--bs-tertiary-bg) .4rem,
+        var(--bs-secondary-bg) .4rem, var(--bs-secondary-bg) .5rem);
+}
+
+.pp-modal-barca ~ #conferma .modal-body p {
+    margin-bottom: .5rem;
+    padding: .65rem .85rem;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+}
+
+.pp-modal-barca ~ #conferma .modal-body p:last-child {
+    margin-bottom: 0;
+    background-color: var(--bs-info-bg-subtle);
+}
