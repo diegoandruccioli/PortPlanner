@@ -1,15 +1,78 @@
 using System;
+using System.Security.Claims;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Domain;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {
-    // Segnaposto della maschera 3.0 (#46), che si apre da «Pianifica» e dalla barca gestita.
     public partial class GestioneBarcaController : CapogruppoBaseController
     {
-        [HttpGet]
-        public virtual IActionResult Index(Guid barcaId)
+        private readonly PianificazioneService _pianificazione;
+        private readonly AnnullaSlotStore _annulla;
+        private Guid UtenteId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
+
+        public GestioneBarcaController(PianificazioneService pianificazione, AnnullaSlotStore annulla)
         {
-            return View();
+            _pianificazione = pianificazione;
+            _annulla = annulla;
+        }
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Index(Guid barcaId)
+        {
+            if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
+                return Forbid();
+
+            var barca = await _pianificazione.Query(new GestioneBarcaQuery(barcaId, Orologio.Adesso, team, capogruppo));
+            if (barca == null)
+                return NotFound();
+
+            ViewData["GestioneBarca"] = barca;
+            return View("~/Areas/Capogruppo/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url, team));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> Scegli([FromBody] DatiSceltaBarca dati)
+        {
+            if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
+                return Task.FromResult<IActionResult>(Forbid());
+
+            if (dati?.Slot == null || !ModelState.IsValid)
+                return Task.FromResult<IActionResult>(BadRequest());
+
+            return Esegui(async () =>
+            {
+                var istante = Orologio.Adesso;
+                var esito = await _pianificazione.Handle(new ScegliSlotBarcaCommand(dati.BarcaId, dati.Versione, dati.Data,
+                    dati.Slot.Value, team, capogruppo, Orologio.OggiAl(istante), istante));
+                var gettone = _annulla.Registra(UtenteId, esito.Annulla);
+                return new { esito.Team, esito.Aggiunto, gettone };
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> Annulla([FromBody] string gettone)
+        {
+            if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
+                return Task.FromResult<IActionResult>(Forbid());
+
+            if (_annulla.Prendi(gettone, UtenteId) is not AnnullaGestioneBarcaDTO comando ||
+                comando.TeamId != team || comando.CapogruppoId != capogruppo)
+                return Task.FromResult<IActionResult>(BadRequest(new { errore = "Non è più possibile annullare." }));
+
+            return Esegui(async () =>
+            {
+                var istante = Orologio.Adesso;
+                await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                return new { };
+            });
         }
     }
+
+    public record DatiSceltaBarca(Guid BarcaId, string Versione, DateOnly Data, Slot? Slot);
 }

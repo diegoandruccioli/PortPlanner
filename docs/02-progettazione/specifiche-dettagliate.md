@@ -405,6 +405,9 @@ Bozze: [68 base](<../03-mockup/svg/68-capogruppo-maschera-3-0-pianifica-barca-14
 - **Chiude con la X** e torna alla home capogruppo.
 - Risolve il punto aperto "2.1 per slot scelti dal capogruppo": stessa pagina senza banner.
 
+- **Verifiche lato server:** solo il capogruppo del gestore attivo può aprire la 3.0 e modificare una fascia della permanenza. La scelta richiede una fascia non iniziata, senza blocco e priva di assegnazioni del supervisore o di altri team. L'applicazione verifica la versione sotto lo stesso controllo di concorrenza usato per il cambio gestore. Annulla usa il gettone personale, monouso e a scadenza, e rivalida gestione, turno e richieste.
+- **Provenienza:** la 2.1 riusa la vista esistente. Riconosce il valore «barca» nel parametro «da» e lo accetta solo per uno slot scelto su una barca gestita dal team autenticato. Una provenienza sconosciuta torna alla Home. La Vista Live espone il collegamento per la barca gestita presente nel sito.
+
 ## Capogruppo — Richieste ricevute
 Bozze 71–75: [71 in attesa](<../03-mockup/svg/71-capogruppo-richieste-in-attesa-1440x900.svg>) · [72 accettata con toast](<../03-mockup/svg/72-capogruppo-richieste-accettata-toast-1440x900.svg>) · [73 Accettate](<../03-mockup/svg/73-capogruppo-richieste-scheda-accettate-1440x900.svg>) · [74 Rifiutate](<../03-mockup/svg/74-capogruppo-richieste-scheda-rifiutate-1440x900.svg>) · [75 nessuna in attesa](<../03-mockup/svg/75-capogruppo-richieste-nessuna-in-attesa-1440x900.svg>).
 

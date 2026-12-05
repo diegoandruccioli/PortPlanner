@@ -226,7 +226,8 @@ namespace PortPlanner.Services.Pianificazione
                 : daTogliere.Length > 0 && gestore.CapogruppoId.HasValue ? 1 : 0;
             return new(stato, nuovo, fasce, daTogliere, new(
                 cambia ? gestore != null : daTogliere.Length > 0, barca.Nome, gestore?.Nome, nuovo?.Nome,
-                daTogliere.Select(t => t.Slot).ToArray(), persone.Count, richieste.Count(r => r.Stato == StatoRichiesta.InAttesa),
+                daTogliere.Select(t => t.Slot).ToArray(), persone.Select(p => p.DipendenteId).Distinct().Count(),
+                richieste.Count(r => r.Stato == StatoRichiesta.InAttesa),
                 richieste.Count(r => r.Stato == StatoRichiesta.Accettata && r.AssegnazionePersonaId.HasValue),
                 turni.Count(t => t.Origine == OrigineAssegnazione.Supervisore),
                 barca.SlotNonLavorativi.GroupBy(b => b.Data).Count(g => g.Count() == FasceBarca.Length), capigruppo));

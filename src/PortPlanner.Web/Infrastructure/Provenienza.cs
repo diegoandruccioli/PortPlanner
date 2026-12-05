@@ -6,6 +6,7 @@ namespace PortPlanner.Web.Infrastructure
     {
         public const string Parametro = "da";
         public const string Pianificazione = "pianificazione";
+        public const string GestioneBarca = "barca";
 
         // Solo i valori conosciuti: tutto il resto vale come Home e non finisce negli indirizzi.
         public static string Leggi(string valore) => valore == Pianificazione ? Pianificazione : null;

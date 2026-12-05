@@ -24,8 +24,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (Identita.TeamId is not { } teamId)
                 return Forbid();
 
+            return View(await CreaModello(_pianificazione, Url, teamId));
+        }
+
+        internal static async Task<IndexViewModel> CreaModello(PianificazioneService pianificazione, IUrlHelper url, Guid teamId)
+        {
             var istante = Orologio.Adesso;
-            var home = await _pianificazione.Query(new HomeCapogruppoQuery
+            var home = await pianificazione.Query(new HomeCapogruppoQuery
             {
                 TeamId = teamId,
                 Istante = istante,
@@ -33,11 +38,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 Giorni = GiorniDellaGriglia
             });
 
-            return View(IndexViewModel.Crea(home, new IndirizziHome(
-                sitoId => Url.Action("Index", "LiveSito", new { area = "Capogruppo", sitoId }),
-                barcaId => Url.Action("Index", "GestioneBarca", new { area = "Capogruppo", barcaId }),
-                (barcaId, data, slot) => Url.Action("Index", "GestioneSlot",
-                    new { area = "Capogruppo", barcaId, data = data.PerIndirizzo(), slot }))));
+            return IndexViewModel.Crea(home, new IndirizziHome(
+                sitoId => url.Action("Index", "LiveSito", new { area = "Capogruppo", sitoId }),
+                barcaId => url.Action("Index", "GestioneBarca", new { area = "Capogruppo", barcaId }),
+                (barcaId, data, slot) => url.Action("Index", "GestioneSlot",
+                    new { area = "Capogruppo", barcaId, data = data.PerIndirizzo(), slot })));
         }
     }
 }

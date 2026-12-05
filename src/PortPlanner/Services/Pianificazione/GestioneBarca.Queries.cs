@@ -10,6 +10,8 @@ using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Pianificazione
 {
+    public record VerificaGestoreBarcaQuery(Guid BarcaId, Guid TeamId, Guid CapogruppoId);
+    public record BarcaGestitaAlSitoQuery(Guid SitoId, Guid TeamId, Guid CapogruppoId, DateOnly Oggi);
     public record GestioneBarcaQuery(Guid BarcaId, DateTimeOffset Istante, Guid? TeamId = null, Guid? CapogruppoId = null);
     public record TeamGestoreDTO(Guid Id, string Nome, Guid? CapogruppoId, string Capogruppo, int Membri);
     public record CellaBarcaDTO(Slot Slot, bool Bloccata, bool Iniziata, Guid? TeamId, string Team,
@@ -22,6 +24,18 @@ namespace PortPlanner.Services.Pianificazione
     public partial class PianificazioneService
     {
         private static readonly Slot[] FasceBarca = Enum.GetValues<Slot>();
+
+        public Task<bool> Query(VerificaGestoreBarcaQuery qry) =>
+            GestioniDelCapogruppo(qry.TeamId, qry.CapogruppoId).AnyAsync(g => g.BarcaId == qry.BarcaId);
+
+        public Task<Guid?> Query(BarcaGestitaAlSitoQuery qry) =>
+            GestioniDelCapogruppo(qry.TeamId, qry.CapogruppoId)
+                .Where(g => g.Barca.SitoId == qry.SitoId && g.Barca.Arrivo <= qry.Oggi && g.Barca.Partenza >= qry.Oggi)
+                .Select(g => (Guid?)g.BarcaId).SingleOrDefaultAsync();
+
+        private IQueryable<GestioneBarca> GestioniDelCapogruppo(Guid teamId, Guid capo) =>
+            _dbContext.GestioniBarche.AsNoTracking().Where(g => g.TeamGestoreId == teamId &&
+                g.TeamGestore.DataArchiviazione == null && g.TeamGestore.CapogruppoId == capo);
 
         public async Task<GestioneBarcaDTO> Query(GestioneBarcaQuery qry)
         {
