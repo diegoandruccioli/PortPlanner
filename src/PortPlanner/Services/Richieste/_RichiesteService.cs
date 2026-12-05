@@ -328,7 +328,9 @@ namespace PortPlanner.Services.Richieste
                 throw new InvalidOperationException("La richiesta non è riapribile perché un partecipante è stato eliminato.");
         }
 
-        public async Task<List<Guid>> Handle(AnnullaRichiesteSlotCommand cmd)
+        public Task<List<Guid>> Handle(AnnullaRichiesteSlotCommand cmd) => AnnullaPerSlot(cmd, salva: true);
+
+        internal async Task<List<Guid>> AnnullaPerSlot(AnnullaRichiesteSlotCommand cmd, bool salva)
         {
             var richieste = await _dbContext.Richieste
                 .Where(r => r.BarcaId == cmd.BarcaId
@@ -362,13 +364,16 @@ namespace PortPlanner.Services.Richieste
                 }
             }
 
-            if (toccate.Count > 0)
+            if (salva && toccate.Count > 0)
                 await _dbContext.SaveChangesAsync();
 
             return toccate;
         }
 
-        public async Task<List<Guid>> Handle(RipristinaRichiesteSlotCommand cmd)
+        public Task<List<Guid>> Handle(RipristinaRichiesteSlotCommand cmd) => RipristinaPerSlot(cmd, null);
+
+        // Se arriva un turno appena ricreato, collegamenti e stati saranno salvati con il turno.
+        internal async Task<List<Guid>> RipristinaPerSlot(RipristinaRichiesteSlotCommand cmd, AssegnazioneTeam turnoDaSalvare)
         {
             var ids = cmd.RichiestaIds.Distinct().ToList();
             if (ids.Count == 0)
@@ -412,8 +417,9 @@ namespace PortPlanner.Services.Richieste
                 if (richiesta.Stato != StatoRichiesta.Accettata || richiesta.AssegnazionePersonaId != null)
                     continue;
 
-                var assegnazionePersona = await _dbContext.AssegnazioniPersone
-                    .SingleOrDefaultAsync(p =>
+                var assegnazionePersona = turnoDaSalvare != null
+                    ? turnoDaSalvare.Persone.SingleOrDefault(p => p.DipendenteId == richiesta.DipendenteId)
+                    : await _dbContext.AssegnazioniPersone.SingleOrDefaultAsync(p =>
                         p.DipendenteId == richiesta.DipendenteId
                         && p.AssegnazioneTeam.BarcaId == richiesta.BarcaId
                         && p.AssegnazioneTeam.Data == richiesta.Data
@@ -422,8 +428,10 @@ namespace PortPlanner.Services.Richieste
                 if (assegnazionePersona == null)
                     continue;
 
-                var giaCollegata = await _dbContext.Richieste.AnyAsync(r =>
-                    r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id);
+                var giaCollegata = turnoDaSalvare != null
+                    ? richieste.Any(r => r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id)
+                    : await _dbContext.Richieste.AnyAsync(r =>
+                        r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id);
                 if (giaCollegata)
                     throw new InvalidOperationException("L'assegnazione della persona è già collegata a un'altra richiesta.");
 
@@ -433,7 +441,7 @@ namespace PortPlanner.Services.Richieste
                 toccate.Add(richiesta.Id);
             }
 
-            if (toccate.Count > 0)
+            if (turnoDaSalvare == null && toccate.Count > 0)
                 await _dbContext.SaveChangesAsync();
 
             return toccate;
