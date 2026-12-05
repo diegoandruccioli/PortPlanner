@@ -183,6 +183,38 @@ namespace PortPlanner.Tests
             }
         }
 
+        [Fact]
+        public async Task Modifica_lavoratore_rende_un_primario_e_tre_form_post_separati()
+        {
+            using var client = await Collegato(Supervisore);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var id = await db.Dipendenti.Where(d => d.Utente.Email == DipendenteAChiamata).Select(d => d.Id).SingleAsync();
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Modifica?id={id}"));
+            var formPost = Regex.Matches(html, "<form[^>]*>.*?</form>", RegexOptions.Singleline)
+                .Select(m => m.Value).Where(f => f.Contains("/Supervisore/Utenti/") && f.Contains("method=\"post\"")).ToArray();
+
+            Assert.Equal(3, formPost.Length);
+            Assert.All(formPost, f =>
+            {
+                Assert.Single(Regex.Matches(f, "<form"));
+                Assert.NotEmpty(TokenAntiforgery(f));
+            });
+            Assert.Matches("class=\"btn btn-primary\">Salva</button>", formPost[0]);
+            Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva preferenze</button>", formPost[1]);
+            Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva disponibilità</button>", formPost[2]);
+            Assert.All(formPost.Skip(1), f => Assert.DoesNotContain("name=\"Dati.", f));
+            Assert.Contains("Hai modifiche anagrafiche non salvate.", html);
+        }
+
+        [Fact]
+        public async Task Utenti_affianca_un_icona_al_badge_nessuna_patente()
+        {
+            using var client = await Collegato(Supervisore);
+            var html = await client.GetStringAsync("/Supervisore/Utenti?ricerca=Carlo%20Fiore");
+            Assert.Matches("<i class=\"fa-solid fa-ban[^\"]*\" aria-hidden=\"true\"></i>Nessuna patente</span>", html);
+        }
+
         [Theory]
         [InlineData(Supervisore, "password sbagliata", "Email o password errate")]
         [InlineData("", "", "Inserisci l'email.")]

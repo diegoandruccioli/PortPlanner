@@ -1,5 +1,6 @@
 @using PortPlanner.Services.Anagrafica
 @using PortPlanner.Services.Validazione
+@using PortPlanner.Web.Infrastructure
 @{
     var turni = (TurniLavoratoreDTO)ViewData["Turni"];
     var vincoli = (RiepilogoVincoliDTO)ViewData["Vincoli"];
@@ -36,7 +37,7 @@
             @foreach (var riga in vincoli.Righe.Where(r => r.Stato != StatoVincolo.NonApplicabile))
             {
                 var avviso = riga.Stato == StatoVincolo.ConAvviso;
-                <h3 class="h6">@riga.Tipo</h3>
+                <h3 class="h6">@riga.Tipo.Etichetta()</h3>
                 <span class="badge @(avviso ? "text-bg-warning" : "text-bg-success")"><i class="fa-solid @(avviso ? "fa-triangle-exclamation" : "fa-circle-check")" aria-hidden="true"></i> @(avviso ? "Con avviso" : "Nei limiti")</span>
                 <span>@riga.Valore</span>
                 <p>@riga.Dettaglio</p>
