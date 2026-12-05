@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
@@ -24,6 +25,82 @@ namespace PortPlanner.Tests
             var db = new PortPlannerDbContext(opzioni);
             DataGenerator.Initialize(db, Oggi);
             return db;
+        }
+
+        private sealed class OrologioFisso(DateOnly oggi) : TimeProvider
+        {
+            public override DateTimeOffset GetUtcNow() => RichiesteTempo.InizioSlot(oggi, Slot.Dalle6Alle12);
+        }
+
+        private static OreController Controller(PortPlannerDbContext db, DateOnly oggi)
+        {
+            var validazione = new ValidazioneService(db);
+            return new(new AnagraficaService(db, validazione), validazione, new AssenzeService(db),
+                new TurniService(db), new OrologioFisso(oggi));
+        }
+
+        [Theory]
+        [InlineData(30, 12, 3)]
+        [InlineData(23, 11, 23)]
+        public async Task Il_mese_segue_oggi_solo_nella_settimana_corrente(int giornoSelezionato, int mese, int giorno)
+        {
+            using var db = Contesto();
+            var oggi = new DateOnly(2026, 12, 3);
+            var controller = Controller(db, oggi);
+            var risultato = await controller.Index("Pini", new DateOnly(2026, 11, giornoSelezionato), false, null);
+            var pagina = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(risultato).Model);
+            Assert.Equal(new DateOnly(2026, mese, giorno), pagina.DataRiferimento);
+            Assert.Equal(new DateOnly(2026, 11, giornoSelezionato), pagina.Lunedi);
+        }
+
+        [Theory]
+        [InlineData(2026, 12, 31, 2027, 0)]
+        [InlineData(2027, 1, 3, 2027, 250)]
+        public async Task Il_riepilogo_a_cavallo_d_anno_comprende_la_settimana_e_l_anno_di_riferimento(
+            int anno, int mese, int giorno, int annoPregressi, int straordinariAttesi)
+        {
+            using var db = Contesto();
+            var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
+            persona.StraordinariPregressi = 250;
+            persona.AnnoStraordinariPregressi = annoPregressi;
+            var team = await db.Team.FirstAsync();
+            var barca = await db.Barche.FirstAsync();
+            var lunedi = new DateOnly(2026, 12, 28);
+            var domenica = new DateOnly(2027, 1, 3);
+            var ultimoDellAnno = new DateOnly(anno, 12, 31);
+            foreach (var data in new[] { lunedi, domenica, ultimoDellAnno })
+                db.AssegnazioniTeam.Add(new AssegnazioneTeam
+                {
+                    BarcaId = barca.Id, TeamId = team.Id, Data = data, Slot = Slot.Dalle6Alle12,
+                    Persone = { new AssegnazionePersona { DipendenteId = persona.Id, Ruolo = persona.RuoloPrincipale } }
+                });
+            await db.SaveChangesAsync();
+
+            var oggi = new DateOnly(anno, mese, giorno);
+            var controller = Controller(db, oggi);
+            var risultato = await controller.Index("Pini", lunedi, false, null, lavoratore: persona.Id);
+            var pagina = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(risultato).Model);
+            var riga = Assert.Single(pagina.Righe);
+            Assert.Equal(straordinariAttesi, riga.Ore.StraordinariAnno);
+            var riepilogo = pagina.Riepilogo;
+            Assert.Equal(oggi, pagina.DataRiferimento);
+            Assert.Equal(oggi, riepilogo.DataRiferimento);
+            Assert.Equal(straordinariAttesi, riepilogo.Ore.StraordinariAnno);
+            Assert.Equal(anno == 2026 ? 18 : 12, riepilogo.Ore.OreSettimana);
+            Assert.Equal(anno == 2026 ? 12 : 6, riepilogo.Ore.OreMese);
+            Assert.Contains(riepilogo.TurniSettimana, t => t.Data == lunedi);
+            Assert.Contains(riepilogo.TurniSettimana, t => t.Data == domenica);
+            Assert.Contains(riepilogo.TurniAnno, t => t.Data == ultimoDellAnno);
+            Assert.All(riepilogo.TurniAnno, t => Assert.Equal(anno, t.Data.Year));
+            Assert.All(riepilogo.TurniMese, t => Assert.Equal(mese, t.Data.Month));
+            Assert.NotEmpty(riepilogo.Ore.SettimaneDelMese);
+
+            var filtrato = await controller.Index("Pini", lunedi, true, null);
+            var righe = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(filtrato).Model).Righe;
+            if (straordinariAttesi > 0)
+                Assert.Equal(persona.Id, Assert.Single(righe).Persona.Id);
+            else
+                Assert.Empty(righe);
         }
 
         [Theory]
@@ -142,7 +219,7 @@ namespace PortPlanner.Tests
                 DipendenteId = persona.Id, Data = lunedi, Istante = istante, IncludiSettimaneDelMese = true
             });
             var turni = await new TurniService(db).Query(new TurniRiepilogoOreQuery(persona.Id, lunedi, domenica, istante));
-            var riepilogo = new RiepilogoIndividualeOreViewModel("Marta Pini", persona.TipoContratto, lunedi, domenica, ore, turni);
+            var riepilogo = new RiepilogoIndividualeOreViewModel("Marta Pini", persona.TipoContratto, lunedi, domenica, lunedi, ore, turni);
             Assert.Equal(new[] { StatoTurnoRiepilogo.Svolto, StatoTurnoRiepilogo.NonSvolto, StatoTurnoRiepilogo.InCorso, StatoTurnoRiepilogo.Previsto },
                 riepilogo.TurniSettimana.Select(t => t.Stato));
             Assert.Equal(0, riepilogo.TurniSettimana[1].Ore);

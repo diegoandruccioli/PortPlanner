@@ -46,7 +46,7 @@
                             <span class="d-block small mt-1">Capogruppo: @team.Capogruppo</span>
                             @if (team.AssenzaCapogruppo is { } assenza)
                             {
-                                <span class="badge rounded-pill text-bg-danger" title="@assenza.Tipo">@($"Assente {assenza.Periodo}")</span>
+                                <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente · @assenza.Tipo · @assenza.Periodo</span>
                             }
                             <span class="d-block small opacity-75">
                                 @team.NumeroMembri @(team.NumeroMembri == 1 ? "membro" : "membri") ·
@@ -91,7 +91,7 @@
                     <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @team.Capogruppo
                         @if (team.AssenzaCapogruppo is { } assenza)
                         {
-                            <span class="badge rounded-pill text-bg-danger" title="@assenza.Tipo">@($"Assente {assenza.Periodo}")</span>
+                            <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente · @assenza.Tipo · @assenza.Periodo</span>
                         }
                     </p>
                     @if (team.Anomalie.Count > 0)
@@ -136,7 +136,7 @@
                                                 <strong>@membro.Nome</strong>
                                                 @if (membro.IsCapogruppo) { <span class="badge text-bg-primary ms-1">Capogruppo</span> }
                                                 @if (!string.IsNullOrWhiteSpace(membro.Patenti)) { <span class="small text-body-secondary ms-1">@membro.Patenti</span> }
-                                                @if (membro.Anomalie.Count > 0) { <span class="badge text-bg-warning ms-1">Anomalia</span> }
+                                                @if (membro.Anomalie.Count > 0) { <span class="badge text-bg-warning ms-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span> }
                                             </span>
                                             <span class="d-flex gap-2">
                                                 <button type="button" class="btn btn-outline-secondary btn-sm" data-sposta-membro="@membro.Id" aria-label="Sposta @membro.Nome" disabled="@(Model.Teams.Count < 2)">Sposta</button>

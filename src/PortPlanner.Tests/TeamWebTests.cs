@@ -28,6 +28,28 @@ namespace PortPlanner.Tests
         private const string Pagina = "/Supervisore/Team";
         private const string Supervisore = "mario.rossi@portplanner.it";
 
+        [Fact]
+        public async Task Team_mostra_assenza_del_capogruppo_e_icona_dell_anomalia_del_membro()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.SingleAsync(t => t.Nome == "Team 2");
+            var oggi = Orologio.Oggi;
+            db.Assenze.Add(new Assenza
+            {
+                DipendenteId = team.CapogruppoId!.Value, Tipo = TipoAssenza.Permesso,
+                Dal = oggi, Al = oggi.AddDays(1), Stato = StatoAssenza.Approvata
+            });
+            await db.SaveChangesAsync();
+
+            using var client = await Collegato(app, Supervisore);
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"{Pagina}?teamId={team.Id}"));
+            Assert.Equal(2, Regex.Matches(html, "fa-calendar-xmark me-1\" aria-hidden=\"true\"></i>Assente · Permesso · [^<]+").Count);
+            Assert.Contains("text-bg-warning ms-1\"><i class=\"fa-solid fa-triangle-exclamation me-1\" aria-hidden=\"true\"></i>Anomalia", html);
+        }
+
         [Theory]
         [InlineData("valido")]
         [InlineData("senza antiforgery")]

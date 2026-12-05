@@ -1,7 +1,8 @@
 @using System.Globalization
 @using PortPlanner.Domain
 @using PortPlanner.Services.Anagrafica
-@model PortPlanner.Web.Areas.Supervisore.OreIndexViewModel
+@using PortPlanner.Web.Areas.Supervisore
+@model OreIndexViewModel
 @{
     ViewData["Title"] = "Ore e straordinari";
     var italiano = CultureInfo.GetCultureInfo("it-IT");
@@ -23,7 +24,7 @@
         <a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi.AddDays(-7), 1)" class="btn btn-outline-secondary" aria-label="Settimana precedente"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
     }
     <span class="fw-semibold">@Model.Lunedi.ToString("d MMM yyyy", italiano) – @Model.Domenica.ToString("d MMM yyyy", italiano)</span>
-    @if (Model.Lunedi <= DateOnly.MaxValue.AddDays(-7))
+    @if (Model.Domenica < OreIndexViewModel.UltimaDomenica)
     {
         <a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi.AddDays(7), 1)" class="btn btn-outline-secondary" aria-label="Settimana successiva"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
     }
@@ -83,8 +84,8 @@
                         <th scope="col">Nome e cognome</th>
                         <th scope="col">Contratto</th>
                         <th scope="col">Settimana selezionata</th>
-                        <th scope="col">Mese · @Model.Lunedi.ToString("MMMM", italiano)</th>
-                        <th scope="col">Straordinari · @Model.Lunedi.Year</th>
+                        <th scope="col">Mese · @Model.DataRiferimento.ToString("MMMM", italiano)</th>
+                        <th scope="col">Straordinari · @Model.DataRiferimento.Year</th>
                     </tr>
                 </thead>
                 <tbody>

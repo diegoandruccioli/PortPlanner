@@ -85,6 +85,27 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
+        [InlineData("0001-01-01", HttpStatusCode.OK, false, true)]
+        [InlineData("0001-01-14", HttpStatusCode.OK, true, true)]
+        [InlineData("9999-12-26", HttpStatusCode.OK, true, false)]
+        [InlineData("9999-12-27", HttpStatusCode.BadRequest, false, false)]
+        [InlineData("9999-12-31", HttpStatusCode.BadRequest, false, false)]
+        [InlineData("non-valida", HttpStatusCode.BadRequest, false, false)]
+        public async Task Ore_accetta_solo_settimane_complete(
+            string data, HttpStatusCode atteso, bool precedente, bool successiva)
+        {
+            using var client = await Collegato(Supervisore);
+            var risposta = await client.GetAsync($"/Supervisore/Ore?settimana={data}");
+            Assert.Equal(atteso, risposta.StatusCode);
+            if (atteso == HttpStatusCode.OK)
+            {
+                var html = await risposta.Content.ReadAsStringAsync();
+                Assert.Equal(precedente, html.Contains("aria-label=\"Settimana precedente\""));
+                Assert.Equal(successiva, html.Contains("aria-label=\"Settimana successiva\""));
+            }
+        }
+
+        [Theory]
         [InlineData(Capogruppo)]
         [InlineData(Dipendente)]
         public async Task Gestione_lavoratori_e_riservata_al_supervisore(string email)
@@ -101,6 +122,97 @@ namespace PortPlanner.Tests
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Supervisore/Utenti/Nuovo")).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest,
                 (await client.PostAsync("/Supervisore/Utenti/Salva", new FormUrlEncodedContent(new Dictionary<string, string>()))).StatusCode);
+        }
+
+        [Theory]
+        [InlineData("SalvaPreferenze", "Preferenze di slot aggiornate.", false)]
+        [InlineData("SalvaDisponibilita", "Disponibilità aggiornata.", false)]
+        [InlineData("SalvaPreferenze", null, true)]
+        [InlineData("SalvaDisponibilita", null, true)]
+        public async Task I_salvataggi_secondari_invalidano_l_annullamento_solo_se_riusciti(
+            string azione, string messaggio, bool fallisce)
+        {
+            using var client = await Collegato(Supervisore);
+            const string percorso = "/Supervisore/Utenti";
+            var token = TokenAntiforgery(await client.GetStringAsync($"{percorso}/Nuovo"));
+            var dati = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["Dati.Nome"] = "Giulia",
+                ["Dati.Cognome"] = "Prova",
+                ["Dati.Email"] = $"r14-{Guid.NewGuid():N}@portplanner.it",
+                ["Dati.RuoloPrincipale"] = nameof(Ruolo.Operaio),
+                ["Dati.TipoContratto"] = nameof(TipoContratto.AChiamata)
+            };
+            var dettaglio = Destinazione(await client.PostAsync($"{percorso}/Salva", new FormUrlEncodedContent(dati)));
+            var id = Regex.Match(dettaglio, "[0-9a-f-]{36}").Value;
+            var modulo = await client.GetStringAsync($"{percorso}/Modifica?id={id}");
+            dati["Dati.Versione"] = Regex.Match(modulo, "name=\"Dati.Versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+            dati["Dati.Nome"] = "Giuliana";
+            var modifica = await client.PostAsync($"{percorso}/Salva?id={id}", new FormUrlEncodedContent(dati));
+            Assert.Equal(dettaglio, Destinazione(modifica));
+
+            var campi = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+            if (azione == "SalvaPreferenze")
+                campi["slot"] = fallisce ? "slot-non-valido" : nameof(Slot.Dalle6Alle12);
+            else
+                campi["settimana"] = fallisce ? "2000-01-03" :
+                    Regex.Match(modulo, "type=\"hidden\" name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
+            var esito = await client.PostAsync($"{percorso}/{azione}?id={id}", new FormUrlEncodedContent(campi));
+            if (fallisce)
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, esito.StatusCode);
+                var html = await client.GetStringAsync(dettaglio);
+                Assert.Contains("AnnullaModifica", html);
+                var ripristino = await client.PostAsync($"{percorso}/AnnullaModifica?id={id}",
+                    new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                Assert.Contains("Dati precedenti ripristinati.", await client.GetStringAsync(Destinazione(ripristino)));
+                return;
+            }
+
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync(Destinazione(esito)));
+            Assert.Contains(messaggio, pagina);
+            Assert.Contains("Giuliana Prova", pagina);
+            Assert.DoesNotContain("AnnullaModifica", pagina);
+            Assert.DoesNotContain("AnnullaCreazione", pagina);
+            foreach (var annulla in new[] { "AnnullaModifica", "AnnullaCreazione" })
+            {
+                var obsoleto = await client.PostAsync($"{percorso}/{annulla}?id={id}",
+                    new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                Assert.Equal(HttpStatusCode.Conflict, obsoleto.StatusCode);
+            }
+        }
+
+        [Fact]
+        public async Task Modifica_lavoratore_rende_un_primario_e_tre_form_post_separati()
+        {
+            using var client = await Collegato(Supervisore);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var id = await db.Dipendenti.Where(d => d.Utente.Email == DipendenteAChiamata).Select(d => d.Id).SingleAsync();
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Modifica?id={id}"));
+            var formPost = Regex.Matches(html, "<form[^>]*>.*?</form>", RegexOptions.Singleline)
+                .Select(m => m.Value).Where(f => f.Contains("/Supervisore/Utenti/") && f.Contains("method=\"post\"")).ToArray();
+
+            Assert.Equal(3, formPost.Length);
+            Assert.All(formPost, f =>
+            {
+                Assert.Single(Regex.Matches(f, "<form"));
+                Assert.NotEmpty(TokenAntiforgery(f));
+            });
+            Assert.Matches("class=\"btn btn-primary\">Salva</button>", formPost[0]);
+            Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva preferenze</button>", formPost[1]);
+            Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva disponibilità</button>", formPost[2]);
+            Assert.All(formPost.Skip(1), f => Assert.DoesNotContain("name=\"Dati.", f));
+            Assert.Contains("Hai modifiche anagrafiche non salvate.", html);
+        }
+
+        [Fact]
+        public async Task Utenti_affianca_un_icona_al_badge_nessuna_patente()
+        {
+            using var client = await Collegato(Supervisore);
+            var html = await client.GetStringAsync("/Supervisore/Utenti?ricerca=Carlo%20Fiore");
+            Assert.Matches("<i class=\"fa-solid fa-ban[^\"]*\" aria-hidden=\"true\"></i>Nessuna patente</span>", html);
         }
 
         [Theory]

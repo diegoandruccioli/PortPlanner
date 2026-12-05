@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -18,23 +19,33 @@ namespace PortPlanner.Web.Areas.Supervisore
         private readonly AssenzeService _assenze;
         private readonly TurniService _turni;
 
-        public OreController(AnagraficaService anagrafica, ValidazioneService validazione, AssenzeService assenze, TurniService turni)
+        private readonly TimeProvider _orologio;
+
+        public OreController(AnagraficaService anagrafica, ValidazioneService validazione, AssenzeService assenze,
+            TurniService turni, TimeProvider orologio)
         {
             _anagrafica = anagrafica;
             _validazione = validazione;
             _assenze = assenze;
             _turni = turni;
+            _orologio = orologio;
         }
 
         [HttpGet]
         public virtual async Task<IActionResult> Index(string ricerca, DateOnly? settimana,
             bool viciniAlLimite, TipoContratto? tipoContratto, int pagina = 1, Guid? lavoratore = null)
         {
-            var oggi = Orologio.Oggi;
-            var istante = Orologio.Adesso;
-            var lunedi = RegoleContrattuali.InizioSettimana(settimana ?? oggi);
-            var domenica = FineSettimana(lunedi);
-            var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery(lunedi.Year)) : null;
+            var istante = _orologio.GetUtcNow();
+            var oggi = Orologio.OggiAl(istante);
+            var dataSelezionata = settimana ?? oggi;
+            if (ModelState.GetFieldValidationState(nameof(settimana)) == ModelValidationState.Invalid ||
+                dataSelezionata > OreIndexViewModel.UltimaDomenica)
+                return BadRequest("Seleziona una data che appartiene a una settimana completa.");
+
+            var lunedi = RegoleContrattuali.InizioSettimana(dataSelezionata);
+            var domenica = lunedi.AddDays(6);
+            var dataRiferimento = oggi >= lunedi && oggi <= domenica ? oggi : lunedi;
+            var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery(dataRiferimento.Year)) : null;
             var elenco = await _anagrafica.Query(new ElencoDipendentiQuery
             {
                 Ricerca = ricerca, TipoContratto = tipoContratto, DipendenteIds = ids, Pagina = pagina, Oggi = oggi
@@ -45,12 +56,12 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 var ore = await _validazione.Query(new RiepilogoOreQuery
                 {
-                    DipendenteId = persona.Id, Data = lunedi, Istante = istante
+                    DipendenteId = persona.Id, Data = dataRiferimento, Istante = istante
                 });
                 righe.Add(new RigaOreViewModel(persona, ore));
             }
             var modello = new OreIndexViewModel(ricerca, tipoContratto, viciniAlLimite,
-                lunedi, domenica, elenco.Pagina, elenco.NumeroPagine, elenco.TotaleElementi, righe, assenze);
+                lunedi, domenica, dataRiferimento, elenco.Pagina, elenco.NumeroPagine, elenco.TotaleElementi, righe, assenze);
             if (!lavoratore.HasValue)
                 return View(modello);
 
@@ -60,19 +71,17 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             var riepilogo = await _validazione.Query(new RiepilogoOreQuery
             {
-                DipendenteId = dettaglio.Id, Data = lunedi, Istante = istante, IncludiSettimaneDelMese = true
+                DipendenteId = dettaglio.Id, Data = dataRiferimento, Istante = istante, IncludiSettimaneDelMese = true
             });
-            var fineAnno = new DateOnly(lunedi.Year, 12, 31);
+            var inizioAnno = new DateOnly(dataRiferimento.Year, 1, 1);
+            var fineAnno = new DateOnly(dataRiferimento.Year, 12, 31);
             var turni = await _turni.Query(new TurniRiepilogoOreQuery(dettaglio.Id,
-                new DateOnly(lunedi.Year, 1, 1), domenica > fineAnno ? domenica : fineAnno, istante));
+                lunedi < inizioAnno ? lunedi : inizioAnno, domenica > fineAnno ? domenica : fineAnno, istante));
             return View(modello with
             {
                 Riepilogo = new RiepilogoIndividualeOreViewModel(dettaglio.NomeCompleto, dettaglio.TipoContratto,
-                    lunedi, domenica, riepilogo, turni)
+                    lunedi, domenica, dataRiferimento, riepilogo, turni)
             });
         }
-
-        private static DateOnly FineSettimana(DateOnly lunedi) =>
-            lunedi > DateOnly.MaxValue.AddDays(-6) ? DateOnly.MaxValue : lunedi.AddDays(6);
     }
 }
