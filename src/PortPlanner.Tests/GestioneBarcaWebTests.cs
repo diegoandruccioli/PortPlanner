@@ -22,6 +22,8 @@ namespace PortPlanner.Tests
         private const string Capogruppo = "anna.conti@portplanner.it";
         private const string Dipendente = "sara.fontana@portplanner.it";
         private const string Pagina = "/Supervisore/GestioneBarca";
+        private const string Pianifica = "/Capogruppo/GestioneBarca";
+        private const string AltroCapogruppo = "luisa.bianchi@portplanner.it";
         private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
         private readonly IServiceScope _scope;
@@ -127,6 +129,108 @@ namespace PortPlanner.Tests
             Assert.Null(_db.GestioniBarche.AsNoTracking().Single(g => g.BarcaId == _barca.Id).TeamGestoreId);
             using var riuso = await Invia(client, Pagina, "Annulla", gettone, token);
             Assert.Equal(HttpStatusCode.BadRequest, riuso.StatusCode);
+        }
+
+        private void AssegnaGestore() => AssegnaGestore(_barca, _team);
+
+        private void AssegnaGestore(Barca barca, Guid team)
+        {
+            _db.GestioniBarche.Add(new GestioneBarca { BarcaId = barca.Id, TeamGestoreId = team });
+            _db.SaveChanges();
+        }
+
+        private object DatiScelta(string html) => new
+        {
+            barcaId = _barca.Id, versione = Campo(html, "data-versione"), data = _barca.Arrivo.PerIndirizzo(),
+            slot = (int)Slot.Dalle6Alle12,
+            // Il team nel corpo non è considerato, anche quando è diverso da quello autenticato.
+            teamId = _db.Team.Single(t => t.Nome == "Team 1").Id
+        };
+
+        [Fact]
+        public async Task Il_capogruppo_sceglie_col_team_autenticato_e_ritorna_dalla_21_alla_stessa_barca()
+        {
+            AssegnaGestore();
+            using var client = await Collegato(Capogruppo);
+            var modal = WebUtility.HtmlDecode(await client.GetStringAsync(Url(Pianifica)));
+            Assert.Contains("Barca assegnata al tuo team", modal);
+            Assert.Contains("Da scegliere", modal);
+            Assert.DoesNotContain("Blocca giorno", modal);
+            Assert.DoesNotContain("teamGestore", modal);
+            var token = Antiforgery(modal);
+            using var senzaToken = await Invia(client, Pianifica, "Scegli", DatiScelta(modal), null);
+            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
+            using var risposta = await Invia(client, Pianifica, "Scegli", DatiScelta(modal), token);
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            var json = await risposta.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(json.GetProperty("aggiunto").GetBoolean());
+            Assert.False(json.TryGetProperty("annulla", out _));
+            var turno = _db.AssegnazioniTeam.Single(t => t.BarcaId == _barca.Id);
+            Assert.Equal(_team, turno.TeamId);
+            Assert.Equal(OrigineAssegnazione.Capogruppo, turno.Origine);
+
+            modal = WebUtility.HtmlDecode(await client.GetStringAsync(Url(Pianifica)));
+            var persone = Regex.Match(modal, "href=\"([^\"]+/GestioneSlot[^\"]+da=barca[^\"]*)\"").Groups[1].Value;
+            Assert.NotEmpty(persone);
+            var slot = WebUtility.HtmlDecode(await client.GetStringAsync(persone));
+            Assert.Contains($"href=\"{Url(Pianifica)}\"", slot);
+            Assert.Contains($"{_barca.Nome} · ", slot);
+            var dallaHome = await client.GetStringAsync(persone.Replace("&da=barca", ""));
+            Assert.DoesNotContain($"href=\"{Url(Pianifica)}\"", dallaHome);
+            var esterno = await client.GetStringAsync(persone.Replace("da=barca", "da=https%3A%2F%2Fexample.org"));
+            Assert.DoesNotContain("example.org", esterno);
+            Assert.DoesNotContain($"href=\"{Url(Pianifica)}\"", esterno);
+
+            using var esitoUndo = await Invia(client, Pianifica, "Annulla", json.GetProperty("gettone").GetString(), token);
+            Assert.Equal(HttpStatusCode.OK, esitoUndo.StatusCode);
+            Assert.False(_db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Team_inviato_dal_browser_e_gettoni_altrui_o_scaduti_non_superano_i_controlli(bool scaduto)
+        {
+            AssegnaGestore();
+            var altra = new Barca
+            {
+                Nome = "Altra barca", SitoId = _db.Siti.First(s => s.Id != _barca.SitoId).Id,
+                Arrivo = _barca.Arrivo, Partenza = _barca.Partenza
+            };
+            _db.Barche.Add(altra);
+            AssegnaGestore(altra, _db.Team.Single(t => t.Nome == "Team 1").Id);
+            using var client = await Collegato(Capogruppo);
+            using var estraneo = await Collegato(AltroCapogruppo);
+            using var dipendente = await Collegato(Dipendente);
+            var modal = await client.GetStringAsync(Url(Pianifica));
+            var altroModal = await estraneo.GetStringAsync($"{Pianifica}?barcaId={altra.Id}");
+            Assert.Equal(HttpStatusCode.NotFound, (await estraneo.GetAsync(Url(Pianifica))).StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, (await dipendente.GetAsync(Url(Pianifica))).StatusCode);
+            var versione = Campo(modal, "data-versione");
+            using var nonAutorizzato = await Invia(estraneo, Pianifica, "Scegli", new
+            {
+                barcaId = _barca.Id, versione, data = _barca.Arrivo.PerIndirizzo(),
+                slot = (int)Slot.Dalle6Alle12, teamId = _team
+            }, Antiforgery(altroModal));
+            Assert.Equal(HttpStatusCode.BadRequest, nonAutorizzato.StatusCode);
+            Assert.Contains("La barca non", await nonAutorizzato.Content.ReadAsStringAsync());
+
+            var token = Antiforgery(modal);
+            using var risposta = await Invia(client, Pianifica, "Scegli", DatiScelta(modal), token);
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            var gettone = (await risposta.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gettone").GetString();
+            var slot = $"/Capogruppo/GestioneSlot?barcaId={_barca.Id}&data={_barca.Arrivo.PerIndirizzo()}&slot=Dalle6Alle12&da=barca";
+            Assert.Equal(HttpStatusCode.NotFound, (await estraneo.GetAsync(slot)).StatusCode);
+
+            using var altroUndo = await Invia(estraneo, Pianifica, "Annulla", gettone, Antiforgery(altroModal));
+            Assert.Equal(HttpStatusCode.BadRequest, altroUndo.StatusCode);
+            if (scaduto)
+                _ora += AnnullaSlotStore.Durata;
+            using var undo = await Invia(client, Pianifica, "Annulla", gettone, token);
+            Assert.Equal(scaduto ? HttpStatusCode.BadRequest : HttpStatusCode.OK, undo.StatusCode);
+            using var riuso = await Invia(client, Pianifica, "Annulla", gettone, token);
+            Assert.Equal(HttpStatusCode.BadRequest, riuso.StatusCode);
+            Assert.Equal(scaduto, _db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
         }
     }
 }

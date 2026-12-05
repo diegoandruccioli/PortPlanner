@@ -1,5 +1,5 @@
-.pp-modal-barca {
-    --bs-modal-width: 1040px;
+.pp-modal-barca .modal-dialog {
+    --bs-modal-width: min(1040px, calc(100% - 2 * var(--bs-modal-margin)));
 }
 
 .pp-griglia-barca td,
@@ -7,7 +7,10 @@
     min-width: 9.5rem;
 }
 
+.pp-griglia-barca thead th:first-child,
 .pp-griglia-barca tbody th {
+    width: 5.5rem;
+    min-width: 5.5rem;
     position: sticky;
     left: 0;
     z-index: 1;
@@ -22,6 +25,21 @@
     justify-content: center;
     gap: .25rem;
     min-height: 4.5rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+.pp-cella-barca.pp-segmento-da-scegliere {
+    border-style: dashed;
+    border-color: var(--bs-primary);
+    color: var(--bs-primary);
+}
+
+.pp-cella-barca.pp-segmento-da-scegliere button {
+    color: inherit;
+}
+
+.pp-cella-barca.pp-segmento-imposto {
+    border-color: var(--bs-primary);
 }
 
 .pp-cella-barca.pp-segmento-scelto {

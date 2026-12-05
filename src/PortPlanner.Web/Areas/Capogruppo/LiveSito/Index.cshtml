@@ -2,4 +2,12 @@
     ViewData["Title"] = "Live sito";
 }
 <a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Capogruppo" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
+@if (ViewData["BarcaGestita"] is Guid barcaId)
+{
+    <div class="mb-3">
+        <a class="btn btn-primary" asp-area="Capogruppo" asp-controller="GestioneBarca" asp-action="Index" asp-route-barcaId="@barcaId">
+            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Pianifica la barca
+        </a>
+    </div>
+}
 <partial name="_InSviluppo" />

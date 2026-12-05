@@ -249,6 +249,34 @@ namespace PortPlanner.Tests
             Assert.True(db.AssegnazioniTeam.Any(t => t.BarcaId == _barca));
         }
 
+        [Fact]
+        public async Task La_scelta_esclude_membri_assenti_con_contratto_scaduto_o_occupati_altrove()
+        {
+            await Gestore(_primo);
+            using var db = new PortPlannerDbContext(_db);
+            var membri = db.Dipendenti.Where(d => d.TeamId == _primo).OrderBy(d => d.Id).ToArray();
+            db.Assenze.Add(new Assenza
+            {
+                DipendenteId = membri[0].Id, Dal = Giorno, Al = Giorno, Tipo = TipoAssenza.Permesso, Stato = StatoAssenza.Approvata
+            });
+            membri[1].DataFineContratto = Giorno.AddDays(-1);
+            var altroSito = db.Siti.First(s => s.Id != db.Barche.Single(b => b.Id == _barca).SitoId);
+            var altraBarca = new Barca { Nome = "Barca occupata", SitoId = altroSito.Id, Arrivo = Giorno, Partenza = Giorno };
+            db.Barche.Add(altraBarca);
+            db.AssegnazioniTeam.Add(new AssegnazioneTeam
+            {
+                Barca = altraBarca, TeamId = _primo, Data = Giorno, Slot = Fascia,
+                Persone = { new AssegnazionePersona { DipendenteId = membri[2].Id, Ruolo = membri[2].RuoloPrincipale } }
+            });
+            db.SaveChanges();
+
+            var cmd = await Scelta();
+            await Esegui(s => s.Handle(cmd));
+            var assegnati = db.AssegnazioniPersone.Where(p => p.AssegnazioneTeam.BarcaId == _barca)
+                .Select(p => new { p.DipendenteId, p.Ruolo }).OrderBy(p => p.DipendenteId).ToArray();
+            Assert.Equal(membri.Skip(3).Select(d => new { DipendenteId = d.Id, Ruolo = d.RuoloPrincipale }), assegnati);
+        }
+
         [Theory]
         [InlineData("bloccato")]
         [InlineData("iniziato")]

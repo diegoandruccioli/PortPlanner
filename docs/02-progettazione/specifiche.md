@@ -297,6 +297,8 @@ Bozze: 68 (base), 69 (slot scelto con toast). Il capogruppo vede che la barca è
 - **Griglia** giorni × 4 slot, senza "Blocca giorno" (il capogruppo non può bloccare). Celle: **Il team lavora** (azzurra, spunta, pulsante "Persone"), **Da scegliere** (tratteggio primario con "+"), **Non lavori** (a righe, deciso dal supervisore), **Imposto dal supervisore** (scudo, sola lettura), **Altro team** (grigio, "Inserito dal supervisore"). Un giorno tutto bloccato ha l'intestazione "Giornata non lavorativa".
 - **Interazione:** un click su una cella "Da scegliere" fa lavorare il team in quello slot; salvataggio automatico con toast "Mar 17 · 12 – 18 aggiunto ai turni del Team 2" e Annulla. Un click su una cella "Il team lavora" la toglie.
 - **Persone:** lo slot scelto vale per **tutto il team** di default; "Persone" apre la 2.1 senza banner per cambiare chi lavora.
+- **Controlli lato server:** il team si ricava dal profilo autenticato. Per scegliere o togliere uno slot servono un gestore attivo, la barca gestita dal suo team, una fascia della permanenza non iniziata e senza blocchi o assegnazioni incompatibili. Il server ricontrolla la versione e le richieste anche quando si usa Annulla.
+- **Ritorno dalla 2.1:** «Persone» conserva la provenienza dalla barca. Il link torna alla stessa 3.0 se il capogruppo può accedervi. Aprendo la 2.1 dalla Home, il ritorno resta alla Home.
 
 ### 4.4 Richieste ricevute
 

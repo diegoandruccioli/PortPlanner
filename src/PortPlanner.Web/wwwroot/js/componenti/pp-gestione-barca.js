@@ -3,7 +3,6 @@
     const modal = bootstrap.Modal.getOrCreateInstance(pagina);
     const azioni = PortPlanner.azioni(pagina, "gestione-barca:" + location.pathname + ":" + pagina.dataset.barca, 6000);
     const selettore = pagina.querySelector("[data-team-gestore]");
-    const teamAttuale = selettore.value;
     let inCorso = false;
     let confermaAperta = false;
 
@@ -12,6 +11,24 @@
     });
     modal.show();
     azioni.mostraSalvato("Annulla", () => "Operazione annullata.");
+
+    if (!selettore) {
+        pagina.addEventListener("click", async evento => {
+            const pulsante = evento.target.closest("[data-scelta-barca]");
+            if (!pulsante || inCorso) return;
+            inCorso = true;
+            const dati = pulsante.dataset;
+            await azioni.esegui("Scegli", {
+                barcaId: pagina.dataset.barca, versione: pagina.dataset.versione,
+                data: dati.giorno, slot: Number(dati.slot)
+            }, esito => dati.etichetta + (esito.aggiunto ? " aggiunto ai turni del " : " rimosso dai turni del ") + esito.team,
+            esito => esito.gettone);
+            inCorso = false;
+        });
+        return;
+    }
+
+    const teamAttuale = selettore.value;
 
     async function anteprima(comando) {
         const token = pagina.querySelector("input[name=__RequestVerificationToken]").value;
@@ -35,13 +52,13 @@
         try {
             const esito = await anteprima(comando);
             if (esito.conferma) {
-                const richieste = `${esito.persone} assegnazioni di persone rimosse; ${esito.pendenti} richieste in attesa annullate e ${esito.accettate} accettate conservate e scollegate.`;
+                const richieste = `${esito.persone} persone coinvolte; ${esito.pendenti} richieste in attesa annullate e ${esito.accettate} accettate conservate e scollegate.`;
                 const riepilogo = azione === 0
                     ? {
                         titolo: `Cambiare il team che gestisce ${esito.barca}?`,
                         righe: [
                             `Da ${esito.team} → a ${esito.nuovoTeam}.`,
-                            `${esito.slotTolti.length} slot scelti dal vecchio capogruppo verranno rimossi.`,
+                            `${esito.slotTolti.length} slot da rimuovere dalle scelte del vecchio capogruppo.`,
                             richieste,
                             `${esito.imposti} slot imposti dal supervisore e ${esito.giorniBloccati} giorni interamente non lavorativi restano invariati. Tutti i blocchi della barca restano.`,
                             `Capigruppo avvisati: ${esito.avvisati}.`

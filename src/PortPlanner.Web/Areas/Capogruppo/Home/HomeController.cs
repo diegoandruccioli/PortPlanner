@@ -23,7 +23,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (Identita.TeamId is not { } teamId)
                 return Forbid();
 
-            return View(await CreaModello(teamId));
+            return View(await CreaModello(_pianificazione, Url, teamId));
         }
 
         [HttpGet]
@@ -32,13 +32,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (Identita.TeamId is not { } teamId)
                 return Forbid();
 
-            return Content((await CreaModello(teamId)).ToJson(), "application/json");
+            return Content((await CreaModello(_pianificazione, Url, teamId)).ToJson(), "application/json");
         }
 
-        private async Task<IndexViewModel> CreaModello(Guid teamId)
+        internal static async Task<IndexViewModel> CreaModello(PianificazioneService pianificazione, IUrlHelper url, Guid teamId)
         {
             var istante = Orologio.Adesso;
-            var home = await _pianificazione.Query(new HomeCapogruppoQuery
+            var home = await pianificazione.Query(new HomeCapogruppoQuery
             {
                 TeamId = teamId,
                 Istante = istante,
@@ -47,11 +47,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
             });
 
             var modello = IndexViewModel.Crea(home, new IndirizziHome(
-                sitoId => Url.Action("Index", "LiveSito", new { area = "Capogruppo", sitoId }),
-                barcaId => Url.Action("Index", "GestioneBarca", new { area = "Capogruppo", barcaId }),
-                (barcaId, data, slot) => Url.Action("Index", "GestioneSlot",
+                sitoId => url.Action("Index", "LiveSito", new { area = "Capogruppo", sitoId }),
+                barcaId => url.Action("Index", "GestioneBarca", new { area = "Capogruppo", barcaId }),
+                (barcaId, data, slot) => url.Action("Index", "GestioneSlot",
                     new { area = "Capogruppo", barcaId, data = data.PerIndirizzo(), slot })));
-            modello.UrlDati = Url.Action("Dati", "Home", new { area = "Capogruppo" });
+            modello.UrlDati = url.Action("Dati", "Home", new { area = "Capogruppo" });
             return modello;
         }
     }
