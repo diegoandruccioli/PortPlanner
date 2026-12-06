@@ -12,18 +12,8 @@ namespace PortPlanner.Tests
 {
     public class AssenzeTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
 
         private static Dipendente Persona(PortPlannerDbContext contesto, string nome) =>
             contesto.Dipendenti
@@ -52,7 +42,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_assenze_del_periodo_coincidono_con_quelle_chieste_giorno_per_giorno()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new AssenzeService(contesto);
 
             var periodo = await servizio.Query(new AssenzeDelPeriodoQuery { Dal = Oggi.AddDays(-7), Al = Oggi.AddDays(30) });
@@ -71,7 +61,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Seed_contiene_quattro_assenze()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             Assert.Equal(4, contesto.Assenze.Count());
         }
@@ -79,7 +69,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Richiedi_accetta_un_periodo_di_un_solo_giorno()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
             var data = Oggi.AddDays(30);
 
@@ -101,7 +91,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Richiesta_assenza_riguarda_solo_dipendente()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
             var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);
             var data = Oggi.AddDays(30);
@@ -124,7 +114,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Richiedi_rifiuta_un_periodo_invertito()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -142,7 +132,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Richiedi_rifiuta_la_malattia_che_va_registrata()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -152,7 +142,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task RegistraMalattia_crea_un_assenza_approvata_con_decisore_e_istante()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
 
             var assenza = await new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
@@ -173,7 +163,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Approva_e_Rifiuta_rifiutano_assenze_gia_decise()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new AssenzeService(contesto);
             var anna = Persona(contesto, "Anna");
             var approvata = contesto.Assenze.Single(a =>
@@ -199,7 +189,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Capogruppo_non_puo_decidere_un_assenza()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 30, 30);
             var capogruppoId = Persona(contesto, "Anna").UtenteId;
@@ -234,7 +224,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Rifiuta_conserva_il_motivo_facoltativo()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Ferie, 30, 31);
 
@@ -255,7 +245,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Rifiuta_accetta_un_motivo_vuoto()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 30, 30);
 
@@ -273,7 +263,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Approva_lascia_le_assegnazioni_e_restituisce_solo_i_turni_futuri()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Giorgio");
             var turniOriginali = contesto.AssegnazioniPersone
                 .Where(p => p.DipendenteId == dipendente.Id)
@@ -305,7 +295,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Query_turni_include_i_bordi_inclusi_del_periodo()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Giorgio");
 
             var turni = await new AssenzeService(contesto).Query(new TurniCoinvoltiAssenzaQuery
@@ -323,7 +313,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Approva_un_assenza_senza_turni_restituisce_lista_vuota()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Marta");
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 20, 20);
 
@@ -340,7 +330,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Query_turni_esclude_quelli_segnati_non_svolti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Giorgio");
             var turno = contesto.AssegnazioniPersone
                 .Include(p => p.AssegnazioneTeam)
@@ -363,7 +353,7 @@ namespace PortPlanner.Tests
         [InlineData("Anna", 3)]
         public async Task Richiedi_rifiuta_sovrapposizioni_in_attesa_o_approvate(string nome, int offset)
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, nome);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -373,7 +363,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Richiedi_accetta_sovrapposizione_con_assenza_rifiutata()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Giorgio");
 
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 10, 10);
@@ -384,7 +374,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task RegistraMalattia_accetta_sovrapposizione_con_ferie()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var anna = Persona(contesto, "Anna");
 
             var malattia = await new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
@@ -404,7 +394,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Query_capogruppi_restituisce_solo_approvati_nei_giorni_con_turni_del_team()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luisa = Persona(contesto, "Luisa");
             var team1 = contesto.Team.Single(t => t.CapogruppoId == luisa.Id);
             contesto.Assenze.Add(new Assenza

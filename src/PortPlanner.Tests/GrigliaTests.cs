@@ -13,19 +13,11 @@ namespace PortPlanner.Tests
     // La griglia sito per giorno delle Home: quale barca c'è, quanti team lavorano e cosa succede slot per slot.
     public class GrigliaTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
-
-        private static PortPlannerDbContext ContestoVuoto()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            return new PortPlannerDbContext(options);
-        }
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static async Task<GrigliaDTO> GrigliaDelSeed(int giorni, int daOggi = 0)
         {
-            using var contesto = ContestoVuoto();
+            using var contesto = ContestoDiTest.Vuoto();
             DataGenerator.Initialize(contesto, Oggi);
 
             return await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
@@ -57,7 +49,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Con_piu_di_quattro_siti_c_e_una_riga_per_ognuno_in_ordine()
         {
-            using var contesto = ContestoVuoto();
+            using var contesto = ContestoDiTest.Vuoto();
             DataGenerator.Initialize(contesto, Oggi);
             contesto.Siti.AddRange(new Sito { Nome = "Sito 6", Ordine = 6 }, new Sito { Nome = "Sito 5", Ordine = 5 });
             await contesto.SaveChangesAsync();
@@ -161,7 +153,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_team_inserito_in_uno_slot_bloccato_si_vede_e_il_blocco_resta()
         {
-            using var contesto = ContestoVuoto();
+            using var contesto = ContestoDiTest.Vuoto();
             var team = new Team { Nome = "Team 9" };
             var barca = new Barca { Nome = "Barca Z", Arrivo = Oggi, Partenza = Oggi };
             barca.SlotNonLavorativi.Add(new SlotNonLavorativo { Data = Oggi, Slot = Slot.Dalle6Alle12 });
@@ -181,7 +173,7 @@ namespace PortPlanner.Tests
         private static async Task<List<SlotGrigliaDTO>> SlotConTurni(Dipendente persona, Ruolo ruolo,
             Assenza assenza, params (int Giorno, Slot Slot)[] turni)
         {
-            using var contesto = ContestoVuoto();
+            using var contesto = ContestoDiTest.Vuoto();
             var team = new Team { Nome = "Team 9" };
             var barca = new Barca { Nome = "Barca Z", Arrivo = Oggi, Partenza = Oggi.AddDays(6) };
             foreach (var turno in turni)

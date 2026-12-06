@@ -12,18 +12,8 @@ namespace PortPlanner.Tests
 {
     public class DisponibilitaTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateOnly SettimanaTest = new(2026, 11, 23);
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
 
         private static Dipendente Persona(PortPlannerDbContext contesto, string nome) =>
             contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Nome == nome);
@@ -73,7 +63,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Salvataggio_e_aggiornamento_sostituiscono_i_sette_giorni()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             await RimuoviVincoliDellaSettimana(contesto, luigi.Id);
             var servizio = Servizio(contesto);
@@ -104,7 +94,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Lavoratore_a_contratto_non_puo_salvare_disponibilita()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var anna = Persona(contesto, "Anna");
 
             var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -123,7 +113,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Assenza_approvata_rende_il_giorno_non_disponibile_e_non_modificabile()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var data = SettimanaTest.AddDays(2);
             contesto.Assenze.Add(new Assenza
@@ -162,7 +152,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Giorno_con_turno_assegnato_non_e_modificabile()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var turno = contesto.AssegnazioniPersone
                 .Include(a => a.AssegnazioneTeam)
@@ -196,7 +186,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Preferenze_salvate_per_entrambi_i_contratti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var anna = Persona(contesto, "Anna");
             var servizio = Servizio(contesto);
@@ -221,7 +211,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Slot_duplicato_nelle_preferenze_viene_rifiutato()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -237,7 +227,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Query_restituisce_i_sette_giorni_della_settimana()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
 
             var result = await Servizio(contesto).Query(new DisponibilitaSettimanaQuery
@@ -254,7 +244,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Giorno_passato_e_spento_e_non_modificabile()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var oggi = SettimanaTest.AddDays(3);
 
@@ -274,7 +264,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Inizio_settimana_non_lunedi_viene_rifiutato()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var inizioNonLunedi = SettimanaTest.AddDays(1);
             var servizio = Servizio(contesto);
@@ -300,7 +290,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Annulla_disponibilita_ripristina_snapshot()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             await RimuoviVincoliDellaSettimana(contesto, luigi.Id);
             var servizio = Servizio(contesto);
@@ -332,7 +322,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Annulla_preferenze_ripristina_snapshot()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var servizio = Servizio(contesto);
             var precedenti = new List<Slot> { Slot.Dalle0Alle6, Slot.Dalle12Alle18 };
@@ -352,7 +342,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Servizio_rifiuta_salvataggio_fuori_intervallo()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var fuoriIntervallo = Oggi.InizioSettimana().AddDays(91);
 
@@ -373,7 +363,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Settimana_passata_si_legge_ma_non_si_modifica()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var settimanaPassata = new DateOnly(2026, 11, 9);
             var servizio = Servizio(contesto);

@@ -13,22 +13,7 @@ namespace PortPlanner.Tests
     // I dati della Pianificazione del capogruppo: 31 giorni da una data qualsiasi, con la sola programmazione del suo team.
     public class PianificazioneCapogruppoTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
-
-        private static PortPlannerDbContext ContestoVuoto()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            return new PortPlannerDbContext(options);
-        }
-
-        private static PortPlannerDbContext Seed()
-        {
-            var contesto = ContestoVuoto();
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
             new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
@@ -68,7 +53,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_barca_gestita_mostra_gli_stessi_segmenti_della_home()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pianificazione = await Pianificazione(contesto);
 
@@ -84,7 +69,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Sulle_barche_non_gestite_si_vedono_solo_gli_slot_del_team()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pianificazione = await Pianificazione(contesto);
 
@@ -102,7 +87,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Di_un_altro_team_non_esce_niente_oltre_la_sigla()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pianificazione = await Pianificazione(contesto);
 
@@ -120,7 +105,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_periodo_puo_partire_dal_passato()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pianificazione = await Pianificazione(contesto, daOggi: -31);
 
@@ -134,7 +119,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_turno_passato_resta_visibile_e_gli_slot_liberi_passati_non_sono_da_scegliere()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Single(b => b.Nome == "Barca A");
             var team = contesto.Team.Single(t => t.Nome == "Team 2");
             barca.Arrivo = Oggi.AddDays(-5);
@@ -154,7 +139,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Uno_slot_libero_gia_iniziato_non_e_piu_da_scegliere()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pianificazione = await Pianificazione(contesto, ora: 12);
 
@@ -164,7 +149,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_team_senza_barche_gestite_non_ha_slot_da_scegliere()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var senzaBarche = new Team { Nome = "Team 9" };
             contesto.Team.Add(senzaBarche);
@@ -179,7 +164,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Senza_la_richiesta_le_anomalie_restano_vuote()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
             var persona = contesto.Dipendenti.First();
             var team = new Team { Nome = "Team 9" };
             contesto.Siti.Add(new Sito
@@ -212,7 +197,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_anomalie_sono_solo_quelle_del_team_e_non_degli_altri()
         {
-            using var contesto = ContestoVuoto();
+            using var contesto = ContestoDiTest.Vuoto();
             var nostro = new Team { Nome = "Team 8" };
             var altro = new Team { Nome = "Team 9" };
             var barca = new Barca
@@ -240,7 +225,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_periodo_senza_giorni_e_un_errore()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Pianificazione(contesto, giorni: 0));
         }

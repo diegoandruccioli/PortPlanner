@@ -13,17 +13,7 @@ namespace PortPlanner.Tests
     // I dati della Home del capogruppo: solo la programmazione del suo team, con quello che resta da scegliere.
     public class HomeCapogruppoTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
-
-        private static PortPlannerDbContext Seed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static Task<HomeCapogruppoDTO> Home(PortPlannerDbContext contesto, int giorno = 0, int ora = 9, int minuti = 30,
             string team = "Team 2", int giorni = 7)
@@ -67,7 +57,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_barca_gestita_mostra_i_sedici_segmenti_della_bozza()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var home = await Home(contesto);
 
@@ -83,7 +73,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Riquadri_e_vista_live_del_seed()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var home = await Home(contesto);
 
@@ -99,7 +89,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_barche_non_gestite_non_dicono_niente_degli_altri_team()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var home = await Home(contesto);
 
@@ -119,7 +109,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Su_una_barca_non_gestita_si_vedono_solo_gli_slot_del_team()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var home = await Home(contesto, giorni: 10);
 
@@ -132,7 +122,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Uno_slot_libero_gia_iniziato_non_e_piu_da_scegliere()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var home = await Home(contesto, ora: 12, minuti: 0);
 
@@ -144,7 +134,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_turno_vale_da_quando_inizia_fino_a_prima_della_fine()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var inizio = await Home(contesto, giorno: 2, ora: 12, minuti: 0);
             var fine = await Home(contesto, giorno: 2, ora: 18, minuti: 0);
@@ -157,7 +147,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task A_cavallo_di_mezzanotte_si_passa_allo_slot_del_giorno_dopo()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
             Assegnazione(contesto, "Barca B", 1, Slot.Dalle18Alle24).TeamId = contesto.Team.Single(t => t.Nome == "Team 2").Id;
             Assegnazione(contesto, "Barca B", 2, Slot.Dalle0Alle6).TeamId = contesto.Team.Single(t => t.Nome == "Team 2").Id;
             await contesto.SaveChangesAsync();
@@ -173,7 +163,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task L_assegnazione_vince_sul_blocco()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Set<Barca>().Single(b => b.Nome == "Barca A");
             contesto.Set<SlotNonLavorativo>().Add(new SlotNonLavorativo { BarcaId = barca.Id, Data = Oggi.AddDays(2), Slot = Slot.Dalle12Alle18 });
             await contesto.SaveChangesAsync();
@@ -186,7 +176,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Lo_stesso_slot_su_due_siti_li_elenca_entrambi()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
             Assegnazione(contesto, "Barca B", 0, Slot.Dalle6Alle12).TeamId = contesto.Team.Single(t => t.Nome == "Team 2").Id;
             await contesto.SaveChangesAsync();
 
@@ -199,7 +189,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ogni_barca_gestita_ha_la_sua_voce_in_ordine_di_arrivo_anche_oltre_la_finestra()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barcaD = contesto.Set<Barca>().Include(b => b.Gestione).Single(b => b.Nome == "Barca D");
             barcaD.Gestione.TeamGestoreId = contesto.Team.Single(t => t.Nome == "Team 2").Id;
             await contesto.SaveChangesAsync();
@@ -214,7 +204,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Senza_turni_e_senza_barche_gestite_i_riquadri_sono_vuoti()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var home = await Home(contesto, giorno: 60);
 
@@ -227,7 +217,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_team_archiviato_non_gestisce_piu_barche()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
             contesto.Team.Single(t => t.Nome == "Team 2").DataArchiviazione = DateTimeOffset.UnixEpoch;
             await contesto.SaveChangesAsync();
 
@@ -240,7 +230,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_finestra_deve_avere_almeno_un_giorno()
         {
-            using var contesto = Seed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Home(contesto, giorni: 0));
         }

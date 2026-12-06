@@ -10,18 +10,8 @@ namespace PortPlanner.Tests
 {
     public class ProfiloTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset IstanteDiProva = new(2026, 11, 17, 12, 0, 0, TimeSpan.FromHours(1));
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
 
         private static DipendentePersona Persona(PortPlannerDbContext contesto, string cognome) =>
             contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == cognome);
@@ -39,7 +29,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_profilo_a_contratto_riusa_il_riepilogo_senza_straordinari_settimanali()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var neri = Persona(contesto, "Neri");
 
             var profilo = await Servizio(contesto).Query(Query(neri));
@@ -54,7 +44,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_profilo_a_contratto_riusa_le_regole_per_gli_straordinari_settimanali()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var neri = Persona(contesto, "Neri");
             var turniEsistenti = await contesto.AssegnazioniPersone
                 .Where(p => p.DipendenteId == neri.Id)
@@ -93,7 +83,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_profilo_a_chiamata_non_restituisce_dati_della_card_ore()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var marini = Persona(contesto, "Marini");
 
             var profilo = await Servizio(contesto).Query(Query(marini));
@@ -108,7 +98,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_profilo_espone_i_contatti_e_l_assenza_di_patenti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var sara = Persona(contesto, "Fontana");
             var patenti = await contesto.Patenti.Where(p => p.DipendenteId == sara.Id).ToListAsync();
             contesto.Patenti.RemoveRange(patenti);
