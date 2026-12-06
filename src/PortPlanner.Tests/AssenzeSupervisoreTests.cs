@@ -5,13 +5,17 @@ using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web;
+using PortPlanner.Web.Infrastructure;
 using Xunit;
 
 namespace PortPlanner.Tests
@@ -34,18 +38,18 @@ namespace PortPlanner.Tests
             return contesto;
         }
 
-        private async Task<HttpClient> AccediComeAsync(string email)
+        private async Task<HttpClient> AccediComeAsync(string email, WebApplicationFactory<Program> app = null)
         {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = true });
+            var client = (app ?? _app).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
             var loginPage = await client.GetStringAsync("/Login/Login");
             var token = Regex.Match(loginPage, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
             var res = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["Email"] = email,
-                ["Password"] = "PortPlanner2026!",
+                ["Password"] = DataGenerator.PasswordDiProva,
                 ["__RequestVerificationToken"] = token
             }));
-            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
             return client;
         }
 
@@ -121,15 +125,42 @@ namespace PortPlanner.Tests
         public async Task RegistraMalattia_SoloSupervisore_CapogruppoRifiutato()
         {
             var client = await AccediComeAsync("anna.conti@portplanner.it");
-            var res = await client.PostAsync("/Supervisore/Assenze/RegistraMalattia", new FormUrlEncodedContent(new Dictionary<string, string>()));
+            var pagina = await client.GetStringAsync("/Capogruppo/Home");
+            var token = Regex.Match(pagina, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
+            var res = await client.PostAsync("/Supervisore/Assenze/RegistraMalattia", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token
+            }));
             Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
         }
 
         [Fact]
         public async Task ApprovaFerieCapogruppo_MostraRiquadroConfermaConNomeTeamEPeriodo()
         {
-            var client = await AccediComeSupervisoreAsync();
-            var html = await client.GetStringAsync("/Supervisore/Assenze?tab=richieste");
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options;
+            using var app = _app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
+                services.AddSingleton(options);
+            }));
+            using var client = await AccediComeAsync("mario.rossi@portplanner.it", app);
+            using var scope = app.Services.CreateScope();
+            var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var anna = await contesto.Dipendenti.Include(d => d.Utente)
+                .SingleAsync(d => d.Utente.Email == "anna.conti@portplanner.it");
+            var oggi = Orologio.Oggi;
+            await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = anna.Id,
+                RichiedenteId = anna.UtenteId,
+                Tipo = TipoAssenza.Ferie,
+                Dal = oggi.AddDays(20),
+                Al = oggi.AddDays(22),
+                Istante = Orologio.Adesso
+            });
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Supervisore/Assenze?tab=richieste"));
 
             Assert.Contains("è capogruppo del Team", html);
             Assert.Contains("richieste e avvisi del team passano a te", html);
