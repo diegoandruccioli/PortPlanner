@@ -131,7 +131,8 @@ Lo storico viene registrato alla prima accettazione o, per le righe legacy ancor
 
 **`Assenza`**: `Id`, `DipendenteId`, `Tipo` (`Ferie`, `Permesso`, `Malattia`), `Dal`, `Al` (`DateOnly`, fine inclusa), `Motivo` (opzionale), `Stato` (`InAttesa`, `Approvata`, `Rifiutata`), `MotivoRifiuto` (opzionale), `DecisoreId` (opzionale), `DecisaIl` (opzionale).
 - `Al` non può precedere `Dal`. Il dipendente richiede ferie o permessi; il supervisore li approva o rifiuta. Il rifiuto può avere un motivo.
-- Il supervisore registra la malattia, che nasce approvata e registra lui come decisore. Un'assenza in attesa o approvata impedisce una nuova richiesta di ferie o permesso sovrapposta; un'assenza rifiutata non impedisce la richiesta. La malattia può sovrapporsi a un'altra assenza.
+- Solo il supervisore registra la malattia, che nasce approvata e registra lui come decisore. Un'assenza in attesa o approvata impedisce una nuova richiesta di ferie o permesso sovrapposta; un'assenza rifiutata non impedisce la richiesta. La malattia può sovrapporsi a un'altra assenza.
+- `AnnullaDecisioneAssenzaCommand` riceve lo snapshot dello stato prima e dopo la decisione. Solo il supervisore che ha deciso può annullarla, se lo stato corrente coincide con quello successivo: il comando ripristina lo stato precedente e cancella decisore, data e motivo del rifiuto. L'annullamento è monouso: una seconda esecuzione dello stesso snapshot viene rifiutata.
 - L'approvazione restituisce le `AssegnazionePersona` della persona nel periodo il cui slot non è ancora iniziato. Le assegnazioni restano invariate e diventano scoperture; la query dei turni esclude quelle con `NonSvolto`.
 - La query dei capogruppi assenti restituisce team e giorno solo se il capogruppo ha un'assenza approvata e il team ha almeno un turno assegnato quel giorno.
 
