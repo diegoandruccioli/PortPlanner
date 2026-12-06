@@ -102,7 +102,7 @@
                     @if (r.IsCapogruppo && r.Tipo == TipoAssenza.Ferie && !string.IsNullOrWhiteSpace(r.NomeTeamCapogruppo))
                     {
                         <div class="riquadro-capogruppo-assente">
-                            @r.NomeDipendente è capogruppo del Team @r.NomeTeamCapogruppo: richieste e avvisi del team passano a te dal @r.Periodo. Non c'è un sostituto.
+                            @r.NomeDipendente è capogruppo del @r.NomeTeamCapogruppo: richieste e avvisi del team passano a te dal @r.Dal.ToString("dd/MM/yyyy") al @r.Al.ToString("dd/MM/yyyy").
                         </div>
                     }
                     <div id="turni-coinvolti" class="turni-coinvolti">

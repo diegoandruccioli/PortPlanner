@@ -210,7 +210,7 @@ namespace PortPlanner.Services.Assenze
                     Dal = r.Dal,
                     Al = r.Al
                 });
-                var isCapogruppo = teamCapogruppo.TryGetValue(r.DipendenteId, out var nomeTeam);
+                var isCapogruppo = teamCapogruppo.TryGetValue(r.Dipendente.UtenteId, out var nomeTeam);
                 risultato.Add(new RichiestaAssenzaInAttesaDTO
                 {
                     Id = r.Id,
