@@ -92,7 +92,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             }
 
             Alerts.AddSuccess(this, "Richiesta di assenza inviata.", 4000);
-            return RedirectToAction("Index", "Profilo");
+            return RedirectToAction(MVC.Dipendente.Profilo.ActionNames.Index, MVC.Dipendente.Profilo.Name);
         }
 
         // Prepara i dati condivisi dall'intestazione mobile del dipendente.

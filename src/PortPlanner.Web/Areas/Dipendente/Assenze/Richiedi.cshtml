@@ -5,7 +5,7 @@
 }
 
 <section class="pp-assenza-form" aria-labelledby="titoloRichiediAssenza">
-    <a class="pp-dipendente-indietro" href="/Dipendente/Profilo" aria-label="Torna al profilo">
+    <a class="pp-dipendente-indietro" asp-area="@MVC.Dipendente.Name" asp-controller="@MVC.Dipendente.Profilo.Name" asp-action="@MVC.Dipendente.Profilo.ActionNames.Index" aria-label="Torna al profilo">
         <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
     </a>
     <h2 id="titoloRichiediAssenza">Richiedi assenza</h2>

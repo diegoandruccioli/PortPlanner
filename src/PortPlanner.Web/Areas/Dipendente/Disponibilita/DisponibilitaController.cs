@@ -31,7 +31,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             var oggi = Orologio.Oggi;
             var dipendenteId = Identita.DipendenteId.Value;
             if (await EContratto(dipendenteId, oggi))
-                return RedirectToAction("Index", "Turni");
+                return RedirectToAction(MVC.Dipendente.Turni.ActionNames.Index, MVC.Dipendente.Turni.Name);
 
             var settimanaPredefinita = oggi.InizioSettimana().AddDays(7);
             var inizio = inizioSettimana ?? settimanaPredefinita;
@@ -71,7 +71,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             var oggi = Orologio.Oggi;
             var dipendenteId = Identita.DipendenteId.Value;
             if (await EContratto(dipendenteId, oggi))
-                return RedirectToAction("Index", "Turni");
+                return RedirectToAction(MVC.Dipendente.Turni.ActionNames.Index, MVC.Dipendente.Turni.Name);
 
             TempData.Remove(SnapshotDisponibilitaTempDataKey);
             TempData.Remove(SnapshotPreferenzeTempDataKey);
