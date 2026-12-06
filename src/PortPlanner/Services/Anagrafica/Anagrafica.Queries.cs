@@ -39,7 +39,7 @@ namespace PortPlanner.Services.Anagrafica
         public OrdinamentoDipendenti Ordinamento { get; set; } = OrdinamentoDipendenti.Cognome;
         public bool Decrescente { get; set; }
         public int Pagina { get; set; } = 1;
-        public DateOnly Oggi { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+        public required DateOnly Oggi { get; set; }
     }
 
     public class ElencoDipendentiDTO

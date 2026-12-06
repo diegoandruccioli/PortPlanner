@@ -98,7 +98,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
-                var comando = new EliminaTeamCommand { TeamId = teamId };
+                var comando = new EliminaTeamCommand { TeamId = teamId, Istante = Orologio.Adesso };
                 var nome = await _teamService.Handle(comando, registra);
                 if (!MostraToastAnnullabile($"Team {nome} eliminato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {nome} eliminato", TeamUndoStore.DurataToastMillisecondi);

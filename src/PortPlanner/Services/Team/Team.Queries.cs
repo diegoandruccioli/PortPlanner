@@ -13,7 +13,7 @@ namespace PortPlanner.Services.GestioneTeam
     public class ElencoTeamQuery
     {
         public DateOnly DataRiferimento { get; set; }
-        public DateTimeOffset Istante { get; set; } = DateTimeOffset.UtcNow;
+        public required DateTimeOffset Istante { get; set; }
     }
 
     public class TeamElencoDTO

@@ -25,7 +25,7 @@ namespace PortPlanner.Services.GestioneTeam
     public class EliminaTeamCommand
     {
         public Guid TeamId { get; set; }
-        public DateTimeOffset? Istante { get; set; }
+        public required DateTimeOffset Istante { get; set; }
         public TeamUndoSnapshot Ripristino { get; set; }
     }
 
@@ -104,7 +104,7 @@ namespace PortPlanner.Services.GestioneTeam
             Action<TeamUndoSnapshot> dopoSalvataggio, Action<TeamUndoSnapshot> completaModifiche = null,
             System.Collections.Generic.IEnumerable<ChiaveSlot> altriSlot = null, bool eliminaUltimoMembro = false)
         {
-            var istante = cmd.Istante ?? DateTimeOffset.UtcNow;
+            var istante = cmd.Istante;
             var nome = team.Nome;
             var richieste = await _dbContext.Richieste
                 .Where(r => r.TeamRichiedenteId == team.Id)
