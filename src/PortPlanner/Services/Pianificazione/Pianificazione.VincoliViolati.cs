@@ -14,11 +14,6 @@ namespace PortPlanner.Services.Pianificazione
     {
         private const int LunghezzaMassimaDettaglio = 500;
 
-        private static readonly string[] GiorniAbbreviati = { "Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab" };
-
-        private static readonly string[] MesiAbbreviati =
-            { "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic" };
-
         private async Task AvvisaVincolo(EsitoPersonaDTO esito, ComandoPersona cmd, Dipendente entra)
         {
             // L'avviso racconta cosa ha fatto il supervisore: quello che compone il capogruppo non lo produce.
@@ -60,7 +55,7 @@ namespace PortPlanner.Services.Pianificazione
                 return null;
 
             var barca = await _dbContext.Barche.SingleAsync(b => b.Id == cmd.BarcaId);
-            var giorno = $"{GiorniAbbreviati[(int)cmd.Data.DayOfWeek]} {cmd.Data.Day} {MesiAbbreviati[cmd.Data.Month - 1]}";
+            var giorno = $"{cmd.Data.AbbreviazioneGiorno()} {cmd.Data.Day} {cmd.Data.AbbreviazioneMese()}";
             var dettaglio = $"{giorno} · Slot {cmd.Slot.OraInizio()} – {cmd.Slot.OraFine()} · {barca.Nome}. {string.Join(". ", motivi)}.";
             if (dettaglio.Length > LunghezzaMassimaDettaglio)
                 dettaglio = dettaglio[..(LunghezzaMassimaDettaglio - 1)] + "…";

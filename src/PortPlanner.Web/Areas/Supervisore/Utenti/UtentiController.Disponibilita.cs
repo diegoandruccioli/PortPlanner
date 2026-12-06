@@ -21,12 +21,12 @@ namespace PortPlanner.Web.Areas.Supervisore
         private async Task CaricaDisponibilita(Guid id, TipoContratto contratto, DateOnly? settimana)
         {
             var oggi = Oggi;
-            var settimanaCorrente = DisponibilitaService.InizioSettimana(oggi);
+            var settimanaCorrente = oggi.InizioSettimana();
             ViewData["Preferenze"] = await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = id });
             ViewData["SettimanaCorrente"] = settimanaCorrente;
             if (contratto == TipoContratto.AChiamata)
             {
-                var inizio = DisponibilitaService.InizioSettimana(settimana ?? oggi);
+                var inizio = (settimana ?? oggi).InizioSettimana();
                 ViewData["Disponibilita"] = await _disponibilita.Query(new DisponibilitaSettimanaQuery
                 {
                     DipendenteId = id, InizioSettimana = inizio > DateOnly.MaxValue.AddDays(-6) ? settimanaCorrente : inizio,
@@ -57,7 +57,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SalvaDisponibilita(Guid id, DateOnly settimana, DateOnly[] disponibili)
         {
-            if (!ModelState.IsValid || settimana.DayOfWeek != DayOfWeek.Monday ||
+            if (!ModelState.IsValid || settimana != settimana.InizioSettimana() ||
                 settimana > DateOnly.MaxValue.AddDays(-6) ||
                 disponibili.Any(g => g < settimana || g > settimana.AddDays(6)))
                 return BadRequest();

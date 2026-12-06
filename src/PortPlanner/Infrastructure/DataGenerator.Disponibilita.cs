@@ -10,7 +10,7 @@ namespace PortPlanner.Infrastructure
         private static void AggiungiDisponibilitaEPreferenze(
             PortPlannerDbContext context, Organico organico, DateOnly oggi)
         {
-            var inizioSettimana = oggi.AddDays(-(((int)oggi.DayOfWeek + 6) % 7)).AddDays(7);
+            var inizioSettimana = oggi.InizioSettimana().AddDays(7);
             var disponibilita = new List<DisponibilitaGiorno>();
             for (var giorno = 0; giorno < 7; giorno++)
             {

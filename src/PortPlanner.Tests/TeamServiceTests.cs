@@ -1546,7 +1546,7 @@ namespace PortPlanner.Tests
             var dipendente = team.Membri.First(m => m.TipoContratto == TipoContratto.AContratto);
             var barca = await context.Barche.SingleAsync(b => b.Nome == "Barca B");
             // Aggiunge turni già svolti nella stessa settimana (lunedì–domenica) per produrre straordinario.
-            var dataBase = RegoleContrattuali.InizioSettimana(Oggi.AddDays(-7));
+            var dataBase = Oggi.AddDays(-7).InizioSettimana();
             foreach (var giorno in Enumerable.Range(0, 7))
             {
                 context.AssegnazioniTeam.Add(new AssegnazioneTeam

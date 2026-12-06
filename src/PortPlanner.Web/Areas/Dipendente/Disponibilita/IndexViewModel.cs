@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using PortPlanner.Domain;
 using PortPlanner.Services.Disponibilita;
 
 namespace PortPlanner.Web.Areas.Dipendente.Disponibilita
@@ -20,7 +21,7 @@ namespace PortPlanner.Web.Areas.Dipendente.Disponibilita
         public int GiorniDisponibili => Giorni.Count(g => g.Disponibile);
 
         public bool ProssimaSettimana =>
-            InizioSettimana == PortPlanner.Services.Disponibilita.DisponibilitaService.InizioSettimana(Oggi).AddDays(7);
+            InizioSettimana == Oggi.InizioSettimana().AddDays(7);
 
         public string EtichettaSettimana =>
             $"{InizioSettimana.ToString("dd MMM", CulturaItaliana)} – {InizioSettimana.AddDays(6).ToString("dd MMM", CulturaItaliana)}";

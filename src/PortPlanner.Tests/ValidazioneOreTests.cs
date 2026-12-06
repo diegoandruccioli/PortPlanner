@@ -27,9 +27,9 @@ namespace PortPlanner.Tests
         [Fact]
         public void La_settimana_va_da_lunedi_a_domenica()
         {
-            Assert.Equal(Lunedi, RegoleContrattuali.InizioSettimana(Lunedi));
-            Assert.Equal(Lunedi, RegoleContrattuali.InizioSettimana(Lunedi.AddDays(6)));
-            Assert.Equal(Lunedi.AddDays(7), RegoleContrattuali.InizioSettimana(Lunedi.AddDays(7)));
+            Assert.Equal(Lunedi, Lunedi.InizioSettimana());
+            Assert.Equal(Lunedi, Lunedi.AddDays(6).InizioSettimana());
+            Assert.Equal(Lunedi.AddDays(7), Lunedi.AddDays(7).InizioSettimana());
         }
 
         [Fact]

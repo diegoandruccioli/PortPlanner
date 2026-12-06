@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using PortPlanner.Domain;
 
@@ -91,6 +90,6 @@ namespace PortPlanner.Services.Validazione
         private static long OraAssoluta(DateOnly data, Slot slot) => (long)data.DayNumber * 24 + slot.OraInizio();
 
         private static string Descrivi(DateOnly data, Slot slot) =>
-            $"{data.ToString("dd/MM", CultureInfo.InvariantCulture)} {slot.OraInizio()}–{slot.OraFine()}";
+            $"{data.GiornoMese()} {slot.OraInizio()}–{slot.OraFine()}";
     }
 }

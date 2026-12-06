@@ -42,7 +42,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 dataSelezionata > OreIndexViewModel.UltimaDomenica)
                 return BadRequest("Seleziona una data che appartiene a una settimana completa.");
 
-            var lunedi = RegoleContrattuali.InizioSettimana(dataSelezionata);
+            var lunedi = dataSelezionata.InizioSettimana();
             var domenica = lunedi.AddDays(6);
             var dataRiferimento = oggi >= lunedi && oggi <= domenica ? oggi : lunedi;
             var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery(dataRiferimento.Year)) : null;

@@ -26,13 +26,10 @@ namespace PortPlanner.Services.Validazione
         // Il limite annuo di straordinari dipende dall'orario settimanale (CCNL porti, art. 8).
         public static int LimiteStraordinari(int oreSettimanali) => oreSettimanali <= 36 ? 300 : 250;
 
-        // La settimana va da lunedì a domenica.
-        public static DateOnly InizioSettimana(DateOnly data) => data.AddDays(-(((int)data.DayOfWeek + 6) % 7));
-
         public static int OreNellaSettimana(IEnumerable<(DateOnly Data, Slot Slot)> turni, DateOnly data)
         {
-            var lunedi = InizioSettimana(data);
-            return turni.Distinct().Count(t => InizioSettimana(t.Data) == lunedi) * SlotExtensions.OreDiUnoSlot;
+            var lunedi = data.InizioSettimana();
+            return turni.Distinct().Count(t => t.Data.InizioSettimana() == lunedi) * SlotExtensions.OreDiUnoSlot;
         }
 
         // Per ogni turno, le ore che superano il monte della sua settimana. Contano nella data del turno,
@@ -40,7 +37,7 @@ namespace PortPlanner.Services.Validazione
         public static List<(DateOnly Data, int Ore)> Straordinari(IEnumerable<(DateOnly Data, Slot Slot)> turni, int oreSettimanali)
         {
             var risultato = new List<(DateOnly, int)>();
-            foreach (var settimana in turni.Distinct().GroupBy(t => InizioSettimana(t.Data)))
+            foreach (var settimana in turni.Distinct().GroupBy(t => t.Data.InizioSettimana()))
             {
                 var totale = 0;
                 foreach (var turno in settimana.OrderBy(t => OraAssoluta(t.Data, t.Slot)))
@@ -78,9 +75,9 @@ namespace PortPlanner.Services.Validazione
             var ore = OreNellaSettimana(turni, data);
             if (ore > monte)
             {
-                var lunedi = InizioSettimana(data);
+                var lunedi = data.InizioSettimana();
                 avvisi.Add(NuovoAvviso(TipoAvviso.OreSettimanali,
-                    $"{ore} h nella settimana {Giorno(lunedi)}–{Giorno(lunedi.AddDays(6))}: il contratto ne prevede {monte}"));
+                    $"{ore} h nella settimana {lunedi.GiornoMese()}–{lunedi.AddDays(6).GiornoMese()}: il contratto ne prevede {monte}"));
 
                 // Il limite annuo si segnala solo se il turno è in una settimana che produce straordinario.
                 var straordinari = StraordinariNellAnno(contratto, turni, data.Year);
@@ -116,7 +113,7 @@ namespace PortPlanner.Services.Validazione
             if (diFila > GiorniConsecutiviMassimi)
             {
                 avvisi.Add(NuovoAvviso(TipoAvviso.RiposoSettimanale,
-                    $"{diFila} giorni di lavoro di fila ({Giorno(primo)}–{Giorno(ultimo)}): il massimo è {GiorniConsecutiviMassimi}"));
+                    $"{diFila} giorni di lavoro di fila ({primo.GiornoMese()}–{ultimo.GiornoMese()}): il massimo è {GiorniConsecutiviMassimi}"));
                 return;
             }
 
@@ -137,7 +134,7 @@ namespace PortPlanner.Services.Validazione
                 if (riposi < RiposiPerFinestra)
                 {
                     avvisi.Add(NuovoAvviso(TipoAvviso.RiposoSettimanale,
-                        $"Meno di {RiposiPerFinestra} riposi di {OreDiUnRiposoSettimanale} h nei 14 giorni {Giorno(inizio)}–{Giorno(inizio.AddDays(GiorniDellaFinestra - 1))}"));
+                        $"Meno di {RiposiPerFinestra} riposi di {OreDiUnRiposoSettimanale} h nei 14 giorni {inizio.GiornoMese()}–{inizio.AddDays(GiorniDellaFinestra - 1).GiornoMese()}"));
                     return;
                 }
             }
@@ -181,12 +178,10 @@ namespace PortPlanner.Services.Validazione
                 {
                     var mediaScritta = media.ToString("0.#", CultureInfo.GetCultureInfo("it-IT"));
                     avvisi.Add(NuovoAvviso(TipoAvviso.LavoroNotturno,
-                        $"Lavoratore notturno: media di {mediaScritta} h nelle 24 nei 14 giorni {Giorno(inizio)}–{Giorno(fine)}, il massimo è {MediaNotturnaMassima}"));
+                        $"Lavoratore notturno: media di {mediaScritta} h nelle 24 nei 14 giorni {inizio.GiornoMese()}–{fine.GiornoMese()}, il massimo è {MediaNotturnaMassima}"));
                     return;
                 }
             }
         }
-
-        private static string Giorno(DateOnly data) => data.ToString("dd/MM", CultureInfo.InvariantCulture);
     }
 }

@@ -27,7 +27,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         IReadOnlyList<RigaOreViewModel> Righe, IReadOnlyDictionary<DateOnly, List<AssenzaDelGiornoDTO>> Assenze)
     {
         public static DateOnly UltimaDomenica { get; } =
-            RegoleContrattuali.InizioSettimana(DateOnly.MaxValue).AddDays(-1);
+            DateOnly.MaxValue.InizioSettimana().AddDays(-1);
 
         public RiepilogoIndividualeOreViewModel Riepilogo { get; init; }
 

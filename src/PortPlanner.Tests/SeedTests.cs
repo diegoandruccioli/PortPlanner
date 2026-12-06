@@ -178,7 +178,7 @@ namespace PortPlanner.Tests
         public void Seed_disponibilita_e_preferenze_sono_coerenti_con_oggi(DateOnly oggi)
         {
             using var contesto = ContestoConSeed(oggi);
-            var inizioSettimana = oggi.AddDays(-(((int)oggi.DayOfWeek + 6) % 7)).AddDays(7);
+            var inizioSettimana = oggi.InizioSettimana().AddDays(7);
             var luigi = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Nome == "Luigi" && d.Utente.Cognome == "Marini");
             var disponibilita = contesto.DisponibilitaGiorni

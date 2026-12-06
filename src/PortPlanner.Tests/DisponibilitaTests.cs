@@ -354,7 +354,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoConSeed();
             var luigi = Persona(contesto, "Luigi");
-            var fuoriIntervallo = DisponibilitaService.InizioSettimana(Oggi).AddDays(91);
+            var fuoriIntervallo = Oggi.InizioSettimana().AddDays(91);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Servizio(contesto).Handle(new SalvaDisponibilitaCommand

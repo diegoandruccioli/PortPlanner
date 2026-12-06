@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace PortPlanner.Domain
@@ -16,13 +15,13 @@ namespace PortPlanner.Domain
                 .Select(p => (Patente: p, Stato: p.StatoAl(data)))
                 .Where(x => x.Stato != StatoPatente.Valida)
                 .OrderBy(x => x.Patente.Tipo)
-                .Select(x => $"Patente {Nome(x.Patente.Tipo)} {(x.Stato == StatoPatente.Scaduta ? "scaduta" : "in scadenza")} il {Giorno(x.Patente.Scadenza)}")
+                .Select(x => $"Patente {Nome(x.Patente.Tipo)} {(x.Stato == StatoPatente.Scaduta ? "scaduta" : "in scadenza")} il {x.Patente.Scadenza.GiornoMese()}")
                 .ToList();
 
             if (dipendente.ContrattoScadutoAl(data))
-                anomalie.Add($"Contratto scaduto il {Giorno(dipendente.DataFineContratto.Value)}");
+                anomalie.Add($"Contratto scaduto il {dipendente.DataFineContratto.Value.GiornoMese()}");
             if (dipendente.ContrattoNonIniziatoAl(data))
-                anomalie.Add($"Contratto non ancora iniziato: parte il {Giorno(dipendente.DataInizioContratto)}");
+                anomalie.Add($"Contratto non ancora iniziato: parte il {dipendente.DataInizioContratto.GiornoMese()}");
 
             return anomalie;
         }
@@ -89,7 +88,5 @@ namespace PortPlanner.Domain
         }
 
         private static string Nome(TipoPatente tipo) => tipo.ToString().ToLowerInvariant();
-
-        private static string Giorno(DateOnly data) => data.ToString("dd/MM", CultureInfo.InvariantCulture);
     }
 }
