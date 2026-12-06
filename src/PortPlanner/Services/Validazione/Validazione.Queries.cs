@@ -234,7 +234,7 @@ namespace PortPlanner.Services.Validazione
         {
             var contratto = await Contratto(qry.DipendenteId);
             var turni = await TurniAssegnati(qry.DipendenteId);
-            var lunedi = RegoleContrattuali.InizioSettimana(qry.Data);
+            var lunedi = qry.Data.InizioSettimana();
             var domenica = lunedi.AddDays(6);
 
             var avvisi = turni
@@ -303,10 +303,10 @@ namespace PortPlanner.Services.Validazione
             bool NelMese(DateOnly data) => data.Year == qry.Data.Year && data.Month == qry.Data.Month;
             var turniMese = turni.Where(t => NelMese(t.Data)).ToList();
             var straordinariSettimane = qry.IncludiSettimaneDelMese
-                ? straordinari.Where(s => NelMese(s.Data)).ToLookup(s => RegoleContrattuali.InizioSettimana(s.Data))
+                ? straordinari.Where(s => NelMese(s.Data)).ToLookup(s => s.Data.InizioSettimana())
                 : null;
 
-            var inizioSettimana = RegoleContrattuali.InizioSettimana(qry.Data);
+            var inizioSettimana = qry.Data.InizioSettimana();
             var fineSettimana = inizioSettimana.AddDays(6);
             return new RiepilogoOreDTO
             {
@@ -322,7 +322,7 @@ namespace PortPlanner.Services.Validazione
                 StraordinariAnno = RegoleContrattuali.StraordinariNellAnno(contratto, turni, qry.Data.Year),
                 StraordinariPerMese = perMese,
                 SettimaneDelMese = qry.IncludiSettimaneDelMese
-                    ? turniMese.GroupBy(t => RegoleContrattuali.InizioSettimana(t.Data)).OrderBy(g => g.Key)
+                    ? turniMese.GroupBy(t => t.Data.InizioSettimana()).OrderBy(g => g.Key)
                         .Select(g => new SettimanaOreDTO(g.Key,
                             RegoleContrattuali.OreNellaSettimana(g, g.Key),
                             straordinariSettimane[g.Key].Sum(s => s.Ore))).ToArray()
@@ -390,7 +390,7 @@ namespace PortPlanner.Services.Validazione
             if (contratto.Tipo != TipoContratto.AContratto)
                 return new List<string>();
 
-            var lunedi = RegoleContrattuali.InizioSettimana(data);
+            var lunedi = data.InizioSettimana();
             var domenica = lunedi.AddDays(6);
             var avvisi = turni
                 .Where(t => t.Data >= lunedi && t.Data <= domenica)

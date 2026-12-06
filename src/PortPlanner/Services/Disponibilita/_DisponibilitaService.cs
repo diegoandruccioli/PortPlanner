@@ -45,7 +45,7 @@ namespace PortPlanner.Services.Disponibilita
             VerificaInizioSettimana(cmd.InizioSettimana);
             VerificaIntervallo(cmd.InizioSettimana, cmd.Oggi);
 
-            var inizioSettimanaOggi = InizioSettimana(cmd.Oggi);
+            var inizioSettimanaOggi = cmd.Oggi.InizioSettimana();
             if (cmd.InizioSettimana < inizioSettimanaOggi)
                 throw new InvalidOperationException("Non è possibile modificare una settimana passata.");
 
@@ -186,15 +186,9 @@ namespace PortPlanner.Services.Disponibilita
                 throw new InvalidOperationException("La disponibilità deve contenere una sola voce per ciascuno dei sette giorni.");
         }
 
-        public static DateOnly InizioSettimana(DateOnly data)
-        {
-            var giorniDaLunedi = ((int)data.DayOfWeek + 6) % 7;
-            return data.AddDays(-giorniDaLunedi);
-        }
-
         public static bool SettimanaNellIntervallo(DateOnly inizioSettimana, DateOnly oggi)
         {
-            var inizioSettimanaOggi = InizioSettimana(oggi);
+            var inizioSettimanaOggi = oggi.InizioSettimana();
             return inizioSettimana >= inizioSettimanaOggi.AddDays(-7)
                 && inizioSettimana <= inizioSettimanaOggi.AddDays(84);
         }
@@ -233,7 +227,7 @@ namespace PortPlanner.Services.Disponibilita
 
         private static void VerificaInizioSettimana(DateOnly data)
         {
-            if (InizioSettimana(data) != data)
+            if (data.InizioSettimana() != data)
                 throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
         }
 

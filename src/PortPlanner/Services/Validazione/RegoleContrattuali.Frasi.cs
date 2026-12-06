@@ -8,17 +8,16 @@ namespace PortPlanner.Services.Validazione
     // Le spiegazioni delle righe del modal "Vincoli contrattuali" quando non ci sono avvisi.
     public static partial class RegoleContrattuali
     {
-        private static readonly string[] GiorniBrevi = { "Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab" };
 
         // Il riposo più corto tra due blocchi di lavoro che toccano la settimana.
         public static string FraseRiposoGiornaliero(IEnumerable<(DateOnly Data, Slot Slot)> turni, DateOnly data)
         {
-            var lunedi = InizioSettimana(data);
+            var lunedi = data.InizioSettimana();
             var blocchi = CreaBlocchi(turni.Distinct().OrderBy(t => OraAssoluta(t.Data, t.Slot)).ToList());
 
             var riposi = blocchi.Zip(blocchi.Skip(1), (prima, dopo) =>
                     (Fine: prima.Turni[prima.Turni.Count - 1], Inizio: dopo.Turni[0], Ore: dopo.Inizio - prima.Fine))
-                .Where(r => InizioSettimana(r.Fine.Data) == lunedi || InizioSettimana(r.Inizio.Data) == lunedi)
+                .Where(r => r.Fine.Data.InizioSettimana() == lunedi || r.Inizio.Data.InizioSettimana() == lunedi)
                 .OrderBy(r => r.Ore)
                 .ToList();
 
@@ -32,7 +31,7 @@ namespace PortPlanner.Services.Validazione
         // I giorni liberi della settimana e la serie più lunga di giorni lavorati che la tocca.
         public static string FraseRiposoSettimanale(IEnumerable<(DateOnly Data, Slot Slot)> turni, DateOnly data)
         {
-            var lunedi = InizioSettimana(data);
+            var lunedi = data.InizioSettimana();
             var settimana = Enumerable.Range(0, 7).Select(i => lunedi.AddDays(i)).ToList();
             var lavorati = turni.Select(t => t.Data).ToHashSet();
 
@@ -54,7 +53,7 @@ namespace PortPlanner.Services.Validazione
             return $"{testoLiberi}; al massimo {serie} {(serie == 1 ? "giorno" : "giorni")} di lavoro di fila.";
         }
 
-        private static string GiornoBreve(DateOnly data) => $"{GiorniBrevi[(int)data.DayOfWeek]} {data.Day}";
+        private static string GiornoBreve(DateOnly data) => $"{data.AbbreviazioneGiorno()} {data.Day}";
 
         private static string TurnoBreve((DateOnly Data, Slot Slot) turno) =>
             $"{GiornoBreve(turno.Data)} · {turno.Slot.OraInizio()}–{turno.Slot.OraFine()}";

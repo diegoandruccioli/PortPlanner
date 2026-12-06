@@ -63,7 +63,7 @@ namespace PortPlanner.Tests
 
             var barcaId = await contesto.Barche.Select(b => b.Id).FirstAsync();
             var teamId = await contesto.Team.Select(t => t.Id).FirstAsync();
-            var inizioSettimana = RegoleContrattuali.InizioSettimana(Oggi);
+            var inizioSettimana = Oggi.InizioSettimana();
             contesto.AssegnazioniTeam.AddRange(Enumerable.Range(0, 7).Select(giorno =>
                 new AssegnazioneTeam
                 {

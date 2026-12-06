@@ -33,14 +33,14 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (await EContratto(dipendenteId, oggi))
                 return RedirectToAction("Index", "Turni");
 
-            var settimanaPredefinita = DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            var settimanaPredefinita = oggi.InizioSettimana().AddDays(7);
             var inizio = inizioSettimana ?? settimanaPredefinita;
             if (!DisponibilitaService.SettimanaNellIntervallo(inizio, oggi))
             {
                 Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
                 return RedirectToAction(nameof(Index), new { inizioSettimana = settimanaPredefinita });
             }
-            if (inizio.DayOfWeek != DayOfWeek.Monday)
+            if (inizio != inizio.InizioSettimana())
                 return BadRequest("La settimana deve iniziare di lunedì.");
 
             var settimana = await _disponibilita.Query(new DisponibilitaSettimanaQuery
@@ -75,7 +75,7 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             TempData.Remove(SnapshotDisponibilitaTempDataKey);
             TempData.Remove(SnapshotPreferenzeTempDataKey);
-            var settimanaPredefinita = DisponibilitaService.InizioSettimana(oggi).AddDays(7);
+            var settimanaPredefinita = oggi.InizioSettimana().AddDays(7);
             if (!DisponibilitaService.SettimanaNellIntervallo(model.InizioSettimana, oggi))
             {
                 Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
