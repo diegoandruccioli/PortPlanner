@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -51,18 +50,6 @@ namespace PortPlanner.Web
                 options.LoginPath = "/Login/Login";
                 options.LogoutPath = "/Login/Logout";
                 options.AccessDeniedPath = "/AccessoNegato/Index";
-                options.Events.OnRedirectToAccessDenied = context =>
-                {
-                    if (context.Request.Method == "POST" &&
-                        context.Request.Path == "/Supervisore/Assenze/RegistraMalattia")
-                    {
-                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        return Task.CompletedTask;
-                    }
-
-                    context.Response.Redirect(context.RedirectUri);
-                    return Task.CompletedTask;
-                };
                 options.Events.OnValidatePrincipal = AggiornaAccesso;
             });
 
