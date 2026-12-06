@@ -335,7 +335,9 @@ Stessa grafica della Pianificazione del supervisore (3.3, bozze 61–62 e 64): s
 
 - **Cosa mostra:** tutti i siti. Slot del suo team: scelti dal capogruppo e imposti dal supervisore (scudo), anche su barche che non gestisce. Sulle barche affidate: slot **da scegliere** (tratteggio primario), **non lavorativi** (a righe) e slot di altri team in **grigio con la sigla**. Il resto è vuoto e non cliccabile.
 - **Click:** slot da scegliere o barra di una barca affidata → 3.0 capogruppo (4.3); slot già del suo team → 2.1 capogruppo (4.2).
-- **Storico:** si possono rivedere i turni passati del team, in sola lettura.
+- **Periodo e storico:** la pagina parte da oggi e mostra 31 giorni. Sopra la griglia ci sono «Precedente» e «Successivo», che spostano il periodo di 31 giorni (anche all'indietro, senza limite), e «Oggi» quando non si è già sul periodo corrente. Il primo giorno sta nell'indirizzo (`?dal=aaaa-mm-gg`); un valore non valido riparte da oggi. Nei periodi passati si vedono i turni del team e gli slot delle barche gestite; gli slot già iniziati non sono più «da scegliere». Gli slot del team si aprono nella 2.1, che per i giorni passati è in sola lettura. Il filtro «Solo con anomalie» e lo scorrimento restano nella scheda del browser; cambiando periodo lo scorrimento riparte dall'inizio.
+- **Anomalie:** si calcolano solo sugli slot del team (persone, patenti, contratti, assenze e vincoli contrattuali, come nella 2.0). Degli altri team si vede solo la sigla, e solo sulle barche gestite.
+- **Ritorno:** la 2.1 e la 3.0 aperte dalla Pianificazione hanno il link «← Pianificazione» e riaprono lo stesso periodo.
 - La Home (4.1) resta com'è.
 
 ### 4.8 Team e Utenti
@@ -575,7 +577,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
 - **Non necessari (deciso):** login e scelta del ruolo, versioni tablet e mobile disegnate per gli altri ruoli (la sidebar diventa comunque un menu a scomparsa sotto i 992 px).
 - **Fuori ambito:** mockup in Figma. Il docente ha stabilito che il prototipo cliccabile lo sostituisce.
 
-- **Pagine nuove del capogruppo (4.7–4.9):** da precisare quando si realizzano: come si torna ai giorni passati nella Pianificazione (il seed non ha storico), come la pagina Team mostra ore e assenze (la bozza del supervisore non le ha), cosa apre un turno futuro nel Dettaglio utente (il capogruppo non ha la 2.0).
+- **Pagine nuove del capogruppo (4.8–4.9):** da precisare quando si realizzano: come la pagina Team mostra ore e assenze (la bozza del supervisore non le ha), cosa apre un turno futuro nel Dettaglio utente (il capogruppo non ha la 2.0).
 
 ### 7.3 Glossario
 
