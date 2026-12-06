@@ -1,0 +1,111 @@
+using System;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Web.Areas.Dipendente.Assenze;
+using PortPlanner.Web.Infrastructure;
+
+namespace PortPlanner.Web.Areas.Dipendente
+{
+    // Gestisce la consultazione dei turni coinvolti e l'invio delle richieste di assenza.
+    public partial class AssenzeController : DipendenteBaseController
+    {
+        private readonly AssenzeService _assenze;
+
+        // Crea il controller con il servizio delle assenze.
+        public AssenzeController(AssenzeService assenze)
+        {
+            _assenze = assenze;
+        }
+
+        // Mostra il form e, se il periodo è valido, il conteggio dei turni coinvolti.
+        [HttpGet]
+        public virtual async Task<IActionResult> Richiedi(DateOnly? dal, DateOnly? al)
+        {
+            if (Identita.DipendenteId == null)
+                return Forbid();
+
+            var model = new RichiediAssenzaViewModel { Dal = dal, Al = al };
+            if (!ModelState.IsValid)
+            {
+                Alerts.AddError(this, "Le date inserite non sono valide.", 6000);
+            }
+            else if (dal.HasValue && al.HasValue)
+            {
+                if (al.Value < dal.Value)
+                {
+                    const string errore = "La data finale dell'assenza non può precedere quella iniziale.";
+                    if (ViewData[Alerts.ALERTS_KEY] is not AlertsDto avvisi
+                        || !avvisi.List.Any(a => a.Value == errore))
+                        Alerts.AddError(this, errore, 6000);
+                }
+                else
+                {
+                    var turni = await _assenze.Query(new TurniCoinvoltiAssenzaQuery
+                    {
+                        DipendenteId = Identita.DipendenteId.Value,
+                        Dal = dal.Value,
+                        Al = al.Value
+                    });
+                    model.TurniCoinvolti = turni.Count;
+                }
+            }
+
+            ImpostaLayout();
+            return View(model);
+        }
+
+        // Registra una richiesta di ferie o permesso per la persona identificata dal cookie.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> Richiedi(RichiediAssenzaViewModel model)
+        {
+            if (Identita.DipendenteId == null)
+                return Forbid();
+
+            if (!ModelState.IsValid || !model.Tipo.HasValue)
+            {
+                Alerts.AddError(this, "Completa i campi obbligatori della richiesta.", 6000);
+                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al });
+            }
+
+            try
+            {
+                await _assenze.Handle(new RichiediAssenzaCommand
+                {
+                    DipendenteId = Identita.DipendenteId.Value,
+                    Tipo = model.Tipo.Value,
+                    Dal = model.Dal.Value,
+                    Al = model.Al.Value,
+                    Motivo = model.Motivo,
+                    RichiedenteId = UtenteCorrenteId(),
+                    Istante = Orologio.Adesso
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                Alerts.AddError(this, ex.Message, 6000);
+                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al });
+            }
+
+            Alerts.AddSuccess(this, "Richiesta di assenza inviata.", 4000);
+            return RedirectToAction("Index", "Profilo");
+        }
+
+        // Prepara i dati condivisi dall'intestazione mobile del dipendente.
+        private void ImpostaLayout()
+        {
+            ViewData["Title"] = "Richiedi assenza";
+            ViewData["NomeDipendente"] = Identita.NomeCompleto;
+            ViewData["InizialiDipendente"] = Identita.Iniziali;
+            ViewData["DipendenteAChiamata"] = false;
+        }
+
+        // Recupera dal cookie l'identificativo dell'utente che ha effettuato l'accesso.
+        private Guid UtenteCorrenteId() =>
+            Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    }
+}

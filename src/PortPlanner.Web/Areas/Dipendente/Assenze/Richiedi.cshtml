@@ -1,0 +1,48 @@
+@using PortPlanner.Domain
+@model PortPlanner.Web.Areas.Dipendente.Assenze.RichiediAssenzaViewModel
+@{
+    Layout = "_LayoutDipendente";
+}
+
+<section class="pp-assenza-form" aria-labelledby="titoloRichiediAssenza">
+    <a class="pp-dipendente-indietro" href="/Dipendente/Profilo" aria-label="Torna al profilo">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+    </a>
+    <h2 id="titoloRichiediAssenza">Richiedi assenza</h2>
+    <p>Indica il tipo e i giorni per cui vuoi richiedere l'assenza.</p>
+
+    @if (Model.TurniCoinvolti > 0)
+    {
+        <div class="alert alert-warning pp-assenza-avviso" role="status">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <span>Nel periodo hai già <strong>@Model.TurniCoinvolti turni</strong> assegnati. Puoi inviare comunque la richiesta.</span>
+        </div>
+    }
+
+    <form method="post" action="/Dipendente/Assenze/Richiedi">
+        @Html.AntiForgeryToken()
+        <div class="mb-3">
+            <label class="form-label" for="Tipo">Tipo</label>
+            <select class="form-select" id="Tipo" name="Tipo" required>
+                <option value="">Seleziona il tipo di assenza</option>
+                <option value="@TipoAssenza.Ferie">Ferie</option>
+                <option value="@TipoAssenza.Permesso">Permesso</option>
+            </select>
+        </div>
+        <div class="pp-assenza-date">
+            <div class="mb-3">
+                <label class="form-label" for="Dal">Dal</label>
+                <input class="form-control" id="Dal" name="Dal" type="date" value="@(Model.Dal?.ToString("yyyy-MM-dd"))" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="Al">Al</label>
+                <input class="form-control" id="Al" name="Al" type="date" value="@(Model.Al?.ToString("yyyy-MM-dd"))" required />
+            </div>
+        </div>
+        <div class="mb-4">
+            <label class="form-label" for="Motivo">Motivo <span class="text-body-secondary">(facoltativo)</span></label>
+            <textarea class="form-control" id="Motivo" name="Motivo" rows="3">@Model.Motivo</textarea>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Invia richiesta</button>
+    </form>
+</section>

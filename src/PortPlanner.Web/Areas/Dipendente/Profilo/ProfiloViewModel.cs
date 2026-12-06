@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Anagrafica;
 
 namespace PortPlanner.Web.Areas.Dipendente.Profilo
@@ -12,6 +13,7 @@ namespace PortPlanner.Web.Areas.Dipendente.Profilo
 
         public ProfiloDTO Dati { get; set; } = new();
         public string Iniziali { get; set; } = string.Empty;
+        public AssenzeDipendenteDTO Assenze { get; set; } = new();
 
         public bool AChiamata => Dati.TipoContratto == TipoContratto.AChiamata;
 
