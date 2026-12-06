@@ -3,6 +3,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
@@ -115,7 +116,10 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (User.Identity?.IsAuthenticated != true)
                 return Challenge();
             if (!User.IsInRole(Profili.Supervisore))
-                return Forbid();
+            {
+                // Il capogruppo riceve 403 diretto: Forbid() con cookie produrrebbe un redirect.
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
 
             var esito = await _assenzeService.Handle(new RegistraMalattiaCommand
             {
