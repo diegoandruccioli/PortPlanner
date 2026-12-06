@@ -66,6 +66,100 @@
         <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
     </a>
 
+    <section class="pp-profilo-card pp-profilo-assenze" aria-labelledby="titoloAssenze">
+        <header class="pp-profilo-assenze-intestazione">
+            <h3 id="titoloAssenze">Le mie assenze</h3>
+            <a class="btn btn-primary pp-profilo-assenze-richiesta" href="/Dipendente/Assenze/Richiedi">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                Richiedi assenza
+            </a>
+        </header>
+
+        <section class="pp-profilo-assenze-gruppo" aria-labelledby="titoloAssenzeInAttesa">
+            <h4 id="titoloAssenzeInAttesa">In attesa</h4>
+            @if (Model.Assenze.InAttesa.Count == 0)
+            {
+                <p class="pp-profilo-assenze-vuote">Nessuna richiesta in attesa</p>
+            }
+            else
+            {
+                <ul class="pp-profilo-assenze-elenco">
+                    @foreach (var assenza in Model.Assenze.InAttesa)
+                    {
+                        <li class="pp-profilo-assenza">
+                            <span class="pp-profilo-assenza-stato pp-profilo-assenza-stato-in-attesa">
+                                <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                                In attesa
+                            </span>
+                            <strong>@assenza.Tipo</strong>
+                            <span class="pp-profilo-assenza-periodo">@assenza.Periodo</span>
+                            @if (!string.IsNullOrWhiteSpace(assenza.Motivo))
+                            {
+                                <small>@assenza.Motivo</small>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="pp-profilo-assenze-gruppo" aria-labelledby="titoloAssenzeApprovate">
+            <h4 id="titoloAssenzeApprovate">Approvata</h4>
+            @if (Model.Assenze.Approvate.Count == 0)
+            {
+                <p class="pp-profilo-assenze-vuote">Nessuna assenza approvata</p>
+            }
+            else
+            {
+                <ul class="pp-profilo-assenze-elenco">
+                    @foreach (var assenza in Model.Assenze.Approvate)
+                    {
+                        <li class="pp-profilo-assenza">
+                            <span class="pp-profilo-assenza-stato pp-profilo-assenza-stato-approvata">
+                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                                Approvata
+                            </span>
+                            <strong>@assenza.Tipo</strong>
+                            <span class="pp-profilo-assenza-periodo">@assenza.Periodo</span>
+                            @if (!string.IsNullOrWhiteSpace(assenza.Motivo))
+                            {
+                                <small>@assenza.Motivo</small>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="pp-profilo-assenze-gruppo" aria-labelledby="titoloAssenzeRifiutate">
+            <h4 id="titoloAssenzeRifiutate">Rifiutata</h4>
+            @if (Model.Assenze.Rifiutate.Count == 0)
+            {
+                <p class="pp-profilo-assenze-vuote">Nessuna assenza rifiutata</p>
+            }
+            else
+            {
+                <ul class="pp-profilo-assenze-elenco">
+                    @foreach (var assenza in Model.Assenze.Rifiutate)
+                    {
+                        <li class="pp-profilo-assenza">
+                            <span class="pp-profilo-assenza-stato pp-profilo-assenza-stato-rifiutata">
+                                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+                                Rifiutata
+                            </span>
+                            <strong>@assenza.Tipo</strong>
+                            <span class="pp-profilo-assenza-periodo">@assenza.Periodo</span>
+                            @if (!string.IsNullOrWhiteSpace(assenza.Motivo))
+                            {
+                                <small>@assenza.Motivo</small>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </section>
+
     @if (!Model.AChiamata)
     {
         <section class="pp-profilo-card pp-profilo-ore" aria-labelledby="titoloOre">

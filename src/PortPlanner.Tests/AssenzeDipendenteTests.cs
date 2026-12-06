@@ -89,7 +89,7 @@ namespace PortPlanner.Tests
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             var pagina = risposta.Headers.Location?.OriginalString ?? "/Dipendente/Assenze/Richiedi";
             var html = await client.GetStringAsync(pagina);
-            Assert.Contains("La data finale dell&#x27;assenza non può precedere", html);
+            Assert.Contains("La data finale dell'assenza non può precedere", WebUtility.HtmlDecode(html));
         }
 
         // Un dipendente non può richiedere la registrazione di una malattia dalla schermata.

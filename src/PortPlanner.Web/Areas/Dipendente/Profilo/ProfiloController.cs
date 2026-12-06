@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Disponibilita;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.Areas.Dipendente.Profilo;
@@ -15,11 +16,13 @@ namespace PortPlanner.Web.Areas.Dipendente
     {
         private readonly ProfiloService _profilo;
         private readonly DisponibilitaService _disponibilita;
+        private readonly AssenzeService _assenze;
 
-        public ProfiloController(ProfiloService profilo, DisponibilitaService disponibilita)
+        public ProfiloController(ProfiloService profilo, DisponibilitaService disponibilita, AssenzeService assenze)
         {
             _profilo = profilo;
             _disponibilita = disponibilita;
+            _assenze = assenze;
         }
 
         [HttpGet]
@@ -37,10 +40,16 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (dati == null)
                 return NotFound();
 
+            var assenze = await _assenze.Query(new AssenzeDipendenteQuery
+            {
+                DipendenteId = Identita.DipendenteId.Value
+            });
+
             return View(new ProfiloViewModel
             {
                 Dati = dati,
-                Iniziali = Identita.Iniziali
+                Iniziali = Identita.Iniziali,
+                Assenze = assenze
             });
         }
 
