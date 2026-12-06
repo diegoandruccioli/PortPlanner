@@ -7,6 +7,7 @@ using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
