@@ -28,7 +28,7 @@ Le view stanno in `Areas/{area}/{controller}/` e `Features/{controller}/`, non n
 - Un'entità = un file; un servizio `partial` diviso in `X.Queries.cs` e `X.Commands.cs`.
 - Ogni operazione è una coppia oggetto Query/Command e DTO; il servizio espone `Query(qry)` e `Handle(cmd)`. Il controller non tocca mai il `DbContext`.
 - Un'area funzionale in più = un nuovo file partial (o servizio) registrato in `Container.cs`.
-- Eventi in tempo reale: il controller chiama `IPublishDomainEvents.Publish(...)`, il publisher inoltra tramite l'hub SignalR (`PortPlannerHub`); il client si registra in TypeScript con `hub.on(...)`.
+- Eventi in tempo reale: il controller chiama `IPublishDomainEvents.Publish(...)`, il publisher inoltra tramite l'hub SignalR (`PortPlannerHub`); il client si registra in TypeScript con `hub.on(...)`. **Stato attuale: è solo lo scheletro del template**, in attesa della #49. La rotta è `/templateHub`, l'unico evento è `NewMessageEvent` (residuo del template), `Publish` non è mai chiamato da nessun controller e l'hub non decide i gruppi lato server: `JoinGroup(idGroup)` accetta qualunque identificativo scelto dal client.
 - Seed: `DataGenerator`, invocato dal costruttore del DbContext; ogni entità nuova va aggiunta, altrimenti la demo parte vuota.
 
 ### Componenti Vue condivisi
