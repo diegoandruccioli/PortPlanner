@@ -38,7 +38,7 @@ var PortPlanner;
             if (esito.avvisi.length > 0)
                 parti.push(esito.avvisi.length === 1 ? "con 1 avviso" : `con ${esito.avvisi.length} avvisi`);
             if (esito.capigruppoAvvisati.length > 0)
-                parti.push(`${esito.capigruppoAvvisati.join(" e ")} avvisati`);
+                parti.push(`${esito.capigruppoAvvisati.join(" e ")} ${esito.capigruppoAvvisati.length === 1 ? "avvisato" : "avvisati"}`);
             return parti.map(p => ` · ${p}`).join("");
         }
         function filtra() {

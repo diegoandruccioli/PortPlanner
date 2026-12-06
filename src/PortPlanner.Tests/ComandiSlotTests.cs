@@ -354,5 +354,120 @@ namespace PortPlanner.Tests
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Assegna("Team 2", "Team 2", Slot.Dalle6Alle12));
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Rimuovi(null, Slot.Dalle12Alle18));
         }
+
+        // Toglie i turni al Team 3 e dà a chi si indica uno slot 6-12 sulla Barca B: nel 12-18 farà 12 ore di fila.
+        private void PreparaVincoli(params string[] cognomi)
+        {
+            using var contesto = new PortPlannerDbContext(_options);
+            contesto.AssegnazioniPersone.RemoveRange(contesto.AssegnazioniPersone.Where(p => p.Dipendente.Team.Nome == "Team 3"));
+            var turno = new AssegnazioneTeam
+            {
+                BarcaId = Barca("Barca B"),
+                Data = Oggi,
+                Slot = Slot.Dalle6Alle12,
+                TeamId = Team("Team 5")
+            };
+            foreach (var cognome in cognomi)
+                turno.Persone.Add(new AssegnazionePersona
+                {
+                    DipendenteId = contesto.Dipendenti.Single(d => d.Utente.Cognome == cognome).Id,
+                    Ruolo = Ruolo.Operaio
+                });
+            contesto.AssegnazioniTeam.Add(turno);
+            contesto.SaveChanges();
+        }
+
+        private List<Avviso> AvvisiDiVincolo()
+        {
+            using var contesto = new PortPlannerDbContext(_options);
+            return contesto.Avvisi.Where(a => a.Tipo == TipoAvvisoInformativo.VincoloContrattualeViolato).ToList();
+        }
+
+        private Task<EsitoSlotDTO> AnnullaAssegnazione(EsitoSlotDTO esito, List<Guid> avvisiIds) =>
+            Esegui(s => s.Handle(new RipristinaSlotCommand
+            {
+                BarcaId = Barca("Barca A"),
+                Data = Oggi,
+                Slot = Slot.Dalle12Alle18,
+                Precedente = esito.Precedente,
+                TeamAttualeId = Team("Team 3"),
+                AvvisiIds = avvisiIds,
+                Oggi = Oggi
+            }));
+
+        [Fact]
+        public async Task Inserendo_un_team_c_e_un_avviso_per_ogni_membro_con_un_vincolo_violato()
+        {
+            PreparaVincoli("Villa", "Gallo");
+
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            var avvisi = AvvisiDiVincolo();
+            Assert.Equal(2, avvisi.Count);
+            var capogruppo = _contesto.Team.Single(t => t.Nome == "Team 3").CapogruppoId;
+            Assert.All(avvisi, a => Assert.Equal(capogruppo, a.CapogruppoId));
+            Assert.All(avvisi, a => Assert.StartsWith("Mar 17 nov · Slot 12 – 18 · Barca A. 12 h di lavoro consecutive", a.Dettaglio));
+            Assert.Equal(avvisi.Select(a => a.Id).Order(), esito.AvvisiIds.Order());
+            Assert.Equal(new[] { "A. Gallo (Team 3)" }, esito.CapigruppoAvvisati);
+        }
+
+        [Fact]
+        public async Task Chi_resta_fuori_dallo_slot_non_produce_avvisi_di_vincolo()
+        {
+            PreparaVincoli();
+
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            Assert.Empty(AvvisiDiVincolo());
+            Assert.Empty(esito.AvvisiIds);
+            Assert.Empty(esito.CapigruppoAvvisati);
+        }
+
+        [Fact]
+        public async Task Annullando_l_inserimento_si_ritirano_gli_avvisi_di_vincolo_e_nessun_altro()
+        {
+            PreparaVincoli("Villa");
+            var altro = _contesto.Avvisi.First().Id;
+            var tutti = _contesto.Avvisi.Count();
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            await AnnullaAssegnazione(esito, esito.AvvisiIds.Append(altro).ToList());
+
+            Assert.Null(Turno(Slot.Dalle12Alle18));
+            Assert.Empty(AvvisiDiVincolo());
+            Assert.Equal(tutti, _contesto.Avvisi.Count());
+        }
+
+        [Fact]
+        public async Task Annullando_non_si_ritirano_i_vincoli_di_altri_capigruppo()
+        {
+            PreparaVincoli("Villa");
+            var estraneo = new Avviso
+            {
+                CapogruppoId = _contesto.Team.Single(t => t.Nome == "Team 1").CapogruppoId.Value,
+                Tipo = TipoAvvisoInformativo.VincoloContrattualeViolato,
+                Titolo = "Avviso di un altro team",
+                Dettaglio = "Non va toccato."
+            };
+            _contesto.Avvisi.Add(estraneo);
+            _contesto.SaveChanges();
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            await AnnullaAssegnazione(esito, esito.AvvisiIds.Append(estraneo.Id).ToList());
+
+            Assert.Equal(estraneo.Id, Assert.Single(AvvisiDiVincolo()).Id);
+        }
+
+        [Fact]
+        public async Task Ripristina_senza_elenco_di_avvisi_funziona()
+        {
+            PreparaVincoli("Villa");
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            await AnnullaAssegnazione(esito, null);
+
+            Assert.Null(Turno(Slot.Dalle12Alle18));
+            Assert.Single(AvvisiDiVincolo());
+        }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace PortPlanner.Web
@@ -6,7 +7,7 @@ namespace PortPlanner.Web
     {
         private static void RegistraOre(IServiceCollection container)
         {
-            // Ancora nessun servizio.
+            container.AddSingleton(TimeProvider.System);
         }
     }
 }

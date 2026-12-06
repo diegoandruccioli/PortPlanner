@@ -9,7 +9,7 @@
 }
 <section class="card card-body mt-3">
     <h2 class="h5">Preferenze di slot</h2>
-    <form method="post" asp-action="SalvaPreferenze" asp-route-id="@Model.Id">
+    <form method="post" data-salvataggio-secondario asp-action="SalvaPreferenze" asp-route-id="@Model.Id">
         <div class="d-flex flex-wrap gap-3">
             @foreach (var slot in Enum.GetValues<Slot>())
             {
@@ -18,7 +18,7 @@
         </div>
         @if (Model.Modifica)
         {
-            <button type="submit" class="btn btn-primary mt-3">Salva preferenze</button>
+            <button type="submit" class="btn btn-outline-primary mt-3">Salva preferenze</button>
         }
     </form>
 </section>
@@ -30,7 +30,7 @@
             <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
             <button type="submit" class="btn btn-outline-secondary">Mostra</button>
         </form>
-        <form method="post" asp-action="SalvaDisponibilita" asp-route-id="@Model.Id">
+        <form method="post" data-salvataggio-secondario asp-action="SalvaDisponibilita" asp-route-id="@Model.Id">
             <input type="hidden" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
             @foreach (var giorno in disponibilita.Giorni)
             {
@@ -48,7 +48,7 @@
             }
             @if (Model.Modifica && settimana >= corrente)
             {
-                <button type="submit" class="btn btn-primary mt-3">Salva disponibilità</button>
+                <button type="submit" class="btn btn-outline-primary mt-3">Salva disponibilità</button>
             }
         </form>
     </section>
