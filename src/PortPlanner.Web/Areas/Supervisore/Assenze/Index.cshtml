@@ -33,7 +33,7 @@
 
     @if (Model.SchedaAttiva == "calendario")
     {
-        <div class="calendario-assenze">
+        <div id="calendario-assenze" class="calendario-assenze">
             <table class="tabella-calendario-assenze">
                 <thead>
                     <tr>
@@ -105,7 +105,7 @@
                             @r.NomeDipendente è capogruppo del Team @r.NomeTeamCapogruppo: richieste e avvisi del team passano a te dal @r.Periodo. Non c'è un sostituto.
                         </div>
                     }
-                    <div class="turni-coinvolti">
+                    <div id="turni-coinvolti" class="turni-coinvolti">
                         @if (r.TurniCoinvolti.Count == 0)
                         {
                             <span class="testo-secondario">Nessun turno coinvolto</span>
