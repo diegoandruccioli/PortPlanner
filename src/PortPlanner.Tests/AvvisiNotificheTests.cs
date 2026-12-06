@@ -35,13 +35,14 @@ namespace PortPlanner.Tests
         private static Guid DipendenteId(PortPlannerDbContext contesto) =>
             contesto.Dipendenti.Select(d => d.Id).First();
 
-        private static CreaAvvisoCommand NuovoAvviso(Guid destinatarioId, string link = null) => new()
+        private static CreaAvvisoCommand NuovoAvviso(Guid destinatarioId, string link = null, string mittente = null) => new()
         {
             CapogruppoId = destinatarioId,
             Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
             Titolo = "Titolo avviso",
             Dettaglio = "Dettaglio avviso",
             Link = link,
+            Mittente = mittente,
             Data = Istante
         };
 
@@ -79,6 +80,24 @@ namespace PortPlanner.Tests
             Assert.Equal("/turni", notifica.Link);
             Assert.False(notifica.Letto);
             Assert.Equal(Istante, notifica.Data);
+        }
+
+        [Fact]
+        public async Task Avviso_mittente_opzionale_rispetta_limite_80()
+        {
+            using var contesto = ContestoConSeed();
+            var servizio = new AvvisiService(contesto);
+            var senzaMittente = await servizio.Handle(NuovoAvviso(CapogruppoId(contesto)));
+            Assert.Null(senzaMittente.Mittente);
+
+            var mittente = new string('a', 80);
+            var comando = NuovoAvviso(CapogruppoId(contesto), mittente: mittente);
+            var avviso = await servizio.Handle(comando);
+            Assert.Equal(mittente, avviso.Mittente);
+            Assert.Equal(mittente, contesto.Avvisi.Single(a => a.Id == avviso.Id).Mittente);
+
+            var mittenteTroppoLungo = NuovoAvviso(CapogruppoId(contesto), mittente: new string('a', 81));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(mittenteTroppoLungo));
         }
 
         [Fact]

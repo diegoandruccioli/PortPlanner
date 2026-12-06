@@ -25,6 +25,8 @@ namespace PortPlanner.Services.Pianificazione
 
         // Serve per le richieste, che valgono solo finché lo slot non è iniziato.
         public DateTimeOffset Istante { get; set; }
+
+        public string Mittente { get; set; }
     }
 
     // Mette un team nello slot; se ce n'è già un altro lo sostituisce.

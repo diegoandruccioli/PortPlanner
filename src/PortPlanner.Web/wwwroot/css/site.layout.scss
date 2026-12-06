@@ -34,3 +34,18 @@ $sidebar-larghezza: 240px;
     height: 36px;
     background-color: rgba($white, .25);
 }
+
+.pp-sidebar-badge {
+    display: inline-flex;
+    min-width: 1.375rem;
+    height: 1.375rem;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    padding: 0 .25rem;
+    border-radius: 50rem;
+    background-color: $white;
+    color: $primary;
+    font-size: .75rem;
+    font-weight: 700;
+}

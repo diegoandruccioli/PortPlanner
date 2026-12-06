@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ namespace PortPlanner.Services.Avvisi
         public TipoAvvisoInformativo Tipo { get; set; }
         public string Titolo { get; set; }
         public string Dettaglio { get; set; }
+        public string Mittente { get; set; }
         public string Link { get; set; }
         public DateTimeOffset Data { get; set; }
     }
@@ -26,6 +28,7 @@ namespace PortPlanner.Services.Avvisi
         public TipoAvvisoInformativo Tipo { get; set; }
         public string Titolo { get; set; }
         public string Dettaglio { get; set; }
+        public string Mittente { get; set; }
         public string Link { get; set; }
         public bool Letto { get; set; }
         public DateTimeOffset Data { get; set; }
@@ -56,12 +59,15 @@ namespace PortPlanner.Services.Avvisi
         internal static Avviso Prepara(CreaAvvisoCommand cmd)
         {
             ValidazioneMessaggio.Verifica(cmd.Titolo, cmd.Dettaglio, cmd.Link, cmd.Tipo);
+            if (cmd.Mittente?.Length > 80)
+                throw new InvalidOperationException("Il mittente non può superare 80 caratteri.");
             return new Avviso
             {
                 CapogruppoId = cmd.CapogruppoId,
                 Tipo = cmd.Tipo,
                 Titolo = cmd.Titolo,
                 Dettaglio = cmd.Dettaglio,
+                Mittente = cmd.Mittente,
                 Link = cmd.Link,
                 Letto = false,
                 Data = cmd.Data
@@ -76,7 +82,26 @@ namespace PortPlanner.Services.Avvisi
             await _dbContext.SaveChangesAsync();
         }
 
-        public async Task SegnaTuttiComeLetti(Guid capogruppoId)
+        public async Task RipristinaNonLetti(Guid capogruppoId, IReadOnlyCollection<Guid> avvisoIds)
+        {
+            if (avvisoIds == null || avvisoIds.Count == 0)
+                throw new InvalidOperationException("L'annullamento non è più disponibile.");
+
+            var distinctIds = avvisoIds.Distinct().ToList();
+            var avvisi = await _dbContext.Avvisi
+                .Where(a => a.CapogruppoId == capogruppoId && distinctIds.Contains(a.Id))
+                .ToListAsync();
+            var esistonoAltriNonLetti = await _dbContext.Avvisi
+                .AnyAsync(a => a.CapogruppoId == capogruppoId && a.Letto == false);
+            if (avvisi.Count != distinctIds.Count || avvisi.Any(a => !a.Letto) || esistonoAltriNonLetti)
+                throw new InvalidOperationException("L'annullamento non è più disponibile.");
+
+            foreach (var avviso in avvisi)
+                avviso.Letto = false;
+            await _dbContext.SaveChangesAsync();
+        }
+
+        public async Task<List<Guid>> SegnaTuttiComeLetti(Guid capogruppoId)
         {
             var avvisi = await _dbContext.Avvisi
                 .Where(a => a.CapogruppoId == capogruppoId && a.Letto == false)
@@ -84,6 +109,7 @@ namespace PortPlanner.Services.Avvisi
             foreach (var avviso in avvisi)
                 avviso.Letto = true;
             await _dbContext.SaveChangesAsync();
+            return avvisi.Select(a => a.Id).ToList();
         }
 
         internal static AvvisoDTO InDTO(Avviso avviso) => new()
@@ -93,6 +119,7 @@ namespace PortPlanner.Services.Avvisi
             Tipo = avviso.Tipo,
             Titolo = avviso.Titolo,
             Dettaglio = avviso.Dettaglio,
+            Mittente = avviso.Mittente,
             Link = avviso.Link,
             Letto = avviso.Letto,
             Data = avviso.Data

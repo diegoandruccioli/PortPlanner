@@ -32,6 +32,7 @@ namespace PortPlanner.Services.Avvisi
                     Tipo = a.Tipo,
                     Titolo = a.Titolo,
                     Dettaglio = a.Dettaglio,
+                    Mittente = a.Mittente,
                     Link = a.Link,
                     Letto = a.Letto,
                     Data = a.Data

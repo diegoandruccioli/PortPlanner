@@ -19,7 +19,7 @@ namespace PortPlanner.Services.Pianificazione
                 await AvvisaGestore(cmd.BarcaId, cmd.Istante, TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                     "Team inserito in barca gestita",
                     $"Il team {team.Nome} è stato inserito nello slot {cmd.Slot.OraInizio():00}:00–{cmd.Slot.OraFine():00}:00 del {cmd.Data:dd/MM/yyyy}.",
-                    cmd.TeamId);
+                    cmd.Mittente, cmd.TeamId);
             }
 
             return esito;
@@ -30,12 +30,13 @@ namespace PortPlanner.Services.Pianificazione
             var esito = await Handle(cmd);
             await AvvisaGestore(cmd.BarcaId, cmd.Istante, TipoAvvisoInformativo.SlotSegnatoNonLavorativo,
                 "Slot segnato non lavorativo",
-                $"Lo slot {cmd.Slot.OraInizio():00}:00–{cmd.Slot.OraFine():00}:00 del {cmd.Data:dd/MM/yyyy} è stato segnato non lavorativo.");
+                $"Lo slot {cmd.Slot.OraInizio():00}:00–{cmd.Slot.OraFine():00}:00 del {cmd.Data:dd/MM/yyyy} è stato segnato non lavorativo.",
+                cmd.Mittente);
             return esito;
         }
 
         private async Task AvvisaGestore(Guid barcaId, DateTimeOffset istante, TipoAvvisoInformativo tipo, string titolo,
-            string dettaglio, Guid? teamAssegnatoId = null)
+            string dettaglio, string mittente, Guid? teamAssegnatoId = null)
         {
             var barca = await _dbContext.Barche
                 .Include(b => b.Gestione)
@@ -52,6 +53,7 @@ namespace PortPlanner.Services.Pianificazione
                 Tipo = tipo,
                 Titolo = titolo,
                 Dettaglio = $"{dettaglio} Barca: {barca.Nome}.",
+                Mittente = mittente,
                 Data = istante
             });
         }

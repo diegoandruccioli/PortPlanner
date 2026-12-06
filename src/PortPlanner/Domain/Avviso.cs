@@ -11,6 +11,7 @@ namespace PortPlanner.Domain
         public TipoAvvisoInformativo Tipo { get; set; }
         public string Titolo { get; set; }
         public string Dettaglio { get; set; }
+        public string Mittente { get; set; }
         public string Link { get; set; }
         public bool Letto { get; set; }
         public DateTimeOffset Data { get; set; }

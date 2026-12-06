@@ -17,6 +17,7 @@ namespace PortPlanner.Web.Areas
 
             cmd.Oggi = Orologio.Oggi;
             cmd.Istante = Orologio.Adesso;
+            cmd.Mittente = Identita.NomeCompleto;
 
             try
             {
