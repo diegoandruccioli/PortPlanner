@@ -22,6 +22,7 @@ namespace PortPlanner.Tests
     public class TeamServiceTests
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateTimeOffset IstanteDiProva = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 9, 15, 0, TimeSpan.FromHours(1));
 
         private static DbContextOptions<PortPlannerDbContext> Opzioni() =>
@@ -304,7 +305,7 @@ namespace PortPlanner.Tests
             using var context = ContestoConSeed();
             var servizio = Servizio(context);
             async Task<AssenzaDelGiornoDTO> Assenza(int offset) =>
-                (await servizio.Query(new ElencoTeamQuery { DataRiferimento = Oggi.AddDays(offset) }))
+                (await servizio.Query(new ElencoTeamQuery { DataRiferimento = Oggi.AddDays(offset), Istante = IstanteDiProva }))
                     .Single(t => t.Nome == "Team 2").AssenzaCapogruppo;
 
             Assert.Null(await Assenza(1));
@@ -430,7 +431,7 @@ namespace PortPlanner.Tests
         public async Task Elenco_calcola_composizione_e_anomalie_alla_data_richiesta()
         {
             using var context = ContestoConSeed();
-            var teams = await Servizio(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi });
+            var teams = await Servizio(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = IstanteDiProva });
             var team2 = Assert.Single(teams.Where(t => t.Nome == "Team 2"));
 
             Assert.Equal(team2.NumeroMembri, team2.NumeroGruisti + team2.NumeroMulettisti + team2.NumeroOperai);
