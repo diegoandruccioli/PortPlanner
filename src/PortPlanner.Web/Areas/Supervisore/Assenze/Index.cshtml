@@ -1,4 +1,128 @@
+@model PortPlanner.Web.Areas.Supervisore.Assenze.IndexViewModel
+@using PortPlanner.Domain
 @{
     ViewData["Title"] = "Assenze";
+    var cal = Model.Calendario;
+    var nomeMese = new DateOnly(cal.Anno, cal.Mese, 1).ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
 }
-<partial name="_InSviluppo" />
+
+<section class="assenze-pagina"
+         data-url-approva="@Url.Action("Approva", "Assenze", new { area = "Supervisore" })"
+         data-url-rifiuta="@Url.Action("Rifiuta", "Assenze", new { area = "Supervisore" })"
+         data-url-annulla="@Url.Action("AnnullaDecisione", "Assenze", new { area = "Supervisore" })"
+         data-url-malattia="@Url.Action("RegistraMalattia", "Assenze", new { area = "Supervisore" })">
+
+    <header class="assenze-intestazione">
+        <div>
+            <h1>Assenze</h1>
+            <p class="testo-secondario">@nomeMese</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-azione="apri-malattia">+ Registra assenza</button>
+    </header>
+
+    <nav class="assenze-schede" aria-label="Sezioni assenze">
+        <a class="assenze-scheda @(Model.SchedaAttiva == "calendario" ? "attiva" : "")"
+           href="@Url.Action("Index", "Assenze", new { area = "Supervisore", anno = cal.Anno, mese = cal.Mese, tab = "calendario" })">
+            Calendario
+        </a>
+        <a class="assenze-scheda @(Model.SchedaAttiva == "richieste" ? "attiva" : "")"
+           href="@Url.Action("Index", "Assenze", new { area = "Supervisore", anno = cal.Anno, mese = cal.Mese, tab = "richieste" })">
+            Richieste (@Model.Richieste.Count)
+        </a>
+    </nav>
+
+    @if (Model.SchedaAttiva == "calendario")
+    {
+        <div id="calendario-assenze" class="calendario-assenze">
+            <table class="tabella-calendario-assenze">
+                <thead>
+                    <tr>
+                        <th>Persona</th>
+                        @for (var g = 1; g <= cal.NumeroGiorni; g++)
+                        {
+                            <th>@g</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var persona in cal.Persone)
+                    {
+                        <tr>
+                            <td class="nome-persona">@persona.Nome</td>
+                            @for (var g = 1; g <= cal.NumeroGiorni; g++)
+                            {
+                                var data = new DateOnly(cal.Anno, cal.Mese, g);
+                                var assenza = persona.Assenze.FirstOrDefault(a => a.Dal <= data && a.Al >= data);
+                                <td>
+                                    @if (assenza != null)
+                                    {
+                                        var sigla = assenza.Tipo switch
+                                        {
+                                            TipoAssenza.Ferie => "F",
+                                            TipoAssenza.Permesso => "P",
+                                            _ => "M"
+                                        };
+                                        var classeTipo = assenza.Tipo switch
+                                        {
+                                            TipoAssenza.Ferie => "barra-ferie",
+                                            TipoAssenza.Permesso => "barra-permesso",
+                                            _ => "barra-malattia"
+                                        };
+                                        <span class="barra-assenza @classeTipo" title="@assenza.Tipo · @assenza.Periodo">
+                                            <span class="icona-assenza" aria-hidden="true">●</span>
+                                            <span>@sigla</span>
+                                        </span>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="richieste-assenze">
+            @if (Model.Richieste.Count == 0)
+            {
+                <p class="testo-secondario">Nessuna richiesta di assenza in attesa.</p>
+            }
+            @foreach (var r in Model.Richieste)
+            {
+                <article class="card-richiesta-assenza" data-assenza-id="@r.Id">
+                    <div class="card-richiesta-testa">
+                        <strong>@r.NomeDipendente</strong>
+                        <span class="badge-stato-assenza">@r.Tipo · @r.Periodo</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(r.Motivo))
+                    {
+                        <p class="motivo-assenza">@r.Motivo</p>
+                    }
+                    @if (r.IsCapogruppo && r.Tipo == TipoAssenza.Ferie && !string.IsNullOrWhiteSpace(r.NomeTeamCapogruppo))
+                    {
+                        <div class="riquadro-capogruppo-assente">
+                            @r.NomeDipendente è capogruppo del @r.NomeTeamCapogruppo: richieste e avvisi del team passano a te dal @r.Dal.ToString("dd/MM/yyyy") al @r.Al.ToString("dd/MM/yyyy").
+                        </div>
+                    }
+                    <div id="turni-coinvolti" class="turni-coinvolti">
+                        @if (r.TurniCoinvolti.Count == 0)
+                        {
+                            <span class="testo-secondario">Nessun turno coinvolto</span>
+                        }
+                        else
+                        {
+                            <span>@r.TurniCoinvolti.Count turni coinvolti</span>
+                        }
+                    </div>
+                    <div class="card-richiesta-azioni">
+                        <button type="button" class="btn btn-outline-secondary" data-azione="rifiuta" data-assenza-id="@r.Id">Rifiuta</button>
+                        <button type="button" class="btn btn-primary" data-azione="approva" data-assenza-id="@r.Id">Approva</button>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+
+    <partial name="_ConfermaEAvviso" />
+</section>

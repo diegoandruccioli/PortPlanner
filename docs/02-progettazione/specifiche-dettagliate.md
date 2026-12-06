@@ -508,3 +508,4 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Orario massimo CCNL:** 50 h settimanali e media di 48 h su 6 mesi sono nelle fonti verificate ma non negli avvisi.
 - **Marcatore "capogruppo assente" nella home (bozza 01):** l'entità `Assenza` e `CapogruppiAssentiQuery` esistono in main; manca la visualizzazione sulla Home (issue #116; la #26 è stata chiusa senza).
 - **Parti realtime con SignalR:** da decidere quali schermate aggiornare in diretta (es. Live page, avvisi).
+- **Avviso al supervisore quando si approvano le ferie di un capogruppo:** richiede un destinatario che non sia `Dipendente`. Da trattare in una issue dedicata.

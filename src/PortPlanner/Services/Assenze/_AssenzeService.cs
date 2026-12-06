@@ -45,6 +45,16 @@ namespace PortPlanner.Services.Assenze
         public DateTimeOffset Istante { get; set; }
     }
 
+    // Comando per annullare in modo monouso una decisione su un'assenza.
+    public class AnnullaDecisioneAssenzaCommand
+    {
+        public Guid AssenzaId { get; set; }
+        public Guid DecisoreId { get; set; }
+        public StatoAssenza StatoPrima { get; set; }
+        public StatoAssenza StatoDopo { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
+
     public class AssenzaDTO
     {
         public Guid Id { get; set; }
@@ -185,6 +195,24 @@ namespace PortPlanner.Services.Assenze
                 Link = "/Dipendente/Turni",
                 Data = cmd.Istante
             }));
+            await _dbContext.SaveChangesAsync();
+            return InDTO(assenza);
+        }
+
+        // Annulla una decisione precedente sull'assenza se lo stato attuale corrisponde allo snapshot atteso.
+        public async Task<AssenzaDTO> Handle(AnnullaDecisioneAssenzaCommand cmd)
+        {
+            var decisore = await VerificaSupervisore(cmd.DecisoreId);
+            var assenza = await _dbContext.Assenze.SingleAsync(a => a.Id == cmd.AssenzaId);
+            if (assenza.DecisoreId != decisore.Id)
+                throw new InvalidOperationException("Solo il supervisore che ha deciso può annullare la decisione.");
+            if (assenza.Stato != cmd.StatoDopo)
+                throw new InvalidOperationException("Lo stato dell'assenza è già cambiato e non può essere annullato.");
+
+            assenza.Stato = cmd.StatoPrima;
+            assenza.DecisoreId = null;
+            assenza.DecisaIl = null;
+            assenza.MotivoRifiuto = null;
             await _dbContext.SaveChangesAsync();
             return InDTO(assenza);
         }
