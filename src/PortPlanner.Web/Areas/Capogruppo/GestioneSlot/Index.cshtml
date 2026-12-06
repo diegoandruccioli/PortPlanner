@@ -14,6 +14,9 @@
     // Le richieste valgono solo per slot non ancora iniziati.
     var iniziato = RichiesteTempo.InizioSlot(Model.Data, Model.Slot) <= Orologio.Adesso;
 
+    // La griglia da cui si è arrivati: la Home oppure la Pianificazione, con il suo periodo.
+    var ritorno = Url.Ritorno(Context.Request);
+
     string Azione(string nome) => Url.Action(nome, "GestioneSlot", new { area = "Capogruppo" });
 }
 
@@ -22,7 +25,7 @@
      data-url-rimuovi="@Azione("Rimuovi")" data-url-annulla="@Azione("Annulla")" data-url-richiedi="@Azione("Richiedi")">
 @Html.AntiForgeryToken()
 
-<a class="d-inline-block mb-3" href="@Url.Action("Index", "Home", new { area = "Capogruppo" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;Home</a>
+<a class="d-inline-block mb-3" href="@ritorno.Indirizzo"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@ritorno.Testo</a>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
     <h1 class="h4 mb-0">@Model.TeamNome</h1>

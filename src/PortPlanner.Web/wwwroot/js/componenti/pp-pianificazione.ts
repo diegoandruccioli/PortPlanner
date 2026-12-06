@@ -28,10 +28,12 @@ Vue.component("pp-pianificazione", {
         this.note = new bootstrap.Popover(this.$el, { selector: "[data-nota]", trigger: "focus", container: "body", placement: "top" });
 
         // Dopo la misura dell'altezza, altrimenti non c'è ancora niente da scorrere.
+        // Cambiando periodo si riparte dall'inizio: il punto salvato era di un altro periodo.
         const salvato = this.leggiStato();
+        const stessoPeriodo = salvato.periodo === this.periodo;
         this.$nextTick(() => {
-            this.$refs.area.scrollLeft = salvato.x || 0;
-            this.$refs.area.scrollTop = salvato.y || 0;
+            this.$refs.area.scrollLeft = stessoPeriodo ? salvato.x || 0 : 0;
+            this.$refs.area.scrollTop = stessoPeriodo ? salvato.y || 0 : 0;
         });
     },
     beforeDestroy: function () {
@@ -54,7 +56,7 @@ Vue.component("pp-pianificazione", {
             const area = this.$refs.area;
             try {
                 sessionStorage.setItem("pp-pianificazione", JSON.stringify({
-                    team: this.teamScelto, anomalie: this.soloAnomalie, x: area.scrollLeft, y: area.scrollTop
+                    team: this.teamScelto, anomalie: this.soloAnomalie, periodo: this.periodo, x: area.scrollLeft, y: area.scrollTop
                 }));
             } catch {
             }
@@ -71,10 +73,13 @@ Vue.component("pp-pianificazione", {
         classi: function (cella) {
             const evidente = this.teamScelto !== "" && this.scelta(cella);
             return {
-                "bg-primary-subtle text-primary-emphasis": cella.team && !evidente,
+                "bg-primary-subtle text-primary-emphasis": cella.team && !evidente && cella.stato !== "altro-team",
                 "text-bg-primary": evidente,
                 "pp-piano-attenuata": this.filtrata() && !!cella.team && !this.scelta(cella),
-                "pp-slot-bloccato": !cella.team && cella.nonLavorativo
+                "pp-slot-bloccato": !cella.team && cella.nonLavorativo,
+                // Nella Pianificazione del capogruppo: gli slot da scegliere e quelli degli altri team hanno il loro aspetto.
+                "pp-segmento-da-scegliere": cella.stato === "da-scegliere",
+                "pp-segmento-altro-team": cella.stato === "altro-team"
             };
         }
     },
@@ -105,8 +110,9 @@ Vue.component("pp-pianificazione", {
                 <div class="pp-piano-orario pp-piano-riga-barche"></div>
                 <div v-for="(c, i) in colonne" :key="'sfondo' + i" class="pp-piano-sfondo" aria-hidden="true"
                      :style="{ gridColumn: i + 3 }"></div>
-                <a v-for="barra in sito.barre" :key="barra.url" :href="barra.url" :title="barra.etichetta" :aria-label="barra.etichetta"
-                   class="pp-piano-barra badge text-bg-primary text-start text-truncate text-decoration-none"
+                <a v-for="(barra, b) in sito.barre" :key="b" :href="barra.url" :title="barra.etichetta" :aria-label="barra.etichetta"
+                   class="pp-piano-barra badge text-start text-truncate text-decoration-none"
+                   :class="barra.secondaria ? 'text-bg-secondary' : 'text-bg-primary'"
                    :style="{ gridColumn: (barra.inizio + 3) + ' / span ' + barra.durata }">
                     <i class="fa-solid fa-ship" aria-hidden="true"></i>&nbsp;{{ barra.etichetta }}
                 </a>
@@ -116,6 +122,7 @@ Vue.component("pp-pianificazione", {
                          :style="{ gridRow: r + 2, gridColumn: i + 3 }">
                         <a v-if="cella.url" class="pp-piano-apri" :href="cella.url" :title="cella.descrizione" :aria-label="cella.descrizione"></a>
                         <span v-else class="visually-hidden">{{ cella.descrizione }}</span>
+                        <i v-if="cella.stato === 'da-scegliere'" class="fa-solid fa-plus" aria-hidden="true"></i>
                         <span v-if="cella.team" class="pp-piano-sigla fw-bold text-truncate mw-100" aria-hidden="true">{{ cella.team }}</span>
                         <span v-if="cella.daSupervisore || cella.anomalie.length" class="d-flex">
                             <button v-if="cella.daSupervisore" type="button" class="pp-piano-icona" data-nota tabindex="0"
