@@ -1,0 +1,16 @@
+@* La griglia della Pianificazione, uguale per supervisore e capogruppo. Il modello dice se il componente riceve anche il menu "Team" (solo il supervisore). *@
+@model bool
+<div id="pianificazione" v-cloak>
+    <section class="card" aria-label="Griglia di pianificazione">
+        <div class="card-body">
+            @if (Model)
+            {
+                <pp-pianificazione :colonne="model.colonne" :siti="model.siti" :periodo="model.periodo" :team="model.team"></pp-pianificazione>
+            }
+            else
+            {
+                <pp-pianificazione :colonne="model.colonne" :siti="model.siti" :periodo="model.periodo"></pp-pianificazione>
+            }
+        </div>
+    </section>
+</div>

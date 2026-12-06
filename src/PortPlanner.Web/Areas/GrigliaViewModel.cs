@@ -67,6 +67,9 @@ namespace PortPlanner.Web.Areas
     {
         private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
 
+        // I giorni della Pianificazione, per il supervisore e per il capogruppo: un mese.
+        public const int GiorniPianificazione = 31;
+
         // Sigla e numero del giorno, per esempio "Mar 17".
         public static string Etichetta(DateOnly data) => $"{Giorno(data)} {data.Day}";
 

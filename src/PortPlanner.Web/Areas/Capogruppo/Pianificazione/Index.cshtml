@@ -13,26 +13,8 @@
     <a class="btn btn-outline-secondary" href="@Model.Successivo">Successivo&nbsp;<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
 </nav>
 
-<div id="pianificazione" v-cloak>
-    <section class="card" aria-label="Griglia di pianificazione">
-        <div class="card-body">
-            <pp-pianificazione :colonne="model.colonne" :siti="model.siti" :periodo="model.periodo"></pp-pianificazione>
-        </div>
-    </section>
-</div>
+<partial name="_Pianificazione" model="false" />
 
 @section scripts{
-    <script src="~/js/bundle-vue.js" asp-append-version="true"></script>
-    <script src="~/js/componenti/pp-altezza.js" asp-append-version="true"></script>
-    <script src="~/js/componenti/pp-pianificazione.js" asp-append-version="true"></script>
-
-    <script type="application/json" id="Seed_JSON">
-        @Html.Raw(Model.ToJson())
-    </script>
-    <script type="text/javascript">
-        new Vue({
-            el: '#pianificazione',
-            data: { model: JSON.parse(document.getElementById("Seed_JSON").innerText) }
-        });
-    </script>
+    <partial name="_PianificazioneScript" model="Model.ToJson()" />
 }

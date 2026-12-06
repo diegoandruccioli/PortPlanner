@@ -19,9 +19,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
     // La disegna il componente pp-pianificazione, lo stesso del supervisore.
     public class PianificazioneViewModel
     {
-        // Il numero di giorni mostrati: un mese, come per il supervisore.
-        public const int Giorni = 31;
-
         // Nell'indirizzo: il primo giorno del periodo, per esempio ?dal=2026-11-17.
         public const string ParametroPeriodo = "dal";
 
@@ -58,29 +55,19 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 Siti = pianificazione.Siti.Select(sito => new SitoPianificazioneViewModel
                 {
                     Nome = sito.Nome,
-                    Barre = sito.Barche.Select(barca => (BarraGrigliaViewModel)Barra(sito, barca, indirizzi)).ToList(),
+                    Barre = sito.Barche.Select(barca => (BarraGrigliaViewModel)BarraCapogruppoViewModel.Crea(
+                        barca, sito.Giorni.Select(g => g.BarcaId).ToList(), indirizzi.Barca)).ToList(),
                     Righe = Enum.GetValues<Slot>().Select(slot => new RigaSlotViewModel
                     {
                         Orario = $"{slot.OraInizio()} - {slot.OraFine()}",
                         Celle = sito.Giorni.Select(giorno => (CellaSlotViewModel)Cella(sito, giorno, slot, nomeTeam, indirizzi)).ToList()
                     }).ToList()
                 }).ToList(),
-                Precedente = indirizzi.Periodo(inizio.AddDays(-Giorni)),
-                Successivo = indirizzi.Periodo(inizio.AddDays(Giorni)),
+                Precedente = indirizzi.Periodo(inizio.AddDays(-GrigliaViewModel.GiorniPianificazione)),
+                Successivo = indirizzi.Periodo(inizio.AddDays(GrigliaViewModel.GiorniPianificazione)),
                 Oggi = inizio == oggi ? null : indirizzi.Periodo(oggi)
             };
         }
-
-        // Solo la barca gestita dal team si apre; le altre sono grigie.
-        private static BarraPianificazioneViewModel Barra(SitoPianificazioneCapogruppoDTO sito, BarcaCapogruppoDTO barca,
-            IndirizziPianificazione indirizzi) => new()
-        {
-            Etichetta = barca.GestitaDalTeam ? $"{barca.Nome} · Gestisci tu" : barca.Nome,
-            Inizio = sito.Giorni.FindIndex(g => g.BarcaId == barca.Id),
-            Durata = sito.Giorni.Count(g => g.BarcaId == barca.Id),
-            Url = barca.GestitaDalTeam ? indirizzi.Barca(barca.Id) : null,
-            Secondaria = barca.GestitaDalTeam == false
-        };
 
         private static CellaPianificazioneViewModel Cella(SitoPianificazioneCapogruppoDTO sito, GiornoPianificazioneCapogruppoDTO giorno,
             Slot slot, string nomeTeam, IndirizziPianificazione indirizzi)
@@ -95,56 +82,44 @@ namespace PortPlanner.Web.Areas.Capogruppo
             var cella = new CellaPianificazioneViewModel { Anomalie = segmento.Anomalie };
             string Descrizione(string testo) => $"{dove}, {barca}: {testo}";
 
+            var frase = TestiStatoSlot.Testo(segmento.Stato, segmento.AltroTeam);
+            cella.Stato = TestiStatoSlot.Codice(segmento.Stato);
+
             switch (segmento.Stato)
             {
                 case StatoSegmento.Scelto:
                 case StatoSegmento.Imposto:
                     var imposto = segmento.Stato == StatoSegmento.Imposto;
-                    var stato = new List<string> { imposto ? "imposto dal supervisore" : "lavori, scelto da te" };
+                    var stato = new List<string> { frase };
                     if (segmento.Anomalie.Count > 0)
                         stato.Add($"anomalie: {string.Join("; ", segmento.Anomalie)}");
 
-                    cella.Stato = imposto ? "imposto" : "scelto";
-                    cella.Team = Sigla(nomeTeam);
+                    cella.Team = TestiStatoSlot.Sigla(nomeTeam);
                     cella.DaSupervisore = imposto;
                     cella.Url = indirizzi.Slot(barcaId, giorno.Data, slot);
                     cella.Descrizione = Descrizione(string.Join(", ", stato));
                     break;
                 case StatoSegmento.DaScegliere:
-                    cella.Stato = "da-scegliere";
                     cella.Url = indirizzi.Barca(barcaId);
-                    cella.Descrizione = Descrizione("da scegliere");
+                    cella.Descrizione = Descrizione(frase);
                     break;
                 case StatoSegmento.NonLavorativo:
-                    cella.Stato = "non-lavorativo";
                     cella.NonLavorativo = true;
-                    cella.Descrizione = Descrizione("non lavori");
+                    cella.Descrizione = Descrizione(frase);
                     break;
                 case StatoSegmento.AltroTeam:
-                    cella.Stato = "altro-team";
-                    cella.Team = Sigla(segmento.AltroTeam);
-                    cella.Descrizione = Descrizione($"occupato dal {segmento.AltroTeam}");
+                    cella.Team = TestiStatoSlot.Sigla(segmento.AltroTeam);
+                    cella.Descrizione = Descrizione(frase);
                     break;
                 default:
-                    cella.Stato = "vuoto";
-                    cella.Descrizione = Descrizione("niente per il tuo team");
+                    cella.Descrizione = Descrizione(frase);
                     break;
             }
 
             return cella;
         }
 
-        // Le celle sono strette: "Team 2" diventa "T2".
-        private static string Sigla(string team) =>
-            team != null && team.StartsWith("Team ") ? $"T{team["Team ".Length..]}" : team;
-
         public string ToJson() => JsonPerPagina.Serializza(this);
-    }
-
-    // Quello che la barra ha in più rispetto a quella del supervisore: le barche di altri sono grigie.
-    public class BarraPianificazioneViewModel : BarraGrigliaViewModel
-    {
-        public bool Secondaria { get; set; }
     }
 
     public class CellaPianificazioneViewModel : CellaSlotViewModel

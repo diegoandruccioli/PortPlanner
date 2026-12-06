@@ -4,26 +4,8 @@
 }
 <h1 class="h4">Pianificazione</h1>
 
-<div id="pianificazione" v-cloak>
-    <section class="card" aria-label="Griglia di pianificazione">
-        <div class="card-body">
-            <pp-pianificazione :colonne="model.colonne" :siti="model.siti" :periodo="model.periodo" :team="model.team"></pp-pianificazione>
-        </div>
-    </section>
-</div>
+<partial name="_Pianificazione" model="true" />
 
 @section scripts{
-    <script src="~/js/bundle-vue.js" asp-append-version="true"></script>
-    <script src="~/js/componenti/pp-altezza.js" asp-append-version="true"></script>
-    <script src="~/js/componenti/pp-pianificazione.js" asp-append-version="true"></script>
-
-    <script type="application/json" id="Seed_JSON">
-        @Html.Raw(Model.ToJson())
-    </script>
-    <script type="text/javascript">
-        new Vue({
-            el: '#pianificazione',
-            data: { model: JSON.parse(document.getElementById("Seed_JSON").innerText) }
-        });
-    </script>
+    <partial name="_PianificazioneScript" model="Model.ToJson()" />
 }

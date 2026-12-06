@@ -9,8 +9,6 @@ namespace PortPlanner.Web.Areas.Supervisore
 {
     public partial class PianificazioneController : SupervisoreBaseController
     {
-        private const int GiorniDellaGriglia = 31;
-
         private readonly PianificazioneService _pianificazione;
 
         public PianificazioneController(PianificazioneService pianificazione)
@@ -22,7 +20,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         public virtual async Task<IActionResult> Index()
         {
             var oggi = Orologio.Oggi;
-            var griglia = await _pianificazione.Query(new GrigliaQuery { Da = oggi, Giorni = GiorniDellaGriglia, ConAnomalie = true });
+            var griglia = await _pianificazione.Query(new GrigliaQuery { Da = oggi, Giorni = GrigliaViewModel.GiorniPianificazione, ConAnomalie = true });
 
             return View(PianificazioneViewModel.Crea(griglia, oggi,
                 (barcaId, data) => Url.PaginaSupervisore("DettaglioGiorno", new()
