@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
@@ -108,8 +109,14 @@ namespace PortPlanner.Web.Areas.Supervisore
         // Registra una malattia per un dipendente (solo supervisore).
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AllowAnonymous]
         public virtual async Task<IActionResult> RegistraMalattia(Guid dipendenteId, DateOnly dal, DateOnly al, string motivo)
         {
+            if (User.Identity?.IsAuthenticated != true)
+                return Challenge();
+            if (!User.IsInRole(Profili.Supervisore))
+                return Forbid();
+
             var esito = await _assenzeService.Handle(new RegistraMalattiaCommand
             {
                 DipendenteId = dipendenteId,
