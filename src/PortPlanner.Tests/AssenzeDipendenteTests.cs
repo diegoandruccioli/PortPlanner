@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
@@ -12,14 +14,33 @@ using PortPlanner.Web;
 namespace PortPlanner.Tests
 {
     // Verifica le richieste di assenza del dipendente e le relative schermate web.
-    public class AssenzeDipendenteTests : IClassFixture<WebApplicationFactory<Program>>
+    public class AssenzeDipendenteTests : IDisposable
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
+        private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
 
-        // Inizializza i test web con la factory condivisa.
-        public AssenzeDipendenteTests(WebApplicationFactory<Program> app) => _app = app;
+        // Crea una factory con un database in memoria dedicato alla classe di test.
+        public AssenzeDipendenteTests()
+        {
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options;
+
+            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
+                services.AddSingleton(options);
+            }));
+        }
+
+        // Rilascia l'applicazione e la factory di test.
+        public void Dispose()
+        {
+            _app.Dispose();
+            _fabbrica.Dispose();
+        }
 
         // Crea un contesto di dominio isolato con i dati di prova.
         private static PortPlannerDbContext ContestoConSeed()

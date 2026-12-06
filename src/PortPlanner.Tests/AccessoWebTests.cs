@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
@@ -17,7 +19,7 @@ namespace PortPlanner.Tests
 {
     // Avvia l'app in memoria e controlla chi può aprire cosa, passando dal login vero.
     // Serve `npm install` in PortPlanner.Web, come per avviare l'app.
-    public class AccessoWebTests : IClassFixture<WebApplicationFactory<Program>>
+    public class AccessoWebTests : IDisposable
     {
         private const string Supervisore = "mario.rossi@portplanner.it";
         private const string Capogruppo = "anna.conti@portplanner.it";
@@ -43,9 +45,29 @@ namespace PortPlanner.Tests
             "/Dipendente/Turni", "/Dipendente/Profilo", "/Dipendente/Profilo/Preferenze"
         };
 
+        private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
 
-        public AccessoWebTests(WebApplicationFactory<Program> app) => _app = app;
+        // Crea una factory con un database in memoria dedicato alla classe di test.
+        public AccessoWebTests()
+        {
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options;
+
+            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
+                services.AddSingleton(options);
+            }));
+        }
+
+        // Rilascia l'applicazione e la factory di test.
+        public void Dispose()
+        {
+            _app.Dispose();
+            _fabbrica.Dispose();
+        }
 
         private HttpClient Anonimo() => _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 

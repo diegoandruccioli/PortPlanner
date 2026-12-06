@@ -20,13 +20,33 @@ using Xunit;
 
 namespace PortPlanner.Tests
 {
-    public class AssenzeSupervisoreTests : IClassFixture<WebApplicationFactory<Program>>
+    public class AssenzeSupervisoreTests : IDisposable
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
+        private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
 
-        public AssenzeSupervisoreTests(WebApplicationFactory<Program> app) => _app = app;
+        // Crea una factory con un database in memoria dedicato alla classe di test.
+        public AssenzeSupervisoreTests()
+        {
+            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options;
+
+            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
+                services.AddSingleton(options);
+            }));
+        }
+
+        // Rilascia l'applicazione e la factory di test.
+        public void Dispose()
+        {
+            _app.Dispose();
+            _fabbrica.Dispose();
+        }
 
         private static PortPlannerDbContext ContestoConSeed()
         {
