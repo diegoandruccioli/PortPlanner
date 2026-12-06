@@ -291,6 +291,7 @@ namespace PortPlanner.Services.Pianificazione
                     Tipo = TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot,
                     Titolo = avviso.Titolo,
                     Dettaglio = dettaglio,
+                    Mittente = cmd.Mittente,
                     Data = cmd.Istante
                 });
                 _dbContext.Avvisi.Add(nuovo);

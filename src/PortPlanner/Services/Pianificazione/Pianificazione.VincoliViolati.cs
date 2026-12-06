@@ -72,6 +72,7 @@ namespace PortPlanner.Services.Pianificazione
                 Tipo = TipoAvvisoInformativo.VincoloContrattualeViolato,
                 Titolo = $"{entra.Utente.NomeCompleto} assegnato con {quanti}",
                 Dettaglio = dettaglio,
+                Mittente = cmd.Mittente,
                 Link = $"/Capogruppo/GestioneBarca?barcaId={cmd.BarcaId}",
                 Data = cmd.Istante
             });

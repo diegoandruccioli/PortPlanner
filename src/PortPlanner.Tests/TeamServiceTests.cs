@@ -22,6 +22,7 @@ namespace PortPlanner.Tests
     public class TeamServiceTests
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateTimeOffset Istante = new(2026, 11, 17, 9, 15, 0, TimeSpan.FromHours(1));
 
         private static DbContextOptions<PortPlannerDbContext> Opzioni() =>
             new DbContextOptionsBuilder<PortPlannerDbContext>()
@@ -75,7 +76,8 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = persona.Id, ProvenienzaId = aggiunta ? null : origine.Id,
                 DestinazioneId = rimozione ? null : destinazione.Id, Confermata = !aggiunta,
-                NuovoCapogruppoId = cambiaCapogruppo ? sostituto.Id : null, RuoloSezione = persona.RuoloPrincipale
+                NuovoCapogruppoId = cambiaCapogruppo ? sostituto.Id : null, RuoloSezione = persona.RuoloPrincipale,
+                Istante = Istante
             }, s => undo = s);
             Assert.Equal(rimozione ? (Guid?)null : destinazione.Id, persona.TeamId);
             Assert.Equal(cambiaCapogruppo ? sostituto.Id : capogruppo, origine.CapogruppoId);
@@ -112,7 +114,10 @@ namespace PortPlanner.Tests
             var origine = TeamSeed(db, "Team 2");
             var destinazione = TeamSeed(db, "Team 4");
             var senzaTeam = db.Dipendenti.First(d => d.TeamId == null);
-            var comando = new ModificaAppartenenzaTeamCommand { DipendenteId = senzaTeam.Id, DestinazioneId = destinazione.Id };
+            var comando = new ModificaAppartenenzaTeamCommand
+            {
+                DipendenteId = senzaTeam.Id, DestinazioneId = destinazione.Id, Istante = Istante
+            };
             switch (scenario)
             {
                 case "inesistente": comando.DipendenteId = Guid.NewGuid(); break;
@@ -198,7 +203,7 @@ namespace PortPlanner.Tests
                 try
                 {
                     await new TeamService(contesto, gate).Handle(new ModificaAppartenenzaTeamCommand
-                    { DipendenteId = persona.Id, DestinazioneId = teamId }, s => undo = s);
+                    { DipendenteId = persona.Id, DestinazioneId = teamId, Istante = Istante }, s => undo = s);
                     return true;
                 }
                 catch (InvalidOperationException) { return false; }
@@ -223,11 +228,11 @@ namespace PortPlanner.Tests
             var persona = origine.Membri.First(m => m.Id != origine.CapogruppoId);
             TeamUndoSnapshot undo = null;
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
-            { DipendenteId = persona.Id, ProvenienzaId = origine.Id, Confermata = true }, s => undo = s);
+            { DipendenteId = persona.Id, ProvenienzaId = origine.Id, Confermata = true, Istante = Istante }, s => undo = s);
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
-            { DipendenteId = persona.Id, DestinazioneId = altro.Id });
+            { DipendenteId = persona.Id, DestinazioneId = altro.Id, Istante = Istante });
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
-            { DipendenteId = persona.Id, ProvenienzaId = altro.Id, Confermata = true });
+            { DipendenteId = persona.Id, ProvenienzaId = altro.Id, Confermata = true, Istante = Istante });
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
                 servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
             Assert.Null(persona.TeamId);
@@ -248,7 +253,7 @@ namespace PortPlanner.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
             { Nome = "Nuovo team", CapogruppoId = persona.Id }));
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
-            { DipendenteId = persona.Id, DestinazioneId = team.Id, RuoloSezione = persona.RuoloPrincipale });
+            { DipendenteId = persona.Id, DestinazioneId = team.Id, RuoloSezione = persona.RuoloPrincipale, Istante = Istante });
             await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new ModificaTeamCommand
             { TeamId = team.Id, Nome = team.Nome, CapogruppoId = persona.Id }));
             Assert.Equal(team.Id, persona.TeamId);

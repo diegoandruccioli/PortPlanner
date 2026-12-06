@@ -19,6 +19,7 @@ namespace PortPlanner.Services.GestioneTeam
         public Guid? VersioneDestinazione { get; set; }
         public bool Confermata { get; set; }
         public DateTimeOffset? Istante { get; set; }
+        public string Mittente { get; set; }
     }
 
     public record EsitoAppartenenzaTeam(Guid? TeamSelezionatoId, string Messaggio);
@@ -57,20 +58,21 @@ namespace PortPlanner.Services.GestioneTeam
                 throw new InvalidOperationException("La sostituzione del capogruppo non è prevista per questa operazione.");
 
             var nome = persona.Utente.NomeCompleto;
-            var istante = cmd.Istante ?? DateTimeOffset.UtcNow;
+            var istante = cmd.Istante
+                ?? throw new InvalidOperationException("L'istante dell'operazione non è stato specificato.");
             var avvisi = new List<Avviso>();
             if (provenienza != null && !archivia)
                 avvisi.Add(AvvisoMembro(sostituto?.Id ?? provenienza.CapogruppoId.Value,
                     destinazione == null ? TipoAvvisoInformativo.MembroRimossoDalTeam : TipoAvvisoInformativo.MembroSpostatoNelTeam,
                     destinazione == null ? "Membro rimosso dal team" : "Membro spostato dal team",
                     destinazione == null ? $"{nome} è stato rimosso da {provenienza.Nome}."
-                        : $"{nome} è stato spostato da {provenienza.Nome} a {destinazione.Nome}.", istante));
+                        : $"{nome} è stato spostato da {provenienza.Nome} a {destinazione.Nome}.", istante, cmd.Mittente));
             if (destinazione != null)
                 avvisi.Add(AvvisoMembro(destinazione.CapogruppoId.Value,
                     provenienza == null ? TipoAvvisoInformativo.MembroAggiuntoAlTeam : TipoAvvisoInformativo.MembroSpostatoNelTeam,
                     provenienza == null ? "Membro aggiunto al team" : "Membro spostato nel team",
                     provenienza == null ? $"{nome} è stato aggiunto a {destinazione.Nome}."
-                        : $"{nome} è stato spostato da {provenienza.Nome} a {destinazione.Nome}.", istante));
+                        : $"{nome} è stato spostato da {provenienza.Nome} a {destinazione.Nome}.", istante, cmd.Mittente));
 
             void Completa(TeamUndoSnapshot snapshot)
             {
@@ -151,11 +153,11 @@ namespace PortPlanner.Services.GestioneTeam
         };
 
         private static Avviso AvvisoMembro(Guid destinatario, TipoAvvisoInformativo tipo, string titolo,
-            string dettaglio, DateTimeOffset istante) => AvvisiService.Prepara(new CreaAvvisoCommand
+            string dettaglio, DateTimeOffset istante, string mittente) => AvvisiService.Prepara(new CreaAvvisoCommand
         {
             CapogruppoId = destinatario, Tipo = tipo, Titolo = titolo,
             Dettaglio = dettaglio.Length <= 500 ? dettaglio : dettaglio[..499] + "…",
-            Link = "/Capogruppo", Data = istante
+            Mittente = mittente, Link = "/Capogruppo", Data = istante
         });
     }
 }

@@ -11,6 +11,7 @@ namespace PortPlanner.Services.Avvisi
         {
             builder.Property(a => a.Titolo).IsRequired().HasMaxLength(120);
             builder.Property(a => a.Dettaglio).HasMaxLength(500);
+            builder.Property(a => a.Mittente).HasMaxLength(80);
             builder.Property(a => a.Link);
 
             builder
