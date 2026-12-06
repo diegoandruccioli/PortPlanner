@@ -1,3 +1,134 @@
 @import "site.variables.scss";
 
 // Stili della funzione Assenze: le classi nuove si aggiungono qui, non in site.scss.
+.assenze-pagina {
+    .testo-secondario {
+        color: $secondary;
+    }
+}
+
+.assenze-intestazione {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.assenze-schede {
+    display: flex;
+    gap: 1rem;
+    border-bottom: 1px solid $gray-300;
+    margin-bottom: 1rem;
+}
+
+.assenze-scheda {
+    color: $secondary;
+    padding: .75rem .25rem;
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+
+    &.attiva {
+        color: $primary;
+        border-bottom-color: $primary;
+        font-weight: 600;
+    }
+}
+
+.calendario-assenze {
+    overflow-x: auto;
+}
+
+.tabella-calendario-assenze {
+    border-collapse: collapse;
+    width: 100%;
+
+    th,
+    td {
+        border: 1px solid $gray-300;
+        padding: .4rem;
+        text-align: center;
+        min-width: 2.5rem;
+    }
+
+    th:first-child,
+    .nome-persona {
+        text-align: left;
+        min-width: 10rem;
+    }
+}
+
+.barra-assenza {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    border-radius: .25rem;
+    padding: .15rem .3rem;
+    font-weight: 600;
+}
+
+.barra-ferie {
+    color: $green-900;
+    background-color: $green-100;
+}
+
+.barra-permesso {
+    color: $blue-900;
+    background-color: $blue-100;
+}
+
+.barra-malattia {
+    color: $red-900;
+    background-color: $red-100;
+}
+
+.icona-assenza {
+    font-size: .65rem;
+}
+
+.richieste-assenze {
+    display: grid;
+    gap: 1rem;
+}
+
+.card-richiesta-assenza {
+    border: 1px solid $gray-300;
+    border-radius: .5rem;
+    padding: 1rem;
+    background-color: $white;
+}
+
+.card-richiesta-testa {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.badge-stato-assenza {
+    color: $blue-900;
+    background-color: $blue-100;
+    border-radius: .25rem;
+    padding: .2rem .5rem;
+}
+
+.motivo-assenza,
+.turni-coinvolti {
+    margin: .75rem 0;
+}
+
+.riquadro-capogruppo-assente {
+    margin: .75rem 0;
+    padding: .75rem;
+    border-left: .25rem solid $warning;
+    background-color: $yellow-100;
+}
+
+.card-richiesta-azioni {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .5rem;
+}
