@@ -22,7 +22,7 @@ namespace PortPlanner.Tests
 {
     public class AssenzeSupervisoreTests : IDisposable
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
         private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
@@ -46,16 +46,6 @@ namespace PortPlanner.Tests
         {
             _app.Dispose();
             _fabbrica.Dispose();
-        }
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
         }
 
         private async Task<HttpClient> AccediComeAsync(string email, WebApplicationFactory<Program> app = null)
@@ -97,7 +87,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task AnnullaDecisione_DopoApprovazione_RiportaInAttesaUnaSolaVolta()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new AssenzeService(contesto);
             var supId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
             var dip = contesto.Dipendenti.Include(d => d.Utente).First();

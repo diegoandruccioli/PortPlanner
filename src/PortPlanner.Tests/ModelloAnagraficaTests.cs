@@ -8,14 +8,6 @@ namespace PortPlanner.Tests
     // Il database in memoria non fa rispettare i vincoli, quindi qui si provano solo le relazioni, non l'integrità.
     public class ModelloAnagraficaTests
     {
-        private static PortPlannerDbContext NuovoContesto()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            return new PortPlannerDbContext(options);
-        }
-
         [Fact]
         public void Lavoratore_con_team_ruoli_e_patenti_si_rilegge_per_intero()
         {
@@ -36,7 +28,7 @@ namespace PortPlanner.Tests
             team.Membri.Add(anna);
 
             Guid teamId;
-            using (var scrittura = NuovoContesto())
+            using (var scrittura = ContestoDiTest.Vuoto())
             {
                 scrittura.Team.Add(team);
                 scrittura.SaveChanges();
@@ -60,7 +52,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Supervisore_ha_solo_l_utente_e_nessun_dipendente()
         {
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Utenti.Add(new Utente { Email = "mario.rossi@portplanner.it", PasswordHash = Utente.CalcolaHash("x"), Nome = "Mario", Cognome = "Rossi", IsSupervisore = true });
             contesto.SaveChanges();
 
@@ -73,7 +65,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Lavoratore_senza_team_ha_TeamId_vuoto()
         {
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Dipendenti.Add(new Dipendente
             {
                 Utente = new Utente { Email = "marta.pini@portplanner.it", PasswordHash = Utente.CalcolaHash("x"), Nome = "Marta", Cognome = "Pini" },

@@ -12,7 +12,7 @@ namespace PortPlanner.Tests
     // si sovrappongono) si verificano qui sul seed e, più avanti, nei servizi.
     public class SeedTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         // Date diverse per verificare che il seed sia coerente in qualsiasi giorno, anche a cavallo di un anno bisestile.
         public static IEnumerable<object[]> DateDiOggi => new[]
@@ -21,16 +21,6 @@ namespace PortPlanner.Tests
             new object[] { new DateOnly(2027, 12, 29) },
             new object[] { new DateOnly(2028, 2, 27) },
         };
-
-        private static PortPlannerDbContext ContestoConSeed(DateOnly oggi)
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, oggi);
-            return contesto;
-        }
 
         // Una riga per ogni persona assegnata a uno slot, con il sito in cui lavora.
         private static List<(Guid DipendenteId, DateOnly Data, Slot Slot, Guid SitoId)> TurniDelleSingolePersone(PortPlannerDbContext contesto) =>
@@ -46,7 +36,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public void Su_ogni_barca_c_e_un_solo_team_per_data_e_slot(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
 
             var doppioni = contesto.AssegnazioniTeam
                 .AsEnumerable()
@@ -61,7 +51,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public void Nessuna_persona_lavora_in_due_siti_nello_stesso_slot(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
 
             var inDueSiti = TurniDelleSingolePersone(contesto)
                 .GroupBy(t => (t.DipendenteId, t.Data, t.Slot))
@@ -75,7 +65,7 @@ namespace PortPlanner.Tests
         public void Una_persona_non_compare_due_volte_nello_stesso_slot()
         {
             // Vale anche sullo stesso sito: un lavoratore fa un solo ruolo per slot.
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var doppioni = TurniDelleSingolePersone(contesto)
                 .GroupBy(t => (t.DipendenteId, t.Data, t.Slot))
@@ -89,7 +79,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public void Ogni_capogruppo_e_membro_del_suo_team(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
 
             var team = contesto.Team.Include(t => t.Membri).ToList();
 
@@ -105,7 +95,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public void Le_barche_dello_stesso_sito_non_si_sovrappongono(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
 
             var barche = contesto.Barche.AsEnumerable();
 
@@ -124,7 +114,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public void Seed_richieste_contiene_un_esempio_per_ogni_stato(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
 
             var richieste = contesto.Richieste
                 .Include(r => r.AssegnazionePersona).ThenInclude(p => p.AssegnazioneTeam)
@@ -155,7 +145,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public void Seed_assenze_contiene_tipi_stati_e_periodo_di_Anna(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
 
             var assenze = contesto.Assenze
                 .Include(a => a.Dipendente).ThenInclude(d => d.Utente)
@@ -177,7 +167,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public void Seed_disponibilita_e_preferenze_sono_coerenti_con_oggi(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
             var inizioSettimana = oggi.InizioSettimana().AddDays(7);
             var luigi = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Nome == "Luigi" && d.Utente.Cognome == "Marini");
@@ -209,7 +199,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_seed_si_puo_eseguire_due_volte_senza_duplicare_i_dati()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
             var lavoratori = contesto.Dipendenti.Count();
             var assegnazioni = contesto.AssegnazioniTeam.Count();
             var assenze = contesto.Assenze.Count();
@@ -232,8 +222,8 @@ namespace PortPlanner.Tests
         [Fact]
         public void Le_date_sono_relative_a_oggi()
         {
-            var primo = ContestoConSeed(Oggi);
-            var dopo = ContestoConSeed(Oggi.AddDays(10));
+            var primo = ContestoDiTest.ConSeed(Oggi);
+            var dopo = ContestoDiTest.ConSeed(Oggi.AddDays(10));
 
             var barcaA = primo.Barche.Single(b => b.Nome == "Barca A");
             var barcaAUnaSettimanaDopo = dopo.Barche.Single(b => b.Nome == "Barca A");
@@ -247,7 +237,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Gli_utenti_hanno_email_uniche_e_la_stessa_password_di_prova()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var utenti = contesto.Utenti.ToList();
 
@@ -260,7 +250,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_supervisore_e_uno_solo_e_non_e_un_lavoratore()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var supervisore = contesto.Utenti.Include(u => u.Dipendente).Single(u => u.IsSupervisore);
 
@@ -273,7 +263,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Le_ore_settimanali_ci_sono_solo_per_chi_e_a_contratto()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var lavoratori = contesto.Dipendenti.ToList();
 
@@ -286,7 +276,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Chi_e_assegnato_a_un_ruolo_lo_ha_abilitato_o_e_operaio()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var fuoriRuolo = contesto.AssegnazioniPersone
                 .Include(p => p.Dipendente).ThenInclude(d => d.Ruoli)
@@ -302,7 +292,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Nessuna_riga_di_ruolo_abilitato_e_operaio_o_uguale_al_principale()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var extra = contesto.Dipendenti.Include(d => d.Ruoli).AsEnumerable().SelectMany(d => d.Ruoli.Select(r => (d.RuoloPrincipale, r.Ruolo)));
 
@@ -318,7 +308,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_seed_ha_sette_barche_su_quattro_siti_e_il_sito_3_e_libero_oggi()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             Assert.Equal(4, contesto.Siti.Count());
             Assert.Equal(7, contesto.Barche.Count());
@@ -333,7 +323,7 @@ namespace PortPlanner.Tests
         public void Le_barche_per_la_vista_a_31_giorni_arrivano_dopo_la_seconda_settimana(
             string nome, int sito, int giornoArrivo, int giornoPartenza, string gestore)
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var barca = contesto.Barche
                 .Include(b => b.Sito)
@@ -354,7 +344,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(DateDiOggi))]
         public async Task I_turni_delle_barche_F_e_G_non_aggiungono_anomalie(DateOnly oggi)
         {
-            using var contesto = ContestoConSeed(oggi);
+            using var contesto = ContestoDiTest.ConSeed(oggi);
             var validazione = new ValidazioneService(contesto);
 
             var persone = contesto.AssegnazioniPersone
@@ -394,7 +384,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_team_2_gestisce_la_barca_A_con_la_griglia_delle_specifiche()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var barcaA = contesto.Barche
                 .Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
@@ -417,7 +407,7 @@ namespace PortPlanner.Tests
         public void Il_supervisore_impone_il_team_2_nello_slot_di_giovedi_sulla_barca_che_gestisce()
         {
             // Gio 19, 12-18: lo slot è deciso dal supervisore, non dal capogruppo.
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var imposta = contesto.AssegnazioniTeam
                 .Include(a => a.Team)
@@ -431,7 +421,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_seed_contiene_un_caso_per_ogni_anomalia_di_anagrafica()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var stati = contesto.Patenti.AsEnumerable().GroupBy(p => p.StatoAl(Oggi)).ToDictionary(g => g.Key, g => g.Count());
 
@@ -451,7 +441,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Luigi_Marini_e_a_chiamata_e_ha_la_patente_del_muletto_valida()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var luigi = contesto.Dipendenti.Include(d => d.Patenti).Single(d => d.Utente.Cognome == "Marini");
 
@@ -462,7 +452,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_seed_contiene_assegnazioni_con_anomalia_per_le_schermate()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var persone = contesto.AssegnazioniPersone
                 .Include(p => p.Dipendente).ThenInclude(d => d.Patenti)
@@ -494,7 +484,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Marco_Bruno_finisce_alle_24_e_riparte_subito_alle_0_del_giorno_dopo()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var turni = contesto.AssegnazioniPersone
                 .Where(p => p.Dipendente.Utente.Cognome == "Bruno")
@@ -513,7 +503,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Giorgio_Neri_lavora_dodici_ore_di_fila_il_venerdi()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var venerdi = contesto.AssegnazioniPersone
                 .Where(p => p.Dipendente.Utente.Cognome == "Neri" && p.AssegnazioneTeam.Data == Oggi.AddDays(3))
@@ -528,7 +518,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Luigi_Marini_lavora_mercoledi_sulla_A_venerdi_sulla_B_e_lunedi_sulla_C_alle_12_18()
         {
-            using var contesto = ContestoConSeed(Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             var turni = contesto.AssegnazioniPersone
                 .Where(p => p.Dipendente.Utente.Cognome == "Marini")

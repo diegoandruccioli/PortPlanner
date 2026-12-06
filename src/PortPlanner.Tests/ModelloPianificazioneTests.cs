@@ -9,15 +9,7 @@ namespace PortPlanner.Tests
     // una persona su un solo sito per slot, barche che non si sovrappongono) le dovrà controllare il servizio.
     public class ModelloPianificazioneTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
-
-        private static PortPlannerDbContext NuovoContesto()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            return new PortPlannerDbContext(options);
-        }
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static Dipendente NuovoDipendente(string nome, string cognome, Ruolo ruolo) => new()
         {
@@ -67,7 +59,7 @@ namespace PortPlanner.Tests
             assegnazione.Persone.Add(new AssegnazionePersona { Dipendente = sara, Ruolo = Ruolo.Operaio });
             barca.AssegnazioniTeam.Add(assegnazione);
 
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Barche.Add(barca);
             contesto.SaveChanges();
 
@@ -102,7 +94,7 @@ namespace PortPlanner.Tests
                 Gestione = new GestioneBarca(),
             };
 
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Barche.Add(barca);
             contesto.SaveChanges();
 
@@ -132,7 +124,7 @@ namespace PortPlanner.Tests
             var assegnazione = new AssegnazioneTeam { Barca = barca, Data = Oggi, Slot = Slot.Dalle12Alle18, Team = team2, Origine = OrigineAssegnazione.Supervisore };
             assegnazione.Persone.Add(new AssegnazionePersona { Dipendente = marco, Ruolo = Ruolo.Muletista });
 
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Team.AddRange(team2, team4);
             contesto.AssegnazioniTeam.Add(assegnazione);
             contesto.SaveChanges();
@@ -158,7 +150,7 @@ namespace PortPlanner.Tests
         {
             var barca = NuovaBarca();
 
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Barche.Add(barca);
             contesto.SlotNonLavorativi.AddRange(
                 new SlotNonLavorativo { Barca = barca, Data = Oggi, Slot = Slot.Dalle0Alle6 },
@@ -176,7 +168,7 @@ namespace PortPlanner.Tests
         {
             var barca = NuovaBarca();
 
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Barche.Add(barca);
             foreach (var slot in Enum.GetValues<Slot>())
                 contesto.SlotNonLavorativi.Add(new SlotNonLavorativo { Barca = barca, Data = Oggi.AddDays(2), Slot = slot });
@@ -195,7 +187,7 @@ namespace PortPlanner.Tests
             var barca = NuovaBarca();
             barca.Gestione = new GestioneBarca { TeamGestore = team2 };
 
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Team.AddRange(team1, team2);
             contesto.Barche.Add(barca);
             contesto.SlotNonLavorativi.Add(new SlotNonLavorativo { Barca = barca, Data = Oggi, Slot = Slot.Dalle6Alle12 });
@@ -219,7 +211,7 @@ namespace PortPlanner.Tests
             var barca = NuovaBarca();
             barca.Gestione = new GestioneBarca { TeamGestore = team2 };
 
-            using var contesto = NuovoContesto();
+            using var contesto = ContestoDiTest.Vuoto();
             contesto.Team.AddRange(team2, team4);
             contesto.Barche.Add(barca);
             contesto.SlotNonLavorativi.Add(new SlotNonLavorativo { Barca = barca, Data = Oggi, Slot = Slot.Dalle0Alle6 });

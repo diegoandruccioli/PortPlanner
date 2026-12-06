@@ -16,7 +16,7 @@ namespace PortPlanner.Tests
     // Verifica le richieste di assenza del dipendente e le relative schermate web.
     public class AssenzeDipendenteTests : IDisposable
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
         private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
@@ -43,16 +43,6 @@ namespace PortPlanner.Tests
         }
 
         // Crea un contesto di dominio isolato con i dati di prova.
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
-
         // Autentica Sara Fontana e restituisce un client senza redirect automatici.
         private async Task<HttpClient> AccediComeSaraAsync()
         {
@@ -147,7 +137,7 @@ namespace PortPlanner.Tests
                 Assert.NotEqual(altroDipendenteId, creataDalCookie.DipendenteId);
             }
 
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Email == "sara.fontana@portplanner.it");
             var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);

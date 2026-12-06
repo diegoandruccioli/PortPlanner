@@ -13,17 +13,7 @@ namespace PortPlanner.Tests
     // La pagina 2.1: persone dello slot per ruolo e candidati da aggiungere.
     public class GestioneSlotTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
             new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
@@ -49,7 +39,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_sezioni_sono_sempre_tre_e_contengono_le_persone_dello_slot()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pagina = await Pagina(contesto, Slot.Dalle6Alle12);
 
@@ -65,7 +55,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_capogruppo_e_la_patente_scaduta_si_vedono()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var persone = (await Pagina(contesto, Slot.Dalle6Alle12)).Sezioni.SelectMany(s => s.Persone).ToList();
 
@@ -78,7 +68,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Uno_slot_senza_team_non_ha_team_ne_sezioni()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pagina = await Pagina(contesto, Slot.Dalle12Alle18);
 
@@ -89,7 +79,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Fuori_dai_giorni_della_barca_la_pagina_non_esiste()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             Assert.Null(await Pagina(contesto, Slot.Dalle6Alle12, daOggi: -30));
         }
@@ -97,7 +87,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task I_membri_sono_quelli_del_team_dello_slot_e_gli_altri_stanno_a_parte()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var team = contesto.Team.Single(t => t.Nome == "Team 2").Id;
 
             var candidati = await Candidati(contesto, Ruolo.Gruista);
@@ -110,7 +100,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Fuori_competenza_senza_patente_o_con_avvisi_si_finisce_tra_i_meno_adatti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = Tutti(await Candidati(contesto, Ruolo.Gruista)).Where(c => c.Disponibile && c.Assenza == null).ToList();
 
@@ -128,7 +118,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_sezioni_dell_elenco_seguono_l_ordine_adatti_meno_adatti_assenti_non_disponibili()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = await Candidati(contesto, Ruolo.Muletista);
 
@@ -139,7 +129,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Per_operaio_sono_candidati_tutti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = await Candidati(contesto, Ruolo.Operaio);
 
@@ -149,7 +139,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Chi_e_gia_nello_slot_non_si_puo_scegliere_e_va_in_fondo()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = await Candidati(contesto, Ruolo.Muletista);
 
@@ -164,7 +154,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Chi_lavora_nello_stesso_slot_su_un_altro_sito_non_si_puo_scegliere()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var libero = (await Candidati(contesto, Ruolo.Operaio)).AltriTeam.First(c => c.Disponibile);
             contesto.AssegnazioniTeam.Add(new AssegnazioneTeam
             {
@@ -186,7 +176,7 @@ namespace PortPlanner.Tests
         [InlineData(Ruolo.Muletista)]
         public async Task La_patente_viene_prima_dei_vincoli_e_in_scadenza_vale_come_valida(Ruolo ruolo)
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = await Candidati(contesto, ruolo);
 
@@ -205,7 +195,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Per_operaio_viene_prima_chi_non_ha_patenti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = await Candidati(contesto, Ruolo.Operaio);
 
@@ -219,7 +209,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task A_parita_di_patente_vengono_prima_chi_non_ha_avvisi_e_chi_ha_piu_ore_da_fare()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = await Candidati(contesto, Ruolo.Operaio);
 
@@ -253,7 +243,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task A_parita_di_tutto_viene_prima_chi_preferisce_lo_slot()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             await SenzaPreferenze(contesto);
 
             // Un gruppo di candidati uguali in tutto tranne il nome: la preferenza passa dall'ultimo al primo posto.
@@ -278,7 +268,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_ore_mancanti_vengono_prima_della_preferenza()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             await SenzaPreferenze(contesto);
 
             // Due candidati uguali fino agli avvisi, con ore da fare diverse: il primo ne ha di più.
@@ -299,7 +289,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Conta_solo_la_preferenza_dello_slot_cercato_e_vale_anche_per_i_chiamati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             await SenzaPreferenze(contesto);
             var chiamato = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Marini").Id;
             var pini = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Pini").Id;
@@ -316,7 +306,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Chi_e_bloccato_non_mostra_la_preferenza()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             await SenzaPreferenze(contesto);
             var gia = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Fontana").Id;
             await Preferisce(contesto, gia, Slot.Dalle6Alle12);
@@ -330,7 +320,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Gli_avvisi_contrattuali_arrivano_dalla_validazione_e_le_ore_solo_a_chi_ha_il_contratto()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = Tutti(await Candidati(contesto, Ruolo.Operaio, Slot.Dalle0Alle6)).ToList();
 
@@ -348,7 +338,7 @@ namespace PortPlanner.Tests
         [InlineData(5, false)]
         public async Task Le_assenze_del_giorno_comprendono_gli_estremi(int daOggi, bool assente)
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var conti = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Conti").Id;
 
             var assenze = await new AssenzeService(contesto).Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(daOggi) });
@@ -359,7 +349,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_assenze_non_approvate_non_contano_e_la_malattia_prevale()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var fontana = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Fontana").Id;
             var conti = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Conti").Id;
             contesto.Assenze.Add(new Assenza
@@ -392,7 +382,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_capogruppo_assente_si_vede_anche_se_non_e_nel_turno()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var pagina = await Pagina(contesto, Slot.Dalle12Alle18, daOggi: 2);
 
@@ -404,7 +394,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Chi_e_nel_turno_ed_e_assente_lascia_il_turno_scoperto()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var neri = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri").Id;
             contesto.Assenze.Add(new Assenza
             {
@@ -421,7 +411,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Chi_e_assente_si_puo_scegliere_ma_va_dopo_gli_altri_e_prima_dei_bloccati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var candidati = await Servizio(contesto).Query(new CandidatiSlotQuery
             {
@@ -456,7 +446,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Senza_un_team_nello_slot_non_ci_sono_candidati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             Assert.Null(await Candidati(contesto, Ruolo.Operaio, Slot.Dalle12Alle18));
         }

@@ -10,7 +10,7 @@ namespace PortPlanner.Tests
     // il servizio sui casi del seed (Marco Bruno e Giorgio Neri).
     public class ValidazioneTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateOnly Venerdi = new(2026, 11, 20);
         private static readonly DateOnly Sabato = new(2026, 11, 21);
         private static readonly DateTimeOffset IstanteDiProva = new(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
@@ -122,23 +122,13 @@ namespace PortPlanner.Tests
 
         // --- Il servizio, sui casi del seed ---
 
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
-
         private static Guid IdDi(PortPlannerDbContext contesto, string cognome) =>
             contesto.Dipendenti.Single(d => d.Utente.Cognome == cognome).Id;
 
         [Fact]
         public async Task Marco_Bruno_alle_18_24_e_poi_alle_0_6_ha_solo_dodici_ore_consecutive()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new ValidazioneService(contesto);
 
             var risposta = await servizio.Query(new ValutaTurnoQuery
@@ -157,7 +147,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Giorgio_Neri_il_venerdi_ha_dodici_ore_consecutive_e_riposo_nei_limiti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new ValidazioneService(contesto);
 
             var risposta = await servizio.Query(new ValutaTurnoQuery
@@ -176,7 +166,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_candidato_non_ancora_assegnato_riceve_gli_avvisi_che_avrebbe()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new ValidazioneService(contesto);
 
             // Anna Conti lavora oggi dalle 6 alle 12: aggiungere le 12-18 le darebbe 12 ore di fila.
@@ -194,7 +184,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_turno_segnato_non_svolto_non_conta()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new ValidazioneService(contesto);
             var marco = IdDi(contesto, "Bruno");
 
@@ -219,7 +209,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_vincolo_e_sulla_persona_anche_se_i_turni_sono_su_siti_e_team_diversi()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new ValidazioneService(contesto);
 
             // Luigi Marini (a chiamata) lavora venerdì 12-18 sulla Barca B: aggiungere venerdì 6-12 su un altro sito

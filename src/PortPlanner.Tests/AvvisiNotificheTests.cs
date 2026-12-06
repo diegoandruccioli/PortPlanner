@@ -16,18 +16,8 @@ namespace PortPlanner.Tests
 {
     public class AvvisiNotificheTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 9, 15, 0, TimeSpan.FromHours(1));
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
 
         private static Guid CapogruppoId(PortPlannerDbContext contesto) =>
             contesto.Team.Select(t => t.CapogruppoId.Value).First();
@@ -59,7 +49,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Creazione_salva_i_campi_attesi_e_l_istante_passato()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var capogruppoId = CapogruppoId(contesto);
             var dipendenteId = DipendenteId(contesto);
 
@@ -85,7 +75,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Avviso_mittente_opzionale_rispetta_limite_80()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var servizio = new AvvisiService(contesto);
             var senzaMittente = await servizio.Handle(NuovoAvviso(CapogruppoId(contesto)));
             Assert.Null(senzaMittente.Mittente);
@@ -103,7 +93,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task I_titoli_vuoti_e_oltre_il_limite_sono_rifiutati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var avvisi = new AvvisiService(contesto);
             var notifiche = new NotificheService(contesto);
 
@@ -122,7 +112,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Dettaglio_oltre_il_limite_e_link_assoluti_o_con_doppia_barra_sono_rifiutati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var avvisi = new AvvisiService(contesto);
             var notifiche = new NotificheService(contesto);
 
@@ -141,7 +131,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Link_relativi_e_limiti_massimi_sono_accettati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var avviso = NuovoAvviso(CapogruppoId(contesto), "/barca/1");
             avviso.Titolo = new string('a', 120);
             avviso.Dettaglio = new string('b', 500);
@@ -154,7 +144,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Enum_non_definiti_sono_rifiutati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => new AvvisiService(contesto).Handle(new CreaAvvisoCommand
             {
@@ -171,7 +161,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_destinatario_diverso_non_vede_il_messaggio()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var capogruppoId = CapogruppoId(contesto);
             var destinatarioNotifica = DipendenteId(contesto);
             var altroDipendenteId = contesto.Dipendenti.Select(d => d.Id)
@@ -194,7 +184,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Lista_vuota_e_contatore_zero_per_destinatari_senza_messaggi()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var destinatarioInesistente = Guid.NewGuid();
             var avvisi = new AvvisiService(contesto);
             var notifiche = new NotificheService(contesto);
@@ -208,7 +198,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Segna_singolo_e_tutti_come_letti_e_idempotente_senza_cambiare_la_data()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var capogruppoId = CapogruppoId(contesto);
             var dipendenteId = DipendenteId(contesto);
             var servizioAvvisi = new AvvisiService(contesto);
@@ -234,7 +224,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_altro_destinatario_non_puo_segnare_come_letti_avviso_e_notifica()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var capogruppoId = CapogruppoId(contesto);
             var altroCapogruppoId = contesto.Team.Select(t => t.CapogruppoId).First(id => id != capogruppoId);
             var dipendenteId = DipendenteId(contesto);
@@ -256,7 +246,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_filtro_solo_non_letti_separa_avvisi_e_notifiche_letti()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var capogruppoId = contesto.Team.Select(t => t.CapogruppoId)
                 .First(id => contesto.Avvisi.Any(a => a.CapogruppoId == id) == false);
             var dipendenteId = contesto.Dipendenti.Select(d => d.Id)
@@ -288,7 +278,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Notifica_rifiuta_dettaglio_di_501_caratteri_e_accetta_500()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var comando = NuovaNotifica(DipendenteId(contesto));
             comando.Dettaglio = new string('d', 501);
 
@@ -302,7 +292,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Seed_contiene_date_relative_a_oggi_per_avvisi_e_notifiche()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var ieri = new DateTimeOffset(Oggi.AddDays(-1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
             var dueGiorniFa = new DateTimeOffset(Oggi.AddDays(-2).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
@@ -321,7 +311,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Assegnare_un_team_a_una_barca_gestita_crea_avviso_con_istante_del_comando()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
                 .First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
@@ -345,7 +335,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Avviso_team_inserito_usa_orari()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
                 .First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
@@ -364,7 +354,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Assegnare_il_team_gestore_alla_propria_barca_non_crea_avvisi()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var prima = SenzaVincoli(contesto).Count();
@@ -381,7 +371,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Bloccare_uno_slot_di_una_barca_gestita_crea_avviso()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
                 .First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
@@ -402,7 +392,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Avviso_slot_non_lavorativo_usa_orari()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).ThenInclude(g => g.TeamGestore)
                 .First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
@@ -420,7 +410,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Riassegnare_lo_stesso_team_non_crea_un_altro_avviso()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var teamId = contesto.Team.Select(t => t.Id).First(id => id != barca.Gestione.TeamGestoreId);
@@ -439,7 +429,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ribloccare_uno_slot_gia_bloccato_non_crea_un_altro_avviso()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var servizio = Pianificazione(contesto);
@@ -455,7 +445,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Barca_non_gestita_non_genera_avvisi()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var barca = contesto.Barche.Include(b => b.Gestione).First(b => b.Gestione.TeamGestoreId == null);
             var inizio = barca.Arrivo < Oggi ? Oggi : barca.Arrivo;
             var (dataAssegnazione, slotAssegnazione) = SlotLibero(contesto, barca.Id, inizio, barca.Partenza);
@@ -521,7 +511,7 @@ namespace PortPlanner.Tests
             Assert.True(Enum.TryParse("FerieRifiutate", out TipoNotifica ferieRifiutate),
                 "TipoNotifica.FerieRifiutate non è ancora definito.");
 
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendenteId = DipendenteId(contesto);
             var servizio = new NotificheService(contesto);
 
@@ -547,7 +537,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task ApprovaAssenza_crea_FerieApprovate_o_PermessoApprovato()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = contesto.Dipendenti.Include(d => d.Utente).First();
             var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
             var assenze = new AssenzeService(contesto);
@@ -595,7 +585,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task RifiutaAssenza_crea_FerieRifiutate_o_PermessoRifiutato_con_motivo()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = contesto.Dipendenti.Include(d => d.Utente).First();
             var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
             var assenze = new AssenzeService(contesto);
@@ -647,7 +637,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task RegistraMalattia_crea_MalattiaRegistrata()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendenteId = DipendenteId(contesto);
             var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
             var assenze = new AssenzeService(contesto);

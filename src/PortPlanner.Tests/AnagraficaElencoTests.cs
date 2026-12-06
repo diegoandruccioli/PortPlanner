@@ -11,17 +11,7 @@ namespace PortPlanner.Tests
 {
     public class AnagraficaElencoTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static AnagraficaService Servizio(PortPlannerDbContext contesto) =>
             new(contesto, new ValidazioneService(contesto));
@@ -50,7 +40,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Paginazione_fissa_a_dieci_e_pagina_richiesta_limitata()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var prima = await Elenco(contesto);
             var seconda = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 2 });
             var ultima = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 99 });
@@ -68,7 +58,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Conteggio_risultati_filtrati_mantiene_il_totale_iniziale_dei_lavoratori()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var filtrati = await Elenco(contesto, new ElencoDipendentiQuery
             {
                 Oggi = Oggi,
@@ -86,7 +76,7 @@ namespace PortPlanner.Tests
         [InlineData("  sara   fontana ", "Fontana")]
         public async Task Ricerca_per_nome_cognome_e_nome_completo(string ricerca, string cognomeAtteso)
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var elenco = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Ricerca = ricerca });
 
             Assert.Single(elenco.Dipendenti);
@@ -96,7 +86,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Filtri_team_ruolo_contratto_e_ruolo_operaio_implicitamente_disponibile()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var team = contesto.Team.OrderBy(t => t.Nome).First();
             var colTeam = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, TeamId = team.Id });
             var senzaTeam = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, SenzaTeam = true });
@@ -124,7 +114,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ruolo_aggiuntivo_e_filtri_patente_distinguono_tipo_stato_e_assenza()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var giorgio = await Elenco(contesto, new ElencoDipendentiQuery
             {
                 Oggi = Oggi, Ricerca = "Giorgio Neri", Ruolo = Ruolo.Gruista
@@ -165,7 +155,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ordine_predefinito_per_cognome_e_nome_e_ordinamento_decrescente()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var asc = await Elenco(contesto);
             var desc = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Decrescente = true });
             var cognomi = asc.Dipendenti.Select(d => d.Cognome).ToList();
@@ -180,7 +170,7 @@ namespace PortPlanner.Tests
         [InlineData(true)]
         public async Task Lavoratori_senza_team_restano_in_fondo(bool decrescente)
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var tutteLePagine = await TuttiIrisultati(contesto, OrdinamentoDipendenti.Team, decrescente);
             Assert.Null(tutteLePagine[^1].TeamId);
             Assert.All(tutteLePagine.Take(tutteLePagine.Count - 1), d => Assert.NotNull(d.TeamId));
@@ -189,7 +179,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ordinamento_di_ogni_colonna_e_deterministico_con_valori_duplicati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var nonOrdinati = await TuttiIrisultati(contesto, OrdinamentoDipendenti.Cognome, false);
 
             Assert.Contains(nonOrdinati.GroupBy(d => d.Ruoli[0]), g => g.Count() > 1);
@@ -208,7 +198,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Pagine_consecutive_sono_disgiunte_e_coprono_tutti_i_lavoratori()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var prima = await Elenco(contesto);
             var seconda = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 2 });
             var terza = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 3 });
@@ -225,7 +215,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Avvisi_anagrafici_segnalano_patenti_e_date_contrattuali_anomale()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var avvisi = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, SoloConAvvisi = true });
             var cognomi = avvisi.Dipendenti.Select(d => d.Cognome).ToHashSet();
 
@@ -241,7 +231,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Avvisi_turni_riutilizzano_ValidazioneService_e_filtro_mostra_solo_interessati()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var conAvvisi = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, ConAvvisiSuiTurni = true });
             var neri = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Ricerca = "Giorgio Neri" });
 
@@ -254,7 +244,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Conteggio_avvisi_corrisponde_agli_avvisi_distinti_e_non_aumenta_con_assegnazione_duplicata()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var neri = contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == "Neri");
             var assegnazioni = contesto.AssegnazioniPersone.Include(p => p.AssegnazioneTeam)
                 .Where(p => p.DipendenteId == neri.Id && !p.NonSvolto
@@ -312,7 +302,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Conteggio_turni_conta_una_regola_una_volta_con_testi_diversi_per_settimana()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var dipendente = contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == "Neri");
             dipendente.TipoContratto = TipoContratto.AContratto;
             dipendente.OreSettimanali = 38;
@@ -384,7 +374,7 @@ namespace PortPlanner.Tests
         [InlineData(7, false)]
         public async Task Finestra_turni_include_oggi_e_il_sesto_giorno_ma_esclude_il_settimo(int offset, bool atteso)
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var neriId = contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == "Neri").Id;
             var turniNeri = contesto.AssegnazioniPersone.Include(p => p.AssegnazioneTeam)
                 .Where(p => p.DipendenteId == neriId).ToList();
@@ -402,7 +392,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Regole_non_implementate_per_chiamata_non_vengono_dichiarate_verificate()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == "Marini");
             var assegnazioniLuigi = contesto.AssegnazioniPersone.Include(p => p.AssegnazioneTeam)
                 .Where(p => p.DipendenteId == luigi.Id).OrderBy(p => p.AssegnazioneTeam.Data).ToList();

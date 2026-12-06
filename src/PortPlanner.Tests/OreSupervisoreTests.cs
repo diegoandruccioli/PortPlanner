@@ -14,18 +14,9 @@ namespace PortPlanner.Tests
 {
     public class OreSupervisoreTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateOnly Lunedi = new(2026, 11, 16);
         private static readonly DateTimeOffset Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12);
-
-        private static PortPlannerDbContext Contesto()
-        {
-            var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-            var db = new PortPlannerDbContext(opzioni);
-            DataGenerator.Initialize(db, Oggi);
-            return db;
-        }
 
         private sealed class OrologioFisso(DateOnly oggi) : TimeProvider
         {
@@ -44,7 +35,7 @@ namespace PortPlanner.Tests
         [InlineData(23, 11, 23)]
         public async Task Il_mese_segue_oggi_solo_nella_settimana_corrente(int giornoSelezionato, int mese, int giorno)
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var oggi = new DateOnly(2026, 12, 3);
             var controller = Controller(db, oggi);
             var risultato = await controller.Index("Pini", new DateOnly(2026, 11, giornoSelezionato), false, null);
@@ -59,7 +50,7 @@ namespace PortPlanner.Tests
         public async Task Il_riepilogo_a_cavallo_d_anno_comprende_la_settimana_e_l_anno_di_riferimento(
             int anno, int mese, int giorno, int annoPregressi, int straordinariAttesi)
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
             persona.StraordinariPregressi = 250;
             persona.AnnoStraordinariPregressi = annoPregressi;
@@ -109,7 +100,7 @@ namespace PortPlanner.Tests
         [InlineData("Marini", null, null)]
         public async Task I_riepiloghi_applicano_il_contratto(string cognome, int? monte, int? limite)
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == cognome);
             var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
             {
@@ -125,7 +116,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Richieste_in_attesa_si_aggiungono_alle_ore_confermate_una_volta()
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
             var barca = await db.Barche.FirstAsync();
             var supervisore = await db.Utenti.SingleAsync(u => u.IsSupervisore);
@@ -156,7 +147,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_filtro_applica_la_soglia_prima_della_paginazione()
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
             persona.StraordinariPregressi = 240;
             persona.AnnoStraordinariPregressi = Oggi.Year;
@@ -180,7 +171,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_settimana_riporta_solo_assenze_approvate()
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
             var altra = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Ricci");
             db.Assenze.AddRange(
@@ -196,7 +187,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task I_turni_mantengono_lo_stato_e_i_periodi_a_cavallo_d_anno()
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
             var team = await db.Team.FirstAsync();
             var barca = await db.Barche.FirstAsync();
@@ -232,7 +223,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Lo_straordinario_a_cavallo_d_anno_compare_nel_mese_del_turno()
         {
-            using var db = Contesto();
+            using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Pini");
             var team = await db.Team.FirstAsync();
             var barca = await db.Barche.FirstAsync();

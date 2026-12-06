@@ -176,17 +176,7 @@ namespace PortPlanner.Tests
 
         // --- Il servizio, sul seed ---
 
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static Guid IdDi(PortPlannerDbContext contesto, string cognome) =>
             contesto.Dipendenti.Single(d => d.Utente.Cognome == cognome).Id;
@@ -194,7 +184,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_modal_di_Giorgio_Neri_ha_sei_righe_e_un_solo_avviso()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
@@ -208,7 +198,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_righe_di_Giorgio_Neri_hanno_valore_e_spiegazione()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
@@ -228,7 +218,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_modal_di_un_chiamato_per_ora_ha_solo_il_riposo_giornaliero()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi, Istante = IstanteDiProva });
@@ -239,7 +229,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Le_ore_di_Giorgio_Neri_comprendono_il_saldo_degli_straordinari()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
@@ -254,7 +244,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_chiamato_non_ha_monte_ore_ne_straordinari()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
 
             var risposta = await new ValidazioneService(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi, Istante = IstanteDiProva });

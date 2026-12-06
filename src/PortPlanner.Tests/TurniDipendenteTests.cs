@@ -12,18 +12,8 @@ namespace PortPlanner.Tests
 {
     public class TurniDipendenteTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
-
-        private static PortPlannerDbContext ContestoConSeed()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            var contesto = new PortPlannerDbContext(options);
-            DataGenerator.Initialize(contesto, Oggi);
-            return contesto;
-        }
 
         private static Dipendente Persona(PortPlannerDbContext contesto, string nome) =>
             contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Nome == nome);
@@ -39,7 +29,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task I_turni_sono_isolati_per_dipendente()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var sara = Persona(contesto, "Sara");
 
@@ -60,7 +50,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Non_svolto_e_turni_gia_terminati_sono_esclusi()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var sara = Persona(contesto, "Sara");
             var luigiAssegnazioni = contesto.AssegnazioniPersone
@@ -86,7 +76,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task I_confini_di_oggi_distinguono_turno_terminato_in_corso_e_futuro()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var assegnazioniEsistenti = contesto.AssegnazioniPersone
                 .Where(p => p.DipendenteId == luigi.Id)
@@ -120,7 +110,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Turni_multipli_sono_ordinati_e_raggruppati_per_giorno()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var assegnazioni = contesto.AssegnazioniPersone
                 .Include(p => p.AssegnazioneTeam)
@@ -144,7 +134,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Nessun_turno_restituisce_una_lista_vuota()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var sara = Persona(contesto, "Sara");
             foreach (var turno in contesto.AssegnazioniPersone.Where(p => p.DipendenteId == sara.Id))
                 turno.NonSvolto = true;
@@ -158,7 +148,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Luigi_Marini_ha_i_tre_turni_futuri_del_seed()
         {
-            using var contesto = ContestoConSeed();
+            using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
 
             var turni = (await Query(contesto, luigi.Id)).Giorni.SelectMany(g => g.Turni).ToList();
