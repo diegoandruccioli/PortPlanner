@@ -16,6 +16,32 @@ namespace PortPlanner.Services.Assenze
         public DateOnly Al { get; set; }
     }
 
+    // Query per le assenze personali raggruppate per stato.
+    public class AssenzeDipendenteQuery
+    {
+        public Guid DipendenteId { get; set; }
+    }
+
+    // Riga di un'assenza mostrata nel profilo del dipendente.
+    public class AssenzaDipendenteDTO
+    {
+        public Guid Id { get; set; }
+        public TipoAssenza Tipo { get; set; }
+        public DateOnly Dal { get; set; }
+        public DateOnly Al { get; set; }
+        public string Motivo { get; set; }
+        public StatoAssenza Stato { get; set; }
+        public string Periodo => new AssenzaDelGiornoDTO { Dal = Dal, Al = Al }.Periodo;
+    }
+
+    // Elenco delle assenze del dipendente suddiviso nei tre stati visibili.
+    public class AssenzeDipendenteDTO
+    {
+        public List<AssenzaDipendenteDTO> InAttesa { get; set; } = new();
+        public List<AssenzaDipendenteDTO> Approvate { get; set; } = new();
+        public List<AssenzaDipendenteDTO> Rifiutate { get; set; } = new();
+    }
+
     // Intervallo inclusivo per individuare i team con capogruppo assente.
     public class CapogruppiAssentiQuery
     {
@@ -115,6 +141,33 @@ namespace PortPlanner.Services.Assenze
 
     public partial class AssenzeService
     {
+        // Restituisce solo le assenze della persona richiesta, ordinate per data e raggruppate per stato.
+        public async Task<AssenzeDipendenteDTO> Query(AssenzeDipendenteQuery qry)
+        {
+            var assenze = await _dbContext.Assenze
+                .AsNoTracking()
+                .Where(a => a.DipendenteId == qry.DipendenteId)
+                .OrderBy(a => a.Dal)
+                .ThenBy(a => a.Al)
+                .Select(a => new AssenzaDipendenteDTO
+                {
+                    Id = a.Id,
+                    Tipo = a.Tipo,
+                    Dal = a.Dal,
+                    Al = a.Al,
+                    Motivo = a.Motivo,
+                    Stato = a.Stato
+                })
+                .ToListAsync();
+
+            return new AssenzeDipendenteDTO
+            {
+                InAttesa = assenze.Where(a => a.Stato == StatoAssenza.InAttesa).ToList(),
+                Approvate = assenze.Where(a => a.Stato == StatoAssenza.Approvata).ToList(),
+                Rifiutate = assenze.Where(a => a.Stato == StatoAssenza.Rifiutata).ToList()
+            };
+        }
+
         // Una sola assenza per persona. La malattia può stare sopra ferie o permesso, e in quel caso vale lei.
         public async Task<List<AssenzaDelGiornoDTO>> Query(AssenzeDelGiornoQuery qry)
         {
