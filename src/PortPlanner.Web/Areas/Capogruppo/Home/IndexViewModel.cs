@@ -78,22 +78,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 {
                     Nome = sito.Nome,
                     Attenuata = sito.Attenuata,
-                    Barre = sito.Barche.Select(barca => Barra(sito, barca, indirizzi)).ToList(),
+                    Barre = sito.Barche.Select(barca => (BarraGrigliaViewModel)BarraCapogruppoViewModel.Crea(
+                        barca, sito.Giorni.Select(g => g.BarcaId).ToList(), indirizzi.Barca)).ToList(),
                     Celle = sito.Giorni.Select(giorno => Cella(sito, giorno, indirizzi)).ToList()
                 }).ToList()
             };
         }
-
-        // Solo la barca gestita dal team si può aprire; le altre sono grigie.
-        private static BarraGrigliaViewModel Barra(SitoCapogruppoDTO sito, BarcaCapogruppoDTO barca, IndirizziHome indirizzi) =>
-            new BarraCapogruppoViewModel
-            {
-                Etichetta = barca.GestitaDalTeam ? $"{barca.Nome} · Gestisci tu" : barca.Nome,
-                Inizio = sito.Giorni.FindIndex(g => g.BarcaId == barca.Id),
-                Durata = sito.Giorni.Count(g => g.BarcaId == barca.Id),
-                Url = barca.GestitaDalTeam ? indirizzi.Barca(barca.Id) : null,
-                Secondaria = barca.GestitaDalTeam == false
-            };
 
         private static CellaGrigliaViewModel Cella(SitoCapogruppoDTO sito, GiornoCapogruppoDTO giorno, IndirizziHome indirizzi)
         {
@@ -121,22 +111,21 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         private static SegmentoViewModel Segmento(SegmentoDTO segmento, string dove, Guid barcaId, DateOnly data, IndirizziHome indirizzi)
         {
-            var (stato, icona, testo, url) = segmento.Stato switch
+            var (icona, url) = segmento.Stato switch
             {
-                StatoSegmento.Scelto => ("scelto", "fa-check", "lavori, scelto da te", indirizzi.Slot(barcaId, data, segmento.Slot)),
-                StatoSegmento.Imposto => ("imposto", "fa-shield-halved", "imposto dal supervisore", indirizzi.Slot(barcaId, data, segmento.Slot)),
-                StatoSegmento.DaScegliere => ("da-scegliere", "fa-plus", "da scegliere", indirizzi.Barca(barcaId)),
-                StatoSegmento.NonLavorativo => ("non-lavorativo", "fa-ban", "non lavori", null),
-                StatoSegmento.AltroTeam => ("altro-team", null, $"occupato dal {segmento.AltroTeam}", null),
-                _ => ("vuoto", null, "niente per il tuo team", (string)null)
+                StatoSegmento.Scelto => ("fa-check", indirizzi.Slot(barcaId, data, segmento.Slot)),
+                StatoSegmento.Imposto => ("fa-shield-halved", indirizzi.Slot(barcaId, data, segmento.Slot)),
+                StatoSegmento.DaScegliere => ("fa-plus", indirizzi.Barca(barcaId)),
+                StatoSegmento.NonLavorativo => ("fa-ban", (string)null),
+                _ => ((string)null, (string)null)
             };
 
             return new SegmentoViewModel
             {
-                Stato = stato,
+                Stato = TestiStatoSlot.Codice(segmento.Stato),
                 Icona = icona,
-                Sigla = segmento.AltroTeam?.Replace("Team ", "T"),
-                Descrizione = $"{dove}, {Orario(segmento.Slot)}: {testo}",
+                Sigla = TestiStatoSlot.Sigla(segmento.AltroTeam),
+                Descrizione = $"{dove}, {Orario(segmento.Slot)}: {TestiStatoSlot.Testo(segmento.Stato, segmento.AltroTeam)}",
                 Url = url
             };
         }
@@ -163,11 +152,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
     public class RigaCapogruppoViewModel : RigaGrigliaViewModel
     {
         public bool Attenuata { get; set; }
-    }
-
-    public class BarraCapogruppoViewModel : BarraGrigliaViewModel
-    {
-        public bool Secondaria { get; set; }
     }
 
     public class CellaCapogruppoViewModel : CellaGrigliaViewModel

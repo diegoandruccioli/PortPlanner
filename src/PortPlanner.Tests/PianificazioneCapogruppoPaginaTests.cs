@@ -135,12 +135,12 @@ namespace PortPlanner.Tests
         {
             var pagina = Pagina();
 
-            var gestita = Assert.IsType<BarraPianificazioneViewModel>(Assert.Single(pagina.Siti[0].Barre));
+            var gestita = Assert.IsType<BarraCapogruppoViewModel>(Assert.Single(pagina.Siti[0].Barre));
             Assert.Equal("Barca A · Gestisci tu", gestita.Etichetta);
             Assert.Equal($"barca/{Gestita}", gestita.Url);
             Assert.False(gestita.Secondaria);
 
-            var altrui = Assert.IsType<BarraPianificazioneViewModel>(Assert.Single(pagina.Siti[1].Barre));
+            var altrui = Assert.IsType<BarraCapogruppoViewModel>(Assert.Single(pagina.Siti[1].Barre));
             Assert.Equal("Barca B", altrui.Etichetta);
             Assert.Null(altrui.Url);
             Assert.True(altrui.Secondaria);

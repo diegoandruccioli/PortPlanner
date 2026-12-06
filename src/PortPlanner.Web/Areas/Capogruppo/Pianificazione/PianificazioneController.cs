@@ -31,7 +31,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 TeamId = teamId,
                 Da = inizio,
-                Giorni = PianificazioneViewModel.Giorni,
+                Giorni = GrigliaViewModel.GiorniPianificazione,
                 Istante = Orologio.Adesso,
                 ConAnomalie = true
             });
