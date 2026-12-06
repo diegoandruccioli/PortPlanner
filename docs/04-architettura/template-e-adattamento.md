@@ -45,11 +45,11 @@ I componenti usati da più pagine stanno in `wwwroot/js/componenti/`, un file `.
 3. **SG4MVC beta:** se il build fallisce con errori su `MVC.*`, guardare prima lì.
 4. **Password:** SHA-256 senza sale, adatto solo alla demo.
 5. **.NET 8** è fuori supporto dal 10/11/2026: non si migra a .NET 10 senza un motivo.
-6. Pulizia già fatta: tolti logo Onit e titolo "OnModuli" (ora barra con nome PortPlanner), eliminata l'area `Example/Users` (resta consultabile nel repository del docente), aggiunta una pagina `Dashboard` provvisoria come destinazione del login, aggiornato `System.Linq.Dynamic.Core` alla 1.7.4 (nessun avviso di vulnerabilità). Rimossi dal `.csproj` anche i riferimenti `DtsGenerator` dell'esempio: per un nuovo ViewModel che serve a TypeScript vanno ricreati copiandoli dal template.
+6. Pulizia già fatta: tolti logo Onit e titolo "OnModuli" (ora barra con nome PortPlanner), eliminata l'area `Example/Users` (resta consultabile nel repository del docente), aggiunta una pagina `Dashboard` provvisoria come destinazione del login, tolto il codice del template mai usato: `Paging` con il pacchetto `System.Linq.Dynamic.Core`, `PagingViewModel` e i partial `_PagingPartial*` (la lista Utenti ha una paginazione propria), `SimplePropertyModelUnbinder`, `HtmlInputExtension`, alcuni metodi di `MvcExtensions` e `ModelStateRazorPageExtensions`, `AppSettings`, il pacchetto `vue-multiselect` con i suoi bundle. Rimossi dal `.csproj` anche i riferimenti `DtsGenerator` dell'esempio: per un nuovo ViewModel che serve a TypeScript vanno ricreati copiandoli dal template.
 
 ## Librerie front-end
 
-Le librerie sono quelle di `src/PortPlanner.Web/package.json` e si installano con `npm install`: **Bootstrap 5.3.3**, Font Awesome 6.7.1, Vue 2.6.14, SignalR 8.0.7, Toastify 1.12.0, vue-multiselect 2.1.9.
+Le librerie sono quelle di `src/PortPlanner.Web/package.json` e si installano con `npm install`: **Bootstrap 5.3.3**, Font Awesome 6.7.1, Vue 2.6.14, SignalR 8.0.7, Toastify 1.12.0.
 
 Regole per Bootstrap:
 

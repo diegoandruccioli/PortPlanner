@@ -140,23 +140,4 @@ namespace PortPlanner.Web.Infrastructure
             return null;
         }
     }
-
-    public static class ModelStateRazorPageExtensions
-    {
-        public static string GetModelStateDictionaryToJson(this Microsoft.AspNetCore.Mvc.Razor.RazorPageBase page)
-        {
-            var modelstate = new ModelStateDictionary();
-
-            if (page.TempData.ContainsKey(ModelStateToTempDataAttribute.MODELSTATE_KEY))
-            {
-                var deserialisedModelState = ModelStateToTempDataAttribute.DeserialiseModelState(page.TempData[ModelStateToTempDataAttribute.MODELSTATE_KEY] as string);
-                if (deserialisedModelState is ModelStateDictionary)
-                {
-                    modelstate = deserialisedModelState;
-                }
-            }
-
-            return JsonSerializer.ToJsonCamelCase(modelstate);
-        }
-    }
 }

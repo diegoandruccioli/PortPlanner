@@ -1,4 +1,3 @@
-//using PortPlanner.Web.Hubs;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -36,8 +35,6 @@ namespace PortPlanner.Web
 
         public void ConfigureServices(IServiceCollection services)
         {
-            services.Configure<AppSettings>(Configuration.GetSection("AppSettings"));
-
             services.AddDbContext<PortPlannerDbContext>(options =>
             {
                 options.UseInMemoryDatabase(databaseName: "PortPlanner");
