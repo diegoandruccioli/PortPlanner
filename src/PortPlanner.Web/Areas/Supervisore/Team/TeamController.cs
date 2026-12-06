@@ -180,7 +180,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                 {
                     DipendenteId = dipendenteId, ProvenienzaId = provenienzaId, DestinazioneId = destinazioneId,
                     NuovoCapogruppoId = nuovoCapogruppoId, RuoloSezione = ruoloSezione, Confermata = confermata,
-                    VersioneProvenienza = versioneProvenienza, VersioneDestinazione = versioneDestinazione
+                    VersioneProvenienza = versioneProvenienza, VersioneDestinazione = versioneDestinazione,
+                    Mittente = Identita.NomeCompleto, Istante = Orologio.Adesso
                 }, registra);
                 if (!MostraToastAnnullabile(esito.Messaggio, leggiToken()))
                     Alerts.AddSuccess(this, esito.Messaggio, TeamUndoStore.DurataToastMillisecondi);

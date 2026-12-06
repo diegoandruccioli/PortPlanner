@@ -1,11 +1,29 @@
 @inject IHtmlLocalizer<PortPlanner.Web.SharedResource> SharedLocalizer
 @inject Microsoft.Extensions.Options.IOptions<AppSettings> appSettings
+@using PortPlanner.Web.Areas.Capogruppo
+@using PortPlanner.Web.Areas.Capogruppo.Avvisi
+@using PortPlanner.Web.Infrastructure
+@using JsonSerializer = System.Text.Json.JsonSerializer
 @{
     Layout = "_LayoutHtml";
     var version = System.Reflection.Assembly.GetAssembly(typeof(Startup)).GetName().Version;
 
     var identitaCorrente = (PortPlanner.Web.Areas.IdentitaViewModel)ViewData[PortPlanner.Web.Areas.IdentitaViewModel.VIEWDATA_IDENTITACORRENTE_KEY];
     var haBarraLaterale = identitaCorrente != null && PortPlanner.Web.Infrastructure.VociMenu.Per(identitaCorrente.Profilo).Count > 0;
+    var alerts = ViewData[Alerts.ALERTS_KEY] as AlertsDto;
+    var snapshotAvvisiJson = alerts?.HasAlerts == true
+        ? TempData.Peek(CapogruppoBaseController.SnapshotAvvisiLetteTempDataKey) as string
+        : null;
+    var snapshotAvvisi = snapshotAvvisiJson == null
+        ? null
+        : JsonSerializer.Deserialize<RipristinaAvvisiSnapshot>(snapshotAvvisiJson);
+    if (alerts?.HasAlerts != true)
+        TempData.Remove(CapogruppoBaseController.SnapshotAvvisiLetteTempDataKey);
+    if (snapshotAvvisi != null && snapshotAvvisi.CapogruppoId != identitaCorrente?.DipendenteId)
+    {
+        TempData.Remove(CapogruppoBaseController.SnapshotAvvisiLetteTempDataKey);
+        snapshotAvvisi = null;
+    }
 }
 @section metas{
     @RenderSection("metas", false)
@@ -73,6 +91,34 @@ else
 {
     <form method="post" action="@Url.Action(MVC.Login.Logout())" id="POST_LogOut">@Html.AntiForgeryToken()</form>
 }
+@if (snapshotAvvisi != null && alerts?.HasAlerts == true)
+{
+    <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3">
+        @foreach (var alert in alerts.List)
+        {
+            var (colore, icona) = alert.Level switch
+            {
+                AlertsDto.AlertLevelEnum.success => ("text-bg-success", "fa-circle-check"),
+                AlertsDto.AlertLevelEnum.error => ("text-bg-danger", "fa-circle-exclamation"),
+                AlertsDto.AlertLevelEnum.warning => ("text-bg-warning", "fa-triangle-exclamation"),
+                _ => ("text-bg-info", "fa-circle-info")
+            };
+            <div class="toast show @colore" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="toast-body d-flex align-items-center gap-2">
+                    <i class="fa-solid @icona" aria-hidden="true"></i>
+                    <span>@alert.Value</span>
+                    @if (alert.Level == AlertsDto.AlertLevelEnum.success)
+                    {
+                        <form class="ms-auto" method="post" action="/Capogruppo/Avvisi/AnnullaSegnaTutteLette">
+                            @Html.AntiForgeryToken()
+                            <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
 @section googlehead{
     @*<script async src="https://www.googletagmanager.com/gtag/js?id=UA-"></script>
     <script>
@@ -83,9 +129,12 @@ else
     </script>*@
     }
 @section scripts{
-    <script type="text/javascript">
-        @this.RenderAlertsWithToastify()
-    </script>
+    @if (snapshotAvvisi == null)
+    {
+        <script type="text/javascript">
+            @this.RenderAlertsWithToastify()
+        </script>
+    }
 
     @RenderSection("scripts", false)
 }

@@ -4,6 +4,7 @@
 @{
     var area = ViewContext.RouteData.Values["area"] as string;
     var controller = ViewContext.RouteData.Values["controller"] as string;
+    var avvisiNonLetti = ViewData["AvvisiNonLetti"] as int? ?? 0;
 }
 <aside class="offcanvas-lg offcanvas-start text-bg-primary pp-sidebar" tabindex="-1" id="barraLaterale" aria-label="Menu principale">
     <div class="d-flex flex-column w-100 h-100 p-3">
@@ -29,6 +30,10 @@
                    aria-current="@(attiva ? "page" : null)"
                    href="@Url.Action("Index", voce.Controller, new { area = Model.Profilo.ToString() })">
                     <i class="fa-solid @voce.Icona fa-fw" aria-hidden="true"></i>@voce.Testo
+                    @if (Model.Profilo == PortPlanner.Domain.Profilo.Capogruppo && voce.Controller == "Avvisi" && avvisiNonLetti > 0)
+                    {
+                        <span class="pp-sidebar-badge">@avvisiNonLetti</span>
+                    }
                 </a>
             }
         </nav>

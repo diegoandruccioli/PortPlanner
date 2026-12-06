@@ -1,4 +1,82 @@
+@model PortPlanner.Web.Areas.Capogruppo.Avvisi.IndexViewModel
+@using PortPlanner.Web.Areas.Capogruppo.Avvisi
 @{
     ViewData["Title"] = "Avvisi";
 }
-<partial name="_InSviluppo" />
+
+<section class="pp-avvisi" aria-labelledby="titoloAvvisi">
+    <header class="pp-avvisi-intestazione">
+        <h1 id="titoloAvvisi">Avvisi</h1>
+        <p>Informazioni sul tuo team. Sono solo informative: non richiedono risposta.</p>
+    </header>
+    <div class="pp-avvisi-barra">
+        <nav class="pp-avvisi-schede" aria-label="Filtro avvisi">
+            <a class="pp-avvisi-scheda @(Model.SoloNonLetti ? "attiva" : "")"
+               href="@Url.Action("Index", "Avvisi", new { area = "Capogruppo", filtro = "non-letti" })"
+               aria-current="@(Model.SoloNonLetti ? "page" : null)">
+                Non letti (@Model.TotaleNonLetti)
+            </a>
+            <a class="pp-avvisi-scheda @(!Model.SoloNonLetti ? "attiva" : "")"
+               href="@Url.Action("Index", "Avvisi", new { area = "Capogruppo", filtro = "tutte" })"
+               aria-current="@(!Model.SoloNonLetti ? "page" : null)">
+                Tutti (@Model.TotaleTutti)
+            </a>
+        </nav>
+        @if (Model.TotaleNonLetti > 0)
+        {
+            <form method="post" action="/Capogruppo/Avvisi/SegnaTutteLette">
+                @Html.AntiForgeryToken()
+                <button class="btn btn-outline-primary btn-sm" type="submit">Segna tutti come letti</button>
+            </form>
+        }
+    </div>
+
+    @if (Model.Avvisi.Count == 0)
+    {
+        <div class="pp-avvisi-vuoto text-center">
+            <i class="fa-regular fa-bell-slash fa-3x text-secondary mb-3" aria-hidden="true"></i>
+            <h3 class="h6">@(Model.SoloNonLetti ? "Nessun avviso da leggere" : "Nessun avviso")</h3>
+            <p class="text-body-secondary mb-0">
+                @(Model.SoloNonLetti ? "Hai letto tutti i tuoi avvisi." : "Quando il tuo team riceverà un aggiornamento lo vedrai qui.")
+            </p>
+        </div>
+    }
+    else
+    {
+        <ul class="pp-avvisi-lista list-unstyled mb-0">
+            @foreach (var card in Model.Avvisi)
+            {
+                <li class="pp-avviso-voce @(!card.Avviso.Letto ? "non-letto" : "")">
+                    <span class="pp-avviso-punto" aria-hidden="true">
+                        @if (!card.Avviso.Letto)
+                        {
+                            <span class="pp-avviso-pallino"></span>
+                        }
+                    </span>
+                    <span class="pp-avviso-icona" aria-hidden="true">
+                        <i class="@IndexViewModel.IconaPerTipo(card.Avviso.Tipo)"></i>
+                    </span>
+                    <div class="pp-avviso-contenuto">
+                        <h3 class="pp-avviso-titolo">@card.Avviso.Titolo</h3>
+                        @if (!string.IsNullOrWhiteSpace(card.Avviso.Dettaglio))
+                        {
+                            <p class="pp-avviso-dettaglio">@card.Avviso.Dettaglio</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(card.Avviso.Mittente))
+                        {
+                            <p class="pp-avviso-mittente">Da @card.Avviso.Mittente</p>
+                        }
+                        <time class="pp-avviso-data">@Model.FormattaIstante(card.Avviso.Data)</time>
+                    </div>
+                    <form method="post" action="/Capogruppo/Avvisi/Apri">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@card.Avviso.Id" />
+                        <button class="btn btn-link btn-sm pp-avviso-link" type="submit">
+                            @(card.VediBarca ? "Vedi la barca" : "Vai alla home")
+                        </button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+</section>

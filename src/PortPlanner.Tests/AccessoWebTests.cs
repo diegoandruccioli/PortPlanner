@@ -923,6 +923,221 @@ namespace PortPlanner.Tests
             return notifica.Id;
         }
 
+        private Guid AggiungiAvviso(string email, string titolo, string link = null, bool letto = false)
+        {
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var capogruppoId = db.Team
+                .Where(t => t.DataArchiviazione == null && t.Capogruppo.Utente.Email == email)
+                .Select(t => t.CapogruppoId.Value)
+                .Single();
+            var avviso = new Avviso
+            {
+                CapogruppoId = capogruppoId,
+                Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
+                Titolo = titolo,
+                Dettaglio = "Dettaglio di prova.",
+                Link = link,
+                Letto = letto,
+                Data = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.FromHours(1))
+            };
+            db.Avvisi.Add(avviso);
+            db.SaveChanges();
+            return avviso.Id;
+        }
+
+        private string CapogruppoSenzaAvvisi()
+        {
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            return db.Team
+                .Where(t => t.DataArchiviazione == null && t.CapogruppoId != null
+                    && !db.Avvisi.Any(a => a.CapogruppoId == t.CapogruppoId))
+                .Select(t => t.Capogruppo.Utente.Email)
+                .First();
+        }
+
+        private string AltroCapogruppo(string email)
+        {
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            return db.Team
+                .Where(t => t.DataArchiviazione == null && t.CapogruppoId != null
+                    && t.Capogruppo.Utente.Email != email)
+                .Select(t => t.Capogruppo.Utente.Email)
+                .First();
+        }
+
+        [Fact]
+        public async Task Capogruppo_Avvisi_filtra_team_e_aggiorna_conteggi()
+        {
+            AggiungiAvviso(Capogruppo, "Avviso del team");
+            AggiungiAvviso(Capogruppo, "Avviso già letto", letto: true);
+            AggiungiAvviso(AltroCapogruppo(Capogruppo), "Avviso estraneo");
+            int tutti;
+            int nonLetti;
+            using (var scope = _app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                var id = db.Team.Where(t => t.Capogruppo.Utente.Email == Capogruppo)
+                    .Select(t => t.CapogruppoId.Value).Single();
+                tutti = db.Avvisi.Count(a => a.CapogruppoId == id);
+                nonLetti = db.Avvisi.Count(a => a.CapogruppoId == id && !a.Letto);
+            }
+
+            using var client = await Collegato(Capogruppo);
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Capogruppo/Avvisi"));
+
+            Assert.Contains("Avviso del team", html);
+            Assert.DoesNotContain("Avviso estraneo", html);
+            Assert.Contains($"Non letti ({nonLetti})", html);
+            Assert.Contains($"Tutti ({tutti})", html);
+            Assert.Contains($"<span class=\"pp-sidebar-badge\">{nonLetti}</span>", html);
+        }
+
+        [Fact]
+        public async Task Avvisi_lista_vuota_e_link_non_valido()
+        {
+            var email = CapogruppoSenzaAvvisi();
+            using var client = await Collegato(email);
+            var paginaVuota = await client.GetStringAsync("/Capogruppo/Avvisi");
+            Assert.Contains("Nessun avviso", WebUtility.HtmlDecode(paginaVuota));
+
+            var id = AggiungiAvviso(email, "Link non valido", "https://esterno.example/percorso");
+            var barcaId = Guid.NewGuid();
+            var idValido = AggiungiAvviso(email, "Link valido",
+                $"/Capogruppo/GestioneBarca?barcaId={barcaId}");
+            var token = TokenAntiforgery(paginaVuota);
+            var click = await client.PostAsync("/Capogruppo/Avvisi/Apri", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["id"] = id.ToString()
+                }));
+
+            Assert.Equal("/Capogruppo", Destinazione(click));
+
+            var clickValido = await client.PostAsync("/Capogruppo/Avvisi/Apri", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["id"] = idValido.ToString()
+                }));
+            Assert.Equal($"/Capogruppo/GestioneBarca?barcaId={barcaId}", Destinazione(clickValido));
+        }
+
+        [Fact]
+        public async Task Avvisi_segna_singolo_tutti_e_annulla()
+        {
+            var idSingolo = AggiungiAvviso(Capogruppo, "Avviso singolo", "/Capogruppo");
+            var idTutti = AggiungiAvviso(Capogruppo, "Avviso da segnare tutti");
+            var idAltro = AggiungiAvviso(AltroCapogruppo(Capogruppo), "Avviso altro team");
+            using var client = await Collegato(Capogruppo);
+            var pagina = await client.GetStringAsync("/Capogruppo/Avvisi");
+            var token = TokenAntiforgery(pagina);
+
+            var singolo = await client.PostAsync("/Capogruppo/Avvisi/Apri", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["id"] = idSingolo.ToString()
+                }));
+            Assert.Equal("/Capogruppo", Destinazione(singolo));
+
+            using (var scope = _app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                Assert.True(db.Avvisi.Single(a => a.Id == idSingolo).Letto);
+            }
+
+            var tutteLette = await client.PostAsync("/Capogruppo/Avvisi/SegnaTutteLette",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token
+                }));
+            Assert.Equal("/Capogruppo/Avvisi", Destinazione(tutteLette));
+
+            var paginaDopo = WebUtility.HtmlDecode(await client.GetStringAsync("/Capogruppo/Avvisi"));
+            var formAnnulla = Regex.Match(paginaDopo,
+                "<form(?=[^>]*action=\"[^\"]*AnnullaSegnaTutteLette\")[^>]*>.*?</form>", RegexOptions.Singleline).Value;
+            Assert.NotEmpty(formAnnulla);
+            var annulla = await client.PostAsync("/Capogruppo/Avvisi/AnnullaSegnaTutteLette",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(formAnnulla)
+                }));
+            Assert.Equal("/Capogruppo/Avvisi", Destinazione(annulla));
+
+            using (var scope = _app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                Assert.True(db.Avvisi.Single(a => a.Id == idSingolo).Letto);
+                Assert.False(db.Avvisi.Single(a => a.Id == idTutti).Letto);
+                Assert.False(db.Avvisi.Single(a => a.Id == idAltro).Letto);
+            }
+
+            var secondoAnnulla = await client.PostAsync("/Capogruppo/Avvisi/AnnullaSegnaTutteLette",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(paginaDopo)
+                }));
+            var esitoSecondo = WebUtility.HtmlDecode(
+                await (await client.GetAsync(Destinazione(secondoAnnulla))).Content.ReadAsStringAsync());
+            var messaggioErrore = Regex.Match(esitoSecondo,
+                """className:'onit-toastify onit-toastify-error'.*?text:("(?:\\.|[^"\\])*")""",
+                RegexOptions.Singleline);
+            Assert.True(messaggioErrore.Success);
+            Assert.Equal("L'annullamento non è più disponibile.",
+                JsonSerializer.Deserialize<string>(messaggioErrore.Groups[1].Value));
+        }
+
+        [Fact]
+        public async Task Capogruppo_che_cede_team_non_vede_avvisi_storici_e_nuovo_capogruppo_non_vede_precedenti()
+        {
+            Guid idAvviso;
+            Guid idCapogruppoPrecedente;
+            string nuovaEmail;
+            using (var scope = _app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                idCapogruppoPrecedente = db.Dipendenti.Include(d => d.Utente)
+                    .Single(d => d.Utente.Email == Capogruppo).Id;
+                var team = db.Team.Include(t => t.Membri).ThenInclude(m => m.Utente)
+                    .Single(t => t.DataArchiviazione == null && t.CapogruppoId == idCapogruppoPrecedente);
+                var precedente = team.CapogruppoId.Value;
+                var nuovo = team.Membri.First(m => m.Id != precedente && m.TipoContratto == TipoContratto.AContratto);
+                nuovaEmail = nuovo.Utente.Email;
+                var avviso = new Avviso
+                {
+                    CapogruppoId = precedente,
+                    Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
+                    Titolo = "Avviso del periodo precedente",
+                    Dettaglio = "Storico del capogruppo precedente.",
+                    Data = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.FromHours(1))
+                };
+                db.Avvisi.Add(avviso);
+                team.CapogruppoId = nuovo.Id;
+                db.SaveChanges();
+                idAvviso = avviso.Id;
+            }
+
+            using var clientPrecedente = await Collegato(Capogruppo);
+            var paginaPrecedente = await clientPrecedente.GetAsync("/Capogruppo/Avvisi");
+            Assert.NotEqual(HttpStatusCode.OK, paginaPrecedente.StatusCode);
+            Assert.DoesNotContain("Avviso del periodo precedente",
+                WebUtility.HtmlDecode(await paginaPrecedente.Content.ReadAsStringAsync()));
+
+            using var clientNuovo = await Collegato(nuovaEmail);
+            var paginaNuovo = WebUtility.HtmlDecode(await clientNuovo.GetStringAsync("/Capogruppo/Avvisi"));
+            Assert.DoesNotContain("Avviso del periodo precedente", paginaNuovo);
+            Assert.Contains("Nessun avviso", paginaNuovo);
+
+            using var scopeVerifica = _app.Services.CreateScope();
+            var dbVerifica = scopeVerifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            Assert.Equal(idCapogruppoPrecedente,
+                dbVerifica.Avvisi.Single(a => a.Id == idAvviso).CapogruppoId);
+        }
+
         [Fact]
         public async Task Notifiche_click_con_link_non_valido_usa_mappatura_per_tipo()
         {
