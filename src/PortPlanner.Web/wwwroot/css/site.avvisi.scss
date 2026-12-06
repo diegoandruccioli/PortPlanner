@@ -1,3 +1,170 @@
 @import "site.variables.scss";
 
 // Stili della funzione Avvisi: le classi nuove si aggiungono qui, non in site.scss.
+.pp-avvisi-intestazione {
+    margin-bottom: 2rem;
+
+    h1 {
+        margin-bottom: .35rem;
+        font-size: 1.5rem;
+        font-weight: 700;
+    }
+
+    p {
+        margin-bottom: 0;
+        color: $secondary;
+    }
+}
+
+.pp-avvisi-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid $gray-300;
+}
+
+.pp-avvisi-schede {
+    display: flex;
+    gap: 2.5rem;
+}
+
+.pp-avvisi-scheda {
+    padding: .75rem .25rem .55rem;
+    border-bottom: 3px solid transparent;
+    color: $secondary;
+    font-weight: 400;
+    text-decoration: none;
+
+    &:hover {
+        color: $primary;
+    }
+
+    &.attiva {
+        border-bottom-color: $primary;
+        color: $primary;
+        font-weight: 700;
+    }
+}
+
+.pp-avvisi-lista {
+    margin-top: 1.25rem;
+    overflow: hidden;
+    border: 1px solid $gray-300;
+    border-radius: $border-radius;
+    background-color: $white;
+}
+
+.pp-avviso-voce {
+    display: grid;
+    grid-template-columns: 12px 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-bottom: 1px solid $gray-300;
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    &.non-letto .pp-avviso-titolo {
+        font-weight: 700;
+    }
+}
+
+.pp-avviso-punto {
+    display: flex;
+    justify-content: center;
+}
+
+.pp-avviso-pallino {
+    width: .625rem;
+    height: .625rem;
+    border-radius: 50%;
+    background-color: $primary;
+}
+
+.pp-avviso-icona {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background-color: $blue-100;
+    color: $blue-900;
+}
+
+.pp-avviso-contenuto {
+    min-width: 0;
+}
+
+.pp-avviso-titolo {
+    margin-bottom: .25rem;
+    font-size: 1rem;
+    font-weight: 400;
+}
+
+.pp-avviso-dettaglio,
+.pp-avviso-mittente {
+    margin-bottom: .25rem;
+    color: $secondary;
+    font-size: .875rem;
+}
+
+.pp-avviso-mittente,
+.pp-avviso-data {
+    font-size: .75rem;
+}
+
+.pp-avviso-data {
+    color: $secondary;
+}
+
+.pp-avviso-link {
+    white-space: nowrap;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.pp-avvisi-vuoto {
+    display: flex;
+    min-height: 260px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1.25rem;
+    padding: 2rem;
+    border: 1px solid $gray-300;
+    border-radius: $border-radius;
+    background-color: $white;
+
+    h3 {
+        margin-bottom: .5rem;
+        font-size: 1.125rem;
+        font-weight: 700;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .pp-avvisi-barra {
+        align-items: flex-start;
+        flex-direction: column-reverse;
+    }
+
+    .pp-avvisi-schede {
+        width: 100%;
+        justify-content: space-around;
+        gap: 1rem;
+    }
+
+    .pp-avviso-voce {
+        grid-template-columns: 12px 40px minmax(0, 1fr);
+        gap: .75rem;
+        padding: 1rem;
+
+        form {
+            grid-column: 3;
+        }
+    }
+}
