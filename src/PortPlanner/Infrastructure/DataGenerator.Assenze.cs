@@ -27,15 +27,6 @@ namespace PortPlanner.Infrastructure
                 },
                 new()
                 {
-                    Dipendente = organico.Persone["Anna Conti"],
-                    Tipo = TipoAssenza.Ferie,
-                    Dal = oggi.AddDays(12),
-                    Al = oggi.AddDays(13),
-                    Motivo = "Ferie richieste",
-                    Stato = StatoAssenza.InAttesa
-                },
-                new()
-                {
                     Dipendente = organico.Persone["Sara Fontana"],
                     Tipo = TipoAssenza.Permesso,
                     Dal = oggi.AddDays(6),
