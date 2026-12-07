@@ -266,6 +266,28 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task PaginaAssenze_contiene_token_modali_url_e_script()
+        {
+            using var client = await AccediComeSupervisoreAsync();
+
+            var html = await client.GetStringAsync("/Supervisore/Assenze?tab=richieste");
+
+            Assert.NotEmpty(TokenAntiforgery(html));
+            Assert.Contains("data-url-approva=", html);
+            Assert.Contains("data-url-rifiuta=", html);
+            Assert.Contains("data-url-annulla=", html);
+            Assert.Contains("data-url-malattia=", html);
+            Assert.Contains("data-url-turni-coinvolti=", html);
+            Assert.Contains("id=\"registraMalattia\"", html);
+            Assert.Contains("id=\"rifiutaRichiesta\"", html);
+            Assert.Contains("name=\"DipendenteId\"", html);
+            Assert.Matches(@"id=""dalMalattia""[^>]*value=""\d{4}-\d{2}-\d{2}""", html);
+            Assert.Matches(@"id=""alMalattia""[^>]*value=""\d{4}-\d{2}-\d{2}""", html);
+            Assert.Contains("/js/componenti/pp-azioni.js", html);
+            Assert.Contains("/Areas/Supervisore/Assenze/Index.js", html);
+        }
+
+        [Fact]
         public async Task ApprovaAssenza_ConTurniCoinvolti_ElencaTurniENonLiModifica()
         {
             var client = await AccediComeSupervisoreAsync();

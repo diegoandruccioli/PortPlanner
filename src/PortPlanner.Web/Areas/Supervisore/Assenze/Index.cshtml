@@ -10,7 +10,9 @@
          data-url-approva="@Url.Action("Approva", "Assenze", new { area = "Supervisore" })"
          data-url-rifiuta="@Url.Action("Rifiuta", "Assenze", new { area = "Supervisore" })"
          data-url-annulla="@Url.Action("AnnullaDecisione", "Assenze", new { area = "Supervisore" })"
-         data-url-malattia="@Url.Action("RegistraMalattia", "Assenze", new { area = "Supervisore" })">
+         data-url-malattia="@Url.Action("RegistraMalattia", "Assenze", new { area = "Supervisore" })"
+         data-url-turni-coinvolti="@Url.Action("TurniCoinvolti", "Assenze", new { area = "Supervisore" })">
+    @Html.AntiForgeryToken()
 
     <header class="assenze-intestazione">
         <div>
@@ -124,5 +126,70 @@
         </div>
     }
 
+    <div class="modal fade" id="registraMalattia" tabindex="-1" aria-labelledby="titoloRegistraMalattia" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="titoloRegistraMalattia">Registra malattia</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="dipendenteMalattia">Dipendente</label>
+                        <select class="form-select" id="dipendenteMalattia" name="DipendenteId" required>
+                            <option value="">Seleziona un dipendente</option>
+                            @foreach (var dipendente in Model.Dipendenti)
+                            {
+                                <option value="@dipendente.DipendenteId">@dipendente.Nome</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col mb-3">
+                            <label class="form-label" for="dalMalattia">Dal</label>
+                            <input class="form-control" id="dalMalattia" type="date" value="@Model.Oggi.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col mb-3">
+                            <label class="form-label" for="alMalattia">Al</label>
+                            <input class="form-control" id="alMalattia" type="date" value="@Model.Oggi.ToString("yyyy-MM-dd")" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="motivoMalattia">Motivo <span class="text-body-secondary">(facoltativo)</span></label>
+                        <textarea class="form-control" id="motivoMalattia" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <button type="button" class="btn btn-primary" data-registra-malattia>Registra malattia</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="rifiutaRichiesta" tabindex="-1" aria-labelledby="titoloRifiutaRichiesta" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="titoloRifiutaRichiesta">Rifiuta richiesta</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="motivoRifiuto">Motivo <span class="text-body-secondary">(facoltativo)</span></label>
+                    <textarea class="form-control" id="motivoRifiuto" rows="3"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <button type="button" class="btn btn-danger" data-conferma-rifiuto>Rifiuta</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <partial name="_ConfermaEAvviso" />
 </section>
+
+@section scripts {
+    <script src="~/js/componenti/pp-azioni.js" asp-append-version="true"></script>
+    <script src="~/Areas/Supervisore/Assenze/Index.js" asp-append-version="true"></script>
+}
