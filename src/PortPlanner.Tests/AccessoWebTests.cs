@@ -462,8 +462,8 @@ namespace PortPlanner.Tests
 
             Assert.Equal(HttpStatusCode.OK, profilo.StatusCode);
             Assert.Equal(HttpStatusCode.OK, preferenze.StatusCode);
-            Assert.Contains("href=\"/Dipendente/Profilo\" aria-current=\"page\"", htmlProfilo);
-            Assert.Contains("href=\"/Dipendente/Profilo\" aria-current=\"page\"", htmlPreferenze);
+            Assert.Contains("aria-current=\"page\" href=\"/Dipendente/Profilo\"", htmlProfilo);
+            Assert.Contains("aria-current=\"page\" href=\"/Dipendente/Profilo\"", htmlPreferenze);
             Assert.Equal(mostraOre, htmlProfilo.Contains("pp-profilo-ore", StringComparison.Ordinal));
             Assert.Contains("Telefono", htmlProfilo);
             Assert.Contains("Email", htmlProfilo);

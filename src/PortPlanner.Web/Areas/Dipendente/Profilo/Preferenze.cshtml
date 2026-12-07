@@ -16,7 +16,7 @@
 }
 
 <section class="pp-profilo-preferenze" aria-labelledby="titoloPreferenze">
-    <a class="pp-profilo-indietro" href="/Dipendente/Profilo">
+    <a class="pp-profilo-indietro" asp-area="@MVC.Dipendente.Name" asp-controller="@MVC.Dipendente.Profilo.Name" asp-action="@MVC.Dipendente.Profilo.ActionNames.Index">
         <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         Torna al profilo
     </a>

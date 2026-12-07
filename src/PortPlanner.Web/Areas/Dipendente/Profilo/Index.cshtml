@@ -58,7 +58,7 @@
         }
     </section>
 
-    <a class="pp-profilo-card pp-profilo-link" href="/Dipendente/Profilo/Preferenze">
+    <a class="pp-profilo-card pp-profilo-link" asp-area="@MVC.Dipendente.Name" asp-controller="@MVC.Dipendente.Profilo.Name" asp-action="@MVC.Dipendente.Profilo.ActionNames.Preferenze">
         <span>
             <strong>Preferenze di slot</strong>
             <small>@Model.EtichettaPreferenze</small>
@@ -69,7 +69,7 @@
     <section class="pp-profilo-card pp-profilo-assenze" aria-labelledby="titoloAssenze">
         <header class="pp-profilo-assenze-intestazione">
             <h3 id="titoloAssenze">Le mie assenze</h3>
-            <a class="btn btn-primary pp-profilo-assenze-richiesta" href="/Dipendente/Assenze/Richiedi">
+            <a class="btn btn-primary pp-profilo-assenze-richiesta" asp-area="@MVC.Dipendente.Name" asp-controller="@MVC.Dipendente.Assenze.Name" asp-action="@MVC.Dipendente.Assenze.ActionNames.Richiedi">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>
                 Richiedi assenza
             </a>
