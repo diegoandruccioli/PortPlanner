@@ -261,5 +261,18 @@ namespace PortPlanner.Tests
                 servizio.Handle(new AnnullaCambioContrattoCommand(marta.Id, cambiato.Snapshot,
                     "versione-cambiata", ContestoDiTest.Oggi, Istante)));
         }
+
+        [Fact]
+        public async Task Annulla_con_snapshot_non_valido_fallisce()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var marta = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
+            var servizio = Servizio(contesto);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                servizio.Handle(new AnnullaCambioContrattoCommand(marta.Id,
+                    "{\"DatoMancante\":true}", "versione-qualunque",
+                    ContestoDiTest.Oggi, Istante)));
+        }
     }
 }

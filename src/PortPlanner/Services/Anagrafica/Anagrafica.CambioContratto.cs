@@ -228,12 +228,24 @@ namespace PortPlanner.Services.Anagrafica
             try
             {
                 snapshot = JsonSerializer.Deserialize<CambioContrattoSnapshotDTO>(cmd.Snapshot);
+                using var documento = JsonDocument.Parse(cmd.Snapshot);
+                var radice = documento.RootElement;
+                if (!radice.TryGetProperty("DipendenteId", out _) ||
+                    !radice.TryGetProperty("ContrattoPrecedente", out _) ||
+                    !radice.TryGetProperty("OrePrecedenti", out _) ||
+                    !radice.TryGetProperty("StraordinariPregressi", out _) ||
+                    !radice.TryGetProperty("AnnoStraordinariPregressi", out _) ||
+                    !radice.TryGetProperty("DisponibilitaCancellata", out _) ||
+                    !radice.TryGetProperty("IdNotifica", out _) ||
+                    !radice.TryGetProperty("IdAvviso", out _))
+                    throw new JsonException("Lo snapshot non contiene tutti i dati del cambio.");
             }
             catch (JsonException)
             {
                 throw new InvalidOperationException("Il cambio di contratto non può più essere annullato.");
             }
-            if (snapshot == null || snapshot.DipendenteId != cmd.DipendenteId)
+            if (snapshot == null || snapshot.DipendenteId != cmd.DipendenteId
+                || !Enum.IsDefined(snapshot.ContrattoPrecedente))
                 throw new InvalidOperationException("Il cambio di contratto non può più essere annullato.");
 
             var d = await _dbContext.Dipendenti
