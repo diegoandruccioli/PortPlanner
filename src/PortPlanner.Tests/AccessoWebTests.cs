@@ -450,6 +450,20 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
+        [InlineData(Dipendente, false)]
+        [InlineData(DipendenteAChiamata, true)]
+        public async Task Richiedi_assenza_mostra_la_barra_del_contratto_e_profilo_attivo(string email, bool aChiamata)
+        {
+            using var client = await Collegato(email);
+
+            var html = await client.GetStringAsync("/Dipendente/Assenze/Richiedi");
+
+            Assert.Equal(aChiamata, html.Contains("href=\"/Dipendente/Disponibilita\"", StringComparison.Ordinal));
+            Assert.Contains("aria-current=\"page\" href=\"/Dipendente/Profilo\"", html);
+            Assert.DoesNotContain("aria-current=\"page\" href=\"/Dipendente/Turni\"", html);
+        }
+
+        [Theory]
         [InlineData(Dipendente, true)]
         [InlineData(DipendenteAChiamata, false)]
         public async Task Il_profilo_e_le_preferenze_sono_raggiungibili_con_entrambi_i_contratti(string email, bool mostraOre)

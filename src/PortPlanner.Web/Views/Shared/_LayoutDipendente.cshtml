@@ -12,7 +12,8 @@
     var identita = ViewData[IdentitaViewModel.VIEWDATA_IDENTITACORRENTE_KEY] as IdentitaViewModel;
     var alerts = ViewData[Alerts.ALERTS_KEY] as AlertsDto;
     var disponibilitaAttiva = ViewContext.RouteData.Values["controller"]?.ToString() == "Disponibilita";
-    var profiloAttivo = ViewContext.RouteData.Values["controller"]?.ToString() == "Profilo";
+    var profiloAttivo = ViewContext.RouteData.Values["controller"]?.ToString() is "Profilo" or "Assenze";
+    // Le notifiche mantengono attiva la voce Turni perché la campanella è nell'intestazione e non nella barra.
     var notificheAttive = ViewContext.RouteData.Values["controller"]?.ToString() == "Notifiche";
     var turniAttivi = !disponibilitaAttiva && !profiloAttivo;
     var notificheNonLette = ViewData["NotificheNonLette"] as int? ?? 0;

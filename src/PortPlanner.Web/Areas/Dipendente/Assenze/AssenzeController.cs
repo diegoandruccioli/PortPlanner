@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
+using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Areas.Dipendente.Assenze;
 using PortPlanner.Web.Infrastructure;
@@ -14,11 +15,13 @@ namespace PortPlanner.Web.Areas.Dipendente
     public partial class AssenzeController : DipendenteBaseController
     {
         private readonly AssenzeService _assenze;
+        private readonly ProfiloService _profilo;
 
         // Crea il controller con il servizio delle assenze.
-        public AssenzeController(AssenzeService assenze)
+        public AssenzeController(AssenzeService assenze, ProfiloService profilo)
         {
             _assenze = assenze;
+            _profilo = profilo;
         }
 
         // Mostra il form e, se il periodo è valido, il conteggio dei turni coinvolti.
@@ -27,6 +30,15 @@ namespace PortPlanner.Web.Areas.Dipendente
         {
             if (Identita.DipendenteId == null)
                 return Forbid();
+
+            var dati = await _profilo.Query(new ProfiloQuery
+            {
+                DipendenteId = Identita.DipendenteId.Value,
+                Oggi = Orologio.Oggi,
+                Istante = Orologio.Adesso
+            });
+            if (dati == null)
+                return NotFound();
 
             var model = new RichiediAssenzaViewModel { Dal = dal, Al = al };
             if (!ModelState.IsValid)
@@ -54,7 +66,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                 }
             }
 
-            ImpostaLayout();
+            ImpostaLayout(dati.TipoContratto == TipoContratto.AChiamata);
             return View(model);
         }
 
@@ -96,12 +108,12 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         // Prepara i dati condivisi dall'intestazione mobile del dipendente.
-        private void ImpostaLayout()
+        private void ImpostaLayout(bool aChiamata)
         {
             ViewData["Title"] = "Richiedi assenza";
             ViewData["NomeDipendente"] = Identita.NomeCompleto;
             ViewData["InizialiDipendente"] = Identita.Iniziali;
-            ViewData["DipendenteAChiamata"] = false;
+            ViewData["DipendenteAChiamata"] = aChiamata;
         }
 
         // Recupera dal cookie l'identificativo dell'utente che ha effettuato l'accesso.
