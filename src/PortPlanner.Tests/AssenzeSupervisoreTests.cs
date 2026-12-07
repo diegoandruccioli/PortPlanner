@@ -285,6 +285,15 @@ namespace PortPlanner.Tests
             Assert.Matches(@"id=""alMalattia""[^>]*value=""\d{4}-\d{2}-\d{2}""", html);
             Assert.Contains("/js/componenti/pp-azioni.js", html);
             Assert.Contains("/Areas/Supervisore/Assenze/Index.js", html);
+
+            using var scope = _app.Services.CreateScope();
+            var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            foreach (var dipendenteId in await contesto.Dipendenti.Select(d => d.Id).ToListAsync())
+                Assert.Contains($"<option value=\"{dipendenteId}\"", html);
+
+            var script = await client.GetAsync("/Areas/Supervisore/Assenze/Index.js");
+            Assert.Equal(HttpStatusCode.OK, script.StatusCode);
+            Assert.Contains("PortPlanner.azioni", await script.Content.ReadAsStringAsync());
         }
 
         [Fact]
