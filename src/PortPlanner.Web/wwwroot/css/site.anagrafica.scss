@@ -83,13 +83,13 @@
     }
 }
 
-@media (max-width: 991.98px) {
+@include media-breakpoint-down(lg) {
     .pp-r1-utenti .utenti-riga-filtri {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 575.98px) {
+@include media-breakpoint-down(sm) {
     .pp-r1-utenti .utenti-riga-filtri {
         grid-template-columns: minmax(0, 1fr);
     }
