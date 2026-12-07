@@ -7,7 +7,8 @@ using PortPlanner.Domain;
 namespace PortPlanner.Services.Validazione
 {
     // Quello che serve sapere del contratto per le regole su ore e riposi.
-    public record DatiContratto(TipoContratto Tipo, int? OreSettimanali, int StraordinariPregressi = 0, int? AnnoStraordinariPregressi = null);
+    public record DatiContratto(TipoContratto Tipo, int? OreSettimanali, int StraordinariPregressi = 0,
+        int? AnnoStraordinariPregressi = null, DateOnly? DataCambioContratto = null);
 
     // Ore settimanali, straordinari, riposo settimanale e lavoro notturno.
     // Valgono solo per chi è a contratto: per i chiamati nessuna di queste produce avvisi.
@@ -58,7 +59,20 @@ namespace PortPlanner.Services.Validazione
                 return 0;
 
             var pregressi = contratto.AnnoStraordinariPregressi == anno ? contratto.StraordinariPregressi : 0;
-            return pregressi + Straordinari(turni, contratto.OreSettimanali.Value).Where(s => s.Data.Year == anno).Sum(s => s.Ore);
+            return pregressi + Straordinari(contratto, turni).Where(s => s.Data.Year == anno).Sum(s => s.Ore);
+        }
+
+        // Conta gli straordinari dal monte attuale e esclude i turni precedenti all'ultimo cambio.
+        public static List<(DateOnly Data, int Ore)> Straordinari(DatiContratto contratto,
+            IEnumerable<(DateOnly Data, Slot Slot)> turni)
+        {
+            if (contratto.Tipo != TipoContratto.AContratto)
+                return new List<(DateOnly, int)>();
+
+            var nelPeriodo = contratto.DataCambioContratto.HasValue
+                ? turni.Where(t => t.Data >= contratto.DataCambioContratto.Value)
+                : turni;
+            return Straordinari(nelPeriodo, contratto.OreSettimanali.Value);
         }
 
         // Gli avvisi su ore e riposi causati dal turno indicato, dati gli altri turni della persona.

@@ -76,6 +76,37 @@ namespace PortPlanner.Tests
             Assert.Equal(0, RegoleContrattuali.StraordinariNellAnno(contratto, Turni(Slot.Dalle6Alle12, 0), 2027));
         }
 
+        [Fact]
+        public void Senza_data_del_cambio_i_straordinari_restano_identici()
+        {
+            var turni = Turni(Slot.Dalle6Alle12, 0, 1, 2, 3, 4, 5, 6);
+            var contratto = new DatiContratto(TipoContratto.AContratto, 36);
+
+            Assert.Equal(RegoleContrattuali.Straordinari(turni, 36).Sum(s => s.Ore),
+                RegoleContrattuali.StraordinariNellAnno(contratto, turni, 2026));
+        }
+
+        [Fact]
+        public void Con_data_del_cambio_i_turni_precedenti_non_contano()
+        {
+            var prima = Lunedi.AddDays(-7);
+            var turni = new List<(DateOnly Data, Slot Slot)>
+            {
+                (prima, Slot.Dalle6Alle12),
+                (Lunedi, Slot.Dalle6Alle12),
+                (Lunedi.AddDays(1), Slot.Dalle6Alle12),
+                (Lunedi.AddDays(2), Slot.Dalle6Alle12),
+                (Lunedi.AddDays(3), Slot.Dalle6Alle12),
+                (Lunedi.AddDays(4), Slot.Dalle6Alle12),
+                (Lunedi.AddDays(5), Slot.Dalle6Alle12),
+                (Lunedi.AddDays(6), Slot.Dalle6Alle12)
+            };
+            var contratto = new DatiContratto(TipoContratto.AContratto, 36,
+                DataCambioContratto: Lunedi);
+
+            Assert.Equal(6, RegoleContrattuali.StraordinariNellAnno(contratto, turni, 2026));
+        }
+
         [Theory]
         [InlineData(36, 300)]
         [InlineData(38, 250)]
@@ -252,6 +283,22 @@ namespace PortPlanner.Tests
             Assert.Null(risposta.MonteOre);
             Assert.Null(risposta.LimiteStraordinari);
             Assert.Equal(0, risposta.StraordinariAnno);
+        }
+
+        [Fact]
+        public async Task Il_riepilogo_applica_la_data_del_cambio()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var dipendente = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri");
+
+            var prima = await new ValidazioneService(contesto).Query(
+                new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = Oggi, Istante = IstanteDiProva });
+            dipendente.DataCambioContratto = Oggi.AddDays(100);
+            var dopo = await new ValidazioneService(contesto).Query(
+                new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = Oggi, Istante = IstanteDiProva });
+
+            Assert.Equal(52, prima.StraordinariAnno);
+            Assert.Equal(52, dopo.StraordinariAnno);
         }
     }
 }
