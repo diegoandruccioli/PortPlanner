@@ -52,6 +52,9 @@ namespace PortPlanner.Infrastructure
             AggiungiPatente(alessandro, TipoPatente.Gru, oggi.AddDays(350));
 
             var luigi = Persona(organico, "Luigi", "Marini", Ruolo.Muletista, null, oggi.AddYears(-2), TipoContratto.AChiamata);
+            luigi.TipoContrattoPrecedente = TipoContratto.AContratto;
+            luigi.OreSettimanaliPrecedenti = 36;
+            luigi.DataCambioContratto = oggi.AddDays(-60);
             AggiungiPatente(luigi, TipoPatente.Muletto, oggi.AddDays(45));
 
             var beatrice = Persona(organico, "Beatrice", "Villa", Ruolo.Muletista, 36, oggi.AddYears(-4));

@@ -36,10 +36,11 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D28 | Le ore con richiesta in attesa sono un valore separato da quelle confermate. Finché non esiste `Richiesta` l'elenco dei turni in attesa è vuoto. |
 | D29 | Una `Richiesta` conserva richiedente, destinatario, decisore e stato. Gli slot si interpretano nel fuso `Europe/Rome`; è effettivamente in attesa solo prima dell'inizio dello slot. La scadenza persistita viene aggiornata dal comando esplicito, non da un worker né da una Query. |
 | D30 | `Annullata` distingue una richiesta in attesa resa inutile dalla rimozione dello slot da `Ritirata`, scelta del richiedente. Le annullate non contano nelle ore con richieste; il ripristino riapre le pendenti solo prima dell'inizio e ricollega le accettate solo se la persona è nuovamente assegnata. |
-| D31 | `Assenza` ha un periodo a giorni interi inclusivo e conserva stato, motivo del rifiuto e decisore. Ferie e permessi non si sovrappongono a un'altra assenza in attesa o approvata; la malattia, registrata dal supervisore già approvata, può sovrapporsi e resta visibile. Approvare non modifica i turni: quelli non ancora iniziati diventano scoperture. |
-| D32 | Una richiesta conserva `TeamRichiedenteIdStorico` e `TeamRichiedenteNomeStorico`; `TeamRichiedenteId` è il riferimento operativo nullable. Eliminando un team, il riferimento operativo viene azzerato senza cancellare la richiesta. L'eliminazione attende che siano risolte le richieste future modificabili. |
-| D33 | `AssegnazionePersonaIdStorico` e `AssegnazioneDipendenteIdStorico` conservano la prima assegnazione e il lavoratore sulla richiesta come valori scalari, indipendenti dalla FK operativa. |
-| D34 | L'eliminazione di un team esegue un'archiviazione logica (`Team.DataArchiviazione`): i membri e la barca gestita vengono scollegati operativamente, ma il record `Team` resta per lo storico. Usando `RichiesteTempo.InizioSlot(Data, Slot)`, gli slot già iniziati (`<= istante`) e le relative `AssegnazionePersona` restano intatti per non alterare ore lavorate e straordinari; gli slot futuri (`> istante`) vengono liberati. Il team archiviato è escluso dalle funzioni operative ma resta leggibile nello storico della 2.0 e 2.1 in sola lettura; l'Undo lo riattiva senza duplicare i turni passati. |
+| D31 | Cambio contratto: si conserva solo l'ultimo cambio; dopo il cambio gli straordinari si contano dai turni dalla data del cambio; uscendo da "a contratto" il saldo dell'anno si congela in `StraordinariPregressi` e `AnnoStraordinariPregressi`, uscendo da "a chiamata" restano come sono. |
+| D32 | `Assenza` ha un periodo a giorni interi inclusivo e conserva stato, motivo del rifiuto e decisore. Ferie e permessi non si sovrappongono a un'altra assenza in attesa o approvata; la malattia, registrata dal supervisore già approvata, può sovrapporsi e resta visibile. Approvare non modifica i turni: quelli non ancora iniziati diventano scoperture. |
+| D33 | Una richiesta conserva `TeamRichiedenteIdStorico` e `TeamRichiedenteNomeStorico`; `TeamRichiedenteId` è il riferimento operativo nullable. Eliminando un team, il riferimento operativo viene azzerato senza cancellare la richiesta. L'eliminazione attende che siano risolte le richieste future modificabili. |
+| D34 | `AssegnazionePersonaIdStorico` e `AssegnazioneDipendenteIdStorico` conservano la prima assegnazione e il lavoratore sulla richiesta come valori scalari, indipendenti dalla FK operativa. |
+| D35 | L'eliminazione di un team esegue un'archiviazione logica (`Team.DataArchiviazione`): i membri e la barca gestita vengono scollegati operativamente, ma il record `Team` resta per lo storico. Usando `RichiesteTempo.InizioSlot(Data, Slot)`, gli slot già iniziati (`<= istante`) e le relative `AssegnazionePersona` restano intatti per non alterare ore lavorate e straordinari; gli slot futuri (`> istante`) vengono liberati. Il team archiviato è escluso dalle funzioni operative ma resta leggibile nello storico della 2.0 e 2.1 in sola lettura; l'Undo lo riattiva senza duplicare i turni passati. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -149,7 +150,7 @@ Lo storico viene registrato alla prima accettazione o, per le righe legacy ancor
 
 ### Rimandate alle loro schermate
 
-- Storico del contratto: rimandato alla sua schermata, non ancora implementato.
+- Storico del contratto: si conserva soltanto l'ultimo cambio nel `Dipendente`; non esiste una pagina di storico completo.
 
 ## Relazioni in breve
 
