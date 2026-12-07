@@ -25,8 +25,8 @@
             <label class="form-label" for="Tipo">Tipo</label>
             <select class="form-select" id="Tipo" name="Tipo" required>
                 <option value="">Seleziona il tipo di assenza</option>
-                <option value="@TipoAssenza.Ferie">Ferie</option>
-                <option value="@TipoAssenza.Permesso">Permesso</option>
+                <option value="@TipoAssenza.Ferie" selected="@(Model.Tipo == TipoAssenza.Ferie)">Ferie</option>
+                <option value="@TipoAssenza.Permesso" selected="@(Model.Tipo == TipoAssenza.Permesso)">Permesso</option>
             </select>
         </div>
         <div class="pp-assenza-date">

@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
+using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Areas.Dipendente.Assenze;
 using PortPlanner.Web.Infrastructure;
@@ -14,21 +15,39 @@ namespace PortPlanner.Web.Areas.Dipendente
     public partial class AssenzeController : DipendenteBaseController
     {
         private readonly AssenzeService _assenze;
+        private readonly ProfiloService _profilo;
 
         // Crea il controller con il servizio delle assenze.
-        public AssenzeController(AssenzeService assenze)
+        public AssenzeController(AssenzeService assenze, ProfiloService profilo)
         {
             _assenze = assenze;
+            _profilo = profilo;
         }
 
         // Mostra il form e, se il periodo è valido, il conteggio dei turni coinvolti.
         [HttpGet]
-        public virtual async Task<IActionResult> Richiedi(DateOnly? dal, DateOnly? al)
+        public virtual async Task<IActionResult> Richiedi(DateOnly? dal, DateOnly? al, string tipo)
         {
             if (Identita.DipendenteId == null)
                 return Forbid();
 
-            var model = new RichiediAssenzaViewModel { Dal = dal, Al = al };
+            var dati = await _profilo.Query(new ProfiloQuery
+            {
+                DipendenteId = Identita.DipendenteId.Value,
+                Oggi = Orologio.Oggi,
+                Istante = Orologio.Adesso
+            });
+            if (dati == null)
+                return NotFound();
+
+            var tipoValido = Enum.TryParse<TipoAssenza>(tipo, out var tipoParsed) && Enum.IsDefined(tipoParsed);
+            var model = new RichiediAssenzaViewModel
+            {
+                Dal = dal,
+                Al = al,
+                Tipo = tipoValido ? tipoParsed : null,
+                Motivo = TempData["MotivoRichiestaAssenza"] as string ?? string.Empty
+            };
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "Le date inserite non sono valide.", 6000);
@@ -54,7 +73,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                 }
             }
 
-            ImpostaLayout();
+            ImpostaLayout(dati.TipoContratto == TipoContratto.AChiamata);
             return View(model);
         }
 
@@ -69,7 +88,8 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (!ModelState.IsValid || !model.Tipo.HasValue)
             {
                 Alerts.AddError(this, "Completa i campi obbligatori della richiesta.", 6000);
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al });
+                TempData["MotivoRichiestaAssenza"] = model.Motivo;
+                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
             }
 
             try
@@ -88,7 +108,8 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al });
+                TempData["MotivoRichiestaAssenza"] = model.Motivo;
+                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
             }
 
             Alerts.AddSuccess(this, "Richiesta di assenza inviata.", 4000);
@@ -96,12 +117,12 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         // Prepara i dati condivisi dall'intestazione mobile del dipendente.
-        private void ImpostaLayout()
+        private void ImpostaLayout(bool aChiamata)
         {
             ViewData["Title"] = "Richiedi assenza";
             ViewData["NomeDipendente"] = Identita.NomeCompleto;
             ViewData["InizialiDipendente"] = Identita.Iniziali;
-            ViewData["DipendenteAChiamata"] = false;
+            ViewData["DipendenteAChiamata"] = aChiamata;
         }
 
         // Recupera dal cookie l'identificativo dell'utente che ha effettuato l'accesso.

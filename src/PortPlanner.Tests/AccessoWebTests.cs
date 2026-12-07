@@ -450,6 +450,20 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
+        [InlineData(Dipendente, false)]
+        [InlineData(DipendenteAChiamata, true)]
+        public async Task Richiedi_assenza_mostra_la_barra_del_contratto_e_profilo_attivo(string email, bool aChiamata)
+        {
+            using var client = await Collegato(email);
+
+            var html = await client.GetStringAsync("/Dipendente/Assenze/Richiedi");
+
+            Assert.Equal(aChiamata, html.Contains("href=\"/Dipendente/Disponibilita\"", StringComparison.Ordinal));
+            Assert.Contains("aria-current=\"page\" href=\"/Dipendente/Profilo\"", html);
+            Assert.DoesNotContain("aria-current=\"page\" href=\"/Dipendente/Turni\"", html);
+        }
+
+        [Theory]
         [InlineData(Dipendente, true)]
         [InlineData(DipendenteAChiamata, false)]
         public async Task Il_profilo_e_le_preferenze_sono_raggiungibili_con_entrambi_i_contratti(string email, bool mostraOre)
@@ -916,7 +930,7 @@ namespace PortPlanner.Tests
                 Dettaglio = "Dettaglio di prova.",
                 Link = link,
                 Letto = letto,
-                Data = DateTimeOffset.UtcNow
+                Data = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero)
             };
             db.Notifiche.Add(notifica);
             db.SaveChanges();
@@ -1169,6 +1183,60 @@ namespace PortPlanner.Tests
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             Assert.True(db.Notifiche.Single(n => n.Id == idAssoluto).Letto);
             Assert.True(db.Notifiche.Single(n => n.Id == idVuoto).Letto);
+        }
+
+        [Theory]
+        [InlineData("non-letti", "/Dipendente/Notifiche?filtro=non-letti")]
+        [InlineData("tutte", "/Dipendente/Notifiche?filtro=tutte")]
+        [InlineData("arbitrario", "/Dipendente/Notifiche")]
+        public async Task Notifiche_segna_tutte_preserva_solo_filtri_validi(string filtro, string destinazione)
+        {
+            AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Notifica da leggere");
+            using var client = await Collegato(Dipendente);
+            var html = await client.GetStringAsync($"/Dipendente/Notifiche?filtro={filtro}");
+            var valoreAtteso = filtro == "arbitrario" ? "" : filtro;
+            Assert.Contains($"name=\"filtro\" value=\"{valoreAtteso}\"", html);
+
+            var risposta = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(html),
+                    ["filtro"] = filtro
+                }));
+
+            Assert.Equal(destinazione, Destinazione(risposta));
+        }
+
+        [Fact]
+        public async Task Notifiche_annulla_mantiene_filtro_anche_con_snapshot_scaduto()
+        {
+            AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Notifica da leggere");
+            using var client = await Collegato(Dipendente);
+            var html = await client.GetStringAsync("/Dipendente/Notifiche?filtro=non-letti");
+            var segna = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = TokenAntiforgery(html),
+                    ["filtro"] = "non-letti"
+                }));
+            var pagina = Destinazione(segna);
+            Assert.Equal("/Dipendente/Notifiche?filtro=non-letti", pagina);
+            var dopo = await client.GetStringAsync(pagina);
+            var form = Regex.Match(dopo, "<form(?=[^>]*action=\"[^\"]*AnnullaSegnaTutteLette\")[^>]*>.*?</form>",
+                RegexOptions.Singleline).Value;
+            Assert.Contains("name=\"filtro\" value=\"non-letti\"", form);
+            var campi = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = TokenAntiforgery(form),
+                ["filtro"] = "non-letti"
+            };
+
+            var annulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(campi));
+            Assert.Equal(pagina, Destinazione(annulla));
+            var scaduto = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(campi));
+            Assert.Equal(pagina, Destinazione(scaduto));
+            var errore = WebUtility.HtmlDecode(await client.GetStringAsync(Destinazione(scaduto)));
+            Assert.Contains("L'annullamento non è più disponibile.", errore);
         }
 
         [Fact]

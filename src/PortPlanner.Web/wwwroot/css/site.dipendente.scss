@@ -4,7 +4,7 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-width: 390px;
+    max-width: $dipendente-larghezza-max;
     min-height: 100vh;
     margin-inline: auto;
     background: var(--bs-light);
@@ -49,7 +49,7 @@
     left: 50%;
     display: flex;
     width: 100%;
-    max-width: 390px;
+    max-width: $dipendente-larghezza-max;
     min-height: calc(72px + env(safe-area-inset-bottom));
     padding: 0 8px env(safe-area-inset-bottom);
     transform: translateX(-50%);
@@ -128,7 +128,7 @@
     padding: clamp(7rem, 28vh, 12rem) 8px 32px;
 }
 
-@media (max-width: 359.98px) {
+@media (max-width: #{$dipendente-schermo-stretto - .02px}) {
     .pp-turno-riga {
         grid-template-columns: 72px minmax(0, 1fr);
         gap: 8px;

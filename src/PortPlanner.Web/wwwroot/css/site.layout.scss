@@ -15,7 +15,7 @@ $sidebar-larghezza: 240px;
     }
 }
 
-@media (min-width: 992px) {
+@include media-breakpoint-up(lg) {
     .pp-sidebar {
         flex: 0 0 $sidebar-larghezza;
         position: sticky;

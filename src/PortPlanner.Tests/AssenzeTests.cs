@@ -88,6 +88,22 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoAssenza.InAttesa, assenza.Stato);
         }
 
+        [Theory]
+        [InlineData(TipoAssenza.Ferie)]
+        [InlineData(TipoAssenza.Permesso)]
+        public async Task Richiedi_non_crea_notifiche_di_malattia(TipoAssenza tipo)
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var dipendente = Persona(contesto, "Elena");
+            var notifichePrima = await contesto.Notifiche
+                .CountAsync(n => n.DipendenteId == dipendente.Id && n.Tipo == TipoNotifica.MalattiaRegistrata);
+
+            await Richiedi(contesto, dipendente, tipo, 30, 30);
+
+            Assert.Equal(notifichePrima, await contesto.Notifiche
+                .CountAsync(n => n.DipendenteId == dipendente.Id && n.Tipo == TipoNotifica.MalattiaRegistrata));
+        }
+
         [Fact]
         public async Task Richiesta_assenza_riguarda_solo_dipendente()
         {

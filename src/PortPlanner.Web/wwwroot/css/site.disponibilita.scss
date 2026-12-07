@@ -112,7 +112,7 @@
     margin-top: 40px;
 }
 
-@media (max-width: 359.98px) {
+@media (max-width: #{$dipendente-schermo-stretto - .02px}) {
     .pp-disponibilita-giorno {
         padding-inline: 8px;
     }
