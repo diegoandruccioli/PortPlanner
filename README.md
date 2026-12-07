@@ -54,3 +54,4 @@ Sono pronti anche i servizi di Richieste, Assenze, Avvisi, Notifiche e Disponibi
 - [Mockup](docs/03-mockup/README.md): prototipo cliccabile e bozze
 - [Architettura](docs/04-architettura/template-e-adattamento.md): template e piano di adattamento
 - [Test di usabilità con il docente](docs/05-processo/test-usabilita/docente.md)
+- [Il processo di progettazione: il Doppio Rombo](docs/05-processo/doppio-rombo.md)
