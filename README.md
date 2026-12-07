@@ -46,3 +46,11 @@ Progetto in corso. Le schermate seguono il prototipo in `docs/03-mockup/`; le re
 | Dipendente | Turni, Disponibilità (a chiamata), Profilo e preferenze | notifiche, assenze, pagina «Le mie ore» |
 
 Sono pronti anche i servizi di Richieste, Assenze, Avvisi, Notifiche e Disponibilità. L'aggiornamento in tempo reale con SignalR non è ancora attivo. Le pagine mancanti sono nelle [issue aperte](https://github.com/diegoandruccioli/PortPlanner/issues).
+
+## Documentazione
+
+- [Ricerca](docs/01-ricerca/): sketch iniziale e regole contrattuali verificate
+- [Progettazione](docs/02-progettazione/): [specifiche](docs/02-progettazione/specifiche.md) e [specifiche dettagliate](docs/02-progettazione/specifiche-dettagliate.md) (fanno fede in caso di contraddizione)
+- [Mockup](docs/03-mockup/README.md): prototipo cliccabile e bozze
+- [Architettura](docs/04-architettura/template-e-adattamento.md): template e piano di adattamento
+- [Test di usabilità con il docente](docs/05-processo/test-usabilita/docente.md)
