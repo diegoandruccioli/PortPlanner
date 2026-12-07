@@ -10,3 +10,7 @@ $color-background-subtitle: #EFEFEF;
 // Used to be able to edit values of bootstrap scss and css variables
 @import "../../node_modules/bootstrap/scss/_functions";
 @import "../../node_modules/bootstrap/scss/_variables";
+
+// Le larghezze condivise mantengono coerenti il contenuto e la navigazione mobile.
+$dipendente-larghezza-max: 390px;
+$dipendente-schermo-stretto: 360px;
