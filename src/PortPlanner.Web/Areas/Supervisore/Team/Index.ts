@@ -20,6 +20,8 @@
     const capogruppoModifica = document.querySelector<HTMLSelectElement>("#capogruppoModifica");
     if (formModifica && capogruppoModifica) {
         const nomeCapogruppo = (opzione: HTMLOptionElement) => opzione.textContent.split(" · ")[0];
+        const finestraModifica = formModifica.closest<HTMLElement>(".modal");
+        const modaleModifica = (window as any).bootstrap.Modal.getOrCreateInstance(finestraModifica);
         let confermato = false;
         formModifica.addEventListener("submit", async evento => {
             const attuale = Array.from(capogruppoModifica.options).find(o => o.defaultSelected);
@@ -28,14 +30,20 @@
                 return;
             evento.preventDefault();
             const nomeTeam = formModifica.querySelector<HTMLInputElement>("[name=nome]").defaultValue;
+            await new Promise<void>(risolvi => {
+                finestraModifica.addEventListener("hidden.bs.modal", () => risolvi(), { once: true });
+                modaleModifica.hide();
+            });
             const ok = await azioni.chiedi({
                 titolo: "Cambiare il capogruppo di " + nomeTeam + "?",
                 righe: ["Il capogruppo di " + nomeTeam + " passa da " + nomeCapogruppo(attuale)
                     + " a " + nomeCapogruppo(scelto) + "."],
                 pulsante: "Cambia capogruppo"
             });
-            if (!ok)
+            if (!ok) {
+                modaleModifica.show();
                 return;
+            }
             confermato = true;
             formModifica.requestSubmit();
         });
