@@ -16,6 +16,31 @@
         } : undefined);
     }
 
+    const formModifica = document.querySelector<HTMLFormElement>("#modificaTeamModal form");
+    const capogruppoModifica = document.querySelector<HTMLSelectElement>("#capogruppoModifica");
+    if (formModifica && capogruppoModifica) {
+        const nomeCapogruppo = (opzione: HTMLOptionElement) => opzione.textContent.split(" · ")[0];
+        let confermato = false;
+        formModifica.addEventListener("submit", async evento => {
+            const attuale = Array.from(capogruppoModifica.options).find(o => o.defaultSelected);
+            const scelto = capogruppoModifica.selectedOptions[0];
+            if (confermato || !attuale || !scelto || scelto === attuale)
+                return;
+            evento.preventDefault();
+            const nomeTeam = formModifica.querySelector<HTMLInputElement>("[name=nome]").defaultValue;
+            const ok = await azioni.chiedi({
+                titolo: "Cambiare il capogruppo di " + nomeTeam + "?",
+                righe: ["Il capogruppo di " + nomeTeam + " passa da " + nomeCapogruppo(attuale)
+                    + " a " + nomeCapogruppo(scelto) + "."],
+                pulsante: "Cambia capogruppo"
+            });
+            if (!ok)
+                return;
+            confermato = true;
+            formModifica.requestSubmit();
+        });
+    }
+
     const gestione = document.getElementById("gestioneMembri");
     if (!gestione)
         return;
