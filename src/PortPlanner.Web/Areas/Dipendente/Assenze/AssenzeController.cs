@@ -26,7 +26,7 @@ namespace PortPlanner.Web.Areas.Dipendente
 
         // Mostra il form e, se il periodo è valido, il conteggio dei turni coinvolti.
         [HttpGet]
-        public virtual async Task<IActionResult> Richiedi(DateOnly? dal, DateOnly? al)
+        public virtual async Task<IActionResult> Richiedi(DateOnly? dal, DateOnly? al, string tipo)
         {
             if (Identita.DipendenteId == null)
                 return Forbid();
@@ -40,7 +40,14 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (dati == null)
                 return NotFound();
 
-            var model = new RichiediAssenzaViewModel { Dal = dal, Al = al };
+            var tipoValido = Enum.TryParse<TipoAssenza>(tipo, out var tipoParsed) && Enum.IsDefined(tipoParsed);
+            var model = new RichiediAssenzaViewModel
+            {
+                Dal = dal,
+                Al = al,
+                Tipo = tipoValido ? tipoParsed : null,
+                Motivo = TempData["MotivoRichiestaAssenza"] as string ?? string.Empty
+            };
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "Le date inserite non sono valide.", 6000);
@@ -81,7 +88,8 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (!ModelState.IsValid || !model.Tipo.HasValue)
             {
                 Alerts.AddError(this, "Completa i campi obbligatori della richiesta.", 6000);
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al });
+                TempData["MotivoRichiestaAssenza"] = model.Motivo;
+                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
             }
 
             try
@@ -100,7 +108,8 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al });
+                TempData["MotivoRichiestaAssenza"] = model.Motivo;
+                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
             }
 
             Alerts.AddSuccess(this, "Richiesta di assenza inviata.", 4000);

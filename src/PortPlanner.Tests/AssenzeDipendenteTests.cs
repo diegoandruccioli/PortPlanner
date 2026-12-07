@@ -103,6 +103,54 @@ namespace PortPlanner.Tests
             Assert.Contains("La data finale dell'assenza non può precedere", WebUtility.HtmlDecode(html));
         }
 
+        [Theory]
+        [InlineData("Ferie", "Vacanza privata")]
+        [InlineData("Permesso", "")]
+        public async Task Richiesta_invertita_conserva_tipo_e_motivo(string tipo, string motivo)
+        {
+            using var client = await AccediComeSaraAsync();
+            var risposta = await InviaRichiestaAsync(
+                client, "/Dipendente/Assenze/Richiedi", tipo, "2037-01-12", "2037-01-10", motivo);
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            var pagina = risposta.Headers.Location!.OriginalString;
+            Assert.DoesNotContain("motivo", pagina, StringComparison.OrdinalIgnoreCase);
+            var html = await client.GetStringAsync(pagina);
+            Assert.Matches($@"<option value=""{tipo}"" selected(?:=""selected"")?>", html);
+            Assert.Contains($">{motivo}</textarea>", html);
+            Assert.Contains("2037-01-12", html);
+            Assert.Contains("2037-01-10", html);
+        }
+
+        [Fact]
+        public async Task Richiesta_incompleta_conserva_tipo_e_motivo()
+        {
+            using var client = await AccediComeSaraAsync();
+            var risposta = await InviaRichiestaAsync(
+                client, "/Dipendente/Assenze/Richiedi", "Ferie", "", "2037-01-10", "Motivo privato");
+
+            var pagina = risposta.Headers.Location!.OriginalString;
+            Assert.DoesNotContain("motivo", pagina, StringComparison.OrdinalIgnoreCase);
+            var html = await client.GetStringAsync(pagina);
+            Assert.Matches(@"<option value=""Ferie"" selected(?:=""selected"")?>", html);
+            Assert.Contains(">Motivo privato</textarea>", html);
+        }
+
+        [Theory]
+        [InlineData("inesistente")]
+        [InlineData("999")]
+        public async Task Tipo_non_valido_nella_query_viene_ignorato(string tipo)
+        {
+            using var client = await AccediComeSaraAsync();
+
+            var risposta = await client.GetAsync($"/Dipendente/Assenze/Richiedi?tipo={tipo}");
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            var html = await risposta.Content.ReadAsStringAsync();
+            Assert.DoesNotMatch(@"<option value=""(?:Ferie|Permesso)"" selected", html);
+            Assert.DoesNotContain("Le date inserite non sono valide.", html);
+        }
+
         // Un dipendente non può richiedere la registrazione di una malattia dalla schermata.
         [Fact]
         public async Task Malattia_richiesta_dal_dipendente_viene_rifiutata()
