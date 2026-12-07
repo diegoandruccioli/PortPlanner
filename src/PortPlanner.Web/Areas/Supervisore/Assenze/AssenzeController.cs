@@ -53,65 +53,72 @@ namespace PortPlanner.Web.Areas.Supervisore
         // Approva una richiesta di assenza in attesa.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public virtual async Task<IActionResult> Approva(Guid assenzaId)
-        {
-            var esito = await _assenzeService.Handle(new ApprovaAssenzaCommand
+        public virtual Task<IActionResult> Approva(
+            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.ApprovaRichiesta richiesta) =>
+            EseguiAssenza(richiesta, async () =>
             {
-                AssenzaId = assenzaId,
-                DecisoreId = UtenteCorrenteId(),
-                Istante = Orologio.Adesso
+                var esito = await _assenzeService.Handle(new ApprovaAssenzaCommand
+                {
+                    AssenzaId = richiesta.AssenzaId,
+                    DecisoreId = UtenteCorrenteId(),
+                    Istante = Orologio.Adesso
+                });
+                return Json(new
+                {
+                    ok = true,
+                    assenzaId = esito.Assenza.Id,
+                    statoPrima = StatoAssenza.InAttesa,
+                    statoDopo = esito.Assenza.Stato
+                });
             });
-            return Json(new
-            {
-                ok = true,
-                assenzaId = esito.Assenza.Id,
-                statoPrima = StatoAssenza.InAttesa,
-                statoDopo = esito.Assenza.Stato
-            });
-        }
 
         // Rifiuta una richiesta di assenza in attesa con motivo facoltativo.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public virtual async Task<IActionResult> Rifiuta(Guid assenzaId, string motivo)
-        {
-            var esito = await _assenzeService.Handle(new RifiutaAssenzaCommand
+        public virtual Task<IActionResult> Rifiuta(
+            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RifiutaRichiesta richiesta) =>
+            EseguiAssenza(richiesta, async () =>
             {
-                AssenzaId = assenzaId,
-                DecisoreId = UtenteCorrenteId(),
-                MotivoRifiuto = motivo,
-                Istante = Orologio.Adesso
+                var esito = await _assenzeService.Handle(new RifiutaAssenzaCommand
+                {
+                    AssenzaId = richiesta.AssenzaId,
+                    DecisoreId = UtenteCorrenteId(),
+                    MotivoRifiuto = richiesta.Motivo,
+                    Istante = Orologio.Adesso
+                });
+                return Json(new
+                {
+                    ok = true,
+                    assenzaId = esito.Id,
+                    statoPrima = StatoAssenza.InAttesa,
+                    statoDopo = esito.Stato
+                });
             });
-            return Json(new
-            {
-                ok = true,
-                assenzaId = esito.Id,
-                statoPrima = StatoAssenza.InAttesa,
-                statoDopo = esito.Stato
-            });
-        }
 
         // Annulla in modo monouso la decisione precedente su un'assenza.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public virtual async Task<IActionResult> AnnullaDecisione(Guid assenzaId, StatoAssenza statoPrima, StatoAssenza statoDopo)
-        {
-            var esito = await _assenzeService.Handle(new AnnullaDecisioneAssenzaCommand
+        public virtual Task<IActionResult> AnnullaDecisione(
+            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.AnnullaDecisioneRichiesta richiesta) =>
+            EseguiAssenza(richiesta, async () =>
             {
-                AssenzaId = assenzaId,
-                DecisoreId = UtenteCorrenteId(),
-                StatoPrima = statoPrima,
-                StatoDopo = statoDopo,
-                Istante = Orologio.Adesso
+                var esito = await _assenzeService.Handle(new AnnullaDecisioneAssenzaCommand
+                {
+                    AssenzaId = richiesta.AssenzaId,
+                    DecisoreId = UtenteCorrenteId(),
+                    StatoPrima = richiesta.StatoPrima,
+                    StatoDopo = richiesta.StatoDopo,
+                    Istante = Orologio.Adesso
+                });
+                return Json(new { ok = true, assenzaId = esito.Id, stato = esito.Stato });
             });
-            return Json(new { ok = true, assenzaId = esito.Id, stato = esito.Stato });
-        }
 
         // Registra una malattia per un dipendente (solo supervisore).
         [HttpPost]
         [ValidateAntiForgeryToken]
         [AllowAnonymous]
-        public virtual async Task<IActionResult> RegistraMalattia(Guid dipendenteId, DateOnly dal, DateOnly al, string motivo)
+        public virtual async Task<IActionResult> RegistraMalattia(
+            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RegistraMalattiaRichiesta richiesta)
         {
             if (User.Identity?.IsAuthenticated != true)
                 return Challenge();
@@ -121,16 +128,19 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            var esito = await _assenzeService.Handle(new RegistraMalattiaCommand
+            return await EseguiAssenza(richiesta, async () =>
             {
-                DipendenteId = dipendenteId,
-                Dal = dal,
-                Al = al,
-                Motivo = motivo,
-                DecisoreId = UtenteCorrenteId(),
-                Istante = Orologio.Adesso
+                var esito = await _assenzeService.Handle(new RegistraMalattiaCommand
+                {
+                    DipendenteId = richiesta.DipendenteId,
+                    Dal = richiesta.Dal,
+                    Al = richiesta.Al,
+                    Motivo = richiesta.Motivo,
+                    DecisoreId = UtenteCorrenteId(),
+                    Istante = Orologio.Adesso
+                });
+                return Json(new { ok = true, assenzaId = esito.Id });
             });
-            return Json(new { ok = true, assenzaId = esito.Id });
         }
 
         // Restituisce i turni futuri coinvolti da una richiesta di assenza.
@@ -148,9 +158,37 @@ namespace PortPlanner.Web.Areas.Supervisore
             return Json(new
             {
                 assenzaId,
-                turni = richiesta.TurniCoinvolti
+                turni = richiesta.TurniCoinvolti.Select(t => new
+                {
+                    t.AssegnazionePersonaId,
+                    t.BarcaId,
+                    t.BarcaNome,
+                    t.TeamId,
+                    t.Data,
+                    t.Slot,
+                    t.Ruolo,
+                    descrizione = $"{t.BarcaNome} · {t.Data:dd/MM/yyyy} · {t.Slot.OraInizio():00}:00–{t.Slot.OraFine():00}:00 · {t.Ruolo}"
+                })
             });
         }
+
+        private async Task<IActionResult> EseguiAssenza<T>(
+            T richiesta,
+            Func<Task<IActionResult>> comando) where T : class
+        {
+            if (richiesta == null)
+                return BadRequest(new { errore = "Richiesta non valida." });
+
+            try
+            {
+                return await comando();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { errore = ex.Message });
+            }
+        }
+
         private Guid UtenteCorrenteId() =>
             Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     }

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
@@ -24,6 +26,7 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
+        private static int _giorniRichiesta;
         private readonly WebApplicationFactory<Program> _fabbrica = new();
         private readonly WebApplicationFactory<Program> _app;
 
@@ -64,6 +67,193 @@ namespace PortPlanner.Tests
         }
 
         private Task<HttpClient> AccediComeSupervisoreAsync() => AccediComeAsync("mario.rossi@portplanner.it");
+
+        private static string TokenAntiforgery(string html) =>
+            Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
+
+        private async Task<HttpResponseMessage> PostJsonAsync(
+            HttpClient client,
+            string paginaToken,
+            string url,
+            object corpo)
+        {
+            var html = await client.GetStringAsync(paginaToken);
+            using var richiesta = new HttpRequestMessage(HttpMethod.Post, url);
+            richiesta.Headers.Add("RequestVerificationToken", TokenAntiforgery(html));
+            richiesta.Content = new StringContent(JsonSerializer.Serialize(corpo), Encoding.UTF8, "application/json");
+            return await client.SendAsync(richiesta);
+        }
+
+        private async Task<AssenzaDTO> CreaRichiestaInAttesaAsync()
+        {
+            using var scope = _app.Services.CreateScope();
+            var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var dipendente = await contesto.Dipendenti
+                .Include(d => d.Utente)
+                .FirstAsync();
+            var dal = Oggi.AddDays(400 + Interlocked.Increment(ref _giorniRichiesta) * 2);
+            return await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = dipendente.Id,
+                Tipo = TipoAssenza.Ferie,
+                Dal = dal,
+                Al = dal.AddDays(1),
+                RichiedenteId = dipendente.UtenteId,
+                Istante = Istante
+            });
+        }
+
+        [Fact]
+        public async Task Approva_legge_JSON_e_restituisce_lo_stato()
+        {
+            using var client = await AccediComeSupervisoreAsync();
+            var assenza = await CreaRichiestaInAttesaAsync();
+
+            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+                "/Supervisore/Assenze/Approva", new { assenzaId = assenza.Id });
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            using var risultato = JsonDocument.Parse(await risposta.Content.ReadAsStringAsync());
+            Assert.True(risultato.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal(assenza.Id, risultato.RootElement.GetProperty("assenzaId").GetGuid());
+            Assert.Equal((int)StatoAssenza.InAttesa, risultato.RootElement.GetProperty("statoPrima").GetInt32());
+            Assert.Equal((int)StatoAssenza.Approvata, risultato.RootElement.GetProperty("statoDopo").GetInt32());
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("Motivo di prova")]
+        public async Task Rifiuta_legge_JSON_con_motivo_facoltativo(string motivo)
+        {
+            using var client = await AccediComeSupervisoreAsync();
+            var assenza = await CreaRichiestaInAttesaAsync();
+
+            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+                "/Supervisore/Assenze/Rifiuta", new { assenzaId = assenza.Id, motivo });
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            using var scope = _app.Services.CreateScope();
+            var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var aggiornata = await contesto.Assenze.SingleAsync(a => a.Id == assenza.Id);
+            Assert.Equal(StatoAssenza.Rifiutata, aggiornata.Stato);
+            Assert.Equal(motivo, aggiornata.MotivoRifiuto);
+        }
+
+        [Fact]
+        public async Task AnnullaDecisione_usa_i_valori_restituiti_da_Approva()
+        {
+            using var client = await AccediComeSupervisoreAsync();
+            var assenza = await CreaRichiestaInAttesaAsync();
+            var approvazione = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+                "/Supervisore/Assenze/Approva", new { assenzaId = assenza.Id });
+            using var esitoApprovazione = JsonDocument.Parse(await approvazione.Content.ReadAsStringAsync());
+
+            var annullamento = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+                "/Supervisore/Assenze/AnnullaDecisione", new
+                {
+                    assenzaId = esitoApprovazione.RootElement.GetProperty("assenzaId").GetGuid(),
+                    statoPrima = esitoApprovazione.RootElement.GetProperty("statoPrima").GetInt32(),
+                    statoDopo = esitoApprovazione.RootElement.GetProperty("statoDopo").GetInt32()
+                });
+
+            Assert.Equal(HttpStatusCode.OK, annullamento.StatusCode);
+            using var esitoAnnullamento = JsonDocument.Parse(await annullamento.Content.ReadAsStringAsync());
+            Assert.Equal((int)StatoAssenza.InAttesa, esitoAnnullamento.RootElement.GetProperty("stato").GetInt32());
+        }
+
+        [Fact]
+        public async Task RegistraMalattia_da_supervisore_legge_JSON()
+        {
+            using var client = await AccediComeSupervisoreAsync();
+            using var scope = _app.Services.CreateScope();
+            var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var dipendenteId = await contesto.Dipendenti.Select(d => d.Id).FirstAsync();
+            var dal = new DateOnly(2037, 1, 10);
+
+            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze",
+                "/Supervisore/Assenze/RegistraMalattia", new
+                {
+                    dipendenteId,
+                    dal,
+                    al = dal.AddDays(1),
+                    motivo = "Prova"
+                });
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            using var risultato = JsonDocument.Parse(await risposta.Content.ReadAsStringAsync());
+            Assert.True(risultato.RootElement.GetProperty("ok").GetBoolean());
+            Assert.True(risultato.RootElement.GetProperty("assenzaId").GetGuid() != Guid.Empty);
+        }
+
+        [Fact]
+        public async Task RegistraMalattia_con_periodo_invertito_restituisce_errore_400_in_JSON()
+        {
+            using var client = await AccediComeSupervisoreAsync();
+            using var scope = _app.Services.CreateScope();
+            var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var dipendenteId = await contesto.Dipendenti.Select(d => d.Id).FirstAsync();
+            var dal = new DateOnly(2037, 1, 11);
+
+            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze",
+                "/Supervisore/Assenze/RegistraMalattia", new
+                {
+                    dipendenteId,
+                    dal,
+                    al = dal.AddDays(-1),
+                    motivo = ""
+                });
+
+            Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+            using var errore = JsonDocument.Parse(await risposta.Content.ReadAsStringAsync());
+            Assert.Contains("data finale", errore.RootElement.GetProperty("errore").GetString());
+        }
+
+        [Fact]
+        public async Task TurniCoinvolti_restituisce_la_descrizione_pronta_del_turno()
+        {
+            using var client = await AccediComeSupervisoreAsync();
+            using var scope = _app.Services.CreateScope();
+            var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var assegnazioni = await contesto.AssegnazioniPersone
+                .Include(p => p.Dipendente)
+                .Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca)
+                .Where(p => p.NonSvolto == false && p.AssegnazioneTeam.Data >= Oggi)
+                .OrderBy(p => p.AssegnazioneTeam.Data)
+                .ToListAsync();
+            var assenze = await contesto.Assenze
+                .Where(a => a.Stato != StatoAssenza.Rifiutata)
+                .ToListAsync();
+            var assegnazione = assegnazioni.FirstOrDefault(p =>
+                assenze.All(a => a.DipendenteId != p.DipendenteId
+                    || a.Dal > p.AssegnazioneTeam.Data
+                    || a.Al < p.AssegnazioneTeam.Data));
+            Assert.NotNull(assegnazione);
+
+            var data = assegnazione.AssegnazioneTeam.Data;
+            var assenza = await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            {
+                DipendenteId = assegnazione.DipendenteId,
+                Tipo = TipoAssenza.Ferie,
+                Dal = data,
+                Al = data,
+                RichiedenteId = assegnazione.Dipendente.UtenteId,
+                Istante = Istante
+            });
+
+            var risposta = await client.GetAsync(
+                $"/Supervisore/Assenze/TurniCoinvolti?assenzaId={assenza.Id}");
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            using var risultato = JsonDocument.Parse(await risposta.Content.ReadAsStringAsync());
+            var turno = Assert.Single(risultato.RootElement.GetProperty("turni").EnumerateArray());
+            var atteso = $"{assegnazione.AssegnazioneTeam.Barca.Nome} · {data:dd/MM/yyyy} · "
+                + $"{assegnazione.AssegnazioneTeam.Slot.OraInizio():00}:00–"
+                + $"{assegnazione.AssegnazioneTeam.Slot.OraFine():00}:00 · {assegnazione.Ruolo}";
+            Assert.Equal(atteso, turno.GetProperty("descrizione").GetString());
+            Assert.True(turno.TryGetProperty("barcaNome", out _));
+            Assert.True(turno.TryGetProperty("slot", out _));
+            Assert.True(turno.TryGetProperty("ruolo", out _));
+        }
 
         [Fact]
         public async Task Calendario_MostraSoloAssenzeApprovateDelMese()
@@ -135,12 +325,13 @@ namespace PortPlanner.Tests
         public async Task RegistraMalattia_SoloSupervisore_CapogruppoRifiutato()
         {
             var client = await AccediComeAsync("anna.conti@portplanner.it");
-            var pagina = await client.GetStringAsync("/Capogruppo/Home");
-            var token = Regex.Match(pagina, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
-            var res = await client.PostAsync("/Supervisore/Assenze/RegistraMalattia", new FormUrlEncodedContent(new Dictionary<string, string>
+            var res = await PostJsonAsync(client, "/Capogruppo/Home", "/Supervisore/Assenze/RegistraMalattia", new
             {
-                ["__RequestVerificationToken"] = token
-            }));
+                dipendenteId = Guid.NewGuid(),
+                dal = Oggi,
+                al = Oggi,
+                motivo = ""
+            });
             Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
         }
 
