@@ -33,7 +33,9 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             var dipendenteId = Identita.DipendenteId.Value;
             var oggi = Orologio.Oggi;
-            var soloNonLetti = string.Equals(filtro, "non-letti", StringComparison.OrdinalIgnoreCase);
+            filtro = FiltroValido(filtro);
+            var soloNonLetti = filtro == "non-letti";
+            ViewData["FiltroNotifiche"] = filtro;
 
             var tutte = await _notifiche.Query(new NotificheQuery
             {
@@ -92,7 +94,7 @@ namespace PortPlanner.Web.Areas.Dipendente
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public virtual async Task<IActionResult> SegnaTutteLette()
+        public virtual async Task<IActionResult> SegnaTutteLette(string filtro)
         {
             if (Identita.DipendenteId == null)
                 return Forbid();
@@ -111,12 +113,12 @@ namespace PortPlanner.Web.Areas.Dipendente
                 Alerts.AddSuccess(this, "Notifiche segnate come lette", 4000);
             }
 
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public virtual async Task<IActionResult> AnnullaSegnaTutteLette()
+        public virtual async Task<IActionResult> AnnullaSegnaTutteLette(string filtro)
         {
             if (Identita.DipendenteId == null)
                 return Forbid();
@@ -133,7 +135,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (snapshot == null || snapshot.DipendenteId != dipendenteId)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
             }
 
             try
@@ -143,12 +145,15 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
             }
 
             Alerts.AddSuccess(this, "Notifiche ripristinate come non lette.", 4000);
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
         }
+
+        private static string FiltroValido(string filtro) =>
+            filtro is "non-letti" or "tutte" ? filtro : null;
 
         private void PulisciSnapshot()
         {

@@ -140,6 +140,7 @@
                     {
                         <form class="ms-auto" method="post" action="/Dipendente/Notifiche/AnnullaSegnaTutteLette">
                             @Html.AntiForgeryToken()
+                            <input type="hidden" name="filtro" value="@(ViewData["FiltroNotifiche"] as string ?? "")" />
                             <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
                         </form>
                     }

@@ -27,6 +27,7 @@
         {
             <form method="post" action="/Dipendente/Notifiche/SegnaTutteLette">
                 @Html.AntiForgeryToken()
+                <input type="hidden" name="filtro" value="@(ViewData["FiltroNotifiche"] as string ?? "")" />
                 <button class="btn btn-link btn-sm pp-notifiche-segna-tutte" type="submit">Segna tutte come lette</button>
             </form>
         }
