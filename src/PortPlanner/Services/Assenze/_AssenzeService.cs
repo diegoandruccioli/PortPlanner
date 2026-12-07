@@ -124,15 +124,6 @@ namespace PortPlanner.Services.Assenze
             };
 
             _dbContext.Assenze.Add(assenza);
-            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
-            {
-                DipendenteId = cmd.DipendenteId,
-                Tipo = TipoNotifica.MalattiaRegistrata,
-                Titolo = "Malattia registrata",
-                Dettaglio = FormattaPeriodo(cmd.Dal, cmd.Al),
-                Link = "/Dipendente/Turni",
-                Data = cmd.Istante
-            }));
             await _dbContext.SaveChangesAsync();
             return InDTO(assenza);
         }
