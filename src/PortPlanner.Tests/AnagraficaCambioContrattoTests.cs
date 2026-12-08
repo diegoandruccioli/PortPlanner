@@ -16,6 +16,31 @@ namespace PortPlanner.Tests
         private static AnagraficaService Servizio(PortPlanner.Services.PortPlannerDbContext contesto) =>
             new(contesto, new ValidazioneService(contesto));
 
+        private static async Task AggiungiTurno(
+            PortPlanner.Services.PortPlannerDbContext contesto,
+            Guid dipendenteId,
+            Guid teamId,
+            Guid barcaId,
+            DateOnly data,
+            Slot slot)
+        {
+            var turno = new AssegnazioneTeam
+            {
+                BarcaId = barcaId,
+                TeamId = teamId,
+                Data = data,
+                Slot = slot,
+                Origine = OrigineAssegnazione.Supervisore
+            };
+            turno.Persone.Add(new AssegnazionePersona
+            {
+                DipendenteId = dipendenteId,
+                Ruolo = Ruolo.Operaio
+            });
+            contesto.AssegnazioniTeam.Add(turno);
+            await contesto.SaveChangesAsync();
+        }
+
         [Fact]
         public async Task Contratto_a_chiamata_cambia_il_lavoratore_e_i_messaggi()
         {
@@ -187,6 +212,77 @@ namespace PortPlanner.Tests
             Assert.Equal(36, giorgio.OreSettimanali);
             Assert.Equal(TipoContratto.AChiamata, giorgio.TipoContrattoPrecedente);
             Assert.Equal(secondaData, giorgio.DataCambioContratto);
+        }
+
+        [Fact]
+        public async Task Tre_cambi_nello_stesso_anno_non_contano_due_volte_il_primo_periodo()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var dipendente = contesto.Dipendenti.Include(d => d.Utente).Include(d => d.Team)
+                .Single(d => d.Utente.Cognome == "Neri");
+            dipendente.StraordinariPregressi = 0;
+            dipendente.AnnoStraordinariPregressi = null;
+            contesto.AssegnazioniPersone.RemoveRange(
+                contesto.AssegnazioniPersone.Where(p => p.DipendenteId == dipendente.Id));
+            await contesto.SaveChangesAsync();
+
+            var primaData = ContestoDiTest.Oggi.AddDays(-17);
+            var secondaData = ContestoDiTest.Oggi.AddDays(-8);
+            var terzaData = ContestoDiTest.Oggi;
+            var teamId = dipendente.TeamId.Value;
+            var barcaId = await contesto.AssegnazioniTeam
+                .Select(a => a.BarcaId)
+                .FirstAsync();
+
+            for (var i = 0; i < 7; i++)
+                await AggiungiTurno(contesto, dipendente.Id, teamId, barcaId,
+                    primaData.AddDays(-12 + i), Slot.Dalle6Alle12);
+            for (var i = 0; i < 7; i++)
+                await AggiungiTurno(contesto, dipendente.Id, teamId, barcaId,
+                    primaData.AddDays(i), Slot.Dalle6Alle12);
+            for (var i = 0; i < 7; i++)
+                await AggiungiTurno(contesto, dipendente.Id, teamId, barcaId,
+                    secondaData.AddDays(i), Slot.Dalle6Alle12);
+
+            var servizio = Servizio(contesto);
+            Assert.Equal(21, await contesto.AssegnazioniPersone
+                .CountAsync(p => p.DipendenteId == dipendente.Id && p.NonSvolto == false));
+            Assert.Equal(7, await contesto.AssegnazioniPersone
+                .Include(p => p.AssegnazioneTeam)
+                .CountAsync(p => p.DipendenteId == dipendente.Id
+                    && p.AssegnazioneTeam.Data < primaData));
+            Assert.Equal(6, RegoleContrattuali.StraordinariNellAnno(
+                new DatiContratto(TipoContratto.AContratto, 36),
+                Enumerable.Range(0, 7).Select(i =>
+                    (primaData.AddDays(-12 + i), Slot.Dalle6Alle12)).ToList(),
+                primaData.Year));
+            Assert.Equal(6, await new PortPlanner.Services.Validazione.ValidazioneService(contesto).Query(
+                new StraordinariPrimaDiQuery
+                {
+                    DipendenteId = dipendente.Id,
+                    Anno = primaData.Year,
+                    Prima = primaData
+                }));
+            var prima = await servizio.Query(new AnteprimaCambioContrattoQuery(
+                dipendente.Id, primaData, Istante));
+            await servizio.Handle(new CambiaContrattoCommand(dipendente.Id,
+                TipoContratto.AChiamata, null, prima.Versione,
+                primaData, Istante, "Mario Rossi"));
+            Assert.Equal(6, dipendente.StraordinariPregressi);
+
+            var seconda = await servizio.Query(new AnteprimaCambioContrattoQuery(
+                dipendente.Id, secondaData, Istante));
+            await servizio.Handle(new CambiaContrattoCommand(dipendente.Id,
+                TipoContratto.AContratto, 36, seconda.Versione,
+                secondaData, Istante, "Mario Rossi"));
+
+            var terza = await servizio.Query(new AnteprimaCambioContrattoQuery(
+                dipendente.Id, terzaData, Istante));
+            await servizio.Handle(new CambiaContrattoCommand(dipendente.Id,
+                TipoContratto.AChiamata, null, terza.Versione,
+                terzaData, Istante, "Mario Rossi"));
+
+            Assert.Equal(12, dipendente.StraordinariPregressi);
         }
 
         [Fact]

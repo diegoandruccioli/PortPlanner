@@ -352,8 +352,8 @@ namespace PortPlanner.Services.Validazione
             var contratto = await Contratto(qry.DipendenteId);
             var turni = await TurniAssegnati(qry.DipendenteId);
             var precedenti = turni.Where(t => t.Data < qry.Prima).ToList();
-            var contrattoPrima = contratto with { DataCambioContratto = null };
-            return RegoleContrattuali.StraordinariNellAnno(contrattoPrima, precedenti, qry.Anno);
+            // Il periodo salvato impedisce di ricalcolare anche i turni del contratto precedente.
+            return RegoleContrattuali.StraordinariNellAnno(contratto, precedenti, qry.Anno);
         }
 
         // Elenca i soli turni futuri con almeno un avviso rispetto al contratto ipotetico.
