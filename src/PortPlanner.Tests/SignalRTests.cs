@@ -338,6 +338,104 @@ namespace PortPlanner.Tests
             }
         }
 
+        [Fact]
+        public async Task Cambio_contratto_pubblica_la_notifica_per_il_dipendente_interessato()
+        {
+            var publisher = new RecordingPublisher();
+            using var app = App(publisher);
+            using var client = await Collegato(app, "mario.rossi@portplanner.it");
+            var id = await DipendenteSaraId(app);
+            var (pagina, versione) = await PaginaCambioContratto(client, id);
+            var prima = await ContaNotificheNonLette(app, id);
+
+            using var risposta = await CambiaContratto(client, id, pagina, versione);
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(prima + 1, await ContaNotificheNonLette(app, id));
+            Assert.Contains(publisher.Eventi, evento =>
+                evento is NotificheCambiateEvent notifica && notifica.DipendenteId == id);
+        }
+
+        [Fact]
+        public async Task Annullamento_cambio_contratto_pubblica_la_notifica_per_il_dipendente_interessato()
+        {
+            var publisher = new RecordingPublisher();
+            using var app = App(publisher);
+            using var client = await Collegato(app, "mario.rossi@portplanner.it");
+            var id = await DipendenteSaraId(app);
+            var (pagina, versione) = await PaginaCambioContratto(client, id);
+            var prima = await ContaNotificheNonLette(app, id);
+            using var cambio = await CambiaContratto(client, id, pagina, versione);
+            Assert.Equal(HttpStatusCode.Redirect, cambio.StatusCode);
+            Assert.Equal(prima + 1, await ContaNotificheNonLette(app, id));
+            publisher.Pulisci();
+
+            using var annulla = await client.PostAsync($"/Supervisore/Utenti/AnnullaCambioContratto?id={id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = Token(pagina)
+                }));
+
+            Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
+            Assert.Equal(prima, await ContaNotificheNonLette(app, id));
+            Assert.Contains(publisher.Eventi, evento =>
+                evento is NotificheCambiateEvent notifica && notifica.DipendenteId == id);
+        }
+
+        [Fact]
+        public async Task Cambio_contratto_non_pubblica_su_400_o_operazioni_non_riuscite()
+        {
+            var publisher = new RecordingPublisher();
+            using var app = App(publisher);
+            using var client = await Collegato(app, "mario.rossi@portplanner.it");
+            var id = await DipendenteSaraId(app);
+            var (pagina, _) = await PaginaCambioContratto(client, id);
+            var prima = await ContaNotificheNonLette(app, id);
+
+            using var senzaToken = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
+            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
+            Assert.Empty(publisher.Eventi);
+
+            using var cambioErrato = await CambiaContratto(client, id, pagina, "versione-non-valida");
+            Assert.Equal(HttpStatusCode.Redirect, cambioErrato.StatusCode);
+            Assert.Empty(publisher.Eventi);
+            Assert.Equal(prima, await ContaNotificheNonLette(app, id));
+
+            using var annullaErrato = await client.PostAsync($"/Supervisore/Utenti/AnnullaCambioContratto?id={id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = Token(pagina)
+                }));
+            Assert.Equal(HttpStatusCode.Conflict, annullaErrato.StatusCode);
+            Assert.Empty(publisher.Eventi);
+        }
+
+        private static async Task<(string Pagina, string Versione)> PaginaCambioContratto(HttpClient client, Guid id)
+        {
+            var pagina = await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={id}");
+            var versione = Regex.Match(pagina, "name=\"versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+            Assert.False(string.IsNullOrEmpty(versione));
+            return (pagina, versione);
+        }
+
+        private static Task<HttpResponseMessage> CambiaContratto(
+            HttpClient client, Guid id, string pagina, string versione) =>
+            client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = Token(pagina),
+                    ["nuovoTipo"] = nameof(TipoContratto.AChiamata),
+                    ["versione"] = versione
+                }));
+
+        private static async Task<int> ContaNotificheNonLette(WebApplicationFactory<Program> app, Guid id)
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            return await db.Notifiche.CountAsync(notifica => notifica.DipendenteId == id && !notifica.Letto);
+        }
+
         private static ClaimsPrincipal Principale(string ruolo, string dipendenteId = null)
         {
             var claims = new List<Claim> { new(ClaimTypes.Role, ruolo) };

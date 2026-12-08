@@ -39,7 +39,7 @@ La pubblicazione avviene dopo il comando:
 
 - `Esegui` in `AuthenticatedBaseController.Comandi.cs` pubblica `HomeAggiornata` e `AvvisiCambiati` per le azioni sugli slot: assegnazione, rimozione, blocco, sblocco e ripristino del team da Dettaglio giorno; aggiunta, sostituzione, rimozione e annullamento di persone da Gestione slot. Anche `Richiedi` del capogruppo passa da `Esegui`.
 - In Team del supervisore, crea, modifica, elimina e annulla pubblicano `HomeAggiornata`; la modifica dell'appartenenza pubblica anche `AvvisiCambiati`, come il suo annullamento.
-- In Utenti del supervisore, eliminazione e annullamento della creazione pubblicano `HomeAggiornata`; cambio contratto e suo annullamento pubblicano anche `AvvisiCambiati`.
+- In Utenti del supervisore, eliminazione e annullamento della creazione pubblicano `HomeAggiornata`; cambio contratto e suo annullamento pubblicano anche `AvvisiCambiati` e `NotificheCambiate` per il dipendente.
 - In Assenze del supervisore, approvazione, rifiuto, annullamento della decisione e registrazione della malattia pubblicano `HomeAggiornata` e `NotificheCambiate` per il dipendente.
 - In Avvisi del capogruppo, apertura, segna tutte lette e relativo annullamento pubblicano `AvvisiCambiati`.
 
@@ -62,7 +62,7 @@ Un errore nella pubblicazione viene registrato e non fa fallire un comando già 
 - La connessione riguarda la pagina aperta, non è una notifica push. Una scheda nascosta può restare connessa, ma il browser o il telefono possono sospenderla: tornando visibile la pagina rilegge tutti i dati registrati. I gruppi sono scelti dai claim alla connessione e restano invariati fino alla riconnessione; i claim del profilo sono quelli della sessione.
 - Se la connessione non parte o cade, la pagina rilegge i dati ogni 30 secondi e tenta di ripristinarla; rilegge anche alla riconnessione. Le raffiche dello stesso segnale sono accorpate in 300 ms.
 - L'hub opera in un solo processo e il database è InMemory; con più istanze servirebbe un backplane, oltre a una soluzione per condividere i dati.
-- Le azioni sulle assenze pubblicano `NotificheCambiate`. Anche il cambio contratto crea una notifica `ContrattoCambiato`, ma non pubblica quel segnale; gli altri tipi non sono ancora generati dalle rispettive azioni, anche se alcuni compaiono nel seed. Il collegamento mancante andrebbe trattato in un'issue a parte, riusando `Pubblica(new NotificheCambiateEvent(id))`.
+- Le azioni sulle assenze e il cambio contratto generano notifiche e pubblicano `NotificheCambiate`; gli altri tipi non sono ancora generati dalle rispettive azioni, anche se alcuni compaiono nel seed. I futuri collegamenti possono riusare `Pubblica(new NotificheCambiateEvent(id))`.
 
 ### Componenti Vue condivisi
 
