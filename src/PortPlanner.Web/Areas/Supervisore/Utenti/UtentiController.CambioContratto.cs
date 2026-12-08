@@ -1,0 +1,69 @@
+using System;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Domain;
+using PortPlanner.Services.Anagrafica;
+using PortPlanner.Web.Infrastructure;
+
+namespace PortPlanner.Web.Areas.Supervisore
+{
+    public partial class UtentiController
+    {
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> CambiaContratto(
+            Guid id,
+            TipoContratto nuovoTipo,
+            int? oreSettimanali,
+            string versione)
+        {
+            try
+            {
+                var risultato = await _anagrafica.Handle(new CambiaContrattoCommand(
+                    id, nuovoTipo, oreSettimanali, versione,
+                    Orologio.Oggi, Orologio.Adesso, Identita.NomeCompleto));
+                TempData["MessaggioLavoratore"] = nuovoTipo == TipoContratto.AChiamata
+                    ? $"Contratto di {risultato.Nome} cambiato: ora è a chiamata"
+                    : $"Contratto di {risultato.Nome} cambiato: ora è a contratto, {risultato.OreSettimanali} h";
+
+                var snapshot = risultato.Snapshot ?? string.Empty;
+                var chiave = ChiaveUndo(id);
+                if ((snapshot.Length + risultato.Versione.Length) <= 3000)
+                {
+                    TempData["ContrattoUndoId"] = chiave;
+                    TempData["ContrattoUndoSnapshot"] = snapshot;
+                    TempData["ContrattoUndoVersione"] = risultato.Versione;
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["ErroreLavoratore"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Dettaglio), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> AnnullaCambioContratto(Guid id)
+        {
+            if (TempData["ContrattoUndoId"] as string != ChiaveUndo(id)
+                || TempData["ContrattoUndoSnapshot"] is not string snapshot
+                || TempData["ContrattoUndoVersione"] is not string versione)
+                return Conflict("Questo cambio non può più essere annullato.");
+
+            try
+            {
+                await _anagrafica.Handle(new AnnullaCambioContrattoCommand(
+                    id, snapshot, versione, Orologio.Oggi, Orologio.Adesso));
+                TempData["MessaggioLavoratore"] = "Contratto precedente ripristinato.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+
+            return RedirectToAction(nameof(Dettaglio), new { id });
+        }
+    }
+}
