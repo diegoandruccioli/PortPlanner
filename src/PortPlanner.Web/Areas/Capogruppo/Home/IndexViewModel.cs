@@ -19,6 +19,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
     {
         private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
 
+        public string UrlDati { get; set; }
         public List<SitoAdessoViewModel> SitiAdesso { get; set; }
         public PeriodoGrigliaViewModel Griglia { get; set; }
 
@@ -131,7 +132,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         // Il JSON finisce dentro un tag script: i caratteri dell'HTML vanno scritti come codici.
-        public string ToJson() => JsonPerPagina.Serializza(new { SitiAdesso, Griglia });
+        public string ToJson() => JsonPerPagina.Serializza(this);
     }
 
     public record DaPianificareViewModel(string Testo, string Url);

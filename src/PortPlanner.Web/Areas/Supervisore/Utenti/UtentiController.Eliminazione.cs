@@ -27,6 +27,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand(id, sostitutoId, versione, Orologio.Adesso));
                 if (nome == null)
                     return NotFound();
+                await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
                 TempData["LavoratoreEliminato"] = $"{nome} eliminato";
                 return Url.IsLocalUrl(ritorno) ? LocalRedirect(ritorno) : RedirectToAction(nameof(Index));
             }
@@ -53,6 +54,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand(id, null, versione, Orologio.Adesso, true));
                 if (nome == null)
                     return NotFound();
+                await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
                 TempData["LavoratoreEliminato"] = "Creazione annullata.";
                 return RedirectToAction(nameof(Index));
             }

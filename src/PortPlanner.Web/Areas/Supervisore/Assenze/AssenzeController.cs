@@ -10,6 +10,7 @@ using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Web.SignalR.Hubs.Events;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -63,6 +64,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                     DecisoreId = UtenteCorrenteId(),
                     Istante = Orologio.Adesso
                 });
+                await Pubblica(new NotificheCambiateEvent(esito.Assenza.DipendenteId));
+                await Pubblica(new HomeAggiornataEvent());
                 return Json(new
                 {
                     ok = true,
@@ -86,6 +89,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                     MotivoRifiuto = richiesta.Motivo,
                     Istante = Orologio.Adesso
                 });
+                await Pubblica(new NotificheCambiateEvent(esito.DipendenteId));
+                await Pubblica(new HomeAggiornataEvent());
                 return Json(new
                 {
                     ok = true,
@@ -110,6 +115,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                     StatoDopo = richiesta.StatoDopo,
                     Istante = Orologio.Adesso
                 });
+                await Pubblica(new NotificheCambiateEvent(esito.DipendenteId));
+                await Pubblica(new HomeAggiornataEvent());
                 return Json(new { ok = true, assenzaId = esito.Id, stato = esito.Stato });
             });
 
@@ -139,6 +146,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                     DecisoreId = UtenteCorrenteId(),
                     Istante = Orologio.Adesso
                 });
+                await Pubblica(new NotificheCambiateEvent(esito.DipendenteId));
+                await Pubblica(new HomeAggiornataEvent());
                 return Json(new { ok = true, assenzaId = esito.Id });
             });
         }

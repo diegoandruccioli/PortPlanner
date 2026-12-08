@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Web.Areas.Capogruppo.Avvisi;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Web.SignalR.Hubs.Events;
 using AvvisiIndexViewModel = PortPlanner.Web.Areas.Capogruppo.Avvisi.IndexViewModel;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -18,6 +19,15 @@ namespace PortPlanner.Web.Areas.Capogruppo
         public AvvisiController(AvvisiService avvisi)
         {
             _avvisi = avvisi;
+        }
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Conteggio()
+        {
+            if (Identita.DipendenteId is not { } capogruppoId)
+                return Forbid();
+
+            return Json(new { nonLetti = await _avvisi.ContaNonLetti(capogruppoId) });
         }
 
         [HttpGet]
@@ -68,6 +78,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 return NotFound();
             }
 
+            await Pubblica(new AvvisiCambiatiEvent());
             var barcaId = LeggiBarcaId(avviso.Link);
             if (barcaId == null)
                 return LocalRedirect("/Capogruppo");
@@ -87,6 +98,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             PulisciSnapshot();
             var marcate = await _avvisi.SegnaTuttiComeLetti(capogruppoId);
+            await Pubblica(new AvvisiCambiatiEvent());
             if (marcate.Count > 0)
             {
                 TempData[SnapshotAvvisiLetteTempDataKey] = JsonSerializer.Serialize(new RipristinaAvvisiSnapshot
@@ -128,6 +140,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 return RedirectToAction(nameof(Index));
             }
 
+            await Pubblica(new AvvisiCambiatiEvent());
             Alerts.AddSuccess(this, "Avvisi ripristinati come non letti.", 4000);
             return RedirectToAction(nameof(Index));
         }

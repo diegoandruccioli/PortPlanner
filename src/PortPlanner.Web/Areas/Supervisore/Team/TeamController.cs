@@ -7,6 +7,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.Logging;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Web.SignalR.Hubs.Events;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -54,6 +55,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     throw new InvalidOperationException("Seleziona un capogruppo tra i lavoratori disponibili.");
                 var comando = new CreaTeamCommand { Nome = nome, CapogruppoId = capogruppoId.Value };
                 var team = await _teamService.Handle(comando, registra);
+                await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {team.Nome} creato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {team.Nome} creato", TeamUndoStore.DurataToastMillisecondi);
                 return RedirectToAction(nameof(Index), new { teamId = team.Id });
@@ -81,6 +83,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     CapogruppoId = capogruppoId.Value
                 };
                 var team = await _teamService.Handle(comando, registra);
+                await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {team.Nome} aggiornato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {team.Nome} aggiornato", TeamUndoStore.DurataToastMillisecondi);
             }
@@ -100,6 +103,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 var comando = new EliminaTeamCommand { TeamId = teamId, Istante = Orologio.Adesso };
                 var nome = await _teamService.Handle(comando, registra);
+                await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {nome} eliminato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {nome} eliminato", TeamUndoStore.DurataToastMillisecondi);
             }
@@ -157,6 +161,9 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
             }
 
+            await Pubblica(new HomeAggiornataEvent());
+            if (lease?.Snapshot.Tipo == TipoAnnullamentoTeam.Appartenenza)
+                await Pubblica(new AvvisiCambiatiEvent());
             Alerts.AddSuccess(this, "Operazione annullata", TeamUndoStore.DurataToastMillisecondi);
             return lease.Snapshot.Tipo == TipoAnnullamentoTeam.Crea
                 ? RedirectToAction(nameof(Index))
@@ -183,6 +190,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                     VersioneProvenienza = versioneProvenienza, VersioneDestinazione = versioneDestinazione,
                     Mittente = Identita.NomeCompleto, Istante = Orologio.Adesso
                 }, registra);
+                await Pubblica(new HomeAggiornataEvent());
+                await Pubblica(new AvvisiCambiatiEvent());
                 if (!MostraToastAnnullabile(esito.Messaggio, leggiToken()))
                     Alerts.AddSuccess(this, esito.Messaggio, TeamUndoStore.DurataToastMillisecondi);
                 return RedirectToAction(nameof(Index), new { teamId = esito.TeamSelezionatoId });

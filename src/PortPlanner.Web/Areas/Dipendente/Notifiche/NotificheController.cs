@@ -26,6 +26,15 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpGet]
+        public virtual async Task<IActionResult> Conteggio()
+        {
+            if (Identita.DipendenteId is not { } dipendenteId)
+                return Forbid();
+
+            return Json(new { nonLette = await _notifiche.ContaNonLetti(dipendenteId) });
+        }
+
+        [HttpGet]
         public virtual async Task<IActionResult> Index(string filtro = "tutte")
         {
             if (Identita.DipendenteId == null)

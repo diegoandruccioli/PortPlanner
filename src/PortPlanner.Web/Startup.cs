@@ -142,7 +142,7 @@ namespace PortPlanner.Web
             app.UseEndpoints(endpoints =>
             {
                 // ROUTING PER HUB
-                endpoints.MapHub<PortPlannerHub>("/templateHub");
+                endpoints.MapHub<PortPlannerHub>("/hub/portplanner");
 
                 // Pagine dei profili: /Supervisore/Team, /Capogruppo/Avvisi...
                 endpoints.MapControllerRoute("aree", "{area:exists}/{controller=Home}/{action=Index}");
