@@ -1,10 +1,13 @@
 @using PortPlanner.Domain
 @using PortPlanner.Services.Anagrafica
 @using PortPlanner.Services.Pianificazione
+@using PortPlanner.Services.Validazione
+@using System.Globalization
 @model DettaglioDipendenteDTO
 @{
     ViewData["Title"] = Model.NomeCompleto;
     var contratto = Model.TipoContratto == TipoContratto.AContratto ? "A contratto" : "A chiamata";
+    var cambio = ViewData["CambioContratto"] as AnteprimaCambioContrattoDTO;
 }
 
 <a asp-action="Index">← Gestione utenti</a>
@@ -25,13 +28,18 @@
     </h1>
     <p class="text-body-secondary">@string.Join(" · ", Model.Ruoli) · @contratto</p>
 </header>
+@if (TempData["ErroreLavoratore"] is string erroreContratto)
+{
+    <div class="alert alert-danger"><i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>@erroreContratto</div>
+}
 @if (TempData["MessaggioLavoratore"] is string messaggio)
 {
     var prefisso = $"lavoratore:{Model.Id}";
     ViewData["MessaggioAvvisoServer"] = messaggio;
     ViewData["IdAnnullaAvvisoServer"] = Model.Id;
     ViewData["AzioneAnnullaAvvisoServer"] = TempData.Peek("LavoratoreUndoId") as string == prefisso ? "AnnullaModifica"
-        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? "AnnullaCreazione" : null;
+        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? "AnnullaCreazione"
+        : TempData.Peek("ContrattoUndoId") as string == prefisso ? "AnnullaCambioContratto" : null;
     @await Html.PartialAsync("_ConfermaEAvviso")
 }
 @if (Model.Anomalie.Count > 0)
@@ -52,7 +60,21 @@
                         <span class="badge @(i == 0 ? "text-bg-primary" : "text-bg-light border")">@Model.Ruoli[i] @(i == 0 ? "(principale)" : "")</span>
                     }
                 </dd>
-                <dt>Tipo di contratto</dt><dd>@contratto</dd>
+                <dt>Tipo di contratto</dt>
+                <dd>
+                    @contratto
+                    @if (cambio != null)
+                    {
+                        <button type="button" class="btn btn-link p-0 ms-2" data-bs-toggle="modal" data-bs-target="#cambiaContratto">Cambia contratto ›</button>
+                    }
+                    @if (Model.DataCambioContratto.HasValue)
+                    {
+                        var precedenza = Model.TipoContrattoPrecedente == TipoContratto.AContratto
+                            ? $"a contratto, {Model.OreSettimanaliPrecedenti} h"
+                            : "a chiamata";
+                        <small class="d-block text-body-secondary">Dal @Model.DataCambioContratto.Value.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("it-IT")) · prima: @precedenza</small>
+                    }
+                </dd>
                 <dt>Data di assunzione</dt><dd>@Model.DataAssunzione.ToString("dd/MM/yyyy")</dd>
                 <dt>Ore settimanali</dt>
                 <dd>@(Model.TipoContratto == TipoContratto.AChiamata ? "Nessun monte ore (a chiamata)" : $"{Model.OreSettimanali} h")</dd>
@@ -97,3 +119,92 @@
         @await Html.PartialAsync("_DisponibilitaLavoratore", (Model.Id, false))
     </div>
 </div>
+@if (cambio != null)
+{
+    var nuovoContratto = cambio.NuovoTipo == TipoContratto.AContratto ? "A contratto" : "A chiamata";
+    <div class="modal fade" id="cambiaContratto" tabindex="-1" aria-labelledby="titoloCambiaContratto" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="titoloCambiaContratto">Cambia contratto</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(cambio.TeamCapogruppoBloccante))
+                {
+                    <div class="alert alert-warning mx-3 mt-3">
+                        <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>
+                        @Model.NomeCompleto è capogruppo del @cambio.TeamCapogruppoBloccante: scegli prima un nuovo capogruppo da Gestione team
+                        <a asp-controller="Team" asp-action="Index" class="ms-1">Gestione team</a>
+                    </div>
+                }
+                <form asp-action="CambiaContratto" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="nuovoTipo" value="@cambio.NuovoTipo" />
+                    <input type="hidden" name="versione" value="@cambio.Versione" />
+                    <div class="modal-body">
+                        <p><strong>Contratto attuale:</strong> @contratto<br /><strong>Nuovo contratto:</strong> @nuovoContratto</p>
+                        @if (cambio.NuovoTipo == TipoContratto.AContratto)
+                        {
+                            <fieldset class="mb-3">
+                                <legend class="form-label">Monte ore settimanali *</legend>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="oreSettimanali" id="ore36" value="36" required />
+                                    <label class="form-check-label" for="ore36">36 h (limite annuo @RegoleContrattuali.LimiteStraordinari(36) h)</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="oreSettimanali" id="ore38" value="38" required />
+                                    <label class="form-check-label" for="ore38">38 h (limite annuo @RegoleContrattuali.LimiteStraordinari(38) h)</label>
+                                </div>
+                            </fieldset>
+                        }
+                        <h3 class="h6">Effetti</h3>
+                        @if (cambio.NuovoTipo == TipoContratto.AChiamata)
+                        {
+                            <ul class="mb-3">
+                                <li>Monte ore e straordinari non si applicano più e le ore di straordinario dell’anno restano nello storico.</li>
+                                <li>La disponibilità parte vuota e la imposta il lavoratore.</li>
+                                <li>Team, ruoli, patenti e capogruppo non cambiano.</li>
+                                <li>I turni futuri restano assegnati.</li>
+                            </ul>
+                        }
+                        else
+                        {
+                            <ul class="mb-3">
+                                <li>Monte ore obbligatorio.</li>
+                                <li>La disponibilità dichiarata da oggi in poi viene cancellata e le preferenze di slot restano.</li>
+                                <li>Il contatore degli straordinari dell’anno prosegue.</li>
+                                <li>I turni futuri restano assegnati.</li>
+                            </ul>
+                        }
+                        <h3 class="h6">Turni con avviso</h3>
+                        @if (cambio.TurniConAvviso.Count == 0)
+                        {
+                            <p class="mb-2"><i class="fa-solid fa-circle-check text-success me-2" aria-hidden="true"></i>Nessun turno futuro con avvisi</p>
+                        }
+                        else
+                        {
+                            <ul class="mb-2">
+                                @foreach (var turno in cambio.TurniConAvviso.Take(10))
+                                {
+                                    <li>@turno.Data.ToString("dd/MM") · dalle @turno.Slot.OraInizio() alle @turno.Slot.OraFine() · @string.Join("; ", turno.Avvisi)</li>
+                                }
+                            </ul>
+                            @if (cambio.TurniConAvviso.Count > 10)
+                            {
+                                <p class="text-body-secondary">e altri @(cambio.TurniConAvviso.Count - 10)</p>
+                            }
+                        }
+                        @if (cambio.NuovoTipo == TipoContratto.AContratto)
+                        {
+                            <small class="text-body-secondary d-block">Avvisi calcolati con 36 h: con 38 h possono essere meno.</small>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+                        <button type="submit" class="btn btn-primary" @(string.IsNullOrWhiteSpace(cambio.TeamCapogruppoBloccante) ? "" : "disabled")>Cambia contratto</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

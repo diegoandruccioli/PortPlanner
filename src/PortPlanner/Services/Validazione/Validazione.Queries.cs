@@ -144,6 +144,22 @@ namespace PortPlanner.Services.Validazione
         public IReadOnlyList<SettimanaOreDTO> SettimaneDelMese { get; set; } = Array.Empty<SettimanaOreDTO>();
     }
 
+    public class StraordinariPrimaDiQuery
+    {
+        public Guid DipendenteId { get; set; }
+        public int Anno { get; set; }
+        public DateOnly Prima { get; set; }
+    }
+
+    public record TurnoConAvvisoDTO(DateOnly Data, Slot Slot, IReadOnlyList<string> Avvisi);
+
+    public class AvvisiTurniFuturiQuery
+    {
+        public Guid DipendenteId { get; set; }
+        public DatiContratto Contratto { get; set; }
+        public required DateTimeOffset Istante { get; set; }
+    }
+
     public partial class ValidazioneService
     {
         // Gli avvisi causati dal turno indicato, nessuno se il turno va bene. Serve sia per i candidati
@@ -296,7 +312,7 @@ namespace PortPlanner.Services.Validazione
             var straordinari = new List<(DateOnly Data, int Ore)>();
             if (aContratto)
             {
-                straordinari = RegoleContrattuali.Straordinari(turni, contratto.OreSettimanali.Value);
+                straordinari = RegoleContrattuali.Straordinari(contratto, turni);
                 foreach (var s in straordinari.Where(s => s.Data.Year == qry.Data.Year))
                     perMese[s.Data.Month - 1] += s.Ore;
             }
@@ -328,6 +344,40 @@ namespace PortPlanner.Services.Validazione
                             straordinariSettimane[g.Key].Sum(s => s.Ore))).ToArray()
                     : Array.Empty<SettimanaOreDTO>()
             };
+        }
+
+        // Restituisce il totale annuo registrato dal contratto prima della data indicata.
+        public async Task<int> Query(StraordinariPrimaDiQuery qry)
+        {
+            var contratto = await Contratto(qry.DipendenteId);
+            var turni = await TurniAssegnati(qry.DipendenteId);
+            var precedenti = turni.Where(t => t.Data < qry.Prima).ToList();
+            // Il periodo salvato impedisce di ricalcolare anche i turni del contratto precedente.
+            return RegoleContrattuali.StraordinariNellAnno(contratto, precedenti, qry.Anno);
+        }
+
+        // Elenca i soli turni futuri con almeno un avviso rispetto al contratto ipotetico.
+        public async Task<List<TurnoConAvvisoDTO>> Query(AvvisiTurniFuturiQuery qry)
+        {
+            var turni = await _dbContext.AssegnazioniPersone.AsNoTracking()
+                .Where(p => p.DipendenteId == qry.DipendenteId && p.NonSvolto == false)
+                .Select(p => new { p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
+                .ToListAsync();
+            var assegnati = turni.Select(t => (t.Data, t.Slot)).Distinct().ToList();
+            var futuri = assegnati
+                .Where(t => RichiesteTempo.FineSlot(t.Data, t.Slot) > qry.Istante)
+                .OrderBy(t => RichiesteTempo.InizioSlot(t.Data, t.Slot))
+                .ThenBy(t => t.Slot)
+                .ToList();
+
+            return futuri.Select(t =>
+            {
+                var avvisi = TuttiGliAvvisi(qry.Contratto, assegnati, t.Data, t.Slot)
+                    .Select(a => a.Testo)
+                    .Distinct()
+                    .ToList();
+                return new TurnoConAvvisoDTO(t.Data, t.Slot, avvisi);
+            }).Where(t => t.Avvisi.Count > 0).ToList();
         }
 
         // Riempie il valore e la spiegazione di una riga del modal, dopo che il suo stato è deciso.
@@ -411,7 +461,8 @@ namespace PortPlanner.Services.Validazione
         private Task<DatiContratto> Contratto(Guid dipendenteId) =>
             _dbContext.Dipendenti
                 .Where(d => d.Id == dipendenteId)
-                .Select(d => new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi, d.AnnoStraordinariPregressi))
+                .Select(d => new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi,
+                    d.AnnoStraordinariPregressi, d.DataCambioContratto))
                 .SingleAsync();
 
         private Task<Dictionary<Guid, DatiContratto>> Contratti(List<Guid> ids) =>
@@ -420,7 +471,8 @@ namespace PortPlanner.Services.Validazione
                 .Select(d => new
                 {
                     d.Id,
-                    Dati = new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi, d.AnnoStraordinariPregressi)
+                    Dati = new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi,
+                        d.AnnoStraordinariPregressi, d.DataCambioContratto)
                 })
                 .ToDictionaryAsync(d => d.Id, d => d.Dati);
 

@@ -40,6 +40,7 @@ Analisi del modello di dominio del Core (`src/PortPlanner`). Parte dalle [specif
 | D32 | Una richiesta conserva `TeamRichiedenteIdStorico` e `TeamRichiedenteNomeStorico`; `TeamRichiedenteId` è il riferimento operativo nullable. Eliminando un team, il riferimento operativo viene azzerato senza cancellare la richiesta. L'eliminazione attende che siano risolte le richieste future modificabili. |
 | D33 | `AssegnazionePersonaIdStorico` e `AssegnazioneDipendenteIdStorico` conservano la prima assegnazione e il lavoratore sulla richiesta come valori scalari, indipendenti dalla FK operativa. |
 | D34 | L'eliminazione di un team esegue un'archiviazione logica (`Team.DataArchiviazione`): i membri e la barca gestita vengono scollegati operativamente, ma il record `Team` resta per lo storico. Usando `RichiesteTempo.InizioSlot(Data, Slot)`, gli slot già iniziati (`<= istante`) e le relative `AssegnazionePersona` restano intatti per non alterare ore lavorate e straordinari; gli slot futuri (`> istante`) vengono liberati. Il team archiviato è escluso dalle funzioni operative ma resta leggibile nello storico della 2.0 e 2.1 in sola lettura; l'Undo lo riattiva senza duplicare i turni passati. |
+| D35 | Cambio contratto: si conserva solo l'ultimo cambio; dopo il cambio gli straordinari si contano dai turni dalla data del cambio; uscendo da "a contratto" il saldo dell'anno si congela in `StraordinariPregressi` e `AnnoStraordinariPregressi`, uscendo da "a chiamata" restano come sono. |
 
 ## Il database in memoria non fa rispettare i vincoli
 
@@ -149,7 +150,7 @@ Lo storico viene registrato alla prima accettazione o, per le righe legacy ancor
 
 ### Rimandate alle loro schermate
 
-- Storico del contratto: rimandato alla sua schermata, non ancora implementato.
+- Storico del contratto: si conserva soltanto l'ultimo cambio nel `Dipendente`; non esiste una pagina di storico completo.
 
 ## Relazioni in breve
 

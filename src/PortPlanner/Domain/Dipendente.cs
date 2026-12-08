@@ -22,6 +22,15 @@ namespace PortPlanner.Domain
         // 36 o 38 per chi è a contratto, vuote per chi è a chiamata.
         public int? OreSettimanali { get; set; }
 
+        // Conserva il contratto precedente, perché il dettaglio mostra soltanto l'ultimo cambio.
+        public TipoContratto? TipoContrattoPrecedente { get; set; }
+
+        // Conserva il monte ore precedente per rendere leggibile l'ultimo cambio.
+        public int? OreSettimanaliPrecedenti { get; set; }
+
+        // Indica da quale data valgono il contratto attuale e il nuovo conteggio degli straordinari.
+        public DateOnly? DataCambioContratto { get; set; }
+
         // Ore di straordinario già fatte prima dei turni registrati nell'app, e l'anno a cui si riferiscono:
         // il saldo conta solo per quell'anno.
         public int StraordinariPregressi { get; set; }

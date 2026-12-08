@@ -15,7 +15,9 @@ namespace PortPlanner.Services.Anagrafica
         Guid Id, string Nome, string Cognome, string NomeCompleto, string Email, string Telefono,
         TipoContratto TipoContratto, DateOnly DataAssunzione, int? OreSettimanali,
         IReadOnlyList<Ruolo> Ruoli, IReadOnlyList<DettaglioPatenteDTO> Patenti,
-        string Team, string Capogruppo, bool IsCapogruppo, IReadOnlyList<string> Anomalie);
+        string Team, string Capogruppo, bool IsCapogruppo, IReadOnlyList<string> Anomalie,
+        TipoContratto? TipoContrattoPrecedente = null, int? OreSettimanaliPrecedenti = null,
+        DateOnly? DataCambioContratto = null);
 
     public partial class AnagraficaService
     {
@@ -41,7 +43,8 @@ namespace PortPlanner.Services.Anagrafica
                 d.Utente.Email, d.Telefono, d.TipoContratto, d.DataInizioContratto,
                 d.OreSettimanali, RuoliDel(d), patenti, team?.Nome,
                 responsabile?.NomeCompleto,
-                team?.CapogruppoId == d.Id, d.AnomalieAnagraficheAl(qry.Oggi));
+                team?.CapogruppoId == d.Id, d.AnomalieAnagraficheAl(qry.Oggi),
+                d.TipoContrattoPrecedente, d.OreSettimanaliPrecedenti, d.DataCambioContratto);
         }
     }
 }

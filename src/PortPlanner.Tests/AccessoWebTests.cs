@@ -277,6 +277,133 @@ namespace PortPlanner.Tests
             return client.PostAsync("/Login/Login", new FormUrlEncodedContent(campi));
         }
 
+        [Fact]
+        public async Task Il_dettaglio_supervisore_mostra_la_finestra_del_cambio_contratto()
+        {
+            using var client = await Collegato(Supervisore);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var id = await db.Dipendenti.Where(d => d.Utente.Cognome == "Neri")
+                .Select(d => d.Id).SingleAsync();
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={id}"));
+
+            Assert.Contains("Cambia contratto ›", html);
+            Assert.Contains("id=\"cambiaContratto\"", html);
+            Assert.Contains("__RequestVerificationToken", html);
+            Assert.DoesNotMatch(@">[^<]*Dalle\d+Alle\d+", html);
+        }
+
+        [Fact]
+        public async Task Anna_conti_mostra_il_blocco_del_capogruppo_a_chiamata()
+        {
+            using var client = await Collegato(Supervisore);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var id = await db.Dipendenti.Where(d => d.Utente.Cognome == "Conti")
+                .Select(d => d.Id).SingleAsync();
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={id}"));
+
+            Assert.Contains("è capogruppo del Team 2", html);
+            Assert.Contains("disabled", html);
+        }
+
+        [Fact]
+        public async Task Il_POST_cambia_Neri_a_chiamata_e_si_puo_annullare()
+        {
+            using var client = await Collegato(Supervisore);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var neri = await db.Dipendenti.Include(d => d.Utente).Include(d => d.Team)
+                .Where(d => d.Utente.Cognome == "Neri").SingleAsync();
+            var pagina = await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={neri.Id}");
+            var token = TokenAntiforgery(pagina);
+            var versione = Regex.Match(pagina, "name=\"versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+
+            var risposta = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={neri.Id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["nuovoTipo"] = nameof(TipoContratto.AChiamata),
+                    ["versione"] = versione
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            var dettaglio = WebUtility.HtmlDecode(await client.GetStringAsync(Destinazione(risposta)));
+            Assert.Contains("prima: a contratto, 36 h", dettaglio);
+            Assert.True(await db.Notifiche.AnyAsync(n =>
+                n.DipendenteId == neri.Id && n.Tipo == TipoNotifica.ContrattoCambiato));
+            Assert.True(await db.Avvisi.AnyAsync(a =>
+                a.Tipo == TipoAvvisoInformativo.CambioContratto
+                && a.CapogruppoId == neri.Team.CapogruppoId));
+
+            var annulla = await client.PostAsync($"/Supervisore/Utenti/AnnullaCambioContratto?id={neri.Id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
+            Assert.Equal(TipoContratto.AContratto,
+                await db.Dipendenti.Where(d => d.Id == neri.Id).Select(d => d.TipoContratto).SingleAsync());
+        }
+
+        [Fact]
+        public async Task Il_POST_Luigi_38_e_senza_ore_gestiscono_l_annullamento()
+        {
+            using var client = await Collegato(Supervisore);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var luigi = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Marini");
+            var pagina = await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={luigi.Id}");
+            var token = TokenAntiforgery(pagina);
+            var versione = Regex.Match(pagina, "name=\"versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+
+            var senzaOre = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={luigi.Id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["nuovoTipo"] = nameof(TipoContratto.AContratto),
+                    ["versione"] = versione
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, senzaOre.StatusCode);
+            var errore = WebUtility.HtmlDecode(
+                await client.GetStringAsync(Destinazione(senzaOre)));
+            Assert.Contains("Seleziona 36 o 38 ore settimanali.", errore);
+            Assert.Equal(TipoContratto.AChiamata,
+                await db.Dipendenti.Where(d => d.Id == luigi.Id).Select(d => d.TipoContratto).SingleAsync());
+
+            var con38 = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={luigi.Id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = token,
+                    ["nuovoTipo"] = nameof(TipoContratto.AContratto),
+                    ["oreSettimanali"] = "38",
+                    ["versione"] = versione
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, con38.StatusCode);
+            Assert.Equal(TipoContratto.AContratto,
+                await db.Dipendenti.Where(d => d.Id == luigi.Id).Select(d => d.TipoContratto).SingleAsync());
+            Assert.Equal(38, await db.Dipendenti.Where(d => d.Id == luigi.Id).Select(d => d.OreSettimanali).SingleAsync());
+        }
+
+        [Fact]
+        public async Task Un_capogruppo_non_esegue_cambio_o_annullamento_contratto()
+        {
+            using var client = await Collegato(Capogruppo);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var neri = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Neri");
+            var iniziale = neri.TipoContratto;
+
+            var cambio = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={neri.Id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
+            var annulla = await client.PostAsync($"/Supervisore/Utenti/AnnullaCambioContratto?id={neri.Id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
+
+            Assert.Equal(HttpStatusCode.Redirect, cambio.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
+            Assert.Equal(iniziale,
+                await db.Dipendenti.Where(d => d.Id == neri.Id).Select(d => d.TipoContratto).SingleAsync());
+        }
+
         private async Task<HttpClient> Collegato(string email)
         {
             var client = Anonimo();

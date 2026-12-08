@@ -483,6 +483,10 @@ Pagine SVG 141–152.
 
 # Punti aperti
 - Notifica di cambio contratto: da collegare a #48.
+- Al passaggio a contratto si cancella la disponibilità da oggi in poi; le righe passate restano.
+- Gli avvisi specifici dei chiamati (un turno al giorno, disponibilità) sono della #42: l'anteprima mostra solo quelli che esistono.
+- "Annulla" toglie anche la notifica e l'avviso creati dal cambio.
+- La sezione "Cambio contratto" dice "invariati: capogruppo", ma D23 impedisce di passare un capogruppo a chiamata.
 - Destinazione delle notifiche di assenza verso `/Dipendente/Turni` finché #39 non esiste.
 - L'Annulla vale per una sola azione e solo finché il toast è visibile.
 - **Pagina completa «Le mie ore» del dipendente (specifica 5.6):** questa issue mostra solo il riepilogo nel Profilo; il dettaglio delle ore e dei turni resta da realizzare.
