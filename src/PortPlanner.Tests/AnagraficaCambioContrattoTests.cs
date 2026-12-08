@@ -191,6 +191,59 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task La_versione_36_o_38_restare_stabile_quando_i_turni_sono_uguali()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var luigi = contesto.Dipendenti.Include(d => d.Utente)
+                .Single(d => d.Utente.Cognome == "Marini");
+            var servizio = Servizio(contesto);
+            var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
+                luigi.Id, ContestoDiTest.Oggi, Istante));
+
+            var risultato = await servizio.Handle(new CambiaContrattoCommand(luigi.Id,
+                TipoContratto.AContratto, 38, anteprima.Versione,
+                ContestoDiTest.Oggi, Istante, "Mario Rossi"));
+
+            Assert.Equal(38, risultato.OreSettimanali);
+        }
+
+        [Fact]
+        public async Task Annulla_contratto_a_chiamata_rimuove_solo_la_disponibilita_del_nuovo_periodo()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var neri = contesto.Dipendenti.Include(d => d.Utente)
+                .Single(d => d.Utente.Cognome == "Neri");
+            var servizio = Servizio(contesto);
+            contesto.DisponibilitaGiorni.AddRange(
+                new DisponibilitaGiorno
+                {
+                    DipendenteId = neri.Id,
+                    Data = ContestoDiTest.Oggi.AddDays(-1),
+                    Disponibile = true
+                },
+                new DisponibilitaGiorno
+                {
+                    DipendenteId = neri.Id,
+                    Data = ContestoDiTest.Oggi.AddDays(1),
+                    Disponibile = true
+                });
+            await contesto.SaveChangesAsync();
+
+            var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
+                neri.Id, ContestoDiTest.Oggi, Istante));
+            var cambiato = await servizio.Handle(new CambiaContrattoCommand(neri.Id,
+                TipoContratto.AChiamata, null, anteprima.Versione,
+                ContestoDiTest.Oggi, Istante, "Mario Rossi"));
+
+            await servizio.Handle(new AnnullaCambioContrattoCommand(neri.Id,
+                cambiato.Snapshot, cambiato.Versione,
+                ContestoDiTest.Oggi, Istante));
+
+            Assert.Equal(1, await contesto.DisponibilitaGiorni
+                .CountAsync(r => r.DipendenteId == neri.Id));
+        }
+
+        [Fact]
         public async Task I_due_passaggi_consecutivi_mantengono_il_tracciamento()
         {
             using var contesto = ContestoDiTest.ConSeed();

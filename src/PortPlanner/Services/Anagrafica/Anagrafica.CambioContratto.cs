@@ -258,6 +258,8 @@ namespace PortPlanner.Services.Anagrafica
             if (cmd.Versione != versione)
                 throw new InvalidOperationException("Il cambio di contratto non può più essere annullato.");
 
+            // La data da cancellare è quella del cambio che si annulla, non quella precedente già ripristinata.
+            var dataDelCambio = d.DataCambioContratto;
             d.TipoContratto = snapshot.ContrattoPrecedente;
             d.OreSettimanali = snapshot.OrePrecedenti;
             d.TipoContrattoPrecedente = snapshot.TipoPrecedente;
@@ -279,10 +281,10 @@ namespace PortPlanner.Services.Anagrafica
                     });
             }
 
-            if (d.TipoContratto == TipoContratto.AContratto && d.DataCambioContratto.HasValue)
+            if (d.TipoContratto == TipoContratto.AContratto && dataDelCambio.HasValue)
             {
                 var future = await _dbContext.DisponibilitaGiorni
-                    .Where(r => r.DipendenteId == d.Id && r.Data >= d.DataCambioContratto.Value)
+                    .Where(r => r.DipendenteId == d.Id && r.Data >= dataDelCambio.Value)
                     .ToListAsync();
                 _dbContext.DisponibilitaGiorni.RemoveRange(future);
             }
@@ -327,7 +329,11 @@ namespace PortPlanner.Services.Anagrafica
                     team.CapogruppoId,
                     team.Nome
                 },
-                Anteprima = anteprima
+                TurniFuturi = anteprima.TurniFuturi,
+                DisponibilitaDaCancellare = anteprima.DisponibilitaDaCancellare,
+                TeamCapogruppoBloccante = anteprima.TeamCapogruppoBloccante,
+                TurniConAvviso = anteprima.TurniConAvviso
+                    .Select(t => new { t.Data, t.Slot })
             };
             return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(payload)));
         }
