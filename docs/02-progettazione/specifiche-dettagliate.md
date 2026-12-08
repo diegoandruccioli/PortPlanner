@@ -491,6 +491,7 @@ Pagine SVG 141–152.
 - Destinazione delle notifiche di assenza verso `/Dipendente/Turni` finché #39 non esiste.
 - L'Annulla vale per una sola azione e solo finché il toast è visibile.
 - **Pagina completa «Le mie ore» del dipendente (specifica 5.6):** questa issue mostra solo il riepilogo nel Profilo; il dettaglio delle ore e dei turni resta da realizzare.
+- **Parti realtime con SignalR (decise):** Home, Pianificazione del capogruppo e badge interessati si aggiornano tramite segnali e rilettura dal server. Schermate e limiti sono nella [documentazione degli eventi in tempo reale](../04-architettura/template-e-adattamento.md#eventi-in-tempo-reale).
 - Stato visivo del giorno con turno assegnato: la specifica 5.4 e il mockup lo mostrano acceso; la scelta di implementazione lo rende acceso ma non modificabile, con l'etichetta «Turno assegnato». Da confermare con il gruppo.
 
 Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
@@ -513,5 +514,4 @@ Da chiudere col gruppo o col docente; fino ad allora vale quanto scritto sopra.
 - **Etichette settimanali del seed:** l'assenza di Anna Conti usa gli offset oggi + 2 … oggi + 4, non i giorni fissi da mercoledì a venerdì. La corrispondenza tra le etichette della bozza 01 e le date relative del seed è da chiarire.
 - **Orario massimo CCNL:** 50 h settimanali e media di 48 h su 6 mesi sono nelle fonti verificate ma non negli avvisi.
 - **Marcatore "capogruppo assente" nella home (bozza 01):** l'entità `Assenza` e `CapogruppiAssentiQuery` esistono in main; manca la visualizzazione sulla Home (issue #116; la #26 è stata chiusa senza).
-- **Parti realtime con SignalR:** da decidere quali schermate aggiornare in diretta (es. Live page, avvisi).
 - **Avviso al supervisore quando si approvano le ferie di un capogruppo:** richiede un destinatario che non sia `Dipendente`. Da trattare in una issue dedicata.

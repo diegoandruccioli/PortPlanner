@@ -45,7 +45,7 @@ Progetto in corso. Le schermate seguono il prototipo in `docs/03-mockup/`; le re
 | Capogruppo | Home | tutte le altre voci del menu e le pagine aperte dalla Home |
 | Dipendente | Turni, Disponibilità (a chiamata), Profilo e preferenze | notifiche, assenze, pagina «Le mie ore» |
 
-Sono pronti anche i servizi di Richieste, Assenze, Avvisi, Notifiche e Disponibilità. L'aggiornamento in tempo reale con SignalR non è ancora attivo. Le pagine mancanti sono nelle [issue aperte](https://github.com/diegoandruccioli/PortPlanner/issues).
+Sono pronti anche i servizi di Richieste, Assenze, Avvisi, Notifiche e Disponibilità. Le Home del supervisore e del capogruppo, il badge Avvisi e la campanella del dipendente si aggiornano con SignalR: funzionamento e limiti sono nella [documentazione degli eventi in tempo reale](docs/04-architettura/template-e-adattamento.md#eventi-in-tempo-reale). Le pagine mancanti sono nelle [issue aperte](https://github.com/diegoandruccioli/PortPlanner/issues).
 
 ## Documentazione
 
