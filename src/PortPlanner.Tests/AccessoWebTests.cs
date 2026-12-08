@@ -290,6 +290,7 @@ namespace PortPlanner.Tests
             Assert.Contains("Cambia contratto ›", html);
             Assert.Contains("id=\"cambiaContratto\"", html);
             Assert.Contains("__RequestVerificationToken", html);
+            Assert.DoesNotMatch(@">[^<]*Dalle\d+Alle\d+", html);
         }
 
         [Fact]

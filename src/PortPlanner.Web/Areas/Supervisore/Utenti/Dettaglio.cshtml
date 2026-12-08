@@ -186,7 +186,7 @@
                             <ul class="mb-2">
                                 @foreach (var turno in cambio.TurniConAvviso.Take(10))
                                 {
-                                    <li>@turno.Data.ToString("dd/MM") · @turno.Slot · @string.Join("; ", turno.Avvisi)</li>
+                                    <li>@turno.Data.ToString("dd/MM") · dalle @turno.Slot.OraInizio() alle @turno.Slot.OraFine() · @string.Join("; ", turno.Avvisi)</li>
                                 }
                             </ul>
                             @if (cambio.TurniConAvviso.Count > 10)
