@@ -200,6 +200,37 @@ namespace PortPlanner.Services.Assenze
             if (assenza.Stato != cmd.StatoDopo)
                 throw new InvalidOperationException("Lo stato dell'assenza è già cambiato e non può essere annullato.");
 
+            var tipoOriginale = TipoNotificaOriginale(assenza);
+            var originale = tipoOriginale.HasValue
+                ? await _dbContext.Notifiche.FirstOrDefaultAsync(n =>
+                    n.DipendenteId == assenza.DipendenteId
+                    && n.Tipo == tipoOriginale.Value
+                    && n.Data == assenza.DecisaIl)
+                : null;
+            if (originale != null)
+            {
+                if (originale.Letto == false)
+                {
+                    _dbContext.Notifiche.Remove(originale);
+                }
+                else
+                {
+                    var dettaglio = $"La richiesta di {NomeTipoAssenza(assenza.Tipo)} " +
+                        $"{FormattaPeriodo(assenza.Dal, assenza.Al)} è tornata in attesa.";
+                    if (dettaglio.Length > 500)
+                        dettaglio = dettaglio[..500];
+                    _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
+                    {
+                        DipendenteId = assenza.DipendenteId,
+                        Tipo = TipoNotifica.DecisioneAnnullata,
+                        Titolo = "Decisione annullata",
+                        Dettaglio = dettaglio,
+                        Link = "/Dipendente/Turni",
+                        Data = cmd.Istante
+                    }));
+                }
+            }
+
             assenza.Stato = cmd.StatoPrima;
             assenza.DecisoreId = null;
             assenza.DecisaIl = null;
@@ -282,6 +313,19 @@ namespace PortPlanner.Services.Assenze
 
         private static string FormattaPeriodo(DateOnly dal, DateOnly al) =>
             dal == al ? $"{dal:dd/MM/yyyy}" : $"{dal:dd/MM/yyyy} – {al:dd/MM/yyyy}";
+
+        private static TipoNotifica? TipoNotificaOriginale(Assenza assenza) =>
+            (assenza.Stato, assenza.Tipo) switch
+            {
+                (StatoAssenza.Approvata, TipoAssenza.Ferie) => TipoNotifica.FerieApprovate,
+                (StatoAssenza.Approvata, TipoAssenza.Permesso) => TipoNotifica.PermessoApprovato,
+                (StatoAssenza.Rifiutata, TipoAssenza.Ferie) => TipoNotifica.FerieRifiutate,
+                (StatoAssenza.Rifiutata, TipoAssenza.Permesso) => TipoNotifica.PermessoRifiutato,
+                _ => null
+            };
+
+        private static string NomeTipoAssenza(TipoAssenza tipo) =>
+            tipo == TipoAssenza.Ferie ? "ferie" : "permesso";
 
         // Solo una richiesta non ancora decisa può essere approvata o rifiutata.
         private static void VerificaStatoInAttesa(Assenza assenza)

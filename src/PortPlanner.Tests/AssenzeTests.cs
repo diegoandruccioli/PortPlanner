@@ -6,6 +6,7 @@ using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Tests
@@ -435,6 +436,124 @@ namespace PortPlanner.Tests
             Assert.Contains(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(2));
             Assert.Contains(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(3));
             Assert.DoesNotContain(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(1));
+        }
+
+        [Theory]
+        [InlineData(TipoAssenza.Ferie, StatoAssenza.Approvata, false, TipoNotifica.FerieApprovate)]
+        [InlineData(TipoAssenza.Ferie, StatoAssenza.Approvata, true, TipoNotifica.FerieApprovate)]
+        [InlineData(TipoAssenza.Permesso, StatoAssenza.Approvata, false, TipoNotifica.PermessoApprovato)]
+        [InlineData(TipoAssenza.Permesso, StatoAssenza.Approvata, true, TipoNotifica.PermessoApprovato)]
+        [InlineData(TipoAssenza.Ferie, StatoAssenza.Rifiutata, false, TipoNotifica.FerieRifiutate)]
+        [InlineData(TipoAssenza.Ferie, StatoAssenza.Rifiutata, true, TipoNotifica.FerieRifiutate)]
+        [InlineData(TipoAssenza.Permesso, StatoAssenza.Rifiutata, false, TipoNotifica.PermessoRifiutato)]
+        [InlineData(TipoAssenza.Permesso, StatoAssenza.Rifiutata, true, TipoNotifica.PermessoRifiutato)]
+        public async Task Annulla_decisione_ritira_o_corregge_solo_la_notifica_corrispondente(
+            TipoAssenza tipo, StatoAssenza stato, bool letto, TipoNotifica tipoNotifica)
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var dipendente = Persona(contesto, "Elena");
+            var richiesta = await Richiedi(contesto, dipendente, tipo, 30, 31);
+            var servizio = new AssenzeService(contesto);
+
+            if (stato == StatoAssenza.Approvata)
+            {
+                await servizio.Handle(new ApprovaAssenzaCommand
+                {
+                    AssenzaId = richiesta.Id,
+                    DecisoreId = SupervisoreId(contesto),
+                    Istante = Istante
+                });
+            }
+            else
+            {
+                await servizio.Handle(new RifiutaAssenzaCommand
+                {
+                    AssenzaId = richiesta.Id,
+                    DecisoreId = SupervisoreId(contesto),
+                    Istante = Istante
+                });
+            }
+
+            var originale = await contesto.Notifiche.SingleAsync(n =>
+                n.DipendenteId == dipendente.Id && n.Tipo == tipoNotifica && n.Data == Istante);
+            originale.Letto = letto;
+            var altraData = Istante.AddMinutes(1);
+            var altraTipo = tipoNotifica == TipoNotifica.FerieApprovate
+                ? TipoNotifica.PermessoApprovato
+                : TipoNotifica.FerieApprovate;
+            contesto.Notifiche.AddRange(
+                new Notifica
+                {
+                    DipendenteId = dipendente.Id,
+                    Tipo = tipoNotifica,
+                    Titolo = "Altra decisione",
+                    Data = altraData
+                },
+                new Notifica
+                {
+                    DipendenteId = dipendente.Id,
+                    Tipo = altraTipo,
+                    Titolo = "Altro tipo",
+                    Data = Istante
+                },
+                new Notifica
+                {
+                    DipendenteId = Persona(contesto, "Anna").Id,
+                    Tipo = tipoNotifica,
+                    Titolo = "Altro dipendente",
+                    Data = Istante
+                });
+            await contesto.SaveChangesAsync();
+
+            var nonLettePrima = await new NotificheService(contesto).ContaNonLetti(dipendente.Id);
+            await servizio.Handle(new AnnullaDecisioneAssenzaCommand
+            {
+                AssenzaId = richiesta.Id,
+                DecisoreId = SupervisoreId(contesto),
+                StatoPrima = StatoAssenza.InAttesa,
+                StatoDopo = stato,
+                Istante = Istante.AddHours(1)
+            });
+
+            var notifiche = await contesto.Notifiche
+                .Where(n => n.DipendenteId == dipendente.Id)
+                .ToListAsync();
+            var originaleDopo = notifiche.SingleOrDefault(n => n.Id == originale.Id);
+            if (letto)
+            {
+                Assert.NotNull(originaleDopo);
+                Assert.True(originaleDopo.Letto);
+                var correzione = Assert.Single(notifiche.Where(n =>
+                    n.Tipo == (TipoNotifica)14 && n.Data == Istante.AddHours(1)));
+                Assert.False(correzione.Letto);
+                Assert.Equal("Decisione annullata", correzione.Titolo);
+                Assert.Equal(
+                    $"La richiesta di {(tipo == TipoAssenza.Ferie ? "ferie" : "permesso")} 17/12/2026 – 18/12/2026 è tornata in attesa.",
+                    correzione.Dettaglio);
+                Assert.Equal("/Dipendente/Turni", correzione.Link);
+            }
+            else
+            {
+                Assert.Null(originaleDopo);
+                Assert.DoesNotContain(notifiche, n => n.Tipo == (TipoNotifica)14);
+            }
+
+            Assert.Contains(notifiche, n => n.Tipo == tipoNotifica && n.Data == altraData);
+            Assert.Contains(notifiche, n => n.Tipo == altraTipo && n.Data == Istante);
+            Assert.Equal(letto ? nonLettePrima + 1 : nonLettePrima - 1,
+                await new NotificheService(contesto).ContaNonLetti(dipendente.Id));
+            Assert.Contains(contesto.Notifiche, n =>
+                n.DipendenteId == Persona(contesto, "Anna").Id && n.Titolo == "Altro dipendente");
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(
+                new AnnullaDecisioneAssenzaCommand
+                {
+                    AssenzaId = richiesta.Id,
+                    DecisoreId = SupervisoreId(contesto),
+                    StatoPrima = StatoAssenza.InAttesa,
+                    StatoDopo = stato,
+                    Istante = Istante.AddHours(2)
+                }));
         }
     }
 }

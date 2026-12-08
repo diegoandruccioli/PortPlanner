@@ -47,6 +47,7 @@ namespace PortPlanner.Web.Areas.Dipendente.Notifiche
             TipoNotifica.PermessoRifiutato => "fa-solid fa-circle-xmark",
             TipoNotifica.MalattiaRegistrata => "fa-solid fa-notes-medical",
             TipoNotifica.ContrattoCambiato => "fa-solid fa-file-contract",
+            TipoNotifica.DecisioneAnnullata => "fa-solid fa-rotate-left",
             _ => "fa-regular fa-bell"
         };
     }

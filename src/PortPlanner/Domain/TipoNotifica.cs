@@ -16,6 +16,7 @@ namespace PortPlanner.Domain
         MalattiaRegistrata = 10,
         ContrattoCambiato = 11,
         PermessoApprovato = 12,
-        FerieRifiutate = 13
+        FerieRifiutate = 13,
+        DecisioneAnnullata = 14
     }
 }
