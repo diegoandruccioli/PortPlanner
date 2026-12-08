@@ -1,4 +1,6 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -147,6 +149,21 @@ namespace PortPlanner.Tests
             Assert.Contains("Da pianificare", html);
             Assert.Contains("Programmazione del tuo team", html);
             Assert.Contains("Barca A · Gestisci tu", html.Replace("\\u00b7", "·"));
+            Assert.Contains("model.prossimoTurno", html);
+            Assert.Contains("model.adessoInTurno", html);
+            Assert.Contains("model.daPianificare", html);
+            Assert.DoesNotContain("v-pre", html);
+            Assert.Contains("/Areas/Capogruppo/Home/Index.js", html);
+            using var seed = JsonDocument.Parse(Regex.Match(html,
+                "<script type=\"application/json\" id=\"Seed_JSON\">\\s*(.*?)\\s*</script>",
+                RegexOptions.Singleline).Groups[1].Value);
+            Assert.Contains("Barca A", seed.RootElement.GetProperty("prossimoTurno").GetString());
+            Assert.True(seed.RootElement.TryGetProperty("adessoInTurno", out _));
+            Assert.Contains(seed.RootElement.GetProperty("daPianificare").EnumerateArray(),
+                barca => barca.GetProperty("testo").GetString().Contains("Barca A")
+                    && barca.GetProperty("testo").GetString().Contains("slot da scegliere")
+                    && !string.IsNullOrEmpty(barca.GetProperty("url").GetString()));
+            Assert.Contains("Barca A · Gestisci tu", seed.RootElement.GetProperty("griglia").ToString());
         }
 
         [Theory]

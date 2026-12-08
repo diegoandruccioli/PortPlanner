@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.SignalR;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.SignalR;
 using PortPlanner.Web.SignalR.Hubs;
 using PortPlanner.Web.SignalR.Hubs.Events;
 
@@ -8,33 +9,22 @@ namespace PortPlanner.Web.SignalR
 {
     public class SignalrPublishDomainEvents : IPublishDomainEvents
     {
-        IHubContext<PortPlannerHub, IPortPlannerClientEvent> _templateHub;
+        private readonly IHubContext<PortPlannerHub, IPortPlannerClientEvent> _hub;
 
-        public SignalrPublishDomainEvents(IHubContext<PortPlannerHub, IPortPlannerClientEvent> templateHub)
+        public SignalrPublishDomainEvents(IHubContext<PortPlannerHub, IPortPlannerClientEvent> hub)
         {
-            _templateHub = templateHub;
+            _hub = hub;
         }
 
-        private IPortPlannerClientEvent GetPortPlannerGroup(Guid id)
-        {
-            return _templateHub.Clients.Group(id.ToString());
-        }
-
-        public Task Publish(object evnt)
-        {
-            try
+        public Task Publish(object evnt) =>
+            evnt switch
             {
-                return ((dynamic)this).When((dynamic)evnt);
-            }
-            catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
-            {
-                return Task.CompletedTask;
-            }
-        }
-
-        public Task When(NewMessageEvent e)
-        {
-            return GetPortPlannerGroup(e.IdGroup).NewMessage(e.IdUser, e.IdMessage);
-        }
+                HomeAggiornataEvent => Task.WhenAll(
+                    new[] { GruppiHub.Supervisori, GruppiHub.Capogruppi }
+                        .Select(gruppo => _hub.Clients.Group(gruppo).HomeAggiornata())),
+                AvvisiCambiatiEvent => _hub.Clients.Group(GruppiHub.Capogruppi).AvvisiCambiati(),
+                NotificheCambiateEvent e => _hub.Clients.Group(GruppiHub.Dipendente(e.DipendenteId)).NotificheCambiate(),
+                _ => throw new ArgumentException($"Evento sconosciuto: {evnt?.GetType().FullName ?? "null"}")
+            };
     }
 }

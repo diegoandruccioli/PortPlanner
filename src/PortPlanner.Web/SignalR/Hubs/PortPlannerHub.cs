@@ -1,23 +1,25 @@
-﻿using Microsoft.AspNetCore.SignalR;
-using System;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 
 namespace PortPlanner.Web.SignalR.Hubs
 {
     public interface IPortPlannerClientEvent
     {
-        public System.Threading.Tasks.Task NewMessage(Guid idUser, Guid idMessage);
+        Task HomeAggiornata();
+        Task AvvisiCambiati();
+        Task NotificheCambiate();
     }
 
-    [Microsoft.AspNetCore.Authorization.Authorize] // Makes the hub usable only by authenticated users
+    [Authorize]
     public class PortPlannerHub : Hub<IPortPlannerClientEvent>
     {
-        public async System.Threading.Tasks.Task JoinGroup(Guid idGroup)
+        public override async Task OnConnectedAsync()
         {
-            await Groups.AddToGroupAsync(Context.ConnectionId, idGroup.ToString());
-        }
-        public async System.Threading.Tasks.Task LeaveGroup(Guid idGroup)
-        {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, idGroup.ToString());
+            foreach (var gruppo in GruppiHub.Per(Context.User))
+                await Groups.AddToGroupAsync(Context.ConnectionId, gruppo);
+
+            await base.OnConnectedAsync();
         }
     }
 }

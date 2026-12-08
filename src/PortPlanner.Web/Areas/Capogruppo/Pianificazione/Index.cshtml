@@ -17,4 +17,7 @@
 
 @section scripts{
     <partial name="_PianificazioneScript" model="Model.ToJson()" />
+    <script>
+        PortPlanner.tempoReale({ HomeAggiornata: () => PortPlanner.ricaricaQuandoLibera() });
+    </script>
 }

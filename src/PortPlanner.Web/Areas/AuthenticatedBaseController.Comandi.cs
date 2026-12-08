@@ -1,8 +1,12 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Web.SignalR;
+using PortPlanner.Web.SignalR.Hubs.Events;
 
 namespace PortPlanner.Web.Areas
 {
@@ -21,11 +25,35 @@ namespace PortPlanner.Web.Areas
 
             try
             {
-                return Json(await comando());
+                var esito = await comando();
+                await Pubblica(new HomeAggiornataEvent());
+                await Pubblica(new AvvisiCambiatiEvent());
+                return Json(esito);
             }
             catch (OperazioneNonConsentitaException ex)
             {
                 return BadRequest(new { errore = ex.Message });
+            }
+        }
+
+        protected async Task Pubblica(object evento)
+        {
+            var servizi = HttpContext?.RequestServices;
+            if (servizi == null)
+                return;
+
+            var publisher = servizi.GetService<IPublishDomainEvents>();
+            if (publisher == null)
+                return;
+
+            try
+            {
+                await publisher.Publish(evento);
+            }
+            catch (Exception ex)
+            {
+                servizi.GetRequiredService<ILogger<AuthenticatedBaseController>>()
+                    .LogWarning(ex, "Pubblicazione SignalR non riuscita per {Evento}.", evento?.GetType().Name ?? "null");
             }
         }
     }

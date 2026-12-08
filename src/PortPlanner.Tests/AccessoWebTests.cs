@@ -1133,7 +1133,7 @@ namespace PortPlanner.Tests
             Assert.DoesNotContain("Avviso estraneo", html);
             Assert.Contains($"Non letti ({nonLetti})", html);
             Assert.Contains($"Tutti ({tutti})", html);
-            Assert.Contains($"<span class=\"pp-sidebar-badge\">{nonLetti}</span>", html);
+            Assert.Contains($"<span id=\"badgeAvvisi\" class=\"pp-sidebar-badge \">{nonLetti}</span>", html);
         }
 
         [Fact]

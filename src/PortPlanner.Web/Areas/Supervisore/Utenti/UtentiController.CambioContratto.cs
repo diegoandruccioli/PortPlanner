@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Web.SignalR.Hubs.Events;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -22,6 +23,9 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var risultato = await _anagrafica.Handle(new CambiaContrattoCommand(
                     id, nuovoTipo, oreSettimanali, versione,
                     Orologio.Oggi, Orologio.Adesso, Identita.NomeCompleto));
+                await Pubblica(new HomeAggiornataEvent());
+                await Pubblica(new AvvisiCambiatiEvent());
+                await Pubblica(new NotificheCambiateEvent(id));
                 TempData["MessaggioLavoratore"] = nuovoTipo == TipoContratto.AChiamata
                     ? $"Contratto di {risultato.Nome} cambiato: ora è a chiamata"
                     : $"Contratto di {risultato.Nome} cambiato: ora è a contratto, {risultato.OreSettimanali} h";
@@ -56,6 +60,9 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 await _anagrafica.Handle(new AnnullaCambioContrattoCommand(
                     id, snapshot, versione, Orologio.Oggi, Orologio.Adesso));
+                await Pubblica(new HomeAggiornataEvent());
+                await Pubblica(new AvvisiCambiatiEvent());
+                await Pubblica(new NotificheCambiateEvent(id));
                 TempData["MessaggioLavoratore"] = "Contratto precedente ripristinato.";
             }
             catch (InvalidOperationException ex)

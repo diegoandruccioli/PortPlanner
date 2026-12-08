@@ -28,8 +28,41 @@ Le view stanno in `Areas/{area}/{controller}/` e `Features/{controller}/`, non n
 - Un'entità = un file; un servizio `partial` diviso in `X.Queries.cs` e `X.Commands.cs`.
 - Ogni operazione è una coppia oggetto Query/Command e DTO; il servizio espone `Query(qry)` e `Handle(cmd)`. Il controller non tocca mai il `DbContext`.
 - Un'area funzionale in più = un nuovo file partial (o servizio) registrato in `Container.cs`.
-- Eventi in tempo reale: il controller chiama `IPublishDomainEvents.Publish(...)`, il publisher inoltra tramite l'hub SignalR (`PortPlannerHub`); il client si registra in TypeScript con `hub.on(...)`. **Stato attuale: è solo lo scheletro del template**, in attesa della #49. La rotta è `/templateHub`, l'unico evento è `NewMessageEvent` (residuo del template), `Publish` non è mai chiamato da nessun controller e l'hub non decide i gruppi lato server: `JoinGroup(idGroup)` accetta qualunque identificativo scelto dal client.
+- [Eventi in tempo reale](#eventi-in-tempo-reale): i controller pubblicano segnali SignalR; le pagine interessate rileggono i dati dal server.
 - Seed: `DataGenerator`, invocato dal costruttore del DbContext; ogni entità nuova va aggiunta, altrimenti la demo parte vuota.
+
+### Eventi in tempo reale
+
+L'hub autenticato `PortPlannerHub` è sulla rotta `/hub/portplanner`. Alla connessione il server sceglie il gruppo dai claim: `supervisori`, `capogruppi` oppure `dipendente-{id}`. Il publisher invia `HomeAggiornata` ai primi due gruppi, `AvvisiCambiati` ai capogruppi e `NotificheCambiate` al dipendente interessato. Solo l'evento server `NotificheCambiateEvent` contiene l'identificativo, usato per scegliere il gruppo; i segnali inviati al browser non portano dati. La pagina rilegge con una GET autenticata.
+
+La pubblicazione avviene dopo il comando:
+
+- `Esegui` in `AuthenticatedBaseController.Comandi.cs` pubblica `HomeAggiornata` e `AvvisiCambiati` per le azioni sugli slot: assegnazione, rimozione, blocco, sblocco e ripristino del team da Dettaglio giorno; aggiunta, sostituzione, rimozione e annullamento di persone da Gestione slot. Anche `Richiedi` del capogruppo passa da `Esegui`.
+- In Team del supervisore, crea, modifica, elimina e annulla pubblicano `HomeAggiornata`; la modifica dell'appartenenza pubblica anche `AvvisiCambiati`, come il suo annullamento.
+- In Utenti del supervisore, eliminazione e annullamento della creazione pubblicano `HomeAggiornata`; cambio contratto e suo annullamento pubblicano anche `AvvisiCambiati` e `NotificheCambiate` per il dipendente.
+- In Assenze del supervisore, approvazione, rifiuto, annullamento della decisione e registrazione della malattia pubblicano `HomeAggiornata` e `NotificheCambiate` per il dipendente.
+- In Avvisi del capogruppo, apertura, segna tutte lette e relativo annullamento pubblicano `AvvisiCambiati`.
+
+Un errore nella pubblicazione viene registrato e non fa fallire un comando già salvato. `IPublishDomainEvents.Publish` lancia un'eccezione per un evento sconosciuto.
+
+#### Cosa si aggiorna in diretta
+
+| Segnale | Chi lo riceve | Cosa fa la pagina |
+|---|---|---|
+| `HomeAggiornata` | Home supervisore | `ricarica()` rilegge i dati senza ricaricare la pagina. La Home mostra Vista Live e griglia, senza un selettore di vista. |
+| `HomeAggiornata` | Home capogruppo | `ricarica()` rilegge i dati senza ricaricare la pagina. |
+| `HomeAggiornata` | Pianificazione capogruppo | Ricarica la pagina quando non ci sono modali o toast visibili né un campo input, textarea o select con il focus. Mantiene `?dal=` e lo stato dei filtri in `sessionStorage` quando disponibile. |
+| `AvvisiCambiati` | Capogruppo | Aggiorna il badge Avvisi con GET `/Capogruppo/Avvisi/Conteggio`. |
+| `NotificheCambiate` | Dipendente destinatario | Aggiorna badge e aria-label della campanella con GET `/Dipendente/Notifiche/Conteggio`, in tutte le pagine del dipendente tranne Notifiche. |
+
+#### Cosa non si aggiorna e limiti
+
+- Non si aggiornano automaticamente le liste Avvisi e Notifiche, la Pianificazione del supervisore, le pagine Richieste, le richieste di assenza in arrivo al supervisore e Live sito. `Richiedi` del capogruppo pubblica i segnali di `Esegui`, ma non aggiorna la lista Richieste del supervisore; il suo Annulla ritira la richiesta senza pubblicare segnali.
+- La schermata 3.0 Gestione barca (#46), quando sarà realizzata, dovrà pubblicare `HomeAggiornata` e `AvvisiCambiati`.
+- La connessione riguarda la pagina aperta, non è una notifica push. Una scheda nascosta può restare connessa, ma il browser o il telefono possono sospenderla: tornando visibile la pagina rilegge tutti i dati registrati. I gruppi sono scelti dai claim alla connessione e restano invariati fino alla riconnessione; i claim del profilo sono quelli della sessione.
+- Se la connessione non parte o cade, la pagina rilegge i dati ogni 30 secondi e tenta di ripristinarla; rilegge anche alla riconnessione. Le raffiche dello stesso segnale sono accorpate in 300 ms.
+- L'hub opera in un solo processo e il database è InMemory; con più istanze servirebbe un backplane, oltre a una soluzione per condividere i dati.
+- Le azioni sulle assenze e il cambio contratto generano notifiche e pubblicano `NotificheCambiate`; gli altri tipi non sono ancora generati dalle rispettive azioni, anche se alcuni compaiono nel seed. I futuri collegamenti possono riusare `Pubblica(new NotificheCambiateEvent(id))`.
 
 ### Componenti Vue condivisi
 
@@ -97,7 +130,7 @@ Il template ha un solo livello (`[Authorize]`). Servono i profili **Supervisore*
 | Gestione team, gestione utenti, dettaglio utente | Area `Supervisore`, parte dall'esempio Users del template (Index + Edit) | MVC |
 | Richieste, avvisi | Aree `Supervisore` e `Capogruppo` | MVC |
 | Turni, disponibilità, profilo, notifiche del dipendente | Area `Dipendente`, layout mobile | MVC responsive |
-| Live page che si aggiorna da sola, avvisi in tempo reale | `PortPlannerHub` + `IPublishDomainEvents` | SignalR, se deciso |
+| Live page che si aggiorna da sola, avvisi in tempo reale | `PortPlannerHub` + `IPublishDomainEvents` | SignalR |
 
 ## Ordine di lavoro suggerito
 

@@ -1,12 +1,22 @@
-﻿using System;
+using System;
 
 namespace PortPlanner.Web.SignalR.Hubs.Events
 {
-    public class NewMessageEvent
+    public sealed class HomeAggiornataEvent
     {
-        public Guid IdGroup { get; set; }
+    }
 
-        public Guid IdUser { get; set; }
-        public Guid IdMessage { get; set; }
+    public sealed class AvvisiCambiatiEvent
+    {
+    }
+
+    public sealed class NotificheCambiateEvent
+    {
+        public NotificheCambiateEvent(Guid dipendenteId)
+        {
+            DipendenteId = dipendenteId;
+        }
+
+        public Guid DipendenteId { get; }
     }
 }
