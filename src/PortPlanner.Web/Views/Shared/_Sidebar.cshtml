@@ -30,9 +30,9 @@
                    aria-current="@(attiva ? "page" : null)"
                    href="@Url.Action("Index", voce.Controller, new { area = Model.Profilo.ToString() })">
                     <i class="fa-solid @voce.Icona fa-fw" aria-hidden="true"></i>@voce.Testo
-                    @if (Model.Profilo == PortPlanner.Domain.Profilo.Capogruppo && voce.Controller == "Avvisi" && avvisiNonLetti > 0)
+                    @if (Model.Profilo == PortPlanner.Domain.Profilo.Capogruppo && voce.Controller == "Avvisi")
                     {
-                        <span class="pp-sidebar-badge">@avvisiNonLetti</span>
+                        <span id="badgeAvvisi" class="pp-sidebar-badge @(avvisiNonLetti > 0 ? "" : "d-none")">@avvisiNonLetti</span>
                     }
                 </a>
             }

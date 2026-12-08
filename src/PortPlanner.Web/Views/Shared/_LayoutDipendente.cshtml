@@ -73,15 +73,34 @@
         {
             <h1 class="h5 mb-0">@ViewData["Title"]</h1>
             <div class="d-flex align-items-center gap-2">
-                <a class="pp-dipendente-campanella" asp-area="@MVC.Dipendente.Name" asp-controller="@MVC.Dipendente.Notifiche.Name" asp-action="@MVC.Dipendente.Notifiche.ActionNames.Index" aria-label="Notifiche (@notificheNonLette non lette)">
+                <a id="campanella" class="pp-dipendente-campanella" asp-area="@MVC.Dipendente.Name" asp-controller="@MVC.Dipendente.Notifiche.Name" asp-action="@MVC.Dipendente.Notifiche.ActionNames.Index" aria-label="Notifiche (@notificheNonLette non lette)">
                     <i class="fa-regular fa-bell" aria-hidden="true"></i>
-                    @if (notificheNonLette > 0)
-                    {
-                        <span class="pp-dipendente-badge">@notificheNonLette</span>
-                    }
+                    <span id="badgeNotifiche" class="pp-dipendente-badge @(notificheNonLette > 0 ? "" : "d-none")">@notificheNonLette</span>
                 </a>
                 <span class="pp-dipendente-avatar" aria-label="Profilo di @nome">@iniziali</span>
             </div>
+        }
+        @section scripts{
+            @if (!notificheAttive)
+            {
+                <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
+                <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
+                <script>
+                    PortPlanner.tempoReale({
+                        NotificheCambiate: async () => {
+                            const risposta = await fetch("/Dipendente/Notifiche/Conteggio", {
+                                credentials: "same-origin", headers: { "Accept": "application/json" }
+                            });
+                            if (!risposta.ok) return;
+                            const dati = await risposta.json();
+                            const badge = document.getElementById("badgeNotifiche");
+                            badge.textContent = dati.nonLette;
+                            badge.classList.toggle("d-none", dati.nonLette === 0);
+                            document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
+                        }
+                    });
+                </script>
+            }
         }
     </header>
     <main class="pp-dipendente-main">

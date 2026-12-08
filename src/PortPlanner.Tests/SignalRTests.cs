@@ -62,6 +62,52 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task I_layout_espongono_badge_e_script_realtime_per_i_profili_corretti()
+        {
+            using var app = App();
+            using var capogruppo = await Collegato(app, "anna.conti@portplanner.it");
+            using var dipendente = await Collegato(app, "sara.fontana@portplanner.it");
+            using var supervisore = await Collegato(app, "mario.rossi@portplanner.it");
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                foreach (var avviso in await db.Avvisi.ToListAsync())
+                    avviso.Letto = true;
+                foreach (var notifica in await db.Notifiche.ToListAsync())
+                    notifica.Letto = true;
+                await db.SaveChangesAsync();
+            }
+
+            var homeCapo = await capogruppo.GetStringAsync("/Capogruppo/Home");
+            Assert.Matches("id=\"badgeAvvisi\"[^>]*class=\"[^\"]*d-none", homeCapo);
+            Assert.Contains("/js/bundle-signalr.js", homeCapo);
+            Assert.Contains("/js/componenti/pp-tempo-reale.js", homeCapo);
+            Assert.True(homeCapo.IndexOf("pp-tempo-reale.js", StringComparison.Ordinal)
+                < homeCapo.IndexOf("/Areas/Capogruppo/Home/Index.js", StringComparison.Ordinal));
+
+            var piano = await capogruppo.GetStringAsync("/Capogruppo/Pianificazione");
+            Assert.Contains("PortPlanner.ricaricaQuandoLibera()", piano);
+            Assert.True(piano.IndexOf("pp-tempo-reale.js", StringComparison.Ordinal)
+                < piano.IndexOf("PortPlanner.ricaricaQuandoLibera()", StringComparison.Ordinal));
+
+            var homeSupervisore = await supervisore.GetStringAsync("/Supervisore/Home");
+            Assert.DoesNotContain("id=\"badgeAvvisi\"", homeSupervisore);
+            Assert.Contains("/js/bundle-signalr.js", homeSupervisore);
+            Assert.Contains("/js/componenti/pp-tempo-reale.js", homeSupervisore);
+            Assert.Contains("HomeAggiornata: modello.ricarica", homeSupervisore);
+
+            var turni = await dipendente.GetStringAsync("/Dipendente/Turni");
+            Assert.Contains("id=\"campanella\"", turni);
+            Assert.Matches("id=\"badgeNotifiche\"[^>]*class=\"[^\"]*d-none", turni);
+            Assert.Contains("/js/bundle-signalr.js", turni);
+            Assert.Contains("/js/componenti/pp-tempo-reale.js", turni);
+            var notifiche = await dipendente.GetStringAsync("/Dipendente/Notifiche");
+            Assert.DoesNotContain("id=\"campanella\"", notifiche);
+            Assert.DoesNotContain("pp-tempo-reale.js", notifiche);
+            Assert.DoesNotContain("bundle-signalr.js", notifiche);
+        }
+
+        [Fact]
         public async Task Esegui_pubblica_dopo_il_successo_non_pubblica_su_400_e_non_fa_fallire_il_comando()
         {
             var publisher = new RecordingPublisher();

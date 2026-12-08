@@ -41,9 +41,11 @@
         @Html.Raw(Model.ToJson())
     </script>
     <script type="text/javascript">
+        var modello = new Supervisore.Home.indexVueModel(JSON.parse(document.getElementById("Seed_JSON").innerText));
         new Vue({
             el: '#home',
-            data: new Supervisore.Home.indexVueModel(JSON.parse(document.getElementById("Seed_JSON").innerText))
+            data: modello
         });
+        PortPlanner.tempoReale({ HomeAggiornata: modello.ricarica });
     </script>
 }
