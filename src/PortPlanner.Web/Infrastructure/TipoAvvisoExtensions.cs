@@ -12,6 +12,8 @@ namespace PortPlanner.Web.Infrastructure
             TipoAvviso.RiposoSettimanale => "Riposo settimanale",
             TipoAvviso.StraordinariAnnui => "Straordinari annui",
             TipoAvviso.LavoroNotturno => "Lavoro notturno",
+            TipoAvviso.UnTurnoAlGiorno => "Un turno al giorno",
+            TipoAvviso.DisponibilitaNonDichiarata => "Disponibilità rispettata",
             _ => "Vincolo contrattuale"
         };
     }

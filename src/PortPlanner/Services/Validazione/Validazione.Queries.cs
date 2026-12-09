@@ -102,8 +102,10 @@ namespace PortPlanner.Services.Validazione
         public DateOnly InizioSettimana { get; set; }
         public DateOnly FineSettimana { get; set; }
 
-        // Per chi è a chiamata c'è solo il riposo di 11 ore.
+        // Per chi è a chiamata ci sono tre righe: un turno al giorno, riposo di 11 ore e disponibilità.
         public List<RigaVincoloDTO> Righe { get; set; }
+
+        public bool AChiamata { get; set; }
 
         // È il numero del link "N avvisi · Vincoli contrattuali".
         public int RigheConAvviso => Righe.Count(r => r.Stato == StatoVincolo.ConAvviso);
@@ -292,7 +294,7 @@ namespace PortPlanner.Services.Validazione
                     TipoAvviso.OreSettimanali, TipoAvviso.RiposoGiornaliero, TipoAvviso.TurniConsecutivi,
                     TipoAvviso.RiposoSettimanale, TipoAvviso.LavoroNotturno, TipoAvviso.StraordinariAnnui
                 }
-                : new[] { TipoAvviso.RiposoGiornaliero };
+                : new[] { TipoAvviso.UnTurnoAlGiorno, TipoAvviso.RiposoGiornaliero, TipoAvviso.DisponibilitaNonDichiarata };
 
             var righe = tipi.Select(tipo =>
             {
@@ -322,9 +324,9 @@ namespace PortPlanner.Services.Validazione
 
             var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
             foreach (var riga in righe)
-                Descrivi(riga, contratto, turni, inAttesa, qry.Data);
+                Descrivi(riga, contratto, turni, inAttesa, qry.Data, disponibili);
 
-            return new RiepilogoVincoliDTO { InizioSettimana = lunedi, FineSettimana = domenica, Righe = righe };
+            return new RiepilogoVincoliDTO { InizioSettimana = lunedi, FineSettimana = domenica, Righe = righe, AChiamata = !aContratto };
         }
 
         public async Task<RiepilogoOreDTO> Query(RiepilogoOreQuery qry)
@@ -409,7 +411,8 @@ namespace PortPlanner.Services.Validazione
 
         // Riempie il valore e la spiegazione di una riga del modal, dopo che il suo stato è deciso.
         private static void Descrivi(RigaVincoloDTO riga, DatiContratto contratto,
-            List<(DateOnly Data, Slot Slot)> turni, List<(DateOnly Data, Slot Slot)> inAttesa, DateOnly data)
+            List<(DateOnly Data, Slot Slot)> turni, List<(DateOnly Data, Slot Slot)> inAttesa, DateOnly data,
+            ISet<DateOnly> giorniDisponibili)
         {
             riga.Valore = riga.Stato switch
             {
@@ -437,6 +440,17 @@ namespace PortPlanner.Services.Validazione
                 case TipoAvviso.RiposoSettimanale:
                     riga.Dettaglio = RegoleContrattuali.FraseRiposoSettimanale(turni, data);
                     break;
+                case TipoAvviso.UnTurnoAlGiorno:
+                    // Un avviso per ogni turno del giorno: il valore e la spiegazione contano i giorni.
+                    var giorniDoppi = RegoleContrattuali.GiorniConPiuTurni(turni, data);
+                    riga.Valore = ValoreInGiorni(riga.Stato, giorniDoppi.Count);
+                    riga.Dettaglio = RegoleContrattuali.FraseUnTurnoAlGiorno(turni, data);
+                    return;
+                case TipoAvviso.DisponibilitaNonDichiarata:
+                    var giorniSenza = RegoleContrattuali.GiorniSenzaDisponibilita(turni, data, giorniDisponibili);
+                    riga.Valore = ValoreInGiorni(riga.Stato, giorniSenza.Count);
+                    riga.Dettaglio = RegoleContrattuali.FraseDisponibilita(turni, data, giorniDisponibili);
+                    return;
                 case TipoAvviso.LavoroNotturno:
                     riga.Dettaglio = riga.Stato == StatoVincolo.NonApplicabile
                         ? "Nessun turno 0–6 nel periodo: non è lavoratore notturno."
@@ -453,6 +467,9 @@ namespace PortPlanner.Services.Validazione
             if (riga.Avvisi.Count > 0)
                 riga.Dettaglio = string.Join(" ", riga.Avvisi.Select(a => a + "."));
         }
+
+        private static string ValoreInGiorni(StatoVincolo stato, int giorni) =>
+            stato == StatoVincolo.NeiLimiti ? "Nei limiti" : giorni == 1 ? "1 avviso" : $"{giorni} avvisi";
 
         // Riposo di 11 ore e turni consecutivi, poi le regole su ore e riposi del contratto e, per chi è a chiamata,
         // un turno al giorno e disponibilità. Senza giorni disponibili un chiamato non ha dichiarato nulla.

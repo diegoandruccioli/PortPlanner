@@ -34,6 +34,10 @@
     <div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header"><h2 class="modal-title h5" id="titoloVincoli">Vincoli contrattuali</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
         <div class="modal-body">
+            @if (vincoli.AChiamata)
+            {
+                <p class="text-body-secondary">A chiamata · nessun monte ore · un turno al giorno · riposo di 11 h</p>
+            }
             @foreach (var riga in vincoli.Righe.Where(r => r.Stato != StatoVincolo.NonApplicabile))
             {
                 var avviso = riga.Stato == StatoVincolo.ConAvviso;
@@ -41,6 +45,10 @@
                 <span class="badge @(avviso ? "text-bg-warning" : "text-bg-success")"><i class="fa-solid @(avviso ? "fa-triangle-exclamation" : "fa-circle-check")" aria-hidden="true"></i> @(avviso ? "Con avviso" : "Nei limiti")</span>
                 <span>@riga.Valore</span>
                 <p>@riga.Dettaglio</p>
+            }
+            @if (vincoli.AChiamata)
+            {
+                <p class="text-body-secondary small mb-0">Gli avvisi non bloccano le assegnazioni. Il lavoratore non li vede.</p>
             }
         </div>
     </div></div>

@@ -53,6 +53,56 @@ namespace PortPlanner.Services.Validazione
             return $"{testoLiberi}; al massimo {serie} {(serie == 1 ? "giorno" : "giorni")} di lavoro di fila.";
         }
 
+        // I giorni della settimana con più di un turno, con le fasce orarie di ciascuno.
+        public static List<(DateOnly Data, List<Slot> Slot)> GiorniConPiuTurni(
+            IEnumerable<(DateOnly Data, Slot Slot)> turni, DateOnly data)
+        {
+            var lunedi = data.InizioSettimana();
+            return turni
+                .Where(t => t.Data >= lunedi && t.Data <= lunedi.AddDays(6))
+                .Distinct()
+                .GroupBy(t => t.Data)
+                .Where(g => g.Count() > 1)
+                .OrderBy(g => g.Key)
+                .Select(g => (g.Key, g.Select(t => t.Slot).OrderBy(s => s).ToList()))
+                .ToList();
+        }
+
+        // I giorni della settimana con almeno un turno e senza disponibilità dichiarata.
+        public static List<DateOnly> GiorniSenzaDisponibilita(IEnumerable<(DateOnly Data, Slot Slot)> turni,
+            DateOnly data, ISet<DateOnly> giorniDisponibili)
+        {
+            var lunedi = data.InizioSettimana();
+            var disponibili = giorniDisponibili ?? new HashSet<DateOnly>();
+            return turni
+                .Where(t => t.Data >= lunedi && t.Data <= lunedi.AddDays(6))
+                .Select(t => t.Data)
+                .Distinct()
+                .Where(g => disponibili.Contains(g) == false)
+                .OrderBy(g => g)
+                .ToList();
+        }
+
+        public static string FraseUnTurnoAlGiorno(IEnumerable<(DateOnly Data, Slot Slot)> turni, DateOnly data)
+        {
+            var giorni = GiorniConPiuTurni(turni, data);
+            if (giorni.Count == 0)
+                return "Al massimo un turno per giorno in questa settimana.";
+
+            return string.Join(" ", giorni.Select(g =>
+                $"{GiornoBreve(g.Data)} · {string.Join(" e ", g.Slot.Select(s => $"{s.OraInizio()}–{s.OraFine()}"))}: " +
+                $"{(g.Slot.Count == 2 ? "due" : g.Slot.Count.ToString())} turni nello stesso giorno."));
+        }
+
+        public static string FraseDisponibilita(IEnumerable<(DateOnly Data, Slot Slot)> turni, DateOnly data,
+            ISet<DateOnly> giorniDisponibili)
+        {
+            var giorni = GiorniSenzaDisponibilita(turni, data, giorniDisponibili);
+            return giorni.Count == 0
+                ? "Disponibilità dichiarata in tutti i giorni con turno."
+                : $"Non dichiarata per {string.Join(", ", giorni.Select(GiornoBreve))}.";
+        }
+
         private static string GiornoBreve(DateOnly data) => $"{data.AbbreviazioneGiorno()} {data.Day}";
 
         private static string TurnoBreve((DateOnly Data, Slot Slot) turno) =>
