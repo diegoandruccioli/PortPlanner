@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Richieste
 {
@@ -44,6 +45,7 @@ namespace PortPlanner.Services.Richieste
     public class AnnullaAccettazioneCommand
     {
         public Guid RichiestaId { get; set; }
+        public Guid? DecisioneId { get; set; }
         public Guid DecisoreId { get; set; }
         public DateTimeOffset Istante { get; set; }
     }
@@ -51,6 +53,7 @@ namespace PortPlanner.Services.Richieste
     public class AnnullaRifiutoCommand
     {
         public Guid RichiestaId { get; set; }
+        public Guid? DecisioneId { get; set; }
         public Guid DecisoreId { get; set; }
         public DateTimeOffset Istante { get; set; }
     }
@@ -79,11 +82,14 @@ namespace PortPlanner.Services.Richieste
     {
         private readonly PortPlannerDbContext _dbContext;
         private readonly TeamMutationGate _mutationGate;
+        private readonly ValidazioneService _validazione;
 
-        public RichiesteService(PortPlannerDbContext dbContext, TeamMutationGate mutationGate = null)
+        public RichiesteService(PortPlannerDbContext dbContext, TeamMutationGate mutationGate = null,
+            ValidazioneService validazione = null)
         {
             _dbContext = dbContext;
             _mutationGate = mutationGate ?? TeamMutationGate.Shared;
+            _validazione = validazione ?? new ValidazioneService(dbContext);
         }
 
         public async Task<RichiestaDTO> Handle(CreaRichiestaCommand cmd)
@@ -188,19 +194,13 @@ namespace PortPlanner.Services.Richieste
         {
             using var operazione = await _mutationGate.EntraAsync();
             // L'accettazione registra la decisione e crea l'assegnazione puntuale nello slot del richiedente.
-            var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
+            var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
             await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
-            await VerificaDecisore(richiesta, cmd.DecisoreId);
-
-            var assegnazione = await _dbContext.AssegnazioniTeam
-                .SingleOrDefaultAsync(a => a.BarcaId == richiesta.BarcaId
-                    && a.Data == richiesta.Data
-                    && a.Slot == richiesta.Slot
-                    && a.TeamId == richiesta.TeamRichiedenteId);
-            if (assegnazione == null)
-                throw new InvalidOperationException("Il team richiedente non è più assegnato allo slot richiesto.");
+            var decisore = await VerificaDecisore(richiesta, cmd.DecisoreId);
+            VerificaDestinatario(richiesta);
+            var assegnazione = await TurnoRichiedente(richiesta);
 
             var giaAssegnata = await _dbContext.AssegnazioniPersone.AnyAsync(p =>
                 p.DipendenteId == richiesta.DipendenteId
@@ -210,6 +210,7 @@ namespace PortPlanner.Services.Richieste
             if (giaAssegnata)
                 throw new InvalidOperationException("La persona è già assegnata a un team nello slot richiesto.");
 
+            var avvisi = await PreparaAvvisiAccettazione(richiesta, decisore, cmd.Istante);
             var assegnazionePersona = new AssegnazionePersona
             {
                 AssegnazioneTeam = assegnazione,
@@ -220,6 +221,7 @@ namespace PortPlanner.Services.Richieste
             richiesta.ConservaAssegnazioneStorica(assegnazionePersona.Id, assegnazionePersona.DipendenteId);
             richiesta.AssegnazionePersona = assegnazionePersona;
             Decidi(richiesta, StatoRichiesta.Accettata, cmd.DecisoreId, cmd.Istante);
+            RegistraAvvisiDecisione(richiesta, avvisi);
 
             await _mutationGate.SalvaSlot(_dbContext,
                 new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
@@ -230,13 +232,18 @@ namespace PortPlanner.Services.Richieste
         {
             using var operazione = await _mutationGate.EntraAsync();
             // Il rifiuto conserva l'esito e chi lo ha deciso senza creare un'assegnazione.
-            var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
+            var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
             VerificaSlotFuturo(richiesta, cmd.Istante);
             await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
-            await VerificaDecisore(richiesta, cmd.DecisoreId);
+            var decisore = await VerificaDecisore(richiesta, cmd.DecisoreId);
+            VerificaDestinatario(richiesta);
+            await TurnoRichiedente(richiesta);
 
+            var avviso = PreparaEsito(richiesta, "rifiutata", decisore.NomeCompleto, cmd.Istante);
             Decidi(richiesta, StatoRichiesta.Rifiutata, cmd.DecisoreId, cmd.Istante);
+            if (avviso != null)
+                RegistraAvvisiDecisione(richiesta, new[] { avviso });
             await _dbContext.SaveChangesAsync();
             return InDTO(richiesta);
         }
@@ -261,11 +268,12 @@ namespace PortPlanner.Services.Richieste
         {
             using var operazione = await _mutationGate.EntraAsync();
             // L'accettazione si annulla solo se l'assegnazione creata è ancora quella originale e lo slot è futuro.
-            var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
+            var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Accettata);
+            VerificaDecisioneCorrente(richiesta, cmd.DecisioneId);
             VerificaSlotFuturo(richiesta, cmd.Istante);
             await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
-            VerificaPartecipantiPresenti(richiesta);
+            VerificaDestinatario(richiesta);
             await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
 
             var assegnazionePersona = richiesta.AssegnazionePersonaId == null
@@ -278,6 +286,7 @@ namespace PortPlanner.Services.Richieste
 
             var assegnazione = assegnazionePersona.AssegnazioneTeam;
             var assegnazioneCorretta = assegnazionePersona.DipendenteId == richiesta.DipendenteId
+                && assegnazionePersona.Ruolo == richiesta.Ruolo && !assegnazionePersona.NonSvolto
                 && assegnazione.BarcaId == richiesta.BarcaId
                 && assegnazione.Data == richiesta.Data
                 && assegnazione.Slot == richiesta.Slot
@@ -290,6 +299,7 @@ namespace PortPlanner.Services.Richieste
             _dbContext.AssegnazioniPersone.Remove(assegnazionePersona);
             richiesta.AssegnazionePersona = null;
             richiesta.AssegnazionePersonaId = null;
+            await TogliAvvisiDecisione(richiesta);
             AnnullaDecisione(richiesta);
             await _mutationGate.SalvaSlot(_dbContext,
                 new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
@@ -300,12 +310,14 @@ namespace PortPlanner.Services.Richieste
         {
             using var operazione = await _mutationGate.EntraAsync();
             // L'annullamento del rifiuto riapre la richiesta senza alterare l'identità di chi l'aveva inviata.
-            var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
+            var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Rifiutata);
+            VerificaDecisioneCorrente(richiesta, cmd.DecisioneId);
             VerificaSlotFuturo(richiesta, cmd.Istante);
             await VerificaTeamAttivo(richiesta.TeamRichiedenteId);
-            VerificaPartecipantiPresenti(richiesta);
+            VerificaDestinatario(richiesta);
             await VerificaAutorizzazioneAnnullamento(richiesta, cmd.DecisoreId);
+            await TurnoRichiedente(richiesta);
 
             var richiestaUgualeInAttesa = await _dbContext.Richieste.AnyAsync(r =>
                 r.Id != richiesta.Id
@@ -317,6 +329,7 @@ namespace PortPlanner.Services.Richieste
             if (richiestaUgualeInAttesa)
                 throw new InvalidOperationException("Esiste già una richiesta in attesa per la stessa persona, data, slot e team.");
 
+            await TogliAvvisiDecisione(richiesta);
             AnnullaDecisione(richiesta);
             await _dbContext.SaveChangesAsync();
             return InDTO(richiesta);
@@ -451,16 +464,21 @@ namespace PortPlanner.Services.Richieste
         {
             using var operazione = await _mutationGate.EntraAsync();
             // La scadenza è esplicita e automatica: non registra un decisore né una decisione.
-            var inAttesa = await _dbContext.Richieste
-                .Where(r => r.Stato == StatoRichiesta.InAttesa)
-                .ToListAsync();
+            var oggi = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(cmd.Istante, RichiesteTempo.FusoOrario).DateTime);
+            var inAttesa = await ConPartecipanti(_dbContext.Richieste
+                .Where(r => r.Stato == StatoRichiesta.InAttesa && r.Data <= oggi)).ToListAsync();
             var scadute = inAttesa.Where(r => RichiesteTempo.DeveScadere(r, cmd.Istante)).ToList();
+            var avvisi = scadute.Select(r => PreparaEsito(r, "scaduta", "PortPlanner", RichiesteTempo.InizioSlot(r.Data, r.Slot)))
+                .OfType<Avviso>().ToList();
 
             foreach (var richiesta in scadute)
                 richiesta.Stato = StatoRichiesta.Scaduta;
 
             if (scadute.Count > 0)
+            {
+                _dbContext.Avvisi.AddRange(avvisi);
                 await _dbContext.SaveChangesAsync();
+            }
 
             return new ScadiRichiesteDTO
             {
@@ -475,15 +493,16 @@ namespace PortPlanner.Services.Richieste
             };
         }
 
-        private async Task VerificaDecisore(Richiesta richiesta, Guid decisoreId)
+        private async Task<Utente> VerificaDecisore(Richiesta richiesta, Guid decisoreId)
         {
             // Il supervisore può decidere ogni richiesta, mentre il capogruppo solo quelle a lui destinate.
             var decisore = await _dbContext.Utenti
                 .Include(u => u.Dipendente).ThenInclude(d => d.Team)
-                .SingleAsync(u => u.Id == decisoreId);
+                .SingleOrDefaultAsync(u => u.Id == decisoreId)
+                ?? throw new InvalidOperationException("Il decisore non esiste più.");
 
             if (decisore.IsSupervisore)
-                return;
+                return decisore;
 
             if (decisore.Dipendente == null
                 || decisore.Dipendente.Team == null
@@ -491,6 +510,7 @@ namespace PortPlanner.Services.Richieste
                 || decisore.Dipendente.Team.CapogruppoId != decisore.Dipendente.Id
                 || richiesta.DestinatarioId != decisore.Id)
                 throw new InvalidOperationException("Solo il destinatario o il supervisore può decidere la richiesta.");
+            return decisore;
         }
 
         private async Task VerificaTeamAttivo(Guid? teamId)
@@ -505,6 +525,7 @@ namespace PortPlanner.Services.Richieste
             var decisore = await _dbContext.Utenti.SingleAsync(u => u.Id == decisoreId);
             if (decisore.IsSupervisore == false && richiesta.DecisoreId != decisoreId)
                 throw new InvalidOperationException("Solo chi ha preso la decisione o un supervisore può annullarla.");
+            await VerificaDecisore(richiesta, decisoreId);
         }
 
         private static void VerificaStato(Richiesta richiesta, StatoRichiesta statoAtteso)
@@ -525,6 +546,7 @@ namespace PortPlanner.Services.Richieste
             richiesta.Stato = stato;
             richiesta.DecisoreId = decisoreId;
             richiesta.DecisaIl = istante;
+            richiesta.DecisioneId = Guid.NewGuid();
         }
 
         private static void AnnullaDecisione(Richiesta richiesta)
@@ -534,6 +556,7 @@ namespace PortPlanner.Services.Richieste
             richiesta.DecisoreId = null;
             richiesta.Decisore = null;
             richiesta.DecisaIl = null;
+            richiesta.DecisioneId = null;
         }
 
         private static RichiestaDTO InDTO(Richiesta richiesta, System.Collections.Generic.List<string> avvisi = null) =>
@@ -553,6 +576,7 @@ namespace PortPlanner.Services.Richieste
                 Stato = richiesta.Stato,
                 DecisoreId = richiesta.DecisoreId,
                 DecisaIl = richiesta.DecisaIl,
+                DecisioneId = richiesta.DecisioneId,
                 AssegnazionePersonaId = richiesta.AssegnazionePersonaId,
                 AssegnazionePersonaIdStorico = richiesta.AssegnazionePersonaIdStorico,
                 AssegnazioneDipendenteIdStorico = richiesta.AssegnazioneDipendenteIdStorico,

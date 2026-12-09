@@ -10,7 +10,7 @@ using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
 {
-    public class RichiesteTests
+    public partial class RichiesteTests
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
         private static readonly DateOnly DataRichiesta = Oggi.AddDays(3);
