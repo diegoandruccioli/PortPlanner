@@ -43,6 +43,7 @@ namespace PortPlanner.Services.Validazione
     {
         public DateOnly Dal { get; set; }
         public DateOnly Al { get; set; }
+        public Guid? AssegnazioneTeamId { get; set; }
     }
 
     public class AvvisiTurnoPersonaDTO
@@ -240,9 +241,13 @@ namespace PortPlanner.Services.Validazione
         // Solo i turni con almeno un avviso. Contratti e turni si leggono una volta per tutte le persone.
         public async Task<List<AvvisiTurnoPersonaDTO>> Query(AvvisiTurniQuery qry)
         {
-            var ids = await _dbContext.AssegnazioniPersone.AsNoTracking()
+            var persone = _dbContext.AssegnazioniPersone.AsNoTracking()
                 .Where(p => p.NonSvolto == false
-                    && p.AssegnazioneTeam.Data >= qry.Dal && p.AssegnazioneTeam.Data <= qry.Al)
+                    && p.AssegnazioneTeam.Data >= qry.Dal && p.AssegnazioneTeam.Data <= qry.Al);
+            if (qry.AssegnazioneTeamId is Guid assegnazione)
+                persone = persone.Where(p => p.AssegnazioneTeamId == assegnazione);
+
+            var ids = await persone
                 .Select(p => p.DipendenteId)
                 .Distinct()
                 .ToListAsync();

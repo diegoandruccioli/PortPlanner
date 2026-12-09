@@ -112,13 +112,9 @@ namespace PortPlanner.Services.Pianificazione
                 .ToListAsync();
 
             // I turni di quel giorno su tutte le barche: servono anche per "Anche su Sito N".
-            var assegnazioni = await _dbContext.AssegnazioniTeam
-                .AsNoTracking()
-                .Where(a => a.Data == qry.Data)
+            var assegnazioni = await ConPersoneDelTurno(
+                    _dbContext.AssegnazioniTeam.AsNoTracking().Where(a => a.Data == qry.Data))
                 .Include(a => a.Barca).ThenInclude(b => b.Sito)
-                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
-                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
-                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli)
                 .ToListAsync();
 
             var bloccati = await _dbContext.SlotNonLavorativi
@@ -161,17 +157,26 @@ namespace PortPlanner.Services.Pianificazione
                         RichiesteInAttesa = assegnazione == null || RichiesteTempo.InizioSlot(qry.Data, slot) <= qry.Istante
                             ? 0
                             : inAttesa.Count(r => r.Slot == slot && r.TeamRichiedenteId == assegnazione.TeamId),
-                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamPerId, assegnazioni, vincoli)
+                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamPerId[assegnazione.TeamId], vincoli,
+                            assegnazioni.Where(a => a.TeamId == assegnazione.TeamId && a.Slot == slot && a.BarcaId != barca.Id)
+                                .OrderBy(a => a.Barca.Sito.Ordine).Select(a => a.Barca.Sito.Nome).ToList())
                     };
                 }).ToList()
             };
         }
 
-        private static TeamDettaglioDTO DettaglioTeam(Team team, DateOnly data)
+        private static IQueryable<AssegnazioneTeam> ConPersoneDelTurno(IQueryable<AssegnazioneTeam> assegnazioni) =>
+            assegnazioni
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
+                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli);
+
+        private static TeamDettaglioDTO DettaglioTeam(Team team, DateOnly data, Guid? teamCheConsulta = null)
         {
             var membri = team.Membri
                 .OrderBy(m => m.RuoloPrincipale).ThenBy(m => m.Utente.Cognome).ThenBy(m => m.Utente.Nome)
-                .Select(m => (Dipendente: m, Anomalie: m.AnomalieAnagraficheAl(data)))
+                .Select(m => (Dipendente: m, Anomalie: teamCheConsulta.HasValue && m.TeamId != teamCheConsulta
+                    ? new List<string>() : m.AnomalieAnagraficheAl(data)))
                 .ToList();
 
             return new TeamDettaglioDTO
@@ -185,21 +190,17 @@ namespace PortPlanner.Services.Pianificazione
             };
         }
 
-        private static TurnoDTO DettaglioTurno(AssegnazioneTeam assegnazione, Dictionary<Guid, TeamDettaglioDTO> teamPerId,
-            List<AssegnazioneTeam> delGiorno,
-            Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>> vincoli)
+        private static TurnoDTO DettaglioTurno(AssegnazioneTeam assegnazione, TeamDettaglioDTO team,
+            Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>> vincoli,
+            List<string> altriSiti = null, Guid? teamCheConsulta = null)
         {
-            var persone = AnomaliePersone(assegnazione, vincoli);
+            var persone = AnomaliePersone(assegnazione, vincoli, teamCheConsulta);
 
             return new TurnoDTO
             {
-                Team = teamPerId[assegnazione.TeamId],
+                Team = team,
                 Origine = assegnazione.Origine,
-                AltriSiti = delGiorno
-                    .Where(a => a.TeamId == assegnazione.TeamId && a.Slot == assegnazione.Slot && a.BarcaId != assegnazione.BarcaId)
-                    .OrderBy(a => a.Barca.Sito.Ordine)
-                    .Select(a => a.Barca.Sito.Nome)
-                    .ToList(),
+                AltriSiti = altriSiti ?? new(),
                 Persone = persone.Select(p => Persona(p.Dipendente, p.Ruolo, p.Anomalie)).ToList(),
                 Anomalie = AnomalieConNome(persone)
             };
