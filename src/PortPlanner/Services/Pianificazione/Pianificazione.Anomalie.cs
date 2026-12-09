@@ -26,20 +26,30 @@ namespace PortPlanner.Services.Pianificazione
             persone.SelectMany(p => p.Anomalie.Select(a => $"{a} ({p.Dipendente.Utente.NomeBreve})")).ToList();
 
         // I vincoli contrattuali dei turni confermati di un periodo, per persona, giorno e slot.
-        private async Task<Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>>> Vincoli(DateOnly da, DateOnly a) =>
-            (await _validazione.Query(new AvvisiTurniQuery { Dal = da, Al = a }))
+        private async Task<Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>>> Vincoli(
+            DateOnly da, DateOnly a, Guid? assegnazioneId = null) =>
+            (await _validazione.Query(new AvvisiTurniQuery { Dal = da, Al = a, AssegnazioneTeamId = assegnazioneId }))
                 .ToDictionary(x => (x.DipendenteId, x.Data, x.Slot), x => x.Avvisi);
 
         // Le anomalie delle persone del turno, ciascuna seguita dai suoi avvisi di ValidazioneService.
         private static List<(Dipendente Dipendente, Ruolo Ruolo, List<string> Anomalie)> AnomaliePersone(
             AssegnazioneTeam assegnazione,
-            Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>> vincoli)
+            Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>> vincoli, Guid? teamCheConsulta = null)
         {
             var persone = AnomaliePersone(assegnazione);
             foreach (var persona in persone)
             {
+                var puoVedereIDettagli = !teamCheConsulta.HasValue || persona.Dipendente.TeamId == teamCheConsulta;
+                if (!puoVedereIDettagli)
+                    persona.Anomalie.Clear();
+
                 if (vincoli.TryGetValue((persona.Dipendente.Id, assegnazione.Data, assegnazione.Slot), out var avvisi))
-                    persona.Anomalie.AddRange(avvisi.Select(x => x.Testo));
+                {
+                    if (puoVedereIDettagli)
+                        persona.Anomalie.AddRange(avvisi.Select(x => x.Testo));
+                    else if (avvisi.Any(x => x.Tipo == TipoAvviso.Assenza))
+                        persona.Anomalie.Add("Assente · turno scoperto");
+                }
             }
 
             return persone;

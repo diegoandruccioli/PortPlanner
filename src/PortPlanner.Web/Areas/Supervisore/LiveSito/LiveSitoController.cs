@@ -1,15 +1,30 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
-    // Segnaposto della maschera Live sito (#31), che si apre dalla Vista Live.
     public partial class LiveSitoController : SupervisoreBaseController
     {
-        [HttpGet]
-        public virtual IActionResult Index(Guid sitoId)
+        private readonly PianificazioneService _pianificazione;
+
+        public LiveSitoController(PianificazioneService pianificazione)
         {
-            return View();
+            _pianificazione = pianificazione;
+        }
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Index(Guid sitoId)
+        {
+            var istante = Orologio.Adesso;
+            var live = await _pianificazione.Query(new LiveSitoQuery(sitoId, Orologio.OggiAl(istante), istante));
+            if (live == null)
+                return NotFound();
+
+            ViewData["LiveSito"] = new LiveSitoViewModel(live);
+            return View("~/Areas/Supervisore/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url));
         }
     }
 }

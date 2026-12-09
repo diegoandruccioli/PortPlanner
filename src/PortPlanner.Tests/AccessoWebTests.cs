@@ -1025,6 +1025,27 @@ namespace PortPlanner.Tests
             Assert.Equal("/AccessoNegato/Index", Destinazione(risposta));
         }
 
+        [Theory]
+        [InlineData(Supervisore, "Supervisore", true)]
+        [InlineData(Capogruppo, "Capogruppo", true)]
+        [InlineData(Capogruppo, "Supervisore", false)]
+        [InlineData(Supervisore, "Capogruppo", false)]
+        [InlineData(Dipendente, "Supervisore", false)]
+        [InlineData(Dipendente, "Capogruppo", false)]
+        public async Task La_live_sito_e_riservata_al_profilo_della_sua_area(string email, string area, bool autorizzato)
+        {
+            using var client = await Collegato(email);
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var sitoId = await db.Siti.Where(s => s.Ordine == 1).Select(s => s.Id).SingleAsync();
+            using var risposta = await client.GetAsync($"/{area}/LiveSito?sitoId={sitoId}");
+
+            if (autorizzato)
+                Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            else
+                Assert.Equal("/AccessoNegato/Index", Destinazione(risposta));
+        }
+
         // Chi aggiunge una pagina in un'area deve derivare dal controller base, altrimenti resta aperta a tutti.
         [Theory]
         [InlineData("Supervisore", typeof(SupervisoreBaseController))]

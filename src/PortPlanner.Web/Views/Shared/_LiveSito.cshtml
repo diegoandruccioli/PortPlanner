@@ -1,0 +1,117 @@
+@using PortPlanner.Domain
+@model PortPlanner.Web.Areas.LiveSitoViewModel
+@{
+    var live = Model.Live;
+    var turno = live.Turno;
+    var titolo = live.BarcaId.HasValue ? $"{live.Sito} · {live.Barca}" : live.Sito;
+    string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
+    var gruppi = new[] { (Ruolo.Gruista, "Gruisti"), (Ruolo.Muletista, "Mulettisti"), (Ruolo.Operaio, "Operai") };
+}
+<div id="liveSito" class="modal fade pp-modal-live-sito" tabindex="-1" aria-labelledby="titoloLiveSito">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header align-items-start">
+                <div>
+                    <h1 class="modal-title h5" id="titoloLiveSito">@titolo</h1>
+                    <p class="mb-0 mt-1 text-body-secondary">
+                        <i class="fa-regular fa-clock me-1" aria-hidden="true"></i>
+                        <strong class="text-body">Slot @Fascia(live.Slot)</strong> · adesso @live.OraLocale.ToString("HH:mm")
+                    </p>
+                </div>
+                <a class="btn-close" aria-label="Chiudi Live sito" asp-controller="Home" asp-action="Index"></a>
+            </div>
+            <div class="modal-body">
+                @if (live.NonLavorativo)
+                {
+                    <p class="rounded bg-secondary-subtle text-secondary-emphasis px-3 py-2 mb-3">
+                        <i class="fa-solid fa-ban me-1" aria-hidden="true"></i> Slot non lavorativo
+                    </p>
+                }
+                @if (!live.BarcaId.HasValue)
+                {
+                    <div class="text-center py-4 text-body-secondary">
+                        <i class="fa-solid fa-water fa-2x mb-3" aria-hidden="true"></i>
+                        <p class="fw-semibold text-body mb-0">Sito libero</p>
+                    </div>
+                }
+                else if (turno == null)
+                {
+                    <div class="text-center py-4 text-body-secondary">
+                        <i class="fa-solid fa-user-slash fa-2x mb-3" aria-hidden="true"></i>
+                        <p class="fw-semibold text-body mb-1">Nessun team assegnato in questo slot</p>
+                        @if (live.Prossimo is { } prossimo)
+                        {
+                            var giorno = prossimo.Data == live.Data ? "" : $"{prossimo.Data.PerTitolo()} · ";
+                            <p class="mb-0">Prossimo: @(giorno)slot @Fascia(prossimo.Slot) · @prossimo.Team</p>
+                        }
+                    </div>
+                }
+                else
+                {
+                    var anomalie = turno.Anomalie.Concat(turno.Team.Anomalie).Distinct().ToList();
+                    <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                        <h2 class="h5 mb-0">@turno.Team.Nome</h2>
+                        @if (Model.IlTuoTeam)
+                        {
+                            <span class="badge rounded-pill text-bg-primary"><i class="fa-solid fa-people-group me-1" aria-hidden="true"></i>Il tuo team</span>
+                        }
+                        @if (anomalie.Count != 0)
+                        {
+                            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                        }
+                    </div>
+                    <p class="small text-body-secondary mb-3">
+                        @(turno.Team.Capogruppo == null ? "Senza capogruppo" : $"Capogruppo {turno.Team.Capogruppo}") ·
+                        @turno.Team.Membri.Count @(turno.Team.Membri.Count == 1 ? "membro" : "membri")
+                    </p>
+                    @if (anomalie.Count != 0)
+                    {
+                        <div class="alert alert-warning d-flex gap-2">
+                            <i class="fa-solid fa-triangle-exclamation mt-1" aria-hidden="true"></i>
+                            <ul class="list-unstyled mb-0">
+                                @foreach (var anomalia in anomalie)
+                                {
+                                    <li>@anomalia</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                    @foreach (var (ruolo, nome) in gruppi)
+                    {
+                        var persone = turno.Persone.Where(p => p.Ruolo == ruolo).ToList();
+                        <section class="border-top pt-2 pb-2" aria-label="@nome">
+                            <h3 class="h6 mb-1">@nome <span class="text-body-secondary fw-normal">(@persone.Count)</span></h3>
+                            <ul class="list-unstyled mb-0 ps-3">
+                                @foreach (var persona in persone)
+                                {
+                                    <li class="py-1">
+                                        <i class="fa-regular fa-user text-body-secondary me-1" aria-hidden="true"></i>
+                                        @persona.Nome
+                                        @if (persona.Id == live.CapogruppoId)
+                                        {
+                                            <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1">Capogruppo</span>
+                                        }
+                                        @foreach (var anomalia in persona.Anomalie)
+                                        {
+                                            <div class="small text-warning-emphasis">
+                                                <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>@anomalia
+                                            </div>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                }
+            </div>
+            @if (Model.BarcaDaPianificare is Guid barcaId)
+            {
+                <div class="modal-footer justify-content-start">
+                    <a class="btn btn-primary" asp-area="Capogruppo" asp-controller="GestioneBarca" asp-action="Index" asp-route-barcaId="@barcaId">
+                        <i class="fa-solid fa-calendar-days me-1" aria-hidden="true"></i>Pianifica la barca
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+</div>

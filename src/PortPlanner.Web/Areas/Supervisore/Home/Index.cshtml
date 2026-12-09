@@ -1,8 +1,10 @@
 @using PortPlanner.Services.Pianificazione
+@using PortPlanner.Web.Areas
 @model PortPlanner.Web.Areas.Supervisore.IndexViewModel
 @{
     var barca = ViewData["GestioneBarca"] as GestioneBarcaDTO;
-    ViewData["Title"] = barca?.Nome ?? "Home";
+    var live = ViewData["LiveSito"] as LiveSitoViewModel;
+    ViewData["Title"] = barca?.Nome ?? live?.Live.Sito ?? "Home";
 }
 <h1 class="visually-hidden">Home</h1>
 
@@ -36,6 +38,10 @@
 {
     <partial name="_GestioneBarca" model="barca" />
 }
+else if (live != null)
+{
+    <partial name="_LiveSito" model="live" />
+}
 
 @section styles {
     @if (barca != null)
@@ -49,6 +55,10 @@
     {
         <script src="~/js/componenti/pp-azioni.js" asp-append-version="true"></script>
         <script src="~/js/componenti/pp-gestione-barca.js" asp-append-version="true"></script>
+    }
+    else if (live != null)
+    {
+        <script src="~/js/componenti/pp-live-sito.js" asp-append-version="true"></script>
     }
 
     <script src="~/js/bundle-vue.js" asp-append-version="true"></script>
