@@ -1,0 +1,238 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Richieste
+@using PortPlanner.Web.Areas
+@model RichiestePagina
+@{
+    var filtri = Model.Filtri;
+    var attesa = filtri.Stato == StatoRichiesta.InAttesa;
+    var colonne = Model.Supervisore || attesa ? 5 : 4;
+    string TitoloScheda(StatoRichiesta stato) => stato switch
+    {
+        StatoRichiesta.Accettata => "Accettate",
+        StatoRichiesta.Rifiutata => "Rifiutate",
+        StatoRichiesta.Scaduta => "Scadute",
+        _ => "In attesa"
+    };
+    string TitoloGiorni(GiorniRichieste giorni) => giorni switch
+    {
+        GiorniRichieste.Oggi => "Oggi",
+        GiorniRichieste.Prossimi31 => "Prossimi 31 giorni",
+        GiorniRichieste.Tutti => "Tutti",
+        _ => "Prossimi 7 giorni"
+    };
+    string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
+}
+<section class="card shadow-sm" id="richiesteRicevute" aria-label="Elenco richieste"
+         data-url-accetta="@Url.Action("Accetta")" data-url-rifiuta="@Url.Action("Rifiuta")" data-url-annulla="@Url.Action("Annulla")">
+    @Html.AntiForgeryToken()
+    <nav class="nav nav-tabs px-3 pt-2" aria-label="Stato richieste">
+        @foreach (var stato in RichiestePagina.Schede)
+        {
+            var attiva = stato == filtri.Stato;
+            <a class="nav-link @(attiva ? "active fw-semibold" : "")" aria-current="@(attiva ? "page" : null)"
+               asp-action="Index" asp-route-stato="@stato" asp-route-giorni="@filtri.Giorni" asp-route-persona="@filtri.Persona"
+               asp-route-teamRichiedente="@filtri.TeamRichiedente" asp-route-teamPersona="@filtri.TeamPersona"
+               asp-route-destinatario="@filtri.Destinatario">
+                @TitoloScheda(stato) <span class="text-body-secondary">(@(Model.Elenco.Contatori.TryGetValue(stato, out var totale) ? totale : 0))</span>
+            </a>
+        }
+    </nav>
+    <form asp-action="Index" method="get" class="row g-2 align-items-end p-3" aria-label="Filtri richieste">
+        <input type="hidden" name="stato" value="@filtri.Stato" />
+        <div class="col-sm">
+            <label class="form-label small" for="persona">Persona</label>
+            <input id="persona" name="persona" type="search" class="form-control" value="@filtri.Persona" placeholder="Cerca persona" />
+        </div>
+        <div class="col-sm">
+            <label class="form-label small" for="teamRichiedente">Team richiedente</label>
+            <select id="teamRichiedente" name="teamRichiedente" class="form-select">
+                <option value="">Tutti i team richiedenti</option>
+                @foreach (var team in Model.Elenco.TeamRichiedenti)
+                {
+                    <option value="@team.Id" selected="@(team.Id == filtri.TeamRichiedente)">@team.Nome</option>
+                }
+            </select>
+        </div>
+        @if (Model.Supervisore)
+        {
+            <div class="col-sm">
+                <label class="form-label small" for="teamPersona">Team della persona</label>
+                <select id="teamPersona" name="teamPersona" class="form-select">
+                    <option value="">Tutti i team</option>
+                    @foreach (var team in Model.Elenco.TeamPersone)
+                    {
+                        <option value="@team.Id" selected="@(team.Id == filtri.TeamPersona)">@team.Nome</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm">
+                <label class="form-label small" for="destinatario">Destinatario</label>
+                <select id="destinatario" name="destinatario" class="form-select">
+                    <option value="">Tutti i destinatari</option>
+                    @foreach (var destinatario in Model.Elenco.Destinatari)
+                    {
+                        <option value="@destinatario.Id" selected="@(destinatario.Id == filtri.Destinatario)">@destinatario.Nome</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-sm">
+            <label class="form-label small" for="giorni">Giorno</label>
+            <select id="giorni" name="giorni" class="form-select">
+                @foreach (var giorni in new[] { GiorniRichieste.Oggi, GiorniRichieste.Prossimi7, GiorniRichieste.Prossimi31, GiorniRichieste.Tutti })
+                {
+                    <option value="@giorni" selected="@(giorni == filtri.Giorni)">@TitoloGiorni(giorni)</option>
+                }
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-filter me-1" aria-hidden="true"></i>Filtra</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light small text-uppercase">
+                <tr>
+                    <th scope="col" class="ps-3">@(Model.Supervisore ? "Persona richiesta" : "Persona del tuo team")</th>
+                    <th scope="col">Richiesta da</th>
+                    @if (Model.Supervisore)
+                    {
+                        <th scope="col">Capogruppo</th>
+                    }
+                    <th scope="col">Dove e quando</th>
+                    @if (!Model.Supervisore && attesa)
+                    {
+                        <th scope="col">Cosa succede</th>
+                    }
+                    <th scope="col">@(attesa ? "Azioni" : "Stato e decisione")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var riga in Model.Elenco.Righe)
+                {
+                    <tr>
+                        <th scope="row" class="ps-3">
+                            @riga.Persona
+                            <span class="d-block small fw-normal text-body-secondary">@riga.Ruolo · @(riga.TeamPersona ?? "Senza team")</span>
+                        </th>
+                        <td>
+                            <span class="fw-semibold">@(riga.TeamRichiedente ?? "Team non più disponibile")</span>
+                            @if (riga.Richiedente != null)
+                            {
+                                <span class="d-block small text-body-secondary">da @riga.Richiedente @(riga.InviataDalSupervisore ? "(supervisore)" : null)</span>
+                            }
+                        </td>
+                        @if (Model.Supervisore)
+                        {
+                            <td>
+                                @riga.Destinatario
+                                <span class="small text-body-secondary">@riga.TeamDestinatario</span>
+                                @if (riga.AssenzaDestinatario is { } assenza)
+                                {
+                                    <div><span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">
+                                        <i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente @assenza.Periodo
+                                    </span></div>
+                                }
+                            </td>
+                        }
+                        <td>
+                            <span class="fw-semibold">@riga.Barca · @riga.Sito</span>
+                            <span class="d-block small text-body-secondary">@riga.Data.PerTitolo() · Slot @Fascia(riga.Slot)</span>
+                            @if (riga.Avvisi.Count > 0)
+                            {
+                                <div class="small rounded p-2 mt-1 bg-warning-subtle text-warning-emphasis">
+                                    <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Avvisi contrattuali
+                                    <ul class="mb-0 ps-3">
+                                        @foreach (var avviso in riga.Avvisi)
+                                        {
+                                            <li>@avviso</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </td>
+                        @if (!Model.Supervisore && attesa)
+                        {
+                            <td>
+                                <i class="fa-solid fa-arrow-right text-primary me-1" aria-hidden="true"></i>Lavorerà per il @riga.TeamRichiedente in questo slot
+                                @if (riga.TurnoSovrapposto)
+                                {
+                                    <div class="small rounded p-2 mt-1 bg-warning-subtle text-warning-emphasis">
+                                        <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Ha già un turno con te (@riga.Data.PerTitolo() · @Fascia(riga.Slot))
+                                    </div>
+                                }
+                            </td>
+                        }
+                        <td>
+                            @if (attesa)
+                            {
+                                var alPosto = Model.Supervisore && riga.TeamDestinatario != null ? $" al posto di {riga.Destinatario}" : "";
+                                var accettata = Model.Supervisore
+                                    ? $"Richiesta accettata{alPosto}"
+                                    : $"{riga.Persona} lavorerà per il {riga.TeamRichiedente} in questo slot";
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" class="btn btn-sm btn-primary" data-decisione="Accetta" data-id="@riga.Id" data-testo="@accettata">
+                                        <i class="fa-solid fa-check me-1" aria-hidden="true"></i>Accetta
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-decisione="Rifiuta" data-id="@riga.Id" data-testo="@($"Richiesta rifiutata{alPosto}")">
+                                        <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i>Rifiuta
+                                    </button>
+                                </div>
+                            }
+                            else
+                            {
+                                var (icona, colori) = riga.Stato switch
+                                {
+                                    StatoRichiesta.Accettata => ("fa-circle-check", "bg-success-subtle text-success-emphasis"),
+                                    StatoRichiesta.Rifiutata => ("fa-circle-xmark", "bg-danger-subtle text-danger-emphasis"),
+                                    _ => ("fa-clock", "bg-secondary-subtle text-secondary-emphasis")
+                                };
+                                <span class="badge rounded-pill @colori"><i class="fa-solid @icona me-1" aria-hidden="true"></i>@riga.Stato</span>
+                                <div class="small text-body-secondary mt-1">
+                                    @if (riga.Stato == StatoRichiesta.Scaduta)
+                                    {
+                                        <span>Slot iniziato senza decisione</span>
+                                    }
+                                    else if (riga.Decisore != null)
+                                    {
+                                        if (!Model.Supervisore)
+                                        {
+                                            @(riga.DecisaDalSupervisore ? $"{riga.Decisore}, al posto tuo" : $"{riga.Stato} da te")
+                                        }
+                                        else
+                                        {
+                                            @(riga.DecisaDalSupervisore && riga.TeamDestinatario != null
+                                                ? $"{riga.Decisore}, al posto di {riga.Destinatario}" : $"Deciso da {riga.Decisore}")
+                                        }
+                                        if (riga.DecisaIl is { } data)
+                                        {
+                                            <span class="d-block">@TimeZoneInfo.ConvertTime(data, RichiesteTempo.FusoOrario).ToString("dd/MM/yyyy · HH:mm")</span>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Elenco.Righe.Count == 0)
+                {
+                    <tr>
+                        <td colspan="@colonne" class="text-center py-5">
+                            <i class="fa-solid fa-inbox d-block text-body-secondary fs-3 mb-2" aria-hidden="true"></i>
+                            <div class="fw-semibold">@(attesa ? "Nessuna richiesta in attesa" : $"Nessuna richiesta {filtri.Stato.ToString().ToLowerInvariant()}")</div>
+                            @if (attesa)
+                            {
+                                <div class="small text-body-secondary">
+                                    @(Model.Supervisore ? "Le nuove richieste dei capigruppo compariranno qui."
+                                        : "Quando un altro team chiede una persona del tuo team, la vedrai qui.")
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+<partial name="_ConfermaEAvviso" />

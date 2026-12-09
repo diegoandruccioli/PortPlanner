@@ -1,5 +1,7 @@
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
@@ -9,5 +11,14 @@ namespace PortPlanner.Web.Areas.Supervisore
     [Authorize(Roles = Profili.Supervisore)]
     public partial class SupervisoreBaseController : AuthenticatedBaseController
     {
+        public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+        {
+            base.OnActionExecuting(context);
+            if (context.Result != null || Identita == null)
+                return;
+
+            await PreparaRichieste(null);
+            base.OnActionExecuted(await next());
+        }
     }
 }
