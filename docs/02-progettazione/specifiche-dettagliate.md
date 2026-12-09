@@ -208,7 +208,7 @@ Raggiunta dal click su una card barca in Vista Live. Bozze: [04 con team](<../03
 - **Forma:** modal Bootstrap centrato (640 px) sopra la home oscurata (overlay). Si chiude con la X (Close overlay).
 - **Intestazione:** "Sito X · Barca Y", riga con orologio e slot orario attuale ("Slot 6 – 12 · adesso 09:30"), X in alto a destra. Nessun badge "Sola visualizzazione" (non scelto).
 - **Contenuto con team:** nome team, badge "Anomalia" se presente, capogruppo e n. membri, avviso giallo con il testo specifico, operai divisi per ruolo (Gruisti, Mulettisti, Operai) con numero; persona con anomalia segnata con icona + testo.
-- **Slot senza team:** icona, "Nessun team assegnato in questo slot" e riga "Prossimo: slot 18 – 24 · Team 3".
+- **Slot senza team:** icona, "Nessun team assegnato in questo slot" e, quando disponibile, il prossimo turno della stessa barca. La riga include la data se il turno cade in un altro giorno. Gli slot bloccati mostrano "Slot non lavorativo". La card di un sito libero apre la maschera con lo stato "Sito libero".
 - Nessuna azione di modifica nella maschera.
 
 ## Pagina 5 — Pianificazione (tutti i siti), supervisore
@@ -473,7 +473,7 @@ Pagine: supervisore 103–108, dipendente 109–114.
 ## Ritocchi finali
 Pagine SVG 141–152.
 
-- **Maschera Live sito del capogruppo (141, 142):** stessa maschera del supervisore, in sola lettura. Se nello slot c'è il suo team compare il tag "Il tuo team" e, se la barca è gestita da lui, un link **"Pianifica la barca"** che apre la 3.0 (141). Con un altro team nessun tag né link (142). Il click sulle card di Vista Live della sua Home apre queste maschere.
+- **Maschera Live sito del capogruppo (141, 142):** stessa maschera del supervisore, in sola lettura. Il tag "Il tuo team" compare quando il suo team è in turno. Il link **"Pianifica la barca"** apre la 3.0 quando il suo team gestisce la barca, anche se lo slot è vuoto o assegnato a un altro team. Per i lavoratori di altri team si mostrano le anomalie di ruolo e patente. Le loro assenze compaiono come "Assente · turno scoperto". Il click sulle card di Vista Live della sua Home apre queste maschere.
 - **Home solo a 7 giorni** (indicazione del docente, 02/12/2026): la vista a 31 giorni delle Home non c'è più, per il supervisore e per il capogruppo. Le bozze 143 e 144 sono superate.
 - **Intestazione stretta (Pianificazione, 31 giorni):** numero del giorno e sotto la sigla (o "Oggi"); il primo del mese mostra la sigla del mese ("DIC").
 - **Barre nella vista stretta (Pianificazione):** se la barra è troppo corta per il nome, il nome si legge passandoci sopra. "scorri →" con il periodo compare solo quando la griglia è davvero più larga dello spazio.

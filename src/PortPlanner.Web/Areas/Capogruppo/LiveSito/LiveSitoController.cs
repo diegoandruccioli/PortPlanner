@@ -19,10 +19,21 @@ namespace PortPlanner.Web.Areas.Capogruppo
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid sitoId)
         {
-            if (Identita.TeamId is Guid team && Identita.DipendenteId is Guid capo)
-                ViewData["BarcaGestita"] = await _pianificazione.Query(new BarcaGestitaAlSitoQuery(sitoId, team, capo, Orologio.Oggi));
+            if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capo)
+                return Forbid();
 
-            return View();
+            var istante = Orologio.Adesso;
+            var oggi = Orologio.OggiAl(istante);
+            var live = await _pianificazione.Query(new LiveSitoQuery(sitoId, oggi, istante, team));
+            if (live == null)
+                return NotFound();
+
+            Guid? gestita = live.BarcaId.HasValue
+                ? await _pianificazione.Query(new BarcaGestitaAlSitoQuery(sitoId, team, capo, oggi))
+                : null;
+            ViewData["LiveSito"] = new LiveSitoViewModel(live, live.Turno?.Team.Id == team,
+                gestita == live.BarcaId ? gestita : null);
+            return View("~/Areas/Capogruppo/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url, team));
         }
     }
 }

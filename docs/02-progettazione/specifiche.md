@@ -99,7 +99,7 @@ Bozze: 04 (con team), 05 (slot vuoto). Sola visualizzazione dello stato attuale 
 - **Forma:** modal da 640 px sopra la home oscurata; si chiude con la X e si torna alla home.
 - **Intestazione:** "Sito X · Barca Y" e la riga con l'orologio: slot corrente e ora ("Slot 6 – 12 · adesso 09:30").
 - **Con team:** nome del team, badge Anomalia se presente, capogruppo e numero di membri, riquadro giallo con il testo specifico dell'anomalia, e gli operai divisi per ruolo (Gruisti, Mulettisti, Operai) con la persona in anomalia segnata con icona e testo.
-- **Slot senza team:** icona, "Nessun team assegnato in questo slot" e la riga "Prossimo: slot 18 – 24 · Team 3".
+- **Slot senza team:** icona, "Nessun team assegnato in questo slot" e, se presente, il prossimo turno della stessa barca, con la data se cade in un altro giorno. Gli slot bloccati mostrano "Slot non lavorativo". La card di un sito libero apre la maschera con lo stato "Sito libero".
 
 ### 3.3 Pianificazione (tutti i siti)
 
@@ -276,7 +276,7 @@ Bozza: 65. Corrisponde al "live sito modificato per la visualizzazione capogrupp
 - **Da scegliere:** solo slot non ancora iniziati, contati su tutta la permanenza della barca; una riga per barca gestita, primario "Pianifica" solo sulla prima che arriva. Riquadri senza dati restano con icona e testo.
 - **Più siti nello stesso slot:** "Adesso in turno" e "Prossimo turno" li elencano tutti.
 - **Slot nella griglia:** quello del team apre la 2.1, quello da scegliere la 3.0. Sulle barche non gestite si vedono solo gli slot del team.
-- **Maschera Live sito (141–142):** sola lettura come quella del supervisore; con il suo team nello slot compaiono il tag "Il tuo team" e, se la barca è sua, il link "Pianifica la barca" (3.0).
+- **Maschera Live sito (141–142):** sola lettura come quella del supervisore. Il tag "Il tuo team" indica il team in turno. Il link "Pianifica la barca" (3.0) è disponibile quando il suo team gestisce la barca, anche con lo slot vuoto o assegnato a un altro team.
 - **Solo 7 giorni** (indicazione del docente, 02/12/2026): la vista a 31 giorni (bozza 144) non c'è più.
 
 ### 4.2 Pagina 2.1 — Gestione team slot (versione capogruppo)

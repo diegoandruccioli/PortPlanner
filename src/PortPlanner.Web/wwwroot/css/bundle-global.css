@@ -12394,6 +12394,12 @@ a.pp-segmento:focus-visible {
   font-size: 0.7rem;
 }
 
+.pp-modal-live-sito {
+  --bs-modal-width: min(640px, calc(100% - 2 * var(--bs-modal-margin)));
+  --bs-modal-padding: 1.5rem;
+  --bs-modal-header-padding: 1.25rem 1.5rem;
+}
+
 .assenze-pagina .testo-secondario {
   color: #6c757d;
 }
