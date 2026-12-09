@@ -416,7 +416,7 @@ Bozze: 109 (con contratto), 110 (a chiamata). Si apre dal link nei Turni o dalla
 
 Bozze: 111 (con contratto), 112 (a chiamata), 113 e 114 (tutte lette, con toast e Annulla). Elenco cronologico con pallino azzurro sui non letti, schede Non letti e Tutte, azione "Segna tutte come lette".
 
-- **Eventi sui turni:** nuovo turno assegnato (con badge "Preavviso breve" se meno di 24 h), turno modificato, turno tolto, correzione delle ore.
+- **Eventi sui turni:** nuovo turno assegnato (con badge "Preavviso breve" se meno di 24 h), turno modificato (non ancora generato: manca «Sposta turno»), turno tolto, correzione delle ore.
 - **Eventi sul team:** aggiunta a un altro team per uno slot, cambio di team.
 - **Promemoria:** disponibilità non inviata (chiamati), patente in scadenza (esempio: patente muletto scade il 12/12/2026), correzione delle ore.
 - Il click su una notifica apre la pagina collegata (turni, Le mie ore).
@@ -583,7 +583,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
   - **V2:** non si può richiedere una persona senza il ruolo tra le competenze. `GestioneSlot.Richieste.cs:132` e `:154-155`, controllo ripetuto in `Richieste/_RichiesteService.cs:122-124`. Nella 2.1 la stessa condizione è solo un avviso.
   - **V3:** "Assegna team" non inserisce chi è assente o ha il contratto scaduto o non iniziato; la persona resta fuori e il toast la elenca (vedi 3.4, «Chi entra nello slot»; chi è escluso si aggiunge a mano dalla 2.1). `DettaglioGiorno.Commands.cs:143-150`.
   - **D2:** un lavoratore a chiamata non può essere capogruppo (blocco, vedi 4.6). `Team.Membri.cs:144-148`, chiamato da `Team.Membri.cs:55` e `Team.Commands.cs:43,74`.
-- **Badge «Preavviso breve» del dipendente:** deciso da Diego il 09/12/2026 per il gruppo, da realizzare (D37). Lo vedono tutti i dipendenti, anche a contratto, quindi il preavviso di 24 ore non è più solo dei chiamati. Compare in card «Oggi», «Prossimi turni» e nella notifica «Nuovo turno assegnato», e sparisce a turno finito. La data di assegnazione si registra sulla persona (aggiunta dal supervisore, team in uno slot, sostituzione); se il turno viene spostato il preavviso riparte; un turno già iniziato all'assegnazione ha preavviso breve. Le richieste accettate e la gestione barca del capogruppo non la registrano. Le notifiche «Turno modificato» e «Turno tolto» restano fuori e sono da fare a parte.
+- **Badge «Preavviso breve» del dipendente:** deciso da Diego il 09/12/2026 per il gruppo, da realizzare (D37). Lo vedono tutti i dipendenti, anche a contratto, quindi il preavviso di 24 ore non è più solo dei chiamati. Compare in card «Oggi», «Prossimi turni» e nella notifica «Nuovo turno assegnato», e sparisce a turno finito. La data di assegnazione si registra sulla persona (aggiunta dal supervisore, team in uno slot, sostituzione); se il turno viene spostato il preavviso riparte; un turno già iniziato all'assegnazione ha preavviso breve. Le richieste accettate e la gestione barca del capogruppo la registreranno in una seconda fase (stessa D37). La notifica «Turno tolto» è decisa a parte (D38); «Turno modificato» non ha ancora un'azione che la generi, perché non esiste «Sposta turno».
 - **Fuori ambito:** mockup in Figma. Il docente ha stabilito che il prototipo cliccabile lo sostituisce.
 
 - **Pagine nuove del capogruppo (4.8–4.9):** da precisare quando si realizzano: come la pagina Team mostra ore e assenze (la bozza del supervisore non le ha), cosa apre un turno futuro nel Dettaglio utente (il capogruppo non ha la 2.0).

@@ -464,7 +464,7 @@ Pagine: supervisore 103–108, dipendente 109–114.
 ### Dipendente
 - **Contatore settimanale** nella pagina Turni ("24 di 36 h", link "Le mie ore") e card "Ore e straordinari" nel Profilo → pagina 109 (contratto: settimana, straordinari anno 60 di 300 h, turni con stato Non svolto/In corso/Previsto). Chiamato: 110 (ore settimana/mese, nessun monte).
 - **Campanella** nella barra superiore con badge non letti → pagina Notifiche 111 (contratto) / 112 (chiamata); "Segna tutte come lette" → 113/114 con toast e Annulla.
-- **Eventi notificati:** nuovo turno, turno modificato, turno tolto, correzione ore; aggiunta a un altro team per uno slot; cambio team.
+- **Eventi notificati:** nuovo turno, turno modificato (non ancora generato: manca l'azione «Sposta turno», D38), turno tolto, correzione ore; aggiunta a un altro team per uno slot; cambio team.
 - **Promemoria:** disponibilità non inviata (chiamati), patente in scadenza, correzione ore.
 - **Badge "Preavviso breve"** sul turno assegnato con meno di 24 h di preavviso (regola del cliente, accettata).
 
