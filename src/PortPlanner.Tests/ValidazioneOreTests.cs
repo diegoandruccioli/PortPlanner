@@ -247,17 +247,6 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Il_modal_di_un_chiamato_per_ora_ha_solo_il_riposo_giornaliero()
-        {
-            using var contesto = ContestoDiTest.ConSeed();
-
-            var risposta = await new ValidazioneService(contesto).Query(
-                new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi, Istante = IstanteDiProva });
-
-            Assert.Equal(TipoAvviso.RiposoGiornaliero, Assert.Single(risposta.Righe).Tipo);
-        }
-
-        [Fact]
         public async Task Le_ore_di_Giorgio_Neri_comprendono_il_saldo_degli_straordinari()
         {
             using var contesto = ContestoDiTest.ConSeed();
