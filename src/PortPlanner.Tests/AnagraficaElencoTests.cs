@@ -398,10 +398,10 @@ namespace PortPlanner.Tests
                 .Where(p => p.DipendenteId == luigi.Id).OrderBy(p => p.AssegnazioneTeam.Data).ToList();
             Assert.True(assegnazioniLuigi.Count >= 2);
 
-            // Due turni distanti nello stesso giorno, senza disponibilità dichiarata: due avvisi diversi.
-            assegnazioniLuigi[0].AssegnazioneTeam.Data = Oggi.AddDays(1);
+            // Due turni distanti nello stesso giorno, in un giorno senza disponibilità dichiarata: due avvisi diversi.
+            assegnazioniLuigi[0].AssegnazioneTeam.Data = Oggi.AddDays(2);
             assegnazioniLuigi[0].AssegnazioneTeam.Slot = Slot.Dalle0Alle6;
-            assegnazioniLuigi[1].AssegnazioneTeam.Data = Oggi.AddDays(1);
+            assegnazioniLuigi[1].AssegnazioneTeam.Data = Oggi.AddDays(2);
             assegnazioniLuigi[1].AssegnazioneTeam.Slot = Slot.Dalle18Alle24;
             await contesto.SaveChangesAsync();
 
