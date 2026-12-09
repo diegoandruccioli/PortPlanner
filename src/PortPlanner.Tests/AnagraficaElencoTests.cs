@@ -390,7 +390,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Regole_non_implementate_per_chiamata_non_vengono_dichiarate_verificate()
+        public async Task Le_regole_dei_chiamati_producono_avvisi_nell_elenco()
         {
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == "Marini");
@@ -398,8 +398,7 @@ namespace PortPlanner.Tests
                 .Where(p => p.DipendenteId == luigi.Id).OrderBy(p => p.AssegnazioneTeam.Data).ToList();
             Assert.True(assegnazioniLuigi.Count >= 2);
 
-            // Due turni distanti nello stesso giorno: la validazione attuale non implementa il limite
-            // di un turno al giorno per i chiamati.
+            // Due turni distanti nello stesso giorno, senza disponibilità dichiarata: due avvisi diversi.
             assegnazioniLuigi[0].AssegnazioneTeam.Data = Oggi.AddDays(1);
             assegnazioniLuigi[0].AssegnazioneTeam.Slot = Slot.Dalle0Alle6;
             assegnazioniLuigi[1].AssegnazioneTeam.Data = Oggi.AddDays(1);
@@ -409,13 +408,12 @@ namespace PortPlanner.Tests
             Assert.Equal(TipoContratto.AChiamata, luigi.TipoContratto);
             var elencoLuigi = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Ricerca = "Luigi Marini" });
             Assert.Single(elencoLuigi.Dipendenti);
-            Assert.Equal(0, elencoLuigi.Dipendenti[0].NumeroAvvisiTurni);
+            Assert.Equal(2, elencoLuigi.Dipendenti[0].NumeroAvvisiTurni);
             var filtrati = await Elenco(contesto, new ElencoDipendentiQuery
             {
                 Oggi = Oggi, Ricerca = "Luigi Marini", ConAvvisiSuiTurni = true
             });
-            Assert.Equal(0, filtrati.TotaleElementi);
-
+            Assert.Equal(1, filtrati.TotaleElementi);
         }
 
         private static async Task<List<DipendenteElencoDTO>> TuttiIrisultati(PortPlannerDbContext contesto,

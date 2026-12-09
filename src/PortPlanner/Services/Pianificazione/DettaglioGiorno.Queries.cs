@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
-using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 
@@ -130,7 +129,6 @@ namespace PortPlanner.Services.Pianificazione
 
             var teamPerId = tuttiITeam.ToDictionary(t => t.Id, t => DettaglioTeam(t, qry.Data));
             var teamOperativi = tuttiITeam.Where(t => t.DataArchiviazione == null).Select(t => teamPerId[t.Id]).ToList();
-            var assenti = await Assenti(qry.Data);
             var vincoli = await Vincoli(qry.Data, qry.Data);
 
             var inAttesa = await _dbContext.Richieste
@@ -163,7 +161,7 @@ namespace PortPlanner.Services.Pianificazione
                         RichiesteInAttesa = assegnazione == null || RichiesteTempo.InizioSlot(qry.Data, slot) <= qry.Istante
                             ? 0
                             : inAttesa.Count(r => r.Slot == slot && r.TeamRichiedenteId == assegnazione.TeamId),
-                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamPerId, assegnazioni, assenti, vincoli)
+                        Turno = assegnazione == null ? null : DettaglioTurno(assegnazione, teamPerId, assegnazioni, vincoli)
                     };
                 }).ToList()
             };
@@ -188,10 +186,10 @@ namespace PortPlanner.Services.Pianificazione
         }
 
         private static TurnoDTO DettaglioTurno(AssegnazioneTeam assegnazione, Dictionary<Guid, TeamDettaglioDTO> teamPerId,
-            List<AssegnazioneTeam> delGiorno, Dictionary<Guid, AssenzaDelGiornoDTO> assenti,
+            List<AssegnazioneTeam> delGiorno,
             Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>> vincoli)
         {
-            var persone = AnomaliePersone(assegnazione, assenti, vincoli);
+            var persone = AnomaliePersone(assegnazione, vincoli);
 
             return new TurnoDTO
             {

@@ -276,11 +276,6 @@ namespace PortPlanner.Services.Pianificazione
 
         private async Task Valuta(CandidatoDTO candidato, Dipendente dipendente, CandidatiSlotQuery qry)
         {
-            if (dipendente.ContrattoScadutoAl(qry.Data))
-                candidato.AvvisiForti.Add("Contratto scaduto");
-            if (dipendente.ContrattoNonIniziatoAl(qry.Data))
-                candidato.AvvisiForti.Add("Contratto non ancora iniziato");
-
             var esito = await _validazione.Query(new ValutaTurnoQuery
             {
                 DipendenteId = dipendente.Id,
@@ -288,6 +283,11 @@ namespace PortPlanner.Services.Pianificazione
                 Slot = qry.Slot,
                 Istante = qry.Istante
             });
+            // L'assenza ha il suo posto (candidato.Assenza, con il periodo): qui restano solo gli avvisi del contratto.
+            candidato.AvvisiForti = esito.AvvisiForti
+                .Where(a => a.Tipo == TipoAvviso.ContrattoNonValido)
+                .Select(a => a.Testo)
+                .ToList();
             candidato.Avvisi = esito.Avvisi.Select(a => a.Testo).ToList();
             candidato.AvvisiConRichieste = esito.AvvisiConRichieste.Select(a => a.Testo).ToList();
 

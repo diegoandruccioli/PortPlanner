@@ -360,6 +360,13 @@ namespace PortPlanner.Tests
         {
             using var contesto = new PortPlannerDbContext(_options);
             contesto.AssegnazioniPersone.RemoveRange(contesto.AssegnazioniPersone.Where(p => p.Dipendente.Team.Nome == "Team 3"));
+
+            // Luigi Marini, del Team 3, è a chiamata: dichiara la disponibilità del giorno, così gli unici avvisi
+            // di questi test sono quelli delle 12 ore di fila e non quelli dei chiamati.
+            var luigi = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Marini");
+            contesto.DisponibilitaGiorni.RemoveRange(contesto.DisponibilitaGiorni.Where(d => d.DipendenteId == luigi.Id && d.Data == Oggi));
+            contesto.DisponibilitaGiorni.Add(new DisponibilitaGiorno { DipendenteId = luigi.Id, Data = Oggi, Disponibile = true });
+
             var turno = new AssegnazioneTeam
             {
                 BarcaId = Barca("Barca B"),

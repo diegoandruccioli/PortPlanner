@@ -32,6 +32,10 @@ namespace PortPlanner.Services.Validazione
     {
         public List<AvvisoContrattualeDTO> Avvisi { get; set; }
         public List<AvvisoContrattualeDTO> AvvisiConRichieste { get; set; } = new();
+
+        // Assenza e contratto scaduto o non iniziato: restano a parte perché cambiano l'ordine dei candidati
+        // e non entrano nel messaggio di conferma del supervisore.
+        public List<AvvisoContrattualeDTO> AvvisiForti { get; set; } = new();
     }
 
     // Gli avvisi di tutti i turni confermati di un periodo, per le griglie con molti turni.
@@ -169,13 +173,15 @@ namespace PortPlanner.Services.Validazione
             var contratto = await Contratto(qry.DipendenteId);
             var turni = await TurniAssegnati(qry.DipendenteId);
             var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
-            var avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot);
+            var disponibili = (await GiorniDisponibili(new List<Guid> { qry.DipendenteId }))
+                .GetValueOrDefault(qry.DipendenteId);
+            var avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot, disponibili);
             var turniConRichieste = turni
                 .Concat(inAttesa)
                 .Append((qry.Data, qry.Slot))
                 .Distinct()
                 .ToList();
-            var avvisiConRichieste = TuttiGliAvvisi(contratto, turniConRichieste, qry.Data, qry.Slot)
+            var avvisiConRichieste = TuttiGliAvvisi(contratto, turniConRichieste, qry.Data, qry.Slot, disponibili)
                 .Where(avviso => avvisi.Any(confermato =>
                     confermato.Tipo == avviso.Tipo
                     && confermato.Gravita == avviso.Gravita
@@ -188,7 +194,18 @@ namespace PortPlanner.Services.Validazione
                 })
                 .ToList();
 
-            return new ValutaTurnoDTO { Avvisi = avvisi, AvvisiConRichieste = avvisiConRichieste };
+            // Il preavviso conta da adesso: vale solo per l'assegnazione che si sta valutando, e non per le richieste.
+            if (contratto.Tipo == TipoContratto.AChiamata
+                && RegoleContrattuali.ValutaPreavviso(qry.Data, qry.Slot, qry.Istante) is { } preavviso)
+                avvisi.Add(preavviso);
+
+            return new ValutaTurnoDTO
+            {
+                Avvisi = avvisi,
+                AvvisiConRichieste = avvisiConRichieste,
+                AvvisiForti = RegoleContrattuali.ValutaValidita(await Validita(qry.DipendenteId, qry.Data), qry.Data,
+                    turnoAssegnato: false)
+            };
         }
 
         // Valuta gli avvisi di più lavoratori caricando contratti e turni una sola volta per l'elenco.
@@ -200,6 +217,7 @@ namespace PortPlanner.Services.Validazione
 
             var contratti = await Contratti(ids);
             var turniPerDipendente = await TurniAssegnati(ids);
+            var disponibili = await GiorniDisponibiliDeiChiamati(contratti);
 
             return ids.Select(id =>
             {
@@ -207,7 +225,7 @@ namespace PortPlanner.Services.Validazione
                 var turni = turniPerDipendente.GetValueOrDefault(id) ?? new List<(DateOnly Data, Slot Slot)>();
                 var avvisi = turni
                     .Where(t => t.Data >= qry.Dal && t.Data < qry.FinoEsclusa)
-                    .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot))
+                    .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot, disponibili.GetValueOrDefault(id)))
                     .Select(a => a.Tipo)
                     .ToHashSet();
 
@@ -231,7 +249,10 @@ namespace PortPlanner.Services.Validazione
 
             var contratti = await Contratti(ids);
             var turniPerDipendente = await TurniAssegnati(ids);
+            var disponibili = await GiorniDisponibiliDeiChiamati(contratti);
+            var validita = await Validita(ids, qry.Dal, qry.Al);
 
+            // Gli avvisi forti vengono prima: il turno è già assegnato, quindi un'assenza lo lascia scoperto.
             return turniPerDipendente
                 .SelectMany(persona => persona.Value
                     .Where(t => t.Data >= qry.Dal && t.Data <= qry.Al)
@@ -240,7 +261,10 @@ namespace PortPlanner.Services.Validazione
                         DipendenteId = persona.Key,
                         Data = t.Data,
                         Slot = t.Slot,
-                        Avvisi = TuttiGliAvvisi(contratti[persona.Key], persona.Value, t.Data, t.Slot)
+                        Avvisi = RegoleContrattuali.ValutaValidita(validita[persona.Key], t.Data, turnoAssegnato: true)
+                            .Concat(TuttiGliAvvisi(contratti[persona.Key], persona.Value, t.Data, t.Slot,
+                                disponibili.GetValueOrDefault(persona.Key)))
+                            .ToList()
                     }))
                 .Where(t => t.Avvisi.Count > 0)
                 .ToList();
@@ -250,13 +274,15 @@ namespace PortPlanner.Services.Validazione
         {
             var contratto = await Contratto(qry.DipendenteId);
             var turni = await TurniAssegnati(qry.DipendenteId);
+            var disponibili = (await GiorniDisponibili(new List<Guid> { qry.DipendenteId }))
+                .GetValueOrDefault(qry.DipendenteId);
             var lunedi = qry.Data.InizioSettimana();
             var domenica = lunedi.AddDays(6);
 
             var avvisi = turni
                 .Where(t => t.Data >= lunedi && t.Data <= domenica)
                 .OrderBy(t => t.Data).ThenBy(t => t.Slot)
-                .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot))
+                .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot, disponibili))
                 .ToList();
 
             var aContratto = contratto.Tipo == TipoContratto.AContratto;
@@ -370,6 +396,7 @@ namespace PortPlanner.Services.Validazione
                 .ThenBy(t => t.Slot)
                 .ToList();
 
+            // Passando a chiamata la disponibilità si cancella: senza giorni disponibili ogni turno ha l'avviso.
             return futuri.Select(t =>
             {
                 var avvisi = TuttiGliAvvisi(qry.Contratto, assegnati, t.Data, t.Slot)
@@ -427,12 +454,20 @@ namespace PortPlanner.Services.Validazione
                 riga.Dettaglio = string.Join(" ", riga.Avvisi.Select(a => a + "."));
         }
 
-        // Riposo di 11 ore e turni consecutivi, poi le regole su ore e riposi del contratto.
+        // Riposo di 11 ore e turni consecutivi, poi le regole su ore e riposi del contratto e, per chi è a chiamata,
+        // un turno al giorno e disponibilità. Senza giorni disponibili un chiamato non ha dichiarato nulla.
         private static List<AvvisoContrattualeDTO> TuttiGliAvvisi(DatiContratto contratto,
-            List<(DateOnly Data, Slot Slot)> turni, DateOnly data, Slot slot) =>
-            RegoleContrattuali.Valuta(turni, data, slot)
-                .Concat(RegoleContrattuali.ValutaOreERiposi(contratto, turni, data, slot))
-                .ToList();
+            List<(DateOnly Data, Slot Slot)> turni, DateOnly data, Slot slot, ISet<DateOnly> giorniDisponibili = null)
+        {
+            var avvisi = RegoleContrattuali.Valuta(turni, data, slot)
+                .Concat(RegoleContrattuali.ValutaOreERiposi(contratto, turni, data, slot));
+
+            if (contratto.Tipo == TipoContratto.AChiamata)
+                avvisi = avvisi.Concat(RegoleContrattuali.ValutaChiamato(turni, data, slot,
+                    giorniDisponibili ?? new HashSet<DateOnly>()));
+
+            return avvisi.ToList();
+        }
 
         private static List<string> AvvisiStraordinariAnnui(DatiContratto contratto,
             List<(DateOnly Data, Slot Slot)> turni, DateOnly data)

@@ -11,12 +11,7 @@ namespace PortPlanner.Domain
         // scelta da chi chiama. Servono le Patenti caricate.
         public static List<string> AnomalieAnagraficheAl(this Dipendente dipendente, DateOnly data)
         {
-            var anomalie = dipendente.Patenti
-                .Select(p => (Patente: p, Stato: p.StatoAl(data)))
-                .Where(x => x.Stato != StatoPatente.Valida)
-                .OrderBy(x => x.Patente.Tipo)
-                .Select(x => $"Patente {Nome(x.Patente.Tipo)} {(x.Stato == StatoPatente.Scaduta ? "scaduta" : "in scadenza")} il {x.Patente.Scadenza.GiornoMese()}")
-                .ToList();
+            var anomalie = dipendente.AnomalieDiPatenteAl(data);
 
             if (dipendente.ContrattoScadutoAl(data))
                 anomalie.Add($"Contratto scaduto il {dipendente.DataFineContratto.Value.GiornoMese()}");
@@ -25,6 +20,15 @@ namespace PortPlanner.Domain
 
             return anomalie;
         }
+
+        // Solo le patenti scadute o in scadenza. Servono le Patenti caricate.
+        public static List<string> AnomalieDiPatenteAl(this Dipendente dipendente, DateOnly data) =>
+            dipendente.Patenti
+                .Select(p => (Patente: p, Stato: p.StatoAl(data)))
+                .Where(x => x.Stato != StatoPatente.Valida)
+                .OrderBy(x => x.Patente.Tipo)
+                .Select(x => $"Patente {Nome(x.Patente.Tipo)} {(x.Stato == StatoPatente.Scaduta ? "scaduta" : "in scadenza")} il {x.Patente.Scadenza.GiornoMese()}")
+                .ToList();
 
         // Il giorno di fine il contratto vale ancora.
         public static bool ContrattoScadutoAl(this Dipendente dipendente, DateOnly data) =>
@@ -80,6 +84,18 @@ namespace PortPlanner.Domain
         public static List<string> AnomalieDiTurno(this Dipendente dipendente, Ruolo ruolo, DateOnly data)
         {
             var anomalie = dipendente.AnomalieAnagraficheAl(data);
+            var diAssegnazione = dipendente.AnomaliaDiAssegnazione(ruolo);
+            if (diAssegnazione != null)
+                anomalie.Add(diAssegnazione);
+
+            return anomalie;
+        }
+
+        // Come AnomalieDiTurno ma senza il contratto scaduto o non iniziato: quello lo dà ValidazioneService
+        // insieme alle assenze, e comparirebbe due volte.
+        public static List<string> AnomalieDiTurnoSenzaContratto(this Dipendente dipendente, Ruolo ruolo, DateOnly data)
+        {
+            var anomalie = dipendente.AnomalieDiPatenteAl(data);
             var diAssegnazione = dipendente.AnomaliaDiAssegnazione(ruolo);
             if (diAssegnazione != null)
                 anomalie.Add(diAssegnazione);
