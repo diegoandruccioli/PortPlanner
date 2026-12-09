@@ -22,30 +22,30 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Index()
         {
-            return View(await CreaModello());
+            return View(await CreaModello(_pianificazione, Url));
         }
 
         // Gli stessi dati della pagina, per aggiornarla senza ricaricarla.
         [HttpGet]
         public virtual async Task<IActionResult> Dati()
         {
-            return Content((await CreaModello()).ToJson(), "application/json");
+            return Content((await CreaModello(_pianificazione, Url)).ToJson(), "application/json");
         }
 
-        private async Task<IndexViewModel> CreaModello()
+        internal static async Task<IndexViewModel> CreaModello(PianificazioneService pianificazione, IUrlHelper url)
         {
             var oggi = Orologio.Oggi;
-            var griglia = await _pianificazione.Query(new GrigliaQuery { Da = oggi, Giorni = GiorniDellaGriglia });
+            var griglia = await pianificazione.Query(new GrigliaQuery { Da = oggi, Giorni = GiorniDellaGriglia });
 
-            var model = new IndexViewModel { UrlDati = Url.Action("Dati", "Home", new { area = "Supervisore" }) };
+            var model = new IndexViewModel { UrlDati = url.Action("Dati", "Home", new { area = "Supervisore" }) };
             model.SetGriglia(griglia, oggi,
-                (barcaId, data) => Url.PaginaSupervisore("DettaglioGiorno", new()
+                (barcaId, data) => url.PaginaSupervisore("DettaglioGiorno", new()
                 {
                     ["barcaId"] = barcaId.ToString(),
                     ["data"] = data.PerIndirizzo()
                 }),
-                barcaId => Url.PaginaSupervisore("GestioneBarca", new() { ["barcaId"] = barcaId.ToString() }),
-                sitoId => Url.PaginaSupervisore("LiveSito", new() { ["sitoId"] = sitoId.ToString() }));
+                barcaId => url.PaginaSupervisore("GestioneBarca", new() { ["barcaId"] = barcaId.ToString() }),
+                sitoId => url.PaginaSupervisore("LiveSito", new() { ["sitoId"] = sitoId.ToString() }));
 
             return model;
         }

@@ -210,9 +210,12 @@ namespace PortPlanner.Services.Pianificazione
         private async Task VerificaDelTeam(ComandoPersona cmd, Guid dipendenteId)
         {
             if (cmd.SoloDelTeam != null
-                && !await _dbContext.Dipendenti.AnyAsync(d => d.Id == dipendenteId && d.TeamId == cmd.SoloDelTeam))
+                && !await DipendentiDelTeam(cmd.SoloDelTeam).AnyAsync(d => d.Id == dipendenteId))
                 throw new OperazioneNonConsentitaException("Puoi gestire solo le persone del tuo team.");
         }
+
+        private IQueryable<Dipendente> DipendentiDelTeam(Guid? teamId) =>
+            teamId.HasValue ? _dbContext.Dipendenti.Where(d => d.TeamId == teamId) : _dbContext.Dipendenti;
 
         // I blocchi veri: un ruolo per slot e mai due siti nello stesso slot.
         // Competenze, patente mancante e contratto scaduto sono avvisi e non fermano.

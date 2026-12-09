@@ -297,6 +297,8 @@ Bozze: 68 (base), 69 (slot scelto con toast). Il capogruppo vede che la barca è
 - **Griglia** giorni × 4 slot, senza "Blocca giorno" (il capogruppo non può bloccare). Celle: **Il team lavora** (azzurra, spunta, pulsante "Persone"), **Da scegliere** (tratteggio primario con "+"), **Non lavori** (a righe, deciso dal supervisore), **Imposto dal supervisore** (scudo, sola lettura), **Altro team** (grigio, "Inserito dal supervisore"). Un giorno tutto bloccato ha l'intestazione "Giornata non lavorativa".
 - **Interazione:** un click su una cella "Da scegliere" fa lavorare il team in quello slot; salvataggio automatico con toast "Mar 17 · 12 – 18 aggiunto ai turni del Team 2" e Annulla. Un click su una cella "Il team lavora" la toglie.
 - **Persone:** lo slot scelto vale per **tutto il team** di default; "Persone" apre la 2.1 senza banner per cambiare chi lavora.
+- **Controlli lato server:** il team si ricava dal profilo autenticato. Per scegliere o togliere uno slot servono un gestore attivo, la barca gestita dal suo team, una fascia della permanenza non iniziata e senza blocchi o assegnazioni incompatibili. Il server ricontrolla la versione e le richieste anche quando si usa Annulla.
+- **Ritorno dalla 2.1:** «Persone» conserva la provenienza dalla barca. Il link torna alla stessa 3.0 se il capogruppo può accedervi. Aprendo la 2.1 dalla Home, il ritorno resta alla Home.
 
 ### 4.4 Richieste ricevute
 
@@ -456,13 +458,14 @@ La richiesta resta "Inviata" finché il capogruppo del team della persona accett
 3. Se contiene slot scelti (esempio: Ven 20 con 6–12 e 12–18), si apre la conferma con tre riquadri: slot tolti, persone e richieste in attesa annullate, capogruppo avvisato.
 4. "Blocca comunque": i turni scelti dal Team 2 spariscono, il toast dice "Team 2 avvisato" e in Avvisi del capogruppo (4.5) compare "Slot segnato non lavorativo dal supervisore" con il link "Vedi la barca".
 5. Il capogruppo non può contestare; nella sua 3.0 (4.3) quegli slot sono "Non lavori".
+6. Un giorno bloccato ha quattro righe, una per fascia. «Ripristina giorno» le rimuove e Annulla ripristina lo stato precedente, anche se il giorno era già bloccato in parte. I blocchi appartengono alla barca (D18). Lo slot imposto dal supervisore prevale e il blocco sottostante torna visibile quando si toglie il turno. I giorni precedenti a oggi sono in sola lettura.
 
 ### 6.3 Il supervisore cambia il team gestore di una barca
 
 1. Nella 3.0 il supervisore apre il selettore "Team che gestisce la barca" e sceglie un altro team. Se la barca non aveva un team, l'assegnazione è immediata.
 2. Se c'era già un team, si apre la conferma "Cambiare il team che gestisce Barca A?": gli slot scelti dal vecchio team vengono tolti con persone e richieste; slot imposti dal supervisore e giorni non lavorativi restano; i due capigruppo vengono avvisati.
 3. "Cambia team": il selettore mostra il nuovo team e il toast "Barca A ora gestita dal Team 4 · 2 capigruppo avvisati" ha Annulla, che ripristina team, slot, persone e richieste.
-4. Il vecchio capogruppo riceve "Il tuo team non gestisce più Barca D"; il nuovo "Il tuo team gestisce ora Barca A" (4.5) e vede la barca "da pianificare" nella home (4.1).
+4. Se le due identità coincidono, si registra un solo avviso di nuova gestione. Il vecchio capogruppo riceve "Il tuo team non gestisce più Barca D"; il nuovo "Il tuo team gestisce ora Barca A" (4.5) e vede la barca "da pianificare" nella home (4.1).
 
 ### 6.4 Inserimento di un altro team in una barca gestita
 

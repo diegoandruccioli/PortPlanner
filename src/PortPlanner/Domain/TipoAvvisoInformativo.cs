@@ -13,6 +13,8 @@ namespace PortPlanner.Domain
         AssenzaConTurniDaCoprire = 7,
         EsitoRichiesta = 8,
         CambioContratto = 9,
-        MembroAggiuntoAlTeam = 10
+        MembroAggiuntoAlTeam = 10,
+        TeamGestoreAssegnato = 11,
+        TeamGestoreRimosso = 12
     }
 }

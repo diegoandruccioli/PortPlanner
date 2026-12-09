@@ -1,0 +1,46 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Pianificazione
+@using PortPlanner.Web.Infrastructure
+@model (Guid BarcaId, DateOnly Giorno, CellaBarcaDTO Cella)
+@{
+    var cella = Model.Cella;
+    var (stile, icona, testo) = cella.Stato switch
+    {
+        StatoSegmento.Scelto => ("pp-segmento-scelto", "fa-circle-check", "Il team lavora"),
+        StatoSegmento.DaScegliere => ("pp-segmento-da-scegliere", "fa-plus", "Da scegliere"),
+        StatoSegmento.NonLavorativo => ("pp-segmento-non-lavorativo", "fa-ban", "Non lavori"),
+        StatoSegmento.Imposto => ("pp-segmento-imposto", "fa-shield", "Imposto dal supervisore"),
+        StatoSegmento.AltroTeam => ("pp-segmento-altro-team", "fa-people-group", "Altro team"),
+        _ => ("pp-segmento-vuoto", "fa-clock", "Slot già iniziato")
+    };
+    var etichetta = $"{Model.Giorno.PerTitolo()} · {cella.Slot.OraInizio()} – {cella.Slot.OraFine()}";
+    var modificabile = !cella.Iniziata && !cella.Bloccata &&
+        cella.Stato is StatoSegmento.DaScegliere or StatoSegmento.Scelto;
+}
+<div class="pp-cella-barca rounded @stile">
+    @if (modificabile)
+    {
+        <button class="btn btn-sm w-100" type="button" data-scelta-barca
+                data-giorno="@Model.Giorno.PerIndirizzo()" data-slot="@((int)cella.Slot)" data-etichetta="@etichetta">
+            <i class="fa-solid @icona" aria-hidden="true"></i> @testo
+        </button>
+    }
+    else
+    {
+        <span class="small"><i class="fa-solid @icona" aria-hidden="true"></i> @testo</span>
+    }
+    @if (cella.Stato == StatoSegmento.Scelto)
+    {
+        var dal = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]) == Provenienza.Pianificazione
+            ? Provenienza.PeriodoPianificazione(Context.Request)
+            : null;
+        <a class="btn btn-sm btn-outline-primary bg-body mb-1"
+           asp-area="Capogruppo" asp-controller="GestioneSlot" asp-action="Index"
+           asp-route-barcaId="@Model.BarcaId" asp-route-data="@Model.Giorno.PerIndirizzo()" asp-route-slot="@cella.Slot"
+           asp-route-da="@Provenienza.GestioneBarca" asp-route-dal="@dal">Persone</a>
+    }
+    @if (cella.Stato == StatoSegmento.AltroTeam)
+    {
+        <span class="small">@cella.Team · Inserito dal supervisore</span>
+    }
+</div>

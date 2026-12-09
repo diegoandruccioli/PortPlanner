@@ -27,7 +27,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
         private Guid UtenteId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot? slot)
+        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot? slot, string da)
         {
             // Il capogruppo è sempre un membro del suo team.
             if (Identita.TeamId is not { } teamId)
@@ -36,6 +36,15 @@ namespace PortPlanner.Web.Areas.Capogruppo
             var dettaglio = await SlotDelTeam(teamId, barcaId, data, slot);
             if (dettaglio == null)
                 return NotFound();
+
+            if (da == Provenienza.GestioneBarca)
+            {
+                if (dettaglio.Origine != OrigineAssegnazione.Capogruppo || Identita.DipendenteId is not Guid capo ||
+                    !await _pianificazione.Query(new VerificaGestoreBarcaQuery(barcaId, teamId, capo)))
+                    return NotFound();
+
+                ViewData["DallaGestioneBarca"] = true;
+            }
 
             return View(dettaglio);
         }

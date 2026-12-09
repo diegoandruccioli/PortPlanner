@@ -23,6 +23,11 @@ namespace PortPlanner.Web.Areas
             cmd.Istante = Orologio.Adesso;
             cmd.Mittente = Identita.NomeCompleto;
 
+            return await Esegui(comando);
+        }
+
+        protected async Task<IActionResult> Esegui<TEsito>(Func<Task<TEsito>> comando)
+        {
             try
             {
                 var esito = await comando();

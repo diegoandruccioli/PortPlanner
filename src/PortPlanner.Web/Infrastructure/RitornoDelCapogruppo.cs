@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Web.Areas.Capogruppo;
 
 namespace PortPlanner.Web.Infrastructure
 {
@@ -13,9 +12,9 @@ namespace PortPlanner.Web.Infrastructure
             if (Provenienza.Leggi(richiesta.Query[Provenienza.Parametro]) == null)
                 return (url.Action("Index", "Home", new { area = "Capogruppo" }), "Home");
 
-            var dal = PianificazioneViewModel.Inizio(richiesta.Query[PianificazioneViewModel.ParametroPeriodo], Orologio.Oggi);
+            var dal = Provenienza.PeriodoPianificazione(richiesta);
 
-            return (url.Action("Index", "Pianificazione", new { area = "Capogruppo", dal = dal.PerIndirizzo() }), "Pianificazione");
+            return (url.Action("Index", "Pianificazione", new { area = "Capogruppo", dal }), "Pianificazione");
         }
     }
 }

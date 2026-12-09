@@ -238,7 +238,9 @@ namespace PortPlanner.Tests
         public async Task Le_pagine_di_dettaglio_tornano_alla_griglia_da_cui_si_arriva()
         {
             using var client = await Collegato("anna.conti@portplanner.it");
-            var barca = "00000000-0000-0000-0000-000000000001";
+            using var scope = _app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var barca = await db.Barche.Where(b => b.Nome == "Barca A").Select(b => b.Id).SingleAsync();
 
             var dallaHome = WebUtility.HtmlDecode(await client.GetStringAsync($"/Capogruppo/GestioneBarca?barcaId={barca}"));
             var dallaPianificazione = WebUtility.HtmlDecode(
@@ -246,12 +248,10 @@ namespace PortPlanner.Tests
             var valoreStrano = WebUtility.HtmlDecode(
                 await client.GetStringAsync($"/Capogruppo/GestioneBarca?barcaId={barca}&da=https://esempio.it&dal=boh"));
 
-            // Il testo del link sta dopo uno spazio non divisibile, che nella sidebar non c'è.
-            Assert.Contains(" Home</a>", dallaHome);
-            Assert.DoesNotContain(" Pianificazione</a>", dallaHome);
-            Assert.Contains("href=\"/Capogruppo/Pianificazione?dal=2026-10-01\"><i class=\"fa-solid fa-arrow-left\"", dallaPianificazione);
-            Assert.Contains(" Pianificazione</a>", dallaPianificazione);
-            Assert.Contains(" Home</a>", valoreStrano);
+            const string chiudi = "aria-label=\"Chiudi gestione barca\" href=";
+            Assert.Contains($"{chiudi}\"/Capogruppo\"", dallaHome);
+            Assert.Contains($"{chiudi}\"/Capogruppo/Pianificazione?dal=2026-10-01\"", dallaPianificazione);
+            Assert.Contains($"{chiudi}\"/Capogruppo\"", valoreStrano);
             Assert.DoesNotContain("esempio.it", valoreStrano);
         }
 

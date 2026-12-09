@@ -19,8 +19,9 @@ namespace PortPlanner.Services
                 .ToListAsync();
             foreach (var richiesta in richieste)
             {
-                var assegnazione = perId[richiesta.AssegnazionePersonaId.Value];
-                richiesta.ScollegaAssegnazione(assegnazione.DipendenteId);
+                // Il comando può aver già scollegato la richiesta nel tracker, prima del salvataggio comune.
+                if (richiesta.AssegnazionePersonaId is System.Guid id && perId.TryGetValue(id, out var assegnazione))
+                    richiesta.ScollegaAssegnazione(assegnazione.DipendenteId);
             }
         }
 
