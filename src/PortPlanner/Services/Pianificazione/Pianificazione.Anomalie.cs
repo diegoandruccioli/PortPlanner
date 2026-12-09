@@ -39,9 +39,13 @@ namespace PortPlanner.Services.Pianificazione
             var persone = AnomaliePersone(assegnazione);
             foreach (var persona in persone)
             {
+                var puoVedereIDettagli = !teamCheConsulta.HasValue || persona.Dipendente.TeamId == teamCheConsulta;
+                if (!puoVedereIDettagli)
+                    persona.Anomalie.Clear();
+
                 if (vincoli.TryGetValue((persona.Dipendente.Id, assegnazione.Data, assegnazione.Slot), out var avvisi))
                 {
-                    if (!teamCheConsulta.HasValue || persona.Dipendente.TeamId == teamCheConsulta)
+                    if (puoVedereIDettagli)
                         persona.Anomalie.AddRange(avvisi.Select(x => x.Testo));
                     else if (avvisi.Any(x => x.Tipo == TipoAvviso.Assenza))
                         persona.Anomalie.Add("Assente · turno scoperto");

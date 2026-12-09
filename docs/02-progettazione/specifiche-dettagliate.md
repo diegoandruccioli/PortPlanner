@@ -473,7 +473,7 @@ Pagine: supervisore 103–108, dipendente 109–114.
 ## Ritocchi finali
 Pagine SVG 141–152.
 
-- **Maschera Live sito del capogruppo (141, 142):** stessa maschera del supervisore, in sola lettura. Il tag "Il tuo team" compare quando il suo team è in turno. Il link **"Pianifica la barca"** apre la 3.0 quando il suo team gestisce la barca, anche se lo slot è vuoto o assegnato a un altro team. Per i lavoratori di altri team si mostrano le anomalie di ruolo e patente. Le loro assenze compaiono come "Assente · turno scoperto". Il click sulle card di Vista Live della sua Home apre queste maschere.
+- **Maschera Live sito del capogruppo (141, 142):** stessa maschera del supervisore, in sola lettura. Il tag "Il tuo team" compare quando il suo team è in turno. Il link **"Pianifica la barca"** apre la 3.0 quando il suo team gestisce la barca, anche se lo slot è vuoto o assegnato a un altro team. Il capogruppo vede le anomalie individuali complete dei membri del proprio team. Per i lavoratori esterni compare solo "Assente · turno scoperto" quando c'è un'assenza. Il click sulle card di Vista Live della sua Home apre queste maschere.
 - **Home solo a 7 giorni** (indicazione del docente, 02/12/2026): la vista a 31 giorni delle Home non c'è più, per il supervisore e per il capogruppo. Le bozze 143 e 144 sono superate.
 - **Intestazione stretta (Pianificazione, 31 giorni):** numero del giorno e sotto la sigla (o "Oggi"); il primo del mese mostra la sigla del mese ("DIC").
 - **Barre nella vista stretta (Pianificazione):** se la barra è troppo corta per il nome, il nome si legge passandoci sopra. "scorri →" con il periodo compare solo quando la griglia è davvero più larga dello spazio.

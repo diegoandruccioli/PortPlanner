@@ -122,6 +122,36 @@ namespace PortPlanner.Tests
                 RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12))));
         }
 
+        [Theory]
+        [InlineData(null, true, true)]
+        [InlineData("Team 1", false, true)]
+        [InlineData("Team 2", true, false)]
+        public async Task Le_anomalie_di_patente_e_competenza_seguono_il_team_del_lavoratore(
+            string team, bool vedePatente, bool vedeCompetenza)
+        {
+            using var db = ContestoDiTest.ConSeed();
+            var turno = db.AssegnazioniTeam.Single(a =>
+                a.Barca.Nome == "Barca A" && a.Data == Oggi && a.Slot == Slot.Dalle6Alle12);
+            var longo = db.Dipendenti.Single(d => d.Utente.Cognome == "Longo");
+            db.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                AssegnazioneTeamId = turno.Id, DipendenteId = longo.Id, Ruolo = Ruolo.Gruista
+            });
+            db.SaveChanges();
+            var teamId = team == null ? (Guid?)null : db.Team.Single(t => t.Nome == team).Id;
+
+            var live = await Live(db, 1, 9, team: teamId);
+            const string patente = "Patente muletto scaduta";
+            const string competenza = "Assegnato come gruista senza competenza né patente gru";
+            var anomalieNeri = live.Turno.Persone.Single(p => p.Nome == "Giorgio Neri").Anomalie;
+            var anomalieLongo = live.Turno.Persone.Single(p => p.Nome == "Davide Longo").Anomalie;
+
+            Assert.Equal(vedePatente, anomalieNeri.Any(a => a.StartsWith(patente)));
+            Assert.Equal(vedeCompetenza, anomalieLongo.Contains(competenza));
+            Assert.Equal(vedePatente, live.Turno.Anomalie.Any(a => a.StartsWith(patente) && a.EndsWith("(G. Neri)")));
+            Assert.Equal(vedeCompetenza, live.Turno.Anomalie.Contains($"{competenza} (D. Longo)"));
+        }
+
         [Fact]
         public async Task Il_capogruppo_vede_solo_l_effetto_sul_turno_dell_assenza_di_un_lavoratore_esterno()
         {
@@ -134,12 +164,16 @@ namespace PortPlanner.Tests
             db.SaveChanges();
             var altroTeam = db.Team.Single(t => t.Id != neri.TeamId && t.Nome == "Team 1").Id;
 
-            var supervisor = await Live(db, 1, 9);
+            var supervisore = await Live(db, 1, 9);
+            var capogruppoDelTeam = await Live(db, 1, 9, team: neri.TeamId);
             var capogruppo = await Live(db, 1, 9, team: altroTeam);
 
-            Assert.Contains(supervisor.Turno.Anomalie, a => a.Contains("In malattia"));
+            Assert.Contains(supervisore.Turno.Anomalie, a => a.Contains("In malattia"));
+            Assert.Contains(capogruppoDelTeam.Turno.Anomalie, a => a.Contains("In malattia"));
             Assert.Contains("Assente · turno scoperto (G. Neri)", capogruppo.Turno.Anomalie);
             Assert.DoesNotContain(capogruppo.Turno.Anomalie, a => a.Contains("In malattia"));
+            Assert.Equal("Assente · turno scoperto", Assert.Single(
+                capogruppo.Turno.Persone.Single(p => p.Id == neri.Id).Anomalie));
         }
     }
 }
