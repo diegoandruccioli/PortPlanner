@@ -147,6 +147,32 @@ namespace PortPlanner.Tests
             teamId = _db.Team.Single(t => t.Nome == "Team 1").Id
         };
 
+        [Theory]
+        [InlineData(Supervisore, "Supervisore", Pagina)]
+        [InlineData(Capogruppo, "Capogruppo", Pianifica)]
+        public async Task La_30_torna_alla_griglia_di_provenienza_con_lo_stesso_periodo(string utente, string area, string pagina)
+        {
+            AssegnaGestore();
+            using var client = await Collegato(utente);
+            var dal = _barca.Arrivo.AddDays(-2).PerIndirizzo();
+            var pianificazione = $"/{area}/Pianificazione?dal={dal}";
+            var griglia = await client.GetStringAsync(pianificazione);
+            var indirizzoBarca = $"{Url(pagina)}&da=pianificazione&dal={dal}";
+            Assert.Contains(indirizzoBarca, griglia.Replace("\\u0026", "&"));
+
+            var modal = await client.GetStringAsync(indirizzoBarca);
+            Assert.Equal(pianificazione, Campo(modal, "href", "aria-label=\"Chiudi gestione barca\""));
+            Assert.Equal(pianificazione, Campo(modal, "data-url-home"));
+
+            var dallaHome = await client.GetStringAsync($"{Url(pagina)}&dal={dal}");
+            var home = $"/{area}";
+            Assert.Equal(home, Campo(dallaHome, "href", "aria-label=\"Chiudi gestione barca\""));
+            Assert.Equal(home, Campo(dallaHome, "data-url-home"));
+
+            var periodoNonValido = await client.GetStringAsync($"{Url(pagina)}&da=pianificazione&dal=boh");
+            Assert.Equal($"/{area}/Pianificazione?dal={Orologio.Oggi.PerIndirizzo()}", Campo(periodoNonValido, "data-url-home"));
+        }
+
         [Fact]
         public async Task Il_capogruppo_sceglie_col_team_autenticato_e_ritorna_dalla_21_alla_stessa_barca()
         {
@@ -180,6 +206,14 @@ namespace PortPlanner.Tests
             var esterno = await client.GetStringAsync(persone.Replace("da=barca", "da=https%3A%2F%2Fexample.org"));
             Assert.DoesNotContain("example.org", esterno);
             Assert.DoesNotContain($"href=\"{Url(Pianifica)}\"", esterno);
+
+            var dal = _barca.Arrivo.AddDays(-2).PerIndirizzo();
+            var urlDallaPianificazione = $"{Url(Pianifica)}&da=pianificazione&dal={dal}";
+            var modalDallaPianificazione = WebUtility.HtmlDecode(await client.GetStringAsync(urlDallaPianificazione));
+            var personeConPeriodo = Regex.Match(modalDallaPianificazione, "href=\"([^\"]+/GestioneSlot[^\"]+da=barca[^\"]*)\"").Groups[1].Value;
+            Assert.EndsWith($"&dal={dal}", personeConPeriodo);
+            var slotConPeriodo = WebUtility.HtmlDecode(await client.GetStringAsync(personeConPeriodo));
+            Assert.Contains($"href=\"{urlDallaPianificazione}\"", slotConPeriodo);
 
             using var esitoUndo = await Invia(client, Pianifica, "Annulla", json.GetProperty("gettone").GetString(), token);
             Assert.Equal(HttpStatusCode.OK, esitoUndo.StatusCode);

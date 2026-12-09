@@ -5,13 +5,21 @@
 @{
     var area = ViewContext.RouteData.Values["area"]?.ToString();
     var supervisore = area == "Supervisore";
+    var paginaSupervisore = Provenienza.PaginaDiRitorno(Context.Request.Query[Provenienza.Parametro]);
+    var urlRitorno = supervisore
+        ? Url.Action("Index", paginaSupervisore, new
+        {
+            area,
+            dal = paginaSupervisore == "Pianificazione" ? Provenienza.PeriodoPianificazione(Context.Request) : null
+        })
+        : Url.Ritorno(Context.Request).Indirizzo;
     var oggi = Orologio.Oggi;
     string Azione(string nome) => Url.Action(nome, "GestioneBarca", new { area });
     string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
     var fasce = Enum.GetValues<Slot>();
 }
 <div id="gestioneBarca" class="modal pp-modal-barca" tabindex="-1" aria-labelledby="titoloGestioneBarca"
-     data-barca="@Model.Id" data-versione="@Model.Versione" data-url-home="@Url.Action("Index", "Home", new { area })"
+     data-barca="@Model.Id" data-versione="@Model.Versione" data-url-home="@urlRitorno"
      data-url-anteprima="@(supervisore ? Azione("Anteprima") : null)" data-url-modifica="@(supervisore ? Azione("Modifica") : null)"
      data-url-scegli="@(!supervisore ? Azione("Scegli") : null)" data-url-annulla="@Azione("Annulla")">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -21,7 +29,7 @@
                     <h1 class="modal-title h5" id="titoloGestioneBarca">@Model.Nome · @Model.Sito</h1>
                     <p class="mb-0 small text-body-secondary">@Model.Arrivo.PerTitolo() → @Model.Partenza.PerTitolo() · @Model.Giorni.Length @(Model.Giorni.Length == 1 ? "giorno" : "giorni")</p>
                 </div>
-                <a class="btn-close" aria-label="Chiudi gestione barca" asp-area="@area" asp-controller="Home" asp-action="Index"></a>
+                <a class="btn-close" aria-label="Chiudi gestione barca" href="@urlRitorno"></a>
             </div>
             <div class="modal-body">
                 @Html.AntiForgeryToken()

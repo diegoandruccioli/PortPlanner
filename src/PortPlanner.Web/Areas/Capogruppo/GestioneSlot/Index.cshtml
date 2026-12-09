@@ -27,7 +27,10 @@
 
 @if (ViewData["DallaGestioneBarca"] is true)
 {
-    <a class="d-inline-block mb-3" asp-area="Capogruppo" asp-controller="GestioneBarca" asp-action="Index" asp-route-barcaId="@Model.BarcaId"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
+    var dallaPianificazione = Context.Request.Query.ContainsKey(PortPlanner.Web.Areas.Capogruppo.PianificazioneViewModel.ParametroPeriodo);
+    <a class="d-inline-block mb-3" asp-area="Capogruppo" asp-controller="GestioneBarca" asp-action="Index" asp-route-barcaId="@Model.BarcaId"
+       asp-route-da="@(dallaPianificazione ? Provenienza.Pianificazione : null)"
+       asp-route-dal="@(dallaPianificazione ? Provenienza.PeriodoPianificazione(Context.Request) : null)"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
 }
 else
 {

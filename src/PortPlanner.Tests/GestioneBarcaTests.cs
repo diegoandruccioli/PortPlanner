@@ -250,6 +250,53 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Undo_cambio_gestore_rifiutato_dopo_il_trasferimento_di_un_membro_del_turno()
+        {
+            await Gestore(_primo);
+            var scelta = await Scelta();
+            await Esegui(s => s.Handle(scelta));
+            var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
+            var esito = await Esegui(s => s.Handle(cambio with { Confermato = true }));
+
+            var membro = esito.Annulla.Slot.Single().Turno.Persone.First(p => p.DipendenteId != _capo);
+            await TrasferisciMembro(membro.DipendenteId);
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Annulla(esito));
+
+            Assert.Equal(_secondo, (await Scheda()).Gestore.Id);
+            using var db = new PortPlannerDbContext(_db);
+            Assert.False(db.AssegnazioniTeam.Any(t => t.BarcaId == _barca));
+            Assert.All(esito.Annulla.Avvisi, id => Assert.True(db.Avvisi.Any(a => a.Id == id)));
+        }
+
+        [Fact]
+        public async Task Undo_della_deselezione_rifiutato_dopo_il_trasferimento_di_un_membro_del_turno()
+        {
+            await Gestore(_primo);
+            var scelta = await Scelta();
+            await Esegui(s => s.Handle(scelta));
+            var deselezione = await Scelta();
+            var esito = await Esegui(s => s.Handle(deselezione));
+
+            var membro = esito.Annulla.Slot.Single().Turno.Persone.First(p => p.DipendenteId != _capo);
+            await TrasferisciMembro(membro.DipendenteId);
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Annulla(esito));
+
+            Assert.Equal(_primo, (await Scheda()).Gestore.Id);
+            using var db = new PortPlannerDbContext(_db);
+            Assert.False(db.AssegnazioniTeam.Any(t => t.BarcaId == _barca));
+        }
+
+        private async Task TrasferisciMembro(Guid dipendenteId)
+        {
+            using var db = new PortPlannerDbContext(_db);
+            await new TeamService(db, _gate).Handle(new ModificaAppartenenzaTeamCommand
+            {
+                DipendenteId = dipendenteId, ProvenienzaId = _primo, DestinazioneId = _secondo,
+                Confermata = true, Istante = Ora
+            });
+        }
+
+        [Fact]
         public async Task La_scelta_esclude_membri_assenti_con_contratto_scaduto_o_occupati_altrove()
         {
             await Gestore(_primo);

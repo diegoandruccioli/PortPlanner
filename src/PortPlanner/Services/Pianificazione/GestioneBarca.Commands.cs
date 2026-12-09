@@ -246,7 +246,8 @@ namespace PortPlanner.Services.Pianificazione
             var foto = prima.Turno;
             var ids = foto.Persone.Select(p => p.DipendenteId).ToArray();
             var occupati = await OccupatiAltrove(barcaId, prima.Data, prima.Slot);
-            if (ids.Any(occupati.ContainsKey) || await _dbContext.Dipendenti.CountAsync(d => ids.Contains(d.Id)) != ids.Length ||
+            Guid? soloDelTeam = foto.Origine == OrigineAssegnazione.Capogruppo ? foto.TeamId : null;
+            if (ids.Any(occupati.ContainsKey) || await DipendentiDelTeam(soloDelTeam).CountAsync(d => ids.Contains(d.Id)) != ids.Length ||
                 !await _dbContext.Team.AnyAsync(t => t.Id == foto.TeamId && t.DataArchiviazione == null))
                 throw new OperazioneNonConsentitaException("Le persone o il team del turno sono cambiati: impossibile annullare.");
         }

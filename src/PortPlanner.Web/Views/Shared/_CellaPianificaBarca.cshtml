@@ -31,10 +31,13 @@
     }
     @if (cella.Stato == StatoSegmento.Scelto)
     {
+        var dal = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]) == Provenienza.Pianificazione
+            ? Provenienza.PeriodoPianificazione(Context.Request)
+            : null;
         <a class="btn btn-sm btn-outline-primary bg-body mb-1"
            asp-area="Capogruppo" asp-controller="GestioneSlot" asp-action="Index"
            asp-route-barcaId="@Model.BarcaId" asp-route-data="@Model.Giorno.PerIndirizzo()" asp-route-slot="@cella.Slot"
-           asp-route-da="@Provenienza.GestioneBarca">Persone</a>
+           asp-route-da="@Provenienza.GestioneBarca" asp-route-dal="@dal">Persone</a>
     }
     @if (cella.Stato == StatoSegmento.AltroTeam)
     {
