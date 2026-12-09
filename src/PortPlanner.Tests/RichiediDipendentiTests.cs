@@ -38,6 +38,8 @@ namespace PortPlanner.Tests
             {
                 services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
                 services.AddSingleton(options);
+                services.RemoveAll<AnnullaSlotStore>();
+                services.AddSingleton(new AnnullaSlotStore(() => new DateTimeOffset(2026, 11, 17, 9, 0, 0, TimeSpan.Zero)));
             }));
             _scope = _app.Services.CreateScope();
             _db = _scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();

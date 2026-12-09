@@ -78,7 +78,7 @@ namespace PortPlanner.Services.Richieste
                 Dettaglio = AvvisiService.Limita(dettaglio, 500),
                 Mittente = AvvisiService.Limita(mittente, 80),
                 Data = istante,
-                Link = "/Capogruppo/Avvisi"
+                Link = "/Capogruppo/Home"
             });
         }
 

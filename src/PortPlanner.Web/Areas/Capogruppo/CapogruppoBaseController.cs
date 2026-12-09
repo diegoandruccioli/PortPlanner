@@ -30,6 +30,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             if (Identita.DipendenteId is { } capogruppoId)
             {
+                await PreparaRichieste(capogruppoId);
                 var avvisi = context.HttpContext.RequestServices.GetRequiredService<AvvisiService>();
                 ViewData["AvvisiNonLetti"] = await avvisi.ContaNonLetti(capogruppoId);
             }

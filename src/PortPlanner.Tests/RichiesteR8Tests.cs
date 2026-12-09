@@ -57,6 +57,32 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Il_cambio_di_team_genera_un_solo_avviso_se_i_due_capigruppo_coincidono()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente, NuovoComando(ambiente, richiedenteId: ambiente.Supervisore.Id));
+            ambiente.TeamRichiedente.CapogruppoId = ambiente.Persona.Id;
+            await ambiente.Db.SaveChangesAsync();
+
+            await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+            var cambio = Assert.Single(ambiente.Db.Avvisi.Where(a => a.Tipo == TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot));
+            Assert.Equal(ambiente.Persona.Id, cambio.CapogruppoId);
+        }
+
+        [Fact]
+        public async Task La_scadenza_non_invia_avvisi_a_chi_non_e_piu_capogruppo()
+        {
+            using var ambiente = new Ambiente();
+            await Crea(ambiente);
+            ambiente.TeamRichiedente.DataArchiviazione = PrimaDelloSlot;
+            await ambiente.Db.SaveChangesAsync();
+
+            var scadenza = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            Assert.Single(scadenza.Richieste);
+            Assert.Empty(ambiente.Db.Avvisi);
+        }
+
+        [Fact]
         public async Task Il_rifiuto_notifica_il_richiedente_e_un_undo_obsoleto_non_rimuove_il_nuovo_avviso()
         {
             using var ambiente = new Ambiente();
