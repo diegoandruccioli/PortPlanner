@@ -11,7 +11,7 @@
     @await Html.PartialAsync("_RigheTurni", (turni.Futuri.Take(5).AsEnumerable(), true))
     <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#tuttiTurni">Vedi tutti i turni</button>
-        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vincoliLavoratore">@vincoli.RigheConAvviso avvisi · Vincoli contrattuali</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#vincoliLavoratore">@vincoli.RigheConAvviso @(vincoli.RigheConAvviso == 1 ? "avviso" : "avvisi") · Vincoli contrattuali</button>
         <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#oreLavoratore">Ore e straordinari</button>
     </div>
 </section>

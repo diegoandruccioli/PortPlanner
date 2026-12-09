@@ -164,7 +164,7 @@ namespace PortPlanner.Tests
 
             var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={IdDi(db, "Marini")}"));
 
-            Assert.Contains($"{atteso} avvisi · Vincoli contrattuali", html);
+            Assert.Contains($"{atteso} {(atteso == 1 ? "avviso" : "avvisi")} · Vincoli contrattuali", html);
             Assert.Contains("Un turno al giorno", html);
             Assert.Contains("Riposo giornaliero", html);
             Assert.Contains("Disponibilità rispettata", html);
