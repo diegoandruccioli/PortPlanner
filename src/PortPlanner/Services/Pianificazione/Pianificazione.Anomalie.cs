@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
-using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Pianificazione
@@ -12,20 +11,14 @@ namespace PortPlanner.Services.Pianificazione
     // Le anomalie di chi lavora in un turno, comuni alla pagina 2.0 e alla griglia della Pianificazione.
     public partial class PianificazioneService
     {
-        // Nell'ordine delle schermate. Servono Utente, Patenti e Ruoli delle persone caricati.
+        // Patenti e assegnazione, nell'ordine delle schermate. Contratto scaduto o non iniziato e assenze arrivano
+        // con i vincoli da ValidazioneService. Servono Utente, Patenti e Ruoli delle persone caricati.
         private static List<(Dipendente Dipendente, Ruolo Ruolo, List<string> Anomalie)> AnomaliePersone(
-            AssegnazioneTeam assegnazione, Dictionary<Guid, AssenzaDelGiornoDTO> assenti) =>
+            AssegnazioneTeam assegnazione) =>
             assegnazione.Persone
                 .OrderBy(p => p.Ruolo).ThenBy(p => p.Dipendente.Utente.Cognome).ThenBy(p => p.Dipendente.Utente.Nome)
-                .Select(p =>
-                {
-                    var anomalie = p.Dipendente.AnomalieDiTurno(p.Ruolo, assegnazione.Data);
-                    // Chi è assente resta assegnato: il turno è scoperto finché il supervisore non lo sostituisce.
-                    if (assenti.TryGetValue(p.DipendenteId, out var assenza))
-                        anomalie.Add($"In {assenza.Tipo.ToString().ToLowerInvariant()} {assenza.Periodo} · turno scoperto");
-
-                    return (p.Dipendente, p.Ruolo, Anomalie: anomalie);
-                })
+                .Select(p => (p.Dipendente, p.Ruolo,
+                    Anomalie: p.Dipendente.AnomalieDiTurnoSenzaContratto(p.Ruolo, assegnazione.Data)))
                 .ToList();
 
         private static List<string> AnomalieConNome(
@@ -37,12 +30,12 @@ namespace PortPlanner.Services.Pianificazione
             (await _validazione.Query(new AvvisiTurniQuery { Dal = da, Al = a }))
                 .ToDictionary(x => (x.DipendenteId, x.Data, x.Slot), x => x.Avvisi);
 
-        // Le anomalie delle persone del turno, ciascuna seguita dai suoi vincoli contrattuali.
+        // Le anomalie delle persone del turno, ciascuna seguita dai suoi avvisi di ValidazioneService.
         private static List<(Dipendente Dipendente, Ruolo Ruolo, List<string> Anomalie)> AnomaliePersone(
-            AssegnazioneTeam assegnazione, Dictionary<Guid, AssenzaDelGiornoDTO> assenti,
+            AssegnazioneTeam assegnazione,
             Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>> vincoli)
         {
-            var persone = AnomaliePersone(assegnazione, assenti);
+            var persone = AnomaliePersone(assegnazione);
             foreach (var persona in persone)
             {
                 if (vincoli.TryGetValue((persona.Dipendente.Id, assegnazione.Data, assegnazione.Slot), out var avvisi))
@@ -66,9 +59,6 @@ namespace PortPlanner.Services.Pianificazione
 
             var vincoli = await Vincoli(da, a);
 
-            var assentiPerGiorno = (await _assenze.Query(new AssenzeDelPeriodoQuery { Dal = da, Al = a }))
-                .ToDictionary(g => g.Key, g => g.Value.ToDictionary(x => x.DipendenteId));
-
             foreach (var giorno in griglia.Siti.SelectMany(s => s.Giorni).Where(g => g.BarcaId != null))
             {
                 foreach (var slot in giorno.Slot)
@@ -76,7 +66,7 @@ namespace PortPlanner.Services.Pianificazione
                     if (!assegnazioni.TryGetValue((giorno.BarcaId.Value, giorno.Data, slot.Slot), out var assegnazione))
                         continue;
 
-                    slot.Anomalie = AnomalieConNome(AnomaliePersone(assegnazione, assentiPerGiorno[giorno.Data], vincoli));
+                    slot.Anomalie = AnomalieConNome(AnomaliePersone(assegnazione, vincoli));
                 }
             }
         }

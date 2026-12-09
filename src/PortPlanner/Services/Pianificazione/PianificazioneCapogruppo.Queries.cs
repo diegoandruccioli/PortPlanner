@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
-using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Pianificazione
@@ -159,12 +158,9 @@ namespace PortPlanner.Services.Pianificazione
 
             var vincoli = await Vincoli(da, a);
 
-            var assentiPerGiorno = (await _assenze.Query(new AssenzeDelPeriodoQuery { Dal = da, Al = a }))
-                .ToDictionary(g => g.Key, g => g.Value.ToDictionary(x => x.DipendenteId));
-
             return assegnazioni.ToDictionary(
                 x => (x.BarcaId, x.Data, x.Slot),
-                x => AnomalieConNome(AnomaliePersone(x, assentiPerGiorno[x.Data], vincoli)));
+                x => AnomalieConNome(AnomaliePersone(x, vincoli)));
         }
     }
 }

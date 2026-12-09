@@ -222,7 +222,11 @@ namespace PortPlanner.Tests
                 Istante = IstanteDiProva
             });
 
-            Assert.Equal(TipoAvviso.TurniConsecutivi, Assert.Single(risposta.Avvisi).Tipo);
+            // Luigi è a chiamata: oltre alle 12 ore di fila c'è il secondo turno del giorno. La disponibilità
+            // del venerdì il seed la dichiara, perché ha un turno.
+            Assert.Equal(
+                new[] { TipoAvviso.TurniConsecutivi, TipoAvviso.UnTurnoAlGiorno },
+                risposta.Avvisi.Select(a => a.Tipo).Order());
         }
     }
 }

@@ -19,6 +19,21 @@ namespace PortPlanner.Domain
         RiposoSettimanale = 4,
 
         // Chi lavora di notte supera in media le 8 ore nelle 24.
-        LavoroNotturno = 5
+        LavoroNotturno = 5,
+
+        // A chiamata: più di un turno nello stesso giorno.
+        UnTurnoAlGiorno = 6,
+
+        // A chiamata: il giorno del turno non è tra quelli in cui ha dichiarato di essere disponibile.
+        DisponibilitaNonDichiarata = 7,
+
+        // A chiamata: il turno inizia tra meno di 24 ore da quando viene assegnato.
+        PreavvisoBreve = 8,
+
+        // Ferie, permesso o malattia approvati nel giorno del turno. Gravità forte.
+        Assenza = 9,
+
+        // Contratto scaduto o non ancora iniziato nel giorno del turno. Gravità forte.
+        ContrattoNonValido = 10
     }
 }

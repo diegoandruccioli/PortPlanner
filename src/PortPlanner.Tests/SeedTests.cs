@@ -180,10 +180,20 @@ namespace PortPlanner.Tests
             var sara = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Nome == "Sara" && d.Utente.Cognome == "Fontana");
 
-            Assert.Equal(7, disponibilita.Count);
-            Assert.Equal(inizioSettimana, disponibilita[0].Data);
-            Assert.Equal(inizioSettimana.AddDays(6), disponibilita[6].Data);
-            Assert.Equal(4, disponibilita.Count(d => d.Disponibile));
+            // La settimana prossima ha il giro di esempio; in più ci sono i giorni dei turni di Luigi, sempre dichiarati.
+            var giorniDiTurno = contesto.AssegnazioniPersone
+                .Where(p => p.DipendenteId == luigi.Id)
+                .Select(p => p.AssegnazioneTeam.Data)
+                .ToHashSet();
+            var settimana = disponibilita.Where(d => d.Data >= inizioSettimana && d.Data < inizioSettimana.AddDays(7)).ToList();
+            Assert.Equal(7, settimana.Count);
+            Assert.Equal(inizioSettimana, settimana[0].Data);
+            Assert.Equal(inizioSettimana.AddDays(6), settimana[6].Data);
+            Assert.Equal(
+                Enumerable.Range(0, 7).Count(g => g is 0 or 1 or 3 or 4 || giorniDiTurno.Contains(inizioSettimana.AddDays(g))),
+                settimana.Count(d => d.Disponibile));
+            Assert.Equal(disponibilita.Count, disponibilita.Select(d => d.Data).Distinct().Count());
+            Assert.All(giorniDiTurno, giorno => Assert.Contains(disponibilita, d => d.Data == giorno && d.Disponibile));
             Assert.Equal(TipoContratto.AChiamata, luigi.TipoContratto);
             Assert.Contains(contesto.PreferenzeSlot, p =>
                 p.DipendenteId == anna.Id && p.Slot == Slot.Dalle6Alle12);
