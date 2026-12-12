@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 
@@ -72,6 +73,12 @@ namespace PortPlanner.Web.Areas
 
         // Sigla e numero del giorno, per esempio "Mar 17".
         public static string Etichetta(DateOnly data) => $"{Giorno(data)} {data.Day}";
+
+        // L'orario di uno slot, per esempio "6 - 12".
+        public static string Fascia(Slot slot) => $"{slot.OraInizio()} - {slot.OraFine()}";
+
+        // Dove sta una cella della Pianificazione, per esempio "Sito 1, Mar 17, 6 - 12".
+        public static string Dove(string sito, DateOnly data, Slot slot) => $"{sito}, {Etichetta(data)}, {Fascia(slot)}";
 
         private static string Giorno(DateOnly data)
         {
