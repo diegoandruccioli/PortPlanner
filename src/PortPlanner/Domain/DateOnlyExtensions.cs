@@ -15,6 +15,9 @@ namespace PortPlanner.Domain
         public static DateOnly InizioSettimana(this DateOnly data) =>
             data.AddDays(-(((int)data.DayOfWeek + 6) % 7));
 
+        // La domenica della settimana di «data».
+        public static DateOnly FineSettimana(this DateOnly data) => data.InizioSettimana().AddDays(6);
+
         // «dd/MM», sempre con la cultura invariante.
         public static string GiornoMese(this DateOnly data) =>
             data.ToString("dd/MM", CultureInfo.InvariantCulture);

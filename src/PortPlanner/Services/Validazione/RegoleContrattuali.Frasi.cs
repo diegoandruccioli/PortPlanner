@@ -59,7 +59,7 @@ namespace PortPlanner.Services.Validazione
         {
             var lunedi = data.InizioSettimana();
             return turni
-                .Where(t => t.Data >= lunedi && t.Data <= lunedi.AddDays(6))
+                .Where(t => t.Data >= lunedi && t.Data <= lunedi.FineSettimana())
                 .Distinct()
                 .GroupBy(t => t.Data)
                 .Where(g => g.Count() > 1)
@@ -75,7 +75,7 @@ namespace PortPlanner.Services.Validazione
             var lunedi = data.InizioSettimana();
             var disponibili = giorniDisponibili ?? new HashSet<DateOnly>();
             return turni
-                .Where(t => t.Data >= lunedi && t.Data <= lunedi.AddDays(6))
+                .Where(t => t.Data >= lunedi && t.Data <= lunedi.FineSettimana())
                 .Select(t => t.Data)
                 .Distinct()
                 .Where(g => disponibili.Contains(g) == false)

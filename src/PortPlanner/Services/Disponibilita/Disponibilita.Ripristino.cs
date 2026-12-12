@@ -61,7 +61,7 @@ namespace PortPlanner.Services.Disponibilita
                 throw new InvalidOperationException("Il dipendente non esiste.");
             VerificaContrattoAChiamata(dipendente);
 
-            var fineSettimana = cmd.InizioSettimana.AddDays(6);
+            var fineSettimana = cmd.InizioSettimana.FineSettimana();
             var righe = await _dbContext.DisponibilitaGiorni
                 .Where(d => d.DipendenteId == cmd.DipendenteId
                     && d.Data >= cmd.InizioSettimana && d.Data <= fineSettimana)
@@ -128,7 +128,7 @@ namespace PortPlanner.Services.Disponibilita
             DateOnly inizioSettimana)
         {
             if (righe == null || righe.Any(r => r == null || r.Id == Guid.Empty
-                || r.Data < inizioSettimana || r.Data > inizioSettimana.AddDays(6))
+                || r.Data < inizioSettimana || r.Data > inizioSettimana.FineSettimana())
                 || righe.Select(r => r.Data).Distinct().Count() != righe.Count)
                 throw new InvalidOperationException("Lo snapshot della disponibilità non è valido.");
         }
