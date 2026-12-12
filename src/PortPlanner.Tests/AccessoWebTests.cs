@@ -1301,6 +1301,15 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Notifiche_pagina_carica_il_client_in_tempo_reale()
+        {
+            using var client = await Collegato(Dipendente);
+            var html = await client.GetStringAsync("/Dipendente/Notifiche");
+
+            Assert.Contains("/js/componenti/pp-tempo-reale.js", html);
+        }
+
+        [Fact]
         public async Task Notifiche_click_con_link_non_valido_usa_mappatura_per_tipo()
         {
             var idAssoluto = AggiungiNotifica(Dipendente, TipoNotifica.ContrattoCambiato, "Contratto cambiato", "https://sito-esterno.example/phish");
@@ -1309,9 +1318,7 @@ namespace PortPlanner.Tests
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
-            var html = await pagina.Content.ReadAsStringAsync();
-            Assert.Contains("/js/componenti/pp-tempo-reale.js", html);
-            var token = TokenAntiforgery(html);
+            var token = TokenAntiforgery(await pagina.Content.ReadAsStringAsync());
 
             var clickContratto = await client.PostAsync("/Dipendente/Notifiche/Apri", new FormUrlEncodedContent(
                 new Dictionary<string, string>
