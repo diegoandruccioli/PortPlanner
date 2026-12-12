@@ -35,7 +35,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         internal static async Task<IndexViewModel> CreaModello(PianificazioneService pianificazione, IUrlHelper url)
         {
             var oggi = Orologio.Oggi;
-            var griglia = await pianificazione.Query(new GrigliaQuery { Da = oggi, Giorni = GiorniDellaGriglia });
+            var griglia = await pianificazione.Query(new GrigliaQuery { Da = oggi, Giorni = GiorniDellaGriglia, ConCapogruppiAssenti = true });
 
             var model = new IndexViewModel { UrlDati = url.Action("Dati", "Home", new { area = "Supervisore" }) };
             model.SetGriglia(griglia, oggi,

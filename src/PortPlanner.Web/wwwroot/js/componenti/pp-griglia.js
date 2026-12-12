@@ -2,6 +2,7 @@
 // La griglia sito per giorno: intestazione dei giorni, una riga per sito, barre delle barche e celle.
 // Il contenuto delle celle lo decide la pagina con lo slot "cella".
 // "compatta" stringe le colonne per le viste lunghe; "periodo" compare sotto, quando c'è da scorrere di lato.
+// Il link che apre la cella la copre per intero; il marcatore del capogruppo assente gli sta sopra e mostra la sua nota al clic.
 // La griglia arriva al massimo al fondo della finestra: se i siti non ci stanno si scorre al suo interno.
 Vue.component("pp-griglia", {
     mixins: [ppAltezzaGriglia],
@@ -12,6 +13,13 @@ Vue.component("pp-griglia", {
         periodo: { type: String, default: null },
         // Su finestre basse restano comunque l'intestazione e due siti.
         altezzaMinima: { type: Number, default: 220 }
+    },
+    mounted: function () {
+        // Un solo gestore per tutte le note: i pulsanti si creano e spariscono con le celle.
+        this.note = new bootstrap.Popover(this.$el, { selector: "[data-nota]", trigger: "focus", container: "body", placement: "top" });
+    },
+    beforeDestroy: function () {
+        this.note.dispose();
     },
     template: `
         <div>
@@ -32,12 +40,17 @@ Vue.component("pp-griglia", {
             </div>
             <div v-for="riga in righe" :key="riga.nome" class="pp-griglia-riga" :class="{ 'pp-griglia-attenuata': riga.attenuata }">
                 <div class="pp-griglia-sito small fw-bold">{{ riga.nome }}</div>
-                <component :is="cella.url ? 'a' : 'div'" v-for="(cella, i) in riga.celle" :key="'cella' + i"
-                           :href="cella.url" :title="cella.url ? cella.descrizione : null" :aria-label="cella.url ? cella.descrizione : null"
-                           class="pp-griglia-cella" :class="{ 'bg-primary-subtle': cella.evidenziata }"
-                           :style="{ gridColumn: i + 2 }">
+                <div v-for="(cella, i) in riga.celle" :key="'cella' + i"
+                     class="pp-griglia-cella" :class="{ 'bg-primary-subtle': cella.evidenziata }"
+                     :style="{ gridColumn: i + 2 }">
+                    <a v-if="cella.url" class="pp-griglia-apri" :href="cella.url" :title="cella.descrizione" :aria-label="cella.descrizione"></a>
                     <slot name="cella" :cella="cella"></slot>
-                </component>
+                    <button v-if="cella.capogruppoAssente" type="button" class="pp-griglia-marcatore" data-nota tabindex="0"
+                            :data-bs-content="cella.capogruppoAssente" :aria-label="cella.capogruppoAssente"
+                            @keydown.esc="$event.target.blur()">
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    </button>
+                </div>
                 <component :is="barra.url ? 'a' : 'div'" v-for="barra in riga.barre" :key="'barra' + barra.inizio" :href="barra.url"
                            :title="barra.etichetta" :aria-label="barra.url ? barra.etichetta : null"
                            class="pp-griglia-barra badge text-start text-truncate text-decoration-none"
