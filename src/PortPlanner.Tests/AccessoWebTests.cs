@@ -1309,7 +1309,9 @@ namespace PortPlanner.Tests
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
-            var token = TokenAntiforgery(await pagina.Content.ReadAsStringAsync());
+            var html = await pagina.Content.ReadAsStringAsync();
+            Assert.Contains("/js/componenti/pp-tempo-reale.js", html);
+            var token = TokenAntiforgery(html);
 
             var clickContratto = await client.PostAsync("/Dipendente/Notifiche/Apri", new FormUrlEncodedContent(
                 new Dictionary<string, string>
