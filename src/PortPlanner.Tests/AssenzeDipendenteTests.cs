@@ -14,48 +14,13 @@ using PortPlanner.Web;
 namespace PortPlanner.Tests
 {
     // Verifica le richieste di assenza del dipendente e le relative schermate web.
-    public class AssenzeDipendenteTests : IDisposable
+    public class AssenzeDipendenteTests : AppWebDiTest
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
 
-        // Crea una factory con un database in memoria dedicato alla classe di test.
-        public AssenzeDipendenteTests()
-        {
-            var options = ContestoDiTest.Opzioni();
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-        }
-
-        // Rilascia l'applicazione e la factory di test.
-        public void Dispose()
-        {
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
-
-        // Crea un contesto di dominio isolato con i dati di prova.
         // Autentica Sara Fontana e restituisce un client senza redirect automatici.
-        private async Task<HttpClient> AccediComeSaraAsync()
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var login = await client.GetStringAsync("/Login/Login");
-            var token = Token(login);
-            var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = "sara.fontana@portplanner.it",
-                ["Password"] = DataGenerator.PasswordDiProva,
-                ["__RequestVerificationToken"] = token
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return client;
-        }
+        private Task<HttpClient> AccediComeSaraAsync() => Collegato("sara.fontana@portplanner.it");
 
         // Estrae il token antifalsificazione da una pagina.
         private static string Token(string html) =>
@@ -169,7 +134,7 @@ namespace PortPlanner.Tests
         public async Task Richiesta_per_un_altro_dipendente_viene_rifiutata()
         {
             using var client = await AccediComeSaraAsync();
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var contestoWeb = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var altroDipendenteId = await contestoWeb.Dipendenti
@@ -216,7 +181,7 @@ namespace PortPlanner.Tests
         public async Task Profilo_raggruppa_le_assenze_per_stato_e_persona()
         {
             using var client = await AccediComeSaraAsync();
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var altroDipendente = await contesto.Dipendenti
@@ -262,7 +227,7 @@ namespace PortPlanner.Tests
         public async Task Form_mostra_il_conteggio_dei_turni_coinvolti()
         {
             using var client = await AccediComeSaraAsync();
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var dipendenteId = await contesto.Dipendenti
                 .Where(d => d.Utente.Email == "sara.fontana@portplanner.it")
@@ -304,7 +269,7 @@ namespace PortPlanner.Tests
 
             var profilo = await client.GetStringAsync("/Dipendente/Profilo");
             Assert.Contains("Richiesta di assenza inviata", profilo);
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var assenza = await contesto.Assenze.SingleAsync(a =>
                 a.Dal == dal && a.Al == al && a.Motivo == "Vacanza");
@@ -320,7 +285,7 @@ namespace PortPlanner.Tests
         public async Task Post_ignora_il_dipendente_indicato_dal_client()
         {
             using var client = await AccediComeSaraAsync();
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var altroDipendenteId = await contesto.Dipendenti
                 .Where(d => d.Utente.Email != "sara.fontana@portplanner.it")

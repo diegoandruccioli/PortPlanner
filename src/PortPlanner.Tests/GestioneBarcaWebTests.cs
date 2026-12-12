@@ -16,7 +16,7 @@ using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Tests
 {
-    public sealed class GestioneBarcaWebTests : IDisposable
+    public sealed class GestioneBarcaWebTests : AppWebDiTest
     {
         private const string Supervisore = "mario.rossi@portplanner.it";
         private const string Capogruppo = "anna.conti@portplanner.it";
@@ -24,55 +24,26 @@ namespace PortPlanner.Tests
         private const string Pagina = "/Supervisore/GestioneBarca";
         private const string Pianifica = "/Capogruppo/GestioneBarca";
         private const string AltroCapogruppo = "luisa.bianchi@portplanner.it";
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-        private readonly IServiceScope _scope;
-        private readonly PortPlannerDbContext _db;
         private readonly Barca _barca;
         private readonly Guid _team;
         private DateTimeOffset _ora = DateTimeOffset.UtcNow;
 
         public GestioneBarcaWebTests()
         {
-            var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(opzioni);
-                services.RemoveAll<AnnullaSlotStore>();
-                services.AddSingleton(new AnnullaSlotStore(() => _ora));
-            }));
-            _scope = _app.Services.CreateScope();
-            _db = _scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var giorno = Orologio.Oggi.AddDays(20);
-            _barca = new Barca { Nome = "Barca R6", SitoId = _db.Siti.First().Id, Arrivo = giorno, Partenza = giorno.AddDays(1) };
-            _team = _db.Team.Single(t => t.Nome == "Team 2").Id;
-            _db.Barche.Add(_barca);
-            _db.SaveChanges();
+            _barca = new Barca { Nome = "Barca R6", SitoId = Db.Siti.First().Id, Arrivo = giorno, Partenza = giorno.AddDays(1) };
+            _team = Db.Team.Single(t => t.Nome == "Team 2").Id;
+            Db.Barche.Add(_barca);
+            Db.SaveChanges();
         }
 
-        public void Dispose()
+        protected override void Configura(IServiceCollection servizi)
         {
-            _scope.Dispose();
-            _app.Dispose();
-            _fabbrica.Dispose();
+            servizi.RemoveAll<AnnullaSlotStore>();
+            servizi.AddSingleton(new AnnullaSlotStore(() => _ora));
         }
 
         private string Url(string pagina = Pagina) => $"{pagina}?barcaId={_barca.Id}";
-
-        private async Task<HttpClient> Collegato(string email)
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var login = await client.GetStringAsync("/Login/Login");
-            using var esito = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = email, ["Password"] = DataGenerator.PasswordDiProva,
-                ["__RequestVerificationToken"] = Campo(login, "value", "name=\"__RequestVerificationToken\"")
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, esito.StatusCode);
-            return client;
-        }
 
         private static string Campo(string html, string attributo, string prefisso = "") =>
             Regex.Match(html, prefisso + "[^>]*" + attributo + "=\"([^\"]*)\"").Groups[1].Value;
@@ -122,11 +93,11 @@ namespace PortPlanner.Tests
             var gettone = json.GetProperty("gettone").GetString();
             Assert.NotEmpty(gettone);
             Assert.False(json.TryGetProperty("annulla", out _));
-            Assert.Equal(_team, _db.GestioniBarche.AsNoTracking().Single(g => g.BarcaId == _barca.Id).TeamGestoreId);
+            Assert.Equal(_team, Db.GestioniBarche.AsNoTracking().Single(g => g.BarcaId == _barca.Id).TeamGestoreId);
 
             using var annulla = await Invia(client, Pagina, "Annulla", gettone, token);
             Assert.Equal(HttpStatusCode.OK, annulla.StatusCode);
-            Assert.Null(_db.GestioniBarche.AsNoTracking().Single(g => g.BarcaId == _barca.Id).TeamGestoreId);
+            Assert.Null(Db.GestioniBarche.AsNoTracking().Single(g => g.BarcaId == _barca.Id).TeamGestoreId);
             using var riuso = await Invia(client, Pagina, "Annulla", gettone, token);
             Assert.Equal(HttpStatusCode.BadRequest, riuso.StatusCode);
         }
@@ -135,8 +106,8 @@ namespace PortPlanner.Tests
 
         private void AssegnaGestore(Barca barca, Guid team)
         {
-            _db.GestioniBarche.Add(new GestioneBarca { BarcaId = barca.Id, TeamGestoreId = team });
-            _db.SaveChanges();
+            Db.GestioniBarche.Add(new GestioneBarca { BarcaId = barca.Id, TeamGestoreId = team });
+            Db.SaveChanges();
         }
 
         private object DatiScelta(string html) => new
@@ -144,7 +115,7 @@ namespace PortPlanner.Tests
             barcaId = _barca.Id, versione = Campo(html, "data-versione"), data = _barca.Arrivo.PerIndirizzo(),
             slot = (int)Slot.Dalle6Alle12,
             // Il team nel corpo non è considerato, anche quando è diverso da quello autenticato.
-            teamId = _db.Team.Single(t => t.Nome == "Team 1").Id
+            teamId = Db.Team.Single(t => t.Nome == "Team 1").Id
         };
 
         [Theory]
@@ -191,7 +162,7 @@ namespace PortPlanner.Tests
             var json = await risposta.Content.ReadFromJsonAsync<JsonElement>();
             Assert.True(json.GetProperty("aggiunto").GetBoolean());
             Assert.False(json.TryGetProperty("annulla", out _));
-            var turno = _db.AssegnazioniTeam.Single(t => t.BarcaId == _barca.Id);
+            var turno = Db.AssegnazioniTeam.Single(t => t.BarcaId == _barca.Id);
             Assert.Equal(_team, turno.TeamId);
             Assert.Equal(OrigineAssegnazione.Capogruppo, turno.Origine);
 
@@ -217,7 +188,7 @@ namespace PortPlanner.Tests
 
             using var esitoUndo = await Invia(client, Pianifica, "Annulla", json.GetProperty("gettone").GetString(), token);
             Assert.Equal(HttpStatusCode.OK, esitoUndo.StatusCode);
-            Assert.False(_db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
+            Assert.False(Db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
         }
 
         [Theory]
@@ -228,11 +199,11 @@ namespace PortPlanner.Tests
             AssegnaGestore();
             var altra = new Barca
             {
-                Nome = "Altra barca", SitoId = _db.Siti.First(s => s.Id != _barca.SitoId).Id,
+                Nome = "Altra barca", SitoId = Db.Siti.First(s => s.Id != _barca.SitoId).Id,
                 Arrivo = _barca.Arrivo, Partenza = _barca.Partenza
             };
-            _db.Barche.Add(altra);
-            AssegnaGestore(altra, _db.Team.Single(t => t.Nome == "Team 1").Id);
+            Db.Barche.Add(altra);
+            AssegnaGestore(altra, Db.Team.Single(t => t.Nome == "Team 1").Id);
             using var client = await Collegato(Capogruppo);
             using var estraneo = await Collegato(AltroCapogruppo);
             using var dipendente = await Collegato(Dipendente);
@@ -264,7 +235,7 @@ namespace PortPlanner.Tests
             Assert.Equal(scaduto ? HttpStatusCode.BadRequest : HttpStatusCode.OK, undo.StatusCode);
             using var riuso = await Invia(client, Pianifica, "Annulla", gettone, token);
             Assert.Equal(HttpStatusCode.BadRequest, riuso.StatusCode);
-            Assert.Equal(scaduto, _db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
+            Assert.Equal(scaduto, Db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
         }
     }
 }

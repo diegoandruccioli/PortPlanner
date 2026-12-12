@@ -17,71 +17,27 @@ using PortPlanner.Web.Infrastructure;
 namespace PortPlanner.Tests
 {
     // La 2.1 del capogruppo (Anna Conti, Team 2): quale slot si apre e cosa si vede.
-    public sealed class GestioneSlotCapogruppoTests : IDisposable
+    public sealed class GestioneSlotCapogruppoTests : AppWebDiTest
     {
         private const string Pagina = "/Capogruppo/GestioneSlot";
+        private const string Anna = "anna.conti@portplanner.it";
         private const string Banner = "Slot assegnato dal supervisore";
 
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-        private readonly IServiceScope _scope;
-        private readonly PortPlannerDbContext _db;
-
-        // Un database tutto suo: due app avviate insieme su quello predefinito possono seminarlo due volte.
-        public GestioneSlotCapogruppoTests()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-            _scope = _app.Services.CreateScope();
-            _db = _scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
-        }
-
-        public void Dispose()
-        {
-            _scope.Dispose();
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
 
         // I turni di Barca A del seed: il giorno si conta da oggi.
         private async Task<AssegnazioneTeam> Turno(int daOggi, Slot slot)
         {
             var data = Orologio.Oggi.AddDays(daOggi);
-            return await _db.AssegnazioniTeam
+            return await Db.AssegnazioniTeam
                 .SingleAsync(a => a.Barca.Nome == "Barca A" && a.Data == data && a.Slot == slot);
         }
 
         private static string Indirizzo(AssegnazioneTeam turno) =>
             $"{Pagina}?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}";
 
-        private static string Gettone(string html) =>
-            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]*)\"").Groups[1].Value;
-
-        private async Task<HttpClient> Collegato(string email = "anna.conti@portplanner.it")
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var accesso = await client.GetStringAsync("/Login/Login");
-            using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["__RequestVerificationToken"] = Gettone(accesso),
-                ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-                ["RememberMe"] = "false"
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return client;
-        }
-
         private async Task<string> Testo(AssegnazioneTeam turno)
         {
-            using var client = await Collegato();
+            using var client = await Collegato(Anna);
             return WebUtility.HtmlDecode(await client.GetStringAsync(Indirizzo(turno)));
         }
 
@@ -111,7 +67,7 @@ namespace PortPlanner.Tests
         public async Task Lo_slot_di_un_altro_team_non_si_apre()
         {
             var turno = await Turno(0, Slot.Dalle0Alle6);
-            using var client = await Collegato();
+            using var client = await Collegato(Anna);
 
             using var risposta = await client.GetAsync(Indirizzo(turno));
 
@@ -126,7 +82,7 @@ namespace PortPlanner.Tests
         public async Task Slot_libero_errato_o_mancante_non_si_apre(string parametro)
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
-            using var client = await Collegato();
+            using var client = await Collegato(Anna);
 
             using var risposta = await client.GetAsync(
                 $"{Pagina}?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&{parametro}");
@@ -138,15 +94,15 @@ namespace PortPlanner.Tests
         public async Task Di_chi_viene_da_un_altro_team_si_vedono_pochi_dati()
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
-            var esterno = await _db.Dipendenti.Include(d => d.Utente).SingleAsync(d => d.Utente.Cognome == "Longo");
+            var esterno = await Db.Dipendenti.Include(d => d.Utente).SingleAsync(d => d.Utente.Cognome == "Longo");
             esterno.DataFineContratto = Orologio.Oggi.AddDays(-1);
-            _db.AssegnazioniPersone.Add(new AssegnazionePersona
+            Db.AssegnazioniPersone.Add(new AssegnazionePersona
             {
                 AssegnazioneTeamId = turno.Id,
                 DipendenteId = esterno.Id,
                 Ruolo = Ruolo.Operaio
             });
-            _db.Assenze.Add(new Assenza
+            Db.Assenze.Add(new Assenza
             {
                 DipendenteId = esterno.Id,
                 Tipo = TipoAssenza.Malattia,
@@ -154,7 +110,7 @@ namespace PortPlanner.Tests
                 Al = turno.Data,
                 Stato = StatoAssenza.Approvata
             });
-            await _db.SaveChangesAsync();
+            await Db.SaveChangesAsync();
 
             var pagina = await Testo(turno);
             var riga = pagina[pagina.IndexOf(esterno.Utente.NomeCompleto)..];
@@ -169,10 +125,10 @@ namespace PortPlanner.Tests
         }
 
         private async Task<Guid> Persona(string cognome) =>
-            await _db.Dipendenti.Where(d => d.Utente.Cognome == cognome).Select(d => d.Id).SingleAsync();
+            await Db.Dipendenti.Where(d => d.Utente.Cognome == cognome).Select(d => d.Id).SingleAsync();
 
         private async Task<List<Guid>> NelTurno(AssegnazioneTeam turno) =>
-            await _db.AssegnazioniPersone.AsNoTracking()
+            await Db.AssegnazioniPersone.AsNoTracking()
                 .Where(p => p.AssegnazioneTeamId == turno.Id)
                 .Select(p => p.DipendenteId)
                 .OrderBy(id => id)
@@ -200,7 +156,7 @@ namespace PortPlanner.Tests
         public async Task Il_pannello_contiene_solo_i_membri_del_team()
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
-            using var client = await Collegato();
+            using var client = await Collegato(Anna);
 
             var pannello = WebUtility.HtmlDecode(await client.GetStringAsync(
                 $"{Pagina}/Candidati?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}&ruolo=2"));
@@ -215,7 +171,7 @@ namespace PortPlanner.Tests
             var turno = await Turno(2, Slot.Dalle12Alle18);
             var iniziali = await NelTurno(turno);
             var fontana = await Persona("Fontana");
-            using var client = await Collegato();
+            using var client = await Collegato(Anna);
             var antiforgery = Gettone(await client.GetStringAsync(Indirizzo(turno)));
             var corpo = Comando(turno);
             corpo["esceId"] = await Persona("Riva");
@@ -242,7 +198,7 @@ namespace PortPlanner.Tests
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
             var riva = await Persona("Riva");
-            using var client = await Collegato();
+            using var client = await Collegato(Anna);
             var antiforgery = Gettone(await client.GetStringAsync(Indirizzo(turno)));
             var corpo = Comando(turno);
             corpo["dipendenteId"] = riva;
@@ -268,16 +224,16 @@ namespace PortPlanner.Tests
             var longo = await Persona("Longo");
             if (esternoNelTurno)
             {
-                _db.AssegnazioniPersone.Add(new AssegnazionePersona
+                Db.AssegnazioniPersone.Add(new AssegnazionePersona
                 {
                     AssegnazioneTeamId = turno.Id,
                     DipendenteId = longo,
                     Ruolo = Ruolo.Operaio
                 });
-                await _db.SaveChangesAsync();
+                await Db.SaveChangesAsync();
             }
             var iniziali = await NelTurno(turno);
-            using var client = await Collegato();
+            using var client = await Collegato(Anna);
             var antiforgery = Gettone(await client.GetStringAsync(Indirizzo(turno)));
             var corpo = Comando(turno);
             corpo["dipendenteId"] = longo;
@@ -299,8 +255,8 @@ namespace PortPlanner.Tests
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
             var riva = await Persona("Riva");
-            var email = await _db.Team.Where(t => t.Nome == "Team 1").Select(t => t.Capogruppo.Utente.Email).SingleAsync();
-            using var anna = await Collegato();
+            var email = await Db.Team.Where(t => t.Nome == "Team 1").Select(t => t.Capogruppo.Utente.Email).SingleAsync();
+            using var anna = await Collegato(Anna);
             using var altro = await Collegato(email);
             var suo = Gettone(await anna.GetStringAsync(Indirizzo(turno)));
             var altrui = Gettone(await altro.GetStringAsync("/Capogruppo/Home"));
@@ -328,7 +284,7 @@ namespace PortPlanner.Tests
         public async Task I_comandi_vogliono_l_antiforgery_e_il_profilo_capogruppo(string azione)
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
-            using var capogruppo = await Collegato();
+            using var capogruppo = await Collegato(Anna);
             using var supervisore = await Collegato("mario.rossi@portplanner.it");
             var antiforgery = Gettone(await supervisore.GetStringAsync(
                 $"/Supervisore/GestioneSlot?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}"));
