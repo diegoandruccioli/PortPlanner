@@ -34,12 +34,12 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviTeamCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Blocca([FromBody] BloccaSlotCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.BloccaSlotConAvviso(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.BloccaSlotConAvviso(cmd)));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -49,6 +49,13 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Ripristina([FromBody] RipristinaSlotCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+
+        private async Task<EsitoSlotDTO> HandleConNotifiche(Func<Task<EsitoSlotDTO>> comando)
+        {
+            var esito = await comando();
+            await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
+            return esito;
+        }
     }
 }

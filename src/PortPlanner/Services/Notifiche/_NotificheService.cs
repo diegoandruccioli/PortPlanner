@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,7 @@ namespace PortPlanner.Services.Notifiche
     public partial class NotificheService
     {
         private readonly PortPlannerDbContext _dbContext;
+        private static readonly CultureInfo CulturaItaliana = CultureInfo.GetCultureInfo("it-IT");
 
         public NotificheService(PortPlannerDbContext dbContext)
         {
@@ -67,6 +69,99 @@ namespace PortPlanner.Services.Notifiche
                 Letto = false,
                 Data = cmd.Data
             };
+        }
+
+        internal static Notifica PreparaTurnoRimosso(Guid dipendenteId, DateOnly data, Slot slot, string barca,
+            string sito, DateTimeOffset istante)
+        {
+            var giorno = data.ToString("ddd d MMM", CulturaItaliana);
+            giorno = char.ToUpper(giorno[0], CulturaItaliana) + giorno[1..];
+            var dettaglio = $"{giorno} · {slot.OraInizio()} – {slot.OraFine()} · {barca} · {sito} · è stato annullato";
+            var notifica = Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = dipendenteId,
+                Tipo = TipoNotifica.TurnoRimosso,
+                Titolo = "Turno tolto",
+                Dettaglio = dettaglio,
+                Link = "/Dipendente/Turni",
+                Data = istante
+            });
+            notifica.Id = Guid.NewGuid();
+            return notifica;
+        }
+
+        internal static Notifica PreparaNuovoTurno(Guid dipendenteId, DateTimeOffset istante)
+        {
+            var notifica = Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = dipendenteId,
+                Tipo = TipoNotifica.NuovoTurno,
+                Titolo = "Nuovo turno assegnato",
+                Dettaglio = "È stato assegnato un nuovo turno.",
+                Link = "/Dipendente/Turni",
+                Data = istante
+            });
+            notifica.Id = Guid.NewGuid();
+            return notifica;
+        }
+
+        internal static Notifica PreparaTurnoRipristinato(Guid dipendenteId, DateTimeOffset istante)
+        {
+            var notifica = Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = dipendenteId,
+                Tipo = TipoNotifica.NuovoTurno,
+                Titolo = "Nuovo turno assegnato",
+                Dettaglio = "Turno ripristinato dopo annullamento",
+                Link = "/Dipendente/Turni",
+                Data = istante
+            });
+            notifica.Id = Guid.NewGuid();
+            return notifica;
+        }
+
+        internal static void RegistraNotifica(List<Guid> notificaIds,
+            Dictionary<Guid, List<Guid>> notifichePerDipendente, Guid dipendenteId, Guid notificaId)
+        {
+            notificaIds.Add(notificaId);
+            if (!notifichePerDipendente.TryGetValue(dipendenteId, out var ids))
+            {
+                ids = new List<Guid>();
+                notifichePerDipendente.Add(dipendenteId, ids);
+            }
+            ids.Add(notificaId);
+        }
+
+        internal static async Task<List<Notifica>> PreparaAnnullamentoTurni(PortPlannerDbContext dbContext,
+            List<Guid> notificaIds, List<Guid> dipendenteIds, DateOnly data, Slot slot, string barca, string sito,
+            DateTimeOffset istante)
+        {
+            if (notificaIds == null || notificaIds.Count == 0 || dipendenteIds.Count == 0)
+                return new List<Notifica>();
+
+            var notifiche = await dbContext.Notifiche
+                .Where(n => notificaIds.Contains(n.Id)
+                    && dipendenteIds.Contains(n.DipendenteId)
+                    && (n.Tipo == TipoNotifica.TurnoRimosso || n.Tipo == TipoNotifica.NuovoTurno))
+                .ToListAsync();
+            var modificate = new List<Notifica>();
+            foreach (var notifica in notifiche)
+            {
+                modificate.Add(notifica);
+                if (!notifica.Letto)
+                {
+                    dbContext.Notifiche.Remove(notifica);
+                    continue;
+                }
+
+                var correzione = notifica.Tipo == TipoNotifica.TurnoRimosso
+                    ? PreparaTurnoRipristinato(notifica.DipendenteId, istante)
+                    : PreparaTurnoRimosso(notifica.DipendenteId, data, slot, barca, sito, istante);
+                dbContext.Notifiche.Add(correzione);
+                modificate.Add(correzione);
+            }
+
+            return modificate;
         }
 
         public async Task SegnaComeLetto(Guid notificaId, Guid dipendenteId)

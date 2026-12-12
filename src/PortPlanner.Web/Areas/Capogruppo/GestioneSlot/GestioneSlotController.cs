@@ -147,7 +147,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 case AnnullaPersonaCommand cmd when cmd.TeamAttualeId == teamId:
                     cmd.SoloDelTeam = teamId;
-                    return await Esegui(cmd, () => _pianificazione.Handle(cmd));
+                    return await Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
                 case RitiroDaToast ritiro when ritiro.TeamId == teamId:
                     return await Ritira(ritiro.RichiestaId);
                 default:
@@ -192,6 +192,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return await Esegui(cmd, async () =>
             {
                 var esito = await comando();
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 var gettone = _annulla.Registra(UtenteId, new AnnullaPersonaCommand
                 {
                     BarcaId = cmd.BarcaId,
@@ -201,7 +202,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
                     Entrato = esito.Entrato,
                     Uscito = esito.Uscito,
                     RichiestaIds = esito.RichiestaIds,
-                    AvvisiIds = esito.AvvisiIds
+                    AvvisiIds = esito.AvvisiIds,
+                    NotificaIds = esito.NotificaIds
                 });
 
                 // Al browser vanno solo i testi per il messaggio e il gettone.
@@ -215,6 +217,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
                     esito.CapigruppoAvvisati
                 };
             });
+        }
+
+        private async Task<EsitoPersonaDTO> HandleConNotifiche(Func<Task<EsitoPersonaDTO>> comando)
+        {
+            var esito = await comando();
+            await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
+            return esito;
         }
 
         // Il team dello slot, se è quello indicato. Null per tutto il resto, parametri errati compresi.

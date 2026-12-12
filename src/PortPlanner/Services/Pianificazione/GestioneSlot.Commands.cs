@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
@@ -50,6 +51,8 @@ namespace PortPlanner.Services.Pianificazione
 
         // Gli avvisi mandati ai capigruppo quando è entrato, vincoli violati compresi: l'Annulla li toglie.
         public List<Guid> AvvisiIds { get; set; } = new();
+
+        public List<Guid> NotificaIds { get; set; } = new();
     }
 
     public class EsitoPersonaDTO
@@ -59,6 +62,8 @@ namespace PortPlanner.Services.Pianificazione
         public PersonaSalvataDTO Uscito { get; set; }
         public List<Guid> RichiestaIds { get; set; } = new();
         public List<Guid> AvvisiIds { get; set; } = new();
+        public List<Guid> NotificaIds { get; set; } = new();
+        public Dictionary<Guid, List<Guid>> NotifichePerDipendente { get; set; } = new();
 
         // Chi è stato avvisato, come "R. Costa (Team 5)", ognuno una volta sola.
         public List<string> CapigruppoAvvisati { get; set; } = new();
@@ -130,6 +135,10 @@ namespace PortPlanner.Services.Pianificazione
             });
             await AvvisaCapigruppi(esito, cmd, turno, entra);
             await AvvisaVincolo(esito, cmd, entra);
+            var notificaNuovoTurno = NotificheService.PreparaNuovoTurno(entra.Id, cmd.Istante);
+            _dbContext.Notifiche.Add(notificaNuovoTurno);
+            NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
+                entra.Id, notificaNuovoTurno.Id);
             await SalvaSlot(cmd);
             await Descrivi(esito, cmd, entra, esito.Uscito.Ruolo);
 
@@ -140,6 +149,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             using var operazione = await _mutationGate.EntraAsync();
             var turno = await TurnoModificabile(cmd);
+            var esito = new EsitoPersonaDTO();
 
             var daTogliere = cmd.Entrato == null ? null : await PersonaNelTurno(cmd, turno, cmd.Entrato.Value);
             Dipendente daRimettere = null;
@@ -164,12 +174,19 @@ namespace PortPlanner.Services.Pianificazione
                     Ruolo = cmd.Uscito.Ruolo,
                     NonSvolto = cmd.Uscito.NonSvolto
                 });
-            await SalvaSlot(cmd, daTogliere != null || daRimettere != null);
+            var notificheModificate = await NotificheService.PreparaAnnullamentoTurni(
+                _dbContext, cmd.NotificaIds, new[] { cmd.Entrato, cmd.Uscito?.DipendenteId }
+                    .Where(id => id.HasValue).Select(id => id.Value).ToList(),
+                cmd.Data, cmd.Slot, await NomeBarca(cmd.BarcaId), await NomeSito(cmd.BarcaId), cmd.Istante);
+            await SalvaSlot(cmd, daTogliere != null || daRimettere != null || notificheModificate.Count > 0);
+            foreach (var notifica in notificheModificate)
+                NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
+                    notifica.DipendenteId, notifica.Id);
 
             if (daRimettere != null)
                 await RipristinaRichieste(cmd, turno.TeamId, cmd.RichiestaIds ?? new List<Guid>(), daRimettere.Id);
 
-            return new EsitoPersonaDTO();
+            return esito;
         }
 
         // Gli id arrivano da fuori: si tolgono solo gli avvisi di questo tipo, destinati ai capigruppo dei due team.
@@ -257,6 +274,12 @@ namespace PortPlanner.Services.Pianificazione
                 .Where(d => d.Id == persona.DipendenteId)
                 .Select(d => d.Utente.NomeCompleto)
                 .SingleAsync();
+
+            var notifica = NotificheService.PreparaTurnoRimosso(persona.DipendenteId, cmd.Data, cmd.Slot,
+                await NomeBarca(cmd.BarcaId), await NomeSito(cmd.BarcaId), cmd.Istante);
+            _dbContext.Notifiche.Add(notifica);
+            NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
+                persona.DipendenteId, notifica.Id);
 
             await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { persona });
             _dbContext.AssegnazioniPersone.Remove(persona);

@@ -10,6 +10,7 @@ using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.GestioneTeam;
+using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
@@ -73,6 +74,11 @@ namespace PortPlanner.Tests
 
         private Richiesta RichiestaDiLongo() => Leggi(c => c.Richieste
             .Single(r => r.Stato == StatoRichiesta.Accettata && r.Dipendente.Utente.Cognome == "Longo"));
+
+        private List<Notifica> Notifiche(Guid dipendenteId, TipoNotifica tipo, DateTimeOffset data) =>
+            Leggi(c => c.Notifiche
+                .Where(n => n.DipendenteId == dipendenteId && n.Tipo == tipo && n.Data == data)
+                .ToList());
 
         // Il turno dove il seed ha Davide Longo, entrato con una richiesta accettata.
         private T ComandoDiLongo<T>(T cmd) where T : ComandoPersona => Comando(cmd, daOggi: 3);
@@ -179,6 +185,19 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Rimuovendo_persona_crea_notifica_TurnoRimosso()
+        {
+            var cmd = Comando(new RimuoviPersonaCommand { DipendenteId = Persona("Fontana") });
+
+            await Esegui(s => s.Handle(cmd));
+
+            var notifica = Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante));
+            Assert.Equal("Turno tolto", notifica.Titolo);
+            Assert.Contains("Mar 17 nov · 6 – 12 · Barca A · Sito 1", notifica.Dettaglio);
+            Assert.Contains("è stato annullato", notifica.Dettaglio);
+        }
+
+        [Fact]
         public async Task Sostituendo_chi_entra_prende_il_ruolo_e_annullando_torna_tutto()
         {
             var cmd = Comando(new SostituisciPersonaCommand { EsceId = Persona("Fontana"), EntraId = Persona("Pini") });
@@ -194,6 +213,61 @@ namespace PortPlanner.Tests
             })));
 
             Assert.Equal(prima.OrderBy(p => p.Id), NelloSlot(cmd).OrderBy(p => p.Id));
+        }
+
+        [Fact]
+        public async Task Sostituendo_notifica_uscente_e_entrante()
+        {
+            var cmd = Comando(new SostituisciPersonaCommand { EsceId = Persona("Fontana"), EntraId = Persona("Pini") });
+
+            await Esegui(s => s.Handle(cmd));
+
+            var uscente = Assert.Single(Notifiche(cmd.EsceId, TipoNotifica.TurnoRimosso, cmd.Istante));
+            var entrante = Assert.Single(Notifiche(cmd.EntraId, TipoNotifica.NuovoTurno, cmd.Istante));
+            Assert.Equal("Turno tolto", uscente.Titolo);
+            Assert.Equal("Nuovo turno assegnato", entrante.Titolo);
+        }
+
+        [Fact]
+        public async Task Annullando_non_letta_la_elimina()
+        {
+            var cmd = Comando(new RimuoviPersonaCommand { DipendenteId = Persona("Fontana") });
+            var esito = await Esegui(s => s.Handle(cmd));
+            Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante));
+
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Uscito = esito.Uscito,
+                RichiestaIds = esito.RichiestaIds,
+                NotificaIds = esito.NotificaIds
+            })));
+
+            Assert.Empty(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante));
+        }
+
+        [Fact]
+        public async Task Annullando_letta_crea_correzione()
+        {
+            var cmd = Comando(new RimuoviPersonaCommand { DipendenteId = Persona("Fontana") });
+            var esito = await Esegui(s => s.Handle(cmd));
+            Leggi(c =>
+            {
+                c.Notifiche.Single(n => n.DipendenteId == cmd.DipendenteId
+                    && n.Tipo == TipoNotifica.TurnoRimosso && n.Data == cmd.Istante).Letto = true;
+                c.SaveChanges();
+                return true;
+            });
+
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Uscito = esito.Uscito,
+                RichiestaIds = esito.RichiestaIds,
+                NotificaIds = esito.NotificaIds
+            })));
+
+            var correzione = Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.NuovoTurno, cmd.Istante));
+            Assert.Equal("Turno ripristinato dopo annullamento", correzione.Dettaglio);
+            Assert.True(Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante)).Letto);
         }
 
         [Fact]

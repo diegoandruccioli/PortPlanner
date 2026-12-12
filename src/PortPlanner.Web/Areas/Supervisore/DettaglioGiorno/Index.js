@@ -26,7 +26,8 @@ var Supervisore;
                 precedente: esito.precedente,
                 nonLavorativo: esito.eraNonLavorativo,
                 richiestaIds: esito.richiestaIds,
-                avvisiIds: esito.avvisiIds
+                avvisiIds: esito.avvisiIds,
+                notificaIds: esito.notificaIds
             }));
         }
         function intervallo(slot) {
