@@ -131,12 +131,9 @@ namespace PortPlanner.Services.Pianificazione
         // Le anomalie dei soli turni del team: degli altri team non si legge nemmeno una persona.
         private async Task<Dictionary<(Guid BarcaId, DateOnly Data, Slot Slot), List<string>>> AnomalieDelTeam(Guid teamId, DateOnly da, DateOnly a)
         {
-            var assegnazioni = await _dbContext.AssegnazioniTeam
+            var assegnazioni = await ConPersoneDelTurno(_dbContext.AssegnazioniTeam
                 .AsNoTracking()
-                .Where(x => x.TeamId == teamId && x.Data >= da && x.Data <= a)
-                .Include(x => x.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
-                .Include(x => x.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
-                .Include(x => x.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli)
+                .Where(x => x.TeamId == teamId && x.Data >= da && x.Data <= a))
                 .ToListAsync();
 
             if (assegnazioni.Count == 0)
