@@ -17,32 +17,11 @@ namespace PortPlanner.Tests
 {
     // Chi è già collegato deve avere subito i permessi di adesso, non quelli del momento del login.
     // Ogni test avvia la sua app con un database tutto suo, perché cambia i dati di partenza.
-    public sealed class PermessiAggiornatiWebTests : IDisposable
+    public sealed class PermessiAggiornatiWebTests : AppWebDiTest
     {
         private const string Capogruppo = "anna.conti@portplanner.it";
         private const string Dipendente = "sara.fontana@portplanner.it";
 
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-
-        public PermessiAggiornatiWebTests()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-        }
-
-        public void Dispose()
-        {
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
 
         [Fact]
         public async Task Dopo_il_cambio_del_capogruppo_i_permessi_cambiano_senza_un_nuovo_accesso()
@@ -133,22 +112,9 @@ namespace PortPlanner.Tests
             return Regex.Replace(testo, "\\s+", " ").Trim();
         }
 
-        private async Task<HttpClient> Collegato(string email)
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-                ["RememberMe"] = "false",
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return client;
-        }
-
         private async Task Modifica(Func<PortPlannerDbContext, Task> modifica)
         {
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             await modifica(db);
             await db.SaveChangesAsync();
@@ -156,7 +122,7 @@ namespace PortPlanner.Tests
 
         private async Task<(Guid TeamId, string Email)> AltroMembroDelTeam(string capogruppo)
         {
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var teamId = await db.Dipendenti.Where(d => d.Utente.Email == capogruppo).Select(d => d.TeamId.Value).SingleAsync();
             var email = await db.Dipendenti
@@ -173,7 +139,7 @@ namespace PortPlanner.Tests
         {
             var cookie = Assert.Single(Cookie(risposta), c => c.StartsWith(".AspNetCore.Cookies="));
             var valore = Uri.UnescapeDataString(cookie.Split(';')[0].Split('=', 2)[1]);
-            var biglietto = _app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            var biglietto = App.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
                 .Get(CookieAuthenticationDefaults.AuthenticationScheme)
                 .TicketDataFormat.Unprotect(valore);
             return biglietto.Principal.FindFirst(tipo)?.Value;

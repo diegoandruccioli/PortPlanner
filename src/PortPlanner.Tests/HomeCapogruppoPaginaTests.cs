@@ -16,32 +16,10 @@ using PortPlanner.Web.Areas.Capogruppo;
 namespace PortPlanner.Tests
 {
     // Quello che la Home del capogruppo mette a video: griglia, riquadri e collegamenti.
-    public sealed class HomeCapogruppoPaginaTests : IDisposable
+    public sealed class HomeCapogruppoPaginaTests : AppWebDiTest
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
 
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-
-        // Un database tutto suo: due app avviate insieme su quello predefinito possono seminarlo due volte.
-        public HomeCapogruppoPaginaTests()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-        }
-
-        public void Dispose()
-        {
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
 
         private static readonly IndirizziHome Indirizzi = new(
             sito => $"sito/{sito}",
@@ -178,18 +156,6 @@ namespace PortPlanner.Tests
 
             Assert.Equal(perIlCapogruppo, (await capogruppo.GetAsync(pagina)).StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await dipendente.GetAsync(pagina)).StatusCode);
-        }
-
-        private async Task<HttpClient> Collegato(string email)
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return client;
         }
     }
 }

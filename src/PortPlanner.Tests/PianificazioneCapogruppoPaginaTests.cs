@@ -14,32 +14,10 @@ using PortPlanner.Web.Areas.Capogruppo;
 namespace PortPlanner.Tests
 {
     // Quello che la Pianificazione del capogruppo mette a video: celle, collegamenti, periodo e ritorno dalle pagine di dettaglio.
-    public sealed class PianificazioneCapogruppoPaginaTests : IDisposable
+    public sealed class PianificazioneCapogruppoPaginaTests : AppWebDiTest
     {
         private static readonly DateOnly Oggi = new(2026, 11, 17);
 
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-
-        // Un database tutto suo: due app avviate insieme su quello predefinito possono seminarlo due volte.
-        public PianificazioneCapogruppoPaginaTests()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-        }
-
-        public void Dispose()
-        {
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
 
         private static readonly IndirizziPianificazione Indirizzi = new(
             (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}",
@@ -238,7 +216,7 @@ namespace PortPlanner.Tests
         public async Task Le_pagine_di_dettaglio_tornano_alla_griglia_da_cui_si_arriva()
         {
             using var client = await Collegato("anna.conti@portplanner.it");
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var barca = await db.Barche.Where(b => b.Nome == "Barca A").Select(b => b.Id).SingleAsync();
 
@@ -253,18 +231,6 @@ namespace PortPlanner.Tests
             Assert.Contains($"{chiudi}\"/Capogruppo/Pianificazione?dal=2026-10-01\"", dallaPianificazione);
             Assert.Contains($"{chiudi}\"/Capogruppo\"", valoreStrano);
             Assert.DoesNotContain("esempio.it", valoreStrano);
-        }
-
-        private async Task<HttpClient> Collegato(string email)
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return client;
         }
     }
 }

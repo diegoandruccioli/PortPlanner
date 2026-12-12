@@ -13,69 +13,36 @@ using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Tests
 {
-    public sealed class LiveSitoWebTests : IDisposable
+    public sealed class LiveSitoWebTests : AppWebDiTest
     {
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-        private readonly IServiceScope _scope;
-        private readonly PortPlannerDbContext _db;
         private readonly DateOnly _oggi = Orologio.Oggi;
 
-        public LiveSitoWebTests()
-        {
-            var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(opzioni);
-            }));
-            _scope = _app.Services.CreateScope();
-            _db = _scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
-        }
-
-        public void Dispose()
-        {
-            _scope.Dispose();
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
-
-        private async Task<HttpClient> Collegato(string area)
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = area == "Supervisore" ? "mario.rossi@portplanner.it" : "anna.conti@portplanner.it",
-                ["Password"] = DataGenerator.PasswordDiProva
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return client;
-        }
+        private Task<HttpClient> CollegatoPerArea(string area) =>
+            Collegato(area == "Supervisore" ? "mario.rossi@portplanner.it" : "anna.conti@portplanner.it");
 
         private void AssegnaGiornata(Barca barca, bool ilTuoTeam)
         {
-            var team = _db.Team.Single(t => t.Nome == (ilTuoTeam ? "Team 2" : "Team 1"));
+            var team = Db.Team.Single(t => t.Nome == (ilTuoTeam ? "Team 2" : "Team 1"));
             foreach (var fascia in Enum.GetValues<Slot>())
             {
-                var turno = _db.AssegnazioniTeam.Include(a => a.Persone)
+                var turno = Db.AssegnazioniTeam.Include(a => a.Persone)
                     .SingleOrDefault(a => a.BarcaId == barca.Id && a.Data == _oggi && a.Slot == fascia);
                 if (turno == null)
                 {
                     turno = new AssegnazioneTeam { BarcaId = barca.Id, Data = _oggi, Slot = fascia };
-                    _db.AssegnazioniTeam.Add(turno);
+                    Db.AssegnazioniTeam.Add(turno);
                 }
 
-                _db.AssegnazioniPersone.RemoveRange(turno.Persone);
+                Db.AssegnazioniPersone.RemoveRange(turno.Persone);
                 turno.TeamId = team.Id;
                 var nomi = ilTuoTeam ? new[] { "Conti", "Neri", "Fontana" } : new[] { "Fiore", "Ricci", "Longo" };
                 foreach (var (cognome, ruolo) in nomi.Zip(Enum.GetValues<Ruolo>()))
                     turno.Persone.Add(new AssegnazionePersona
                     {
-                        DipendenteId = _db.Dipendenti.Single(d => d.Utente.Cognome == cognome).Id, Ruolo = ruolo
+                        DipendenteId = Db.Dipendenti.Single(d => d.Utente.Cognome == cognome).Id, Ruolo = ruolo
                     });
             }
-            _db.SaveChanges();
+            Db.SaveChanges();
         }
 
         private static async Task<string> Modal(HttpClient client, string area, Guid sito, string altriParametri = "")
@@ -97,9 +64,9 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_supervisore_vede_barca_turno_ruoli_e_anomalie_in_sola_lettura_sopra_la_home()
         {
-            var barca = _db.Barche.Single(b => b.Nome == "Barca A");
+            var barca = Db.Barche.Single(b => b.Nome == "Barca A");
             AssegnaGiornata(barca, ilTuoTeam: true);
-            using var client = await Collegato("Supervisore");
+            using var client = await CollegatoPerArea("Supervisore");
             var modal = await Modal(client, "Supervisore", barca.SitoId);
 
             Assert.Contains("Sito 1 · Barca A", modal);
@@ -121,13 +88,13 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_supervisore_vede_lo_slot_non_lavorativo_vuoto_e_il_prossimo_turno()
         {
-            var barca = _db.Barche.Single(b => b.Nome == "Barca A");
-            _db.AssegnazioniTeam.RemoveRange(_db.AssegnazioniTeam.Where(a => a.BarcaId == barca.Id && a.Data == _oggi));
-            var bloccati = _db.SlotNonLavorativi.Where(s => s.BarcaId == barca.Id && s.Data == _oggi).Select(s => s.Slot).ToList();
+            var barca = Db.Barche.Single(b => b.Nome == "Barca A");
+            Db.AssegnazioniTeam.RemoveRange(Db.AssegnazioniTeam.Where(a => a.BarcaId == barca.Id && a.Data == _oggi));
+            var bloccati = Db.SlotNonLavorativi.Where(s => s.BarcaId == barca.Id && s.Data == _oggi).Select(s => s.Slot).ToList();
             foreach (var fascia in Enum.GetValues<Slot>().Except(bloccati))
-                _db.SlotNonLavorativi.Add(new SlotNonLavorativo { BarcaId = barca.Id, Data = _oggi, Slot = fascia });
-            _db.SaveChanges();
-            using var client = await Collegato("Supervisore");
+                Db.SlotNonLavorativi.Add(new SlotNonLavorativo { BarcaId = barca.Id, Data = _oggi, Slot = fascia });
+            Db.SaveChanges();
+            using var client = await CollegatoPerArea("Supervisore");
             var modal = await Modal(client, "Supervisore", barca.SitoId);
 
             Assert.Contains("Slot non lavorativo", modal);
@@ -143,14 +110,14 @@ namespace PortPlanner.Tests
         [InlineData(false, false)]
         public async Task Il_tag_dipende_dal_turno_e_il_link_dal_team_gestore(bool ilTuoTeam, bool gestita)
         {
-            var barca = _db.Barche.Single(b => b.Nome == "Barca A");
+            var barca = Db.Barche.Single(b => b.Nome == "Barca A");
             AssegnaGiornata(barca, ilTuoTeam);
-            var teamDiAnna = _db.Team.Single(t => t.Nome == "Team 2").Id;
-            var altroTeam = _db.Team.Single(t => t.Nome == "Team 1").Id;
-            _db.GestioniBarche.Single(g => g.BarcaId == barca.Id).TeamGestoreId = gestita ? teamDiAnna : altroTeam;
-            _db.SaveChanges();
+            var teamDiAnna = Db.Team.Single(t => t.Nome == "Team 2").Id;
+            var altroTeam = Db.Team.Single(t => t.Nome == "Team 1").Id;
+            Db.GestioniBarche.Single(g => g.BarcaId == barca.Id).TeamGestoreId = gestita ? teamDiAnna : altroTeam;
+            Db.SaveChanges();
 
-            using var client = await Collegato("Capogruppo");
+            using var client = await CollegatoPerArea("Capogruppo");
             var modal = await Modal(client, "Capogruppo", barca.SitoId, $"&teamId={altroTeam}");
             Assert.Equal(ilTuoTeam, modal.Contains("Il tuo team"));
             Assert.Equal(gestita, modal.Contains("Pianifica la barca"));
@@ -162,8 +129,8 @@ namespace PortPlanner.Tests
         [InlineData("Capogruppo")]
         public async Task La_card_del_sito_libero_apre_la_live_e_un_sito_sconosciuto_restituisce_404(string area)
         {
-            using var client = await Collegato(area);
-            var libero = _db.Siti.Single(s => s.Ordine == 3).Id;
+            using var client = await CollegatoPerArea(area);
+            var libero = Db.Siti.Single(s => s.Ordine == 3).Id;
             var home = await client.GetStringAsync($"/{area}/Home");
             Assert.Contains($"/{area}/LiveSito?sitoId={libero}", home);
 
