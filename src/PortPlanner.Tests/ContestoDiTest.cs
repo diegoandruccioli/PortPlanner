@@ -1,6 +1,7 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 
@@ -23,6 +24,37 @@ namespace PortPlanner.Tests
             if (interceptor.Length > 0)
                 costruttore.AddInterceptors(interceptor);
             return costruttore.Options;
+        }
+
+        /// <summary>
+        /// Opzioni con la cache interna di EF solo per questo database: una cache condivisa può essere ripopolata
+        /// dai test paralleli dopo lo svuotamento. Va smaltita a fine test, perché possiede il service provider.
+        /// </summary>
+        internal static CacheIsolata ConCacheIsolata(params IInterceptor[] interceptor)
+        {
+            var provider = new ServiceCollection().AddEntityFrameworkInMemoryDatabase().BuildServiceProvider();
+            var costruttore = new DbContextOptionsBuilder<PortPlannerDbContext>()
+                .UseInternalServiceProvider(provider)
+                .UseInMemoryDatabase(Guid.NewGuid().ToString());
+            if (interceptor.Length > 0)
+                costruttore.AddInterceptors(interceptor);
+            return new CacheIsolata(provider, costruttore.Options);
+        }
+
+        /// <summary>Le opzioni di <see cref="ConCacheIsolata"/> e il service provider da smaltire con loro.</summary>
+        internal sealed class CacheIsolata : IDisposable
+        {
+            private readonly ServiceProvider _provider;
+
+            internal CacheIsolata(ServiceProvider provider, DbContextOptions<PortPlannerDbContext> opzioni)
+            {
+                _provider = provider;
+                Opzioni = opzioni;
+            }
+
+            internal DbContextOptions<PortPlannerDbContext> Opzioni { get; }
+
+            public void Dispose() => _provider.Dispose();
         }
 
         /// <summary>Contesto su opzioni già esistenti: più contesti sullo stesso database, come fa una richiesta web.</summary>

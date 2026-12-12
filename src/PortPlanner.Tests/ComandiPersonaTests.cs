@@ -665,11 +665,8 @@ namespace PortPlanner.Tests
         public async Task La_versione_slot_2_1_riflette_lo_stato_persistito_dopo_errore(string scenario, long versioneAttesa)
         {
             var guasto = new GuastoPersona(scenario);
-            // Una cache condivisa può essere ripopolata dai test paralleli dopo lo svuotamento.
-            using var provider = new ServiceCollection().AddEntityFrameworkInMemoryDatabase().BuildServiceProvider();
-            var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInternalServiceProvider(provider)
-                .UseInMemoryDatabase(Guid.NewGuid().ToString()).AddInterceptors(guasto).Options;
+            using var cache = ContestoDiTest.ConCacheIsolata(guasto);
+            var opzioni = cache.Opzioni;
             guasto.Opzioni = opzioni;
             using var seed = ContestoDiTest.ConSeed(opzioni, Oggi);
 

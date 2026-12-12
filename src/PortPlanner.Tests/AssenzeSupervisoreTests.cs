@@ -28,22 +28,7 @@ namespace PortPlanner.Tests
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
         private static int _giorniRichiesta;
 
-        private async Task<HttpClient> AccediComeAsync(string email, WebApplicationFactory<Program> app = null)
-        {
-            var client = (app ?? App).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var loginPage = await client.GetStringAsync("/Login/Login");
-            var token = Regex.Match(loginPage, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
-            var res = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-                ["__RequestVerificationToken"] = token
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
-            return client;
-        }
-
-        private Task<HttpClient> AccediComeSupervisoreAsync() => AccediComeAsync("mario.rossi@portplanner.it");
+        private Task<HttpClient> AccediComeSupervisoreAsync() => Collegato("mario.rossi@portplanner.it");
 
         private static string TokenAntiforgery(string html) =>
             Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
@@ -332,7 +317,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task RegistraMalattia_SoloSupervisore_CapogruppoRifiutato()
         {
-            var client = await AccediComeAsync("anna.conti@portplanner.it");
+            var client = await Collegato("anna.conti@portplanner.it");
             var res = await PostJsonAsync(client, "/Capogruppo/Home", "/Supervisore/Assenze/RegistraMalattia", new
             {
                 dipendenteId = Guid.NewGuid(),
@@ -352,7 +337,7 @@ namespace PortPlanner.Tests
                 services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
                 services.AddSingleton(options);
             }));
-            using var client = await AccediComeAsync("mario.rossi@portplanner.it", app);
+            using var client = await Collegato(app, "mario.rossi@portplanner.it");
             using var scope = app.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var anna = await contesto.Dipendenti.Include(d => d.Utente)

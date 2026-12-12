@@ -52,9 +52,12 @@ namespace PortPlanner.Tests
             App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         /// <summary>Client collegato con l'e-mail data e la password di prova.</summary>
-        protected async Task<HttpClient> Collegato(string email)
+        protected Task<HttpClient> Collegato(string email) => Collegato(App, email);
+
+        /// <summary>Come <see cref="Collegato(string)"/>, ma su un'altra app (per esempio con un database diverso).</summary>
+        protected static async Task<HttpClient> Collegato(WebApplicationFactory<Program> app, string email)
         {
-            var client = CreaClient();
+            var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
             var accesso = await client.GetStringAsync("/Login/Login");
             using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
             {

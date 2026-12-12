@@ -1177,11 +1177,8 @@ namespace PortPlanner.Tests
         public async Task La_versione_riflette_lo_stato_persistito_prima_di_usare_il_token(string scenario, bool undoRiesce)
         {
             var guasto = new GuastoAssegnazione(scenario);
-            // Una cache condivisa può essere ripopolata dai test paralleli dopo lo svuotamento.
-            using var provider = new ServiceCollection().AddEntityFrameworkInMemoryDatabase().BuildServiceProvider();
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInternalServiceProvider(provider)
-                .UseInMemoryDatabase(Guid.NewGuid().ToString()).AddInterceptors(guasto).Options;
+            using var cache = ContestoDiTest.ConCacheIsolata(guasto);
+            var options = cache.Opzioni;
             guasto.Opzioni = options;
             await using var seed = ContestoDiTest.ConSeed(options, Oggi);
             var teamId = TeamSeed(seed, "Team 3").Id;
