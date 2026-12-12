@@ -13,7 +13,7 @@ namespace PortPlanner.Tests
     // I comandi della 2.0 e le richieste: quando un turno viene tolto o rimesso.
     public class RichiesteSlotTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private readonly DbContextOptions<PortPlannerDbContext> _opzioni =
             ContestoDiTest.Opzioni();

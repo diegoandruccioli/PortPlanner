@@ -4,7 +4,7 @@ namespace PortPlanner.Tests
 {
     public class PatenteTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static Patente ConScadenza(DateOnly scadenza) =>
             new() { Tipo = TipoPatente.Gru, Scadenza = scadenza };

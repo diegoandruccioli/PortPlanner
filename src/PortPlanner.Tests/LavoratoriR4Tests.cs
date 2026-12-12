@@ -10,7 +10,7 @@ namespace PortPlanner.Tests
 {
     public class LavoratoriR4Tests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 8, 0, 0, TimeSpan.FromHours(1));
 
         private static PortPlannerDbContext Contesto()

@@ -18,7 +18,7 @@ namespace PortPlanner.Tests
     // Quello che la Home del capogruppo mette a video: griglia, riquadri e collegamenti.
     public sealed class HomeCapogruppoPaginaTests : AppWebDiTest
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
 
         private static readonly IndirizziHome Indirizzi = new(

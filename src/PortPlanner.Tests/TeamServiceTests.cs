@@ -21,7 +21,7 @@ namespace PortPlanner.Tests
 {
     public class TeamServiceTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset IstanteDiProva = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 9, 15, 0, TimeSpan.FromHours(1));
 

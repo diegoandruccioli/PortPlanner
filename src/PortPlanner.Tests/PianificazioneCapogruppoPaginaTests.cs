@@ -16,7 +16,7 @@ namespace PortPlanner.Tests
     // Quello che la Pianificazione del capogruppo mette a video: celle, collegamenti, periodo e ritorno dalle pagine di dettaglio.
     public sealed class PianificazioneCapogruppoPaginaTests : AppWebDiTest
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
 
         private static readonly IndirizziPianificazione Indirizzi = new(
