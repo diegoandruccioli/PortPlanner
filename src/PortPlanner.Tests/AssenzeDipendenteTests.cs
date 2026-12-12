@@ -24,9 +24,7 @@ namespace PortPlanner.Tests
         // Crea una factory con un database in memoria dedicato alla classe di test.
         public AssenzeDipendenteTests()
         {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
+            var options = ContestoDiTest.Opzioni();
 
             _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {

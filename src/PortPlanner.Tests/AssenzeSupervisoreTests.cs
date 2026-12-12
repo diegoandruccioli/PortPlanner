@@ -33,9 +33,7 @@ namespace PortPlanner.Tests
         // Crea una factory con un database in memoria dedicato alla classe di test.
         public AssenzeSupervisoreTests()
         {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
+            var options = ContestoDiTest.Opzioni();
 
             _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
@@ -369,9 +367,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task ApprovaFerieCapogruppo_MostraRiquadroConfermaConNomeTeamEPeriodo()
         {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
+            var options = ContestoDiTest.Opzioni();
             using var app = _app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
                 services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();

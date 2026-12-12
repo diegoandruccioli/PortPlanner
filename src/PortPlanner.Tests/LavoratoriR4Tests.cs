@@ -15,9 +15,7 @@ namespace PortPlanner.Tests
 
         private static PortPlannerDbContext Contesto()
         {
-            var db = new PortPlannerDbContext(new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-            DataGenerator.Initialize(db, Oggi);
+            var db = ContestoDiTest.ConSeed(Oggi);
             db.ChangeTracker.Clear();
             return db;
         }
