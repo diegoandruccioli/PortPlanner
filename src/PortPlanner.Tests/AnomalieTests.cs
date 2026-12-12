@@ -1,7 +1,5 @@
-using System;
 using System.Linq;
 using PortPlanner.Domain;
-using Xunit;
 
 namespace PortPlanner.Tests
 {

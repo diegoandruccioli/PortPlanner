@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Domain;
-using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;

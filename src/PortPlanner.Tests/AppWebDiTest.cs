@@ -1,9 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.Net;
-using System.Net.Http;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Web;
-using Xunit;
 
 namespace PortPlanner.Tests
 {

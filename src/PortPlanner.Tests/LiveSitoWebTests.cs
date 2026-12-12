@@ -1,12 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Domain;
-using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
