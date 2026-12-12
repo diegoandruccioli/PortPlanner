@@ -77,7 +77,7 @@
     }
 }
 
-@media (max-width: 1311.98px) {
+@media (max-width: #{$anagrafica-filtri-schermo-stretto}) {
     .pp-r1-utenti .utenti-riga-filtri {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
