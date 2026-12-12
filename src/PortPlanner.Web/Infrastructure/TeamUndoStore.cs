@@ -16,7 +16,7 @@ namespace PortPlanner.Web.Infrastructure
         private readonly Dictionary<string, Voce> _voci = new();
         private readonly Func<DateTimeOffset> _adesso;
 
-        public TeamUndoStore() : this(() => DateTimeOffset.UtcNow)
+        public TeamUndoStore() : this(() => Orologio.Adesso)
         {
         }
 

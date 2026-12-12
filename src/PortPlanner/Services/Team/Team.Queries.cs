@@ -132,21 +132,6 @@ namespace PortPlanner.Services.GestioneTeam
                 .ToListAsync();
         }
 
-        public async Task<List<TeamPersonaDisponibileDTO>> Membri(Guid teamId)
-        {
-            return await _dbContext.Dipendenti.AsNoTracking()
-                .Where(d => d.TeamId == teamId && d.Team.DataArchiviazione == null)
-                .Include(d => d.Utente)
-                .OrderBy(d => d.Utente.Cognome).ThenBy(d => d.Utente.Nome)
-                .Select(d => new TeamPersonaDisponibileDTO
-                {
-                    Id = d.Id,
-                    Nome = d.Utente.NomeCompleto,
-                    Ruolo = d.RuoloPrincipale
-                })
-                .ToListAsync();
-        }
-
         private static string NomeStato(StatoPatente stato) => stato switch
         {
             StatoPatente.InScadenza => "in scadenza",
