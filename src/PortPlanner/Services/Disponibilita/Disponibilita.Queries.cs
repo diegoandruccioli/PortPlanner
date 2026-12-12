@@ -65,7 +65,7 @@ namespace PortPlanner.Services.Disponibilita
                 throw new InvalidOperationException("Il dipendente non esiste.");
             VerificaContrattoAChiamata(dipendente);
 
-            var fineSettimana = qry.InizioSettimana.AddDays(6);
+            var fineSettimana = qry.InizioSettimana.FineSettimana();
             var righe = await _dbContext.DisponibilitaGiorni
                 .Where(d => d.DipendenteId == qry.DipendenteId
                     && d.Data >= qry.InizioSettimana && d.Data <= fineSettimana)

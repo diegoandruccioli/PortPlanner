@@ -91,7 +91,7 @@ namespace PortPlanner.Services.Validazione
             {
                 var lunedi = data.InizioSettimana();
                 avvisi.Add(NuovoAvviso(TipoAvviso.OreSettimanali,
-                    $"{ore} h nella settimana {lunedi.GiornoMese()}–{lunedi.AddDays(6).GiornoMese()}: il contratto ne prevede {monte}"));
+                    $"{ore} h nella settimana {lunedi.GiornoMese()}–{lunedi.FineSettimana().GiornoMese()}: il contratto ne prevede {monte}"));
 
                 // Il limite annuo si segnala solo se il turno è in una settimana che produce straordinario.
                 var straordinari = StraordinariNellAnno(contratto, turni, data.Year);
