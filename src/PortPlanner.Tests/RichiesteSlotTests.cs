@@ -16,12 +16,11 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = new(2026, 11, 17);
 
         private readonly DbContextOptions<PortPlannerDbContext> _opzioni =
-            new DbContextOptionsBuilder<PortPlannerDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            ContestoDiTest.Opzioni();
 
         public RichiesteSlotTests()
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
-            DataGenerator.Initialize(contesto, Oggi);
+            using var contesto = ContestoDiTest.ConSeed(_opzioni, Oggi);
         }
 
         private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
@@ -31,19 +30,19 @@ namespace PortPlanner.Tests
         // Ogni comando ha il suo contesto, come una richiesta web.
         private async Task<EsitoSlotDTO> Esegui(Func<PianificazioneService, Task<EsitoSlotDTO>> comando)
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             return await comando(Servizio(contesto));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             return query(contesto);
         }
 
         private void Scrivi(Action<PortPlannerDbContext> modifica)
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             modifica(contesto);
             contesto.SaveChanges();
         }
@@ -123,7 +122,7 @@ namespace PortPlanner.Tests
             Assert.NotEqual(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaId);
             Assert.Equal(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaIdStorico);
 
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             var annullata = await new RichiesteService(contesto).Handle(new AnnullaAccettazioneCommand
             {
                 RichiestaId = richiesta.Id,
@@ -188,7 +187,7 @@ namespace PortPlanner.Tests
 
             async Task<int> OreConRichieste()
             {
-                using var contesto = new PortPlannerDbContext(_opzioni);
+                using var contesto = ContestoDiTest.Apri(_opzioni);
                 var ore = await new ValidazioneService(contesto).Query(
                     new RiepilogoOreQuery { DipendenteId = persona.Value, Data = cmd.Data, Istante = cmd.Istante });
                 return ore.OreSettimanaConRichieste;
@@ -204,7 +203,7 @@ namespace PortPlanner.Tests
         public async Task La_pagina_dice_quante_richieste_in_attesa_ha_il_turno()
         {
             var cmd = InAttesa(new RimuoviTeamCommand());
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
 
             var pagina = await Servizio(contesto).Query(
                 new DettaglioGiornoQuery { BarcaId = cmd.BarcaId, Data = cmd.Data, Istante = cmd.Istante });

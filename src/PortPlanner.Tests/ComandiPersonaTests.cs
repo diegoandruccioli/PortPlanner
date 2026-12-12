@@ -22,27 +22,26 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = new(2026, 11, 17);
 
         private readonly DbContextOptions<PortPlannerDbContext> _opzioni =
-            new DbContextOptionsBuilder<PortPlannerDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+            ContestoDiTest.Opzioni();
 
         private readonly TeamMutationGate _gate = new();
 
         public ComandiPersonaTests()
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
-            DataGenerator.Initialize(contesto, Oggi);
+            using var contesto = ContestoDiTest.ConSeed(_opzioni, Oggi);
         }
 
         // Ogni comando ha il suo contesto, come una richiesta web.
         private async Task<EsitoPersonaDTO> Esegui(Func<PianificazioneService, Task<EsitoPersonaDTO>> comando)
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             return await comando(new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto, _gate),
                 new AssenzeService(contesto), new AvvisiService(contesto), _gate));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             return query(contesto);
         }
 
@@ -122,7 +121,7 @@ namespace PortPlanner.Tests
         public async Task Chi_lavora_su_un_altro_sito_nello_stesso_slot_non_si_aggiunge()
         {
             var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Operaio });
-            using (var contesto = new PortPlannerDbContext(_opzioni))
+            using (var contesto = ContestoDiTest.Apri(_opzioni))
             {
                 contesto.AssegnazioniTeam.Add(new AssegnazioneTeam
                 {
@@ -382,7 +381,7 @@ namespace PortPlanner.Tests
                 Dettaglio = "Non va toccato.",
                 Data = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
             };
-            using (var contesto = new PortPlannerDbContext(_opzioni))
+            using (var contesto = ContestoDiTest.Apri(_opzioni))
             {
                 contesto.Avvisi.Add(estraneo);
                 await contesto.SaveChangesAsync();
@@ -418,7 +417,7 @@ namespace PortPlanner.Tests
 
         private void SenzaTurni(string cognome)
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             contesto.AssegnazioniPersone.RemoveRange(contesto.AssegnazioniPersone.Where(p => p.Dipendente.Utente.Cognome == cognome));
             contesto.SaveChanges();
         }
@@ -426,7 +425,7 @@ namespace PortPlanner.Tests
         // Un turno su un'altra barca, per costruire il vincolo.
         private void DaiTurno(string cognome, int daOggi, Slot slot)
         {
-            using var contesto = new PortPlannerDbContext(_opzioni);
+            using var contesto = ContestoDiTest.Apri(_opzioni);
             contesto.AssegnazioniTeam.Add(new AssegnazioneTeam
             {
                 BarcaId = contesto.Barche.Single(b => b.Nome == "Barca B").Id,
@@ -502,7 +501,7 @@ namespace PortPlanner.Tests
         public async Task Un_dettaglio_troppo_lungo_si_accorcia()
         {
             var cmd = AggiuntaConVincolo("Moro");
-            using (var contesto = new PortPlannerDbContext(_opzioni))
+            using (var contesto = ContestoDiTest.Apri(_opzioni))
             {
                 contesto.Barche.Single(b => b.Id == cmd.BarcaId).Nome = new string('x', 600);
                 contesto.SaveChanges();
@@ -651,7 +650,7 @@ namespace PortPlanner.Tests
             }));
 
             var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = aggiungi.Istante };
-            using (var contesto = new PortPlannerDbContext(_opzioni))
+            using (var contesto = ContestoDiTest.Apri(_opzioni))
                 await new TeamService(contesto, _gate).Handle(elimina);
             var versione = elimina.Ripristino.Assegnazioni
                 .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
@@ -672,8 +671,7 @@ namespace PortPlanner.Tests
                 .UseInternalServiceProvider(provider)
                 .UseInMemoryDatabase(Guid.NewGuid().ToString()).AddInterceptors(guasto).Options;
             guasto.Opzioni = opzioni;
-            using var seed = new PortPlannerDbContext(opzioni);
-            DataGenerator.Initialize(seed, Oggi);
+            using var seed = ContestoDiTest.ConSeed(opzioni, Oggi);
 
             var gate = new TeamMutationGate();
             var barcaId = seed.Barche.Single(b => b.Nome == "Barca A").Id;
@@ -688,7 +686,7 @@ namespace PortPlanner.Tests
             var entraId = seed.Dipendenti.Single(d => d.Utente.Cognome == "Pini").Id;
 
             guasto.Attivo = true;
-            await using (var contesto = new PortPlannerDbContext(opzioni))
+            await using (var contesto = ContestoDiTest.Apri(opzioni))
             {
                 var servizio = new PianificazioneService(contesto, new ValidazioneService(contesto),
                     new RichiesteService(contesto, gate), new AssenzeService(contesto), new AvvisiService(contesto), gate);
@@ -702,7 +700,7 @@ namespace PortPlanner.Tests
 
             Assert.Equal(scenario == "indeterminato", guasto.VerificaFallita);
             var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6) };
-            await using (var lettura = new PortPlannerDbContext(opzioni))
+            await using (var lettura = ContestoDiTest.Apri(opzioni))
                 await new TeamService(lettura, gate).Handle(elimina);
             var versione = elimina.Ripristino.Assegnazioni
                 .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
@@ -729,7 +727,7 @@ namespace PortPlanner.Tests
                 {
                     var rimosso = eventData.Context.ChangeTracker.Entries<AssegnazionePersona>()
                         .Single(e => e.State == EntityState.Deleted).Entity;
-                    await using var parziale = new PortPlannerDbContext(Opzioni);
+                    await using var parziale = ContestoDiTest.Apri(Opzioni);
                     parziale.AssegnazioniPersone.Remove(new AssegnazionePersona { Id = rimosso.Id });
                     await parziale.SaveChangesAsync(cancellationToken);
                 }
