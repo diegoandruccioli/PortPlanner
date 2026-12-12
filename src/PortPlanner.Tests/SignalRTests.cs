@@ -151,6 +151,48 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Pubblicando_notifiche_turno_tolto_invia_evento()
+        {
+            var publisher = new RecordingPublisher();
+            using var app = App(publisher);
+            using var client = await Collegato(app, "mario.rossi@portplanner.it");
+            var tokenPage = await client.GetStringAsync("/Supervisore/Assenze");
+            var dipendenteId = await DipendenteSaraId(app);
+            Guid barcaId;
+            Guid teamId;
+            Slot slot;
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                var assegnazione = await db.AssegnazioniPersone
+                    .Where(p => p.DipendenteId == dipendenteId && p.AssegnazioneTeam.Data == Orologio.Oggi)
+                    .Select(p => new
+                    {
+                        p.AssegnazioneTeam.BarcaId,
+                        p.AssegnazioneTeam.TeamId,
+                        p.AssegnazioneTeam.Slot
+                    })
+                    .FirstAsync();
+                barcaId = assegnazione.BarcaId;
+                teamId = assegnazione.TeamId;
+                slot = assegnazione.Slot;
+            }
+
+            using var risposta = await PostJson(client, tokenPage, "/Supervisore/GestioneSlot/Rimuovi", new
+            {
+                barcaId,
+                data = Orologio.Oggi.ToString("yyyy-MM-dd"),
+                slot = (int)slot,
+                teamAttualeId = teamId,
+                dipendenteId
+            });
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            Assert.Contains(publisher.Eventi, evento =>
+                evento is NotificheCambiateEvent notifica && notifica.DipendenteId == dipendenteId);
+        }
+
+        [Fact]
         public async Task Publisher_rifiuta_eventi_sconosciuti()
         {
             var publisher = new SignalrPublishDomainEvents(null);
