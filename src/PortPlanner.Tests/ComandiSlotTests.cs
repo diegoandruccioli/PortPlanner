@@ -293,21 +293,13 @@ namespace PortPlanner.Tests
             comando.Istante = new DateTimeOffset(2026, 11, 17, 7, 0, 0, TimeSpan.Zero);
             var esito = await Esegui(s => s.Handle(comando));
             var dipendenteId = esito.Precedente.Persone[0].DipendenteId;
-            var notifica = new Notifica
-            {
-                Id = Guid.NewGuid(),
-                DipendenteId = dipendenteId,
-                Tipo = TipoNotifica.TurnoRimosso,
-                Titolo = "Turno tolto",
-                Letto = false,
-                Data = comando.Istante
-            };
-            _contesto.Notifiche.Add(notifica);
-            await _contesto.SaveChangesAsync();
+            Assert.Single(Notifiche(dipendenteId, TipoNotifica.TurnoRimosso, comando.Istante));
 
             var annullo = Comando<RipristinaSlotCommand>(Slot.Dalle6Alle12, null);
             annullo.Precedente = esito.Precedente;
             annullo.NonLavorativo = esito.EraNonLavorativo;
+            annullo.NotificaIds = esito.NotificaIds;
+            annullo.Istante = comando.Istante.AddHours(1);
             await Esegui(s => s.Handle(annullo));
 
             Assert.Empty(Notifiche(dipendenteId, TipoNotifica.TurnoRimosso, comando.Istante));

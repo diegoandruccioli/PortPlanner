@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR;
@@ -60,6 +62,22 @@ namespace PortPlanner.Web.Areas
                 servizi.GetRequiredService<ILogger<AuthenticatedBaseController>>()
                     .LogWarning(ex, "Pubblicazione SignalR non riuscita per {Evento}.", evento?.GetType().Name ?? "null");
             }
+        }
+
+        protected async Task PubblicaNotificheCambiate(Dictionary<Guid, List<Guid>> notifichePerDipendente)
+        {
+            if (notifichePerDipendente == null)
+                return;
+
+            foreach (var (dipendenteId, notificaIds) in notifichePerDipendente)
+                await PubblicaNotificheCambiate(dipendenteId, notificaIds);
+        }
+
+        protected async Task PubblicaNotificheCambiate(Guid dipendenteId, IReadOnlyCollection<Guid> notificaIds)
+        {
+            var notifiche = HttpContext.RequestServices.GetRequiredService<NotificheService>();
+            var nonLette = await notifiche.ContaNonLetti(dipendenteId);
+            await Pubblica(new NotificheCambiateEvent(dipendenteId, notificaIds, nonLette));
         }
     }
 }

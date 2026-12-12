@@ -43,6 +43,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest()) : Esegui(async () =>
             {
                 var esito = await _pianificazione.Handle(Comando(dati));
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
                 return new { esito.Barca, esito.Team, esito.Avvisati, gettone };
             });
@@ -57,7 +58,8 @@ namespace PortPlanner.Web.Areas.Supervisore
             return Esegui(async () =>
             {
                 var istante = Orologio.Adesso;
-                await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                var notifiche = await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                await PubblicaNotificheCambiate(notifiche);
                 return new { };
             });
         }

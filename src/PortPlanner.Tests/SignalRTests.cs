@@ -103,8 +103,9 @@ namespace PortPlanner.Tests
             Assert.Contains("/js/componenti/pp-tempo-reale.js", turni);
             var notifiche = await dipendente.GetStringAsync("/Dipendente/Notifiche");
             Assert.DoesNotContain("id=\"campanella\"", notifiche);
-            Assert.DoesNotContain("pp-tempo-reale.js", notifiche);
-            Assert.DoesNotContain("bundle-signalr.js", notifiche);
+            Assert.Contains("/js/bundle-signalr.js", notifiche);
+            Assert.Contains("/js/componenti/pp-tempo-reale.js", notifiche);
+            Assert.Contains("NotificheCambiate: async", notifiche);
         }
 
         [Fact]
@@ -188,8 +189,19 @@ namespace PortPlanner.Tests
             });
 
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
-            Assert.Contains(publisher.Eventi, evento =>
-                evento is NotificheCambiateEvent notifica && notifica.DipendenteId == dipendenteId);
+            NotificheCambiateEvent eventoNotifiche = Assert.IsType<NotificheCambiateEvent>(
+                Assert.Single(publisher.Eventi.OfType<NotificheCambiateEvent>()));
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                var id = await db.Notifiche
+                    .Where(n => n.DipendenteId == dipendenteId && n.Tipo == TipoNotifica.TurnoRimosso)
+                    .Select(n => n.Id)
+                    .SingleAsync();
+                var nonLette = await db.Notifiche.CountAsync(n => n.DipendenteId == dipendenteId && !n.Letto);
+                Assert.Contains(id, eventoNotifiche.NotificaIds);
+                Assert.Equal(nonLette, eventoNotifiche.NonLette);
+            }
         }
 
         [Fact]

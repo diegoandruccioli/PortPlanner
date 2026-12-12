@@ -72,16 +72,23 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Annulla([FromBody] AnnullaPersonaCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+
+        private async Task<EsitoPersonaDTO> HandleConNotifiche(Func<Task<EsitoPersonaDTO>> comando)
+        {
+            var esito = await comando();
+            await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
+            return esito;
+        }
     }
 }

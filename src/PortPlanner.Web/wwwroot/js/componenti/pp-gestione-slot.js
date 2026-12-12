@@ -28,7 +28,10 @@ var PortPlanner;
         async function esegui(azione, corpo, testo) {
             await azioni.esegui(azione, corpo, testo, esito => esito.gettone
                 ? { gettone: esito.gettone }
-                : { ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds });
+                : {
+                    ...comando(), entrato: esito.entrato, uscito: esito.uscito,
+                    richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds, notificaIds: esito.notificaIds
+                });
         }
         // Patente mancante, avvisi contrattuali e capigruppo avvisati non bloccano: si dicono nel messaggio.
         function dettagli(esito) {

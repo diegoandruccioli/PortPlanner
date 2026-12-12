@@ -233,23 +233,14 @@ namespace PortPlanner.Tests
         {
             var cmd = Comando(new RimuoviPersonaCommand { DipendenteId = Persona("Fontana") });
             var esito = await Esegui(s => s.Handle(cmd));
-            var notifica = new Notifica
-            {
-                Id = Guid.NewGuid(),
-                DipendenteId = cmd.DipendenteId,
-                Tipo = TipoNotifica.TurnoRimosso,
-                Titolo = "Turno tolto",
-                Letto = false,
-                Data = cmd.Istante
-            };
-            Leggi(c =>
-            {
-                c.Notifiche.Add(notifica);
-                c.SaveChanges();
-                return true;
-            });
+            Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante));
 
-            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand { Uscito = esito.Uscito })));
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Uscito = esito.Uscito,
+                RichiestaIds = esito.RichiestaIds,
+                NotificaIds = esito.NotificaIds
+            })));
 
             Assert.Empty(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante));
         }
@@ -259,23 +250,20 @@ namespace PortPlanner.Tests
         {
             var cmd = Comando(new RimuoviPersonaCommand { DipendenteId = Persona("Fontana") });
             var esito = await Esegui(s => s.Handle(cmd));
-            var notifica = new Notifica
-            {
-                Id = Guid.NewGuid(),
-                DipendenteId = cmd.DipendenteId,
-                Tipo = TipoNotifica.TurnoRimosso,
-                Titolo = "Turno tolto",
-                Letto = true,
-                Data = cmd.Istante
-            };
             Leggi(c =>
             {
-                c.Notifiche.Add(notifica);
+                c.Notifiche.Single(n => n.DipendenteId == cmd.DipendenteId
+                    && n.Tipo == TipoNotifica.TurnoRimosso && n.Data == cmd.Istante).Letto = true;
                 c.SaveChanges();
                 return true;
             });
 
-            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand { Uscito = esito.Uscito })));
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Uscito = esito.Uscito,
+                RichiestaIds = esito.RichiestaIds,
+                NotificaIds = esito.NotificaIds
+            })));
 
             var correzione = Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.NuovoTurno, cmd.Istante));
             Assert.Equal("Turno ripristinato dopo annullamento", correzione.Dettaglio);
