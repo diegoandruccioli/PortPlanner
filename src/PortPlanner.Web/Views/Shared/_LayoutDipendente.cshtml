@@ -81,26 +81,40 @@
             </div>
         }
         @section scripts{
-            @if (!notificheAttive)
-            {
-                <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
-                <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
-                <script>
-                    PortPlanner.tempoReale({
-                        NotificheCambiate: async () => {
+            <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
+            <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
+            <script>
+                PortPlanner.tempoReale({
+                    NotificheCambiate: async () => {
+                        const badge = document.getElementById("badgeNotifiche");
+                        if (badge) {
                             const risposta = await fetch("/Dipendente/Notifiche/Conteggio", {
                                 credentials: "same-origin", headers: { "Accept": "application/json" }
                             });
-                            if (!risposta.ok) return;
-                            const dati = await risposta.json();
-                            const badge = document.getElementById("badgeNotifiche");
-                            badge.textContent = dati.nonLette;
-                            badge.classList.toggle("d-none", dati.nonLette === 0);
-                            document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
+                            if (risposta.ok) {
+                                const dati = await risposta.json();
+                                badge.textContent = dati.nonLette;
+                                badge.classList.toggle("d-none", dati.nonLette === 0);
+                                document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
+                            }
                         }
-                    });
-                </script>
-            }
+                        @if (notificheAttive)
+                        {
+                            <text>
+                            const filtro = new URLSearchParams(location.search).get("filtro") || "tutte";
+                            const elenco = document.getElementById("elencoNotifiche");
+                            if (elenco) {
+                                const rispostaElenco = await fetch(`/Dipendente/Notifiche/Elenco?filtro=${encodeURIComponent(filtro)}`, {
+                                    credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }
+                                });
+                                if (rispostaElenco.ok)
+                                    elenco.innerHTML = await rispostaElenco.text();
+                            }
+                            </text>
+                        }
+                    }
+                });
+            </script>
         }
     </header>
     <main class="pp-dipendente-main">
