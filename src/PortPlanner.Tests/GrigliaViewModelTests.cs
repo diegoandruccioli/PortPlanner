@@ -6,7 +6,7 @@ namespace PortPlanner.Tests
     // I testi condivisi dalle griglie: l'orario dello slot e il «dove» di una cella della Pianificazione.
     public class GrigliaViewModelTests
     {
-        private static readonly DateOnly Martedi17 = new(2026, 11, 17);
+        private static readonly DateOnly Martedi17 = ContestoDiTest.Oggi;
 
         [Theory]
         [InlineData(Slot.Dalle0Alle6, "0 - 6")]

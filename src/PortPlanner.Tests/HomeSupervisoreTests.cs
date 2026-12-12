@@ -1,4 +1,3 @@
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas;
 using PortPlanner.Web.Areas.Supervisore;
@@ -8,7 +7,7 @@ namespace PortPlanner.Tests
     // Come la griglia del servizio diventa la Home del supervisore: card della Vista Live, barre, celle e collegamenti.
     public class HomeSupervisoreTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly Guid SitoId = Guid.NewGuid();
         private static readonly Guid BarcaId = Guid.NewGuid();
 

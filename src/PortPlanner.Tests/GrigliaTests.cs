@@ -1,6 +1,4 @@
-using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
-using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
@@ -17,8 +15,7 @@ namespace PortPlanner.Tests
 
         private static async Task<GrigliaDTO> GrigliaDelSeed(int giorni, int daOggi = 0)
         {
-            using var contesto = ContestoDiTest.Vuoto();
-            DataGenerator.Initialize(contesto, Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
 
             return await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
         }
@@ -49,8 +46,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Con_piu_di_quattro_siti_c_e_una_riga_per_ognuno_in_ordine()
         {
-            using var contesto = ContestoDiTest.Vuoto();
-            DataGenerator.Initialize(contesto, Oggi);
+            using var contesto = ContestoDiTest.ConSeed(Oggi);
             contesto.Siti.AddRange(new Sito { Nome = "Sito 6", Ordine = 6 }, new Sito { Nome = "Sito 5", Ordine = 5 });
             await contesto.SaveChangesAsync();
 

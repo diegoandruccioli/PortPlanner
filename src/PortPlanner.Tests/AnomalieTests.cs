@@ -1,13 +1,11 @@
-using System;
 using System.Linq;
 using PortPlanner.Domain;
-using Xunit;
 
 namespace PortPlanner.Tests
 {
     public class AnomalieTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         [Theory]
         [InlineData(-1, "Patente gru scaduta il 16/11")]

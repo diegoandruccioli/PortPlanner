@@ -1,12 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
@@ -19,7 +16,7 @@ namespace PortPlanner.Tests
 {
     // Avvia l'app in memoria e controlla chi può aprire cosa, passando dal login vero.
     // Serve `npm install` in PortPlanner.Web, come per avviare l'app.
-    public class AccessoWebTests : IDisposable
+    public class AccessoWebTests : AppWebDiTest
     {
         private const string Supervisore = "mario.rossi@portplanner.it";
         private const string Capogruppo = "anna.conti@portplanner.it";
@@ -45,36 +42,10 @@ namespace PortPlanner.Tests
             "/Dipendente/Turni", "/Dipendente/Profilo", "/Dipendente/Profilo/Preferenze"
         };
 
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-
-        // Crea una factory con un database in memoria dedicato alla classe di test.
-        public AccessoWebTests()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-        }
-
-        // Rilascia l'applicazione e la factory di test.
-        public void Dispose()
-        {
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
-
-        private HttpClient Anonimo() => _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
         [Fact]
         public async Task Ore_filtra_la_lista_e_mantiene_la_settimana()
         {
-            using var client = await Collegato(Supervisore);
+            using var client = await CollegatoSenzaGettone(Supervisore);
             var html = WebUtility.HtmlDecode(await client.GetStringAsync(
                 "/Supervisore/Ore?ricerca=Luigi%20Marini&tipoContratto=AChiamata&settimana=2027-01-02&pagina=12"));
             Assert.Contains("Luigi Marini</a>", html);
@@ -96,7 +67,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ore_paginate_mantengono_i_filtri_e_gestiscono_zero_risultati()
         {
-            using var client = await Collegato(Supervisore);
+            using var client = await CollegatoSenzaGettone(Supervisore);
             var pagina = WebUtility.HtmlDecode(await client.GetStringAsync("/Supervisore/Ore?tipoContratto=AContratto&settimana=2026-11-18"));
             Assert.Contains("1–10 di ", pagina);
             Assert.Contains("pagina=2", pagina);
@@ -116,7 +87,7 @@ namespace PortPlanner.Tests
         public async Task Ore_accetta_solo_settimane_complete(
             string data, HttpStatusCode atteso, bool precedente, bool successiva)
         {
-            using var client = await Collegato(Supervisore);
+            using var client = await CollegatoSenzaGettone(Supervisore);
             var risposta = await client.GetAsync($"/Supervisore/Ore?settimana={data}");
             Assert.Equal(atteso, risposta.StatusCode);
             if (atteso == HttpStatusCode.OK)
@@ -132,7 +103,7 @@ namespace PortPlanner.Tests
         [InlineData(Dipendente)]
         public async Task Gestione_lavoratori_e_riservata_al_supervisore(string email)
         {
-            using var client = await Collegato(email);
+            using var client = await CollegatoSenzaGettone(email);
             var risposta = await client.GetAsync("/Supervisore/Utenti/Nuovo");
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
         }
@@ -140,7 +111,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Salvataggio_lavoratore_richiede_antiforgery()
         {
-            using var client = await Collegato(Supervisore);
+            using var client = await CollegatoSenzaGettone(Supervisore);
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Supervisore/Utenti/Nuovo")).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest,
                 (await client.PostAsync("/Supervisore/Utenti/Salva", new FormUrlEncodedContent(new Dictionary<string, string>()))).StatusCode);
@@ -154,7 +125,7 @@ namespace PortPlanner.Tests
         public async Task I_salvataggi_secondari_invalidano_l_annullamento_solo_se_riusciti(
             string azione, string messaggio, bool fallisce)
         {
-            using var client = await Collegato(Supervisore);
+            using var client = await CollegatoSenzaGettone(Supervisore);
             const string percorso = "/Supervisore/Utenti";
             var token = TokenAntiforgery(await client.GetStringAsync($"{percorso}/Nuovo"));
             var dati = new Dictionary<string, string>
@@ -208,8 +179,8 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Modifica_lavoratore_rende_un_primario_e_tre_form_post_separati()
         {
-            using var client = await Collegato(Supervisore);
-            using var scope = _app.Services.CreateScope();
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var id = await db.Dipendenti.Where(d => d.Utente.Email == DipendenteAChiamata).Select(d => d.Id).SingleAsync();
             var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Modifica?id={id}"));
@@ -232,7 +203,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Utenti_affianca_un_icona_al_badge_nessuna_patente()
         {
-            using var client = await Collegato(Supervisore);
+            using var client = await CollegatoSenzaGettone(Supervisore);
             var html = await client.GetStringAsync("/Supervisore/Utenti?ricerca=Carlo%20Fiore");
             Assert.Matches("<i class=\"fa-solid fa-ban[^\"]*\" aria-hidden=\"true\"></i>Nessuna patente</span>", html);
         }
@@ -243,7 +214,7 @@ namespace PortPlanner.Tests
         [InlineData("", "", "Inserisci la password.")]
         public async Task Un_accesso_non_riuscito_dice_perche(string email, string password, string atteso)
         {
-            using var client = _app.CreateClient();
+            using var client = App.CreateClient();
 
             var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(
                 new Dictionary<string, string> { ["Email"] = email, ["Password"] = password, ["RememberMe"] = "false" }));
@@ -255,7 +226,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_cambio_lingua_del_template_non_esiste_piu()
         {
-            using var client = Anonimo();
+            using var client = CreaClient();
 
             var risposta = await client.PostAsync("/Home/ChangeLanguageTo",
                 new FormUrlEncodedContent(new Dictionary<string, string> { ["cultureName"] = "it-IT" }));
@@ -280,8 +251,8 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_dettaglio_supervisore_mostra_la_finestra_del_cambio_contratto()
         {
-            using var client = await Collegato(Supervisore);
-            using var scope = _app.Services.CreateScope();
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var id = await db.Dipendenti.Where(d => d.Utente.Cognome == "Neri")
                 .Select(d => d.Id).SingleAsync();
@@ -296,8 +267,8 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Anna_conti_mostra_il_blocco_del_capogruppo_a_chiamata()
         {
-            using var client = await Collegato(Supervisore);
-            using var scope = _app.Services.CreateScope();
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var id = await db.Dipendenti.Where(d => d.Utente.Cognome == "Conti")
                 .Select(d => d.Id).SingleAsync();
@@ -310,8 +281,8 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_POST_cambia_Neri_a_chiamata_e_si_puo_annullare()
         {
-            using var client = await Collegato(Supervisore);
-            using var scope = _app.Services.CreateScope();
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var neri = await db.Dipendenti.Include(d => d.Utente).Include(d => d.Team)
                 .Where(d => d.Utente.Cognome == "Neri").SingleAsync();
@@ -348,8 +319,8 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_POST_Luigi_38_e_senza_ore_gestiscono_l_annullamento()
         {
-            using var client = await Collegato(Supervisore);
-            using var scope = _app.Services.CreateScope();
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var luigi = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Marini");
             var pagina = await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={luigi.Id}");
@@ -387,8 +358,8 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Un_capogruppo_non_esegue_cambio_o_annullamento_contratto()
         {
-            using var client = await Collegato(Capogruppo);
-            using var scope = _app.Services.CreateScope();
+            using var client = await CollegatoSenzaGettone(Capogruppo);
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var neri = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Neri");
             var iniziale = neri.TipoContratto;
@@ -404,9 +375,9 @@ namespace PortPlanner.Tests
                 await db.Dipendenti.Where(d => d.Id == neri.Id).Select(d => d.TipoContratto).SingleAsync());
         }
 
-        private async Task<HttpClient> Collegato(string email)
+        private async Task<HttpClient> CollegatoSenzaGettone(string email)
         {
-            var client = Anonimo();
+            var client = CreaClient();
             var risposta = await InviaLogin(client, email);
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             return client;
@@ -463,7 +434,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(Consentite))]
         public async Task Il_profilo_giusto_apre_la_pagina(string email, string pagina)
         {
-            var client = await Collegato(email);
+            var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync(pagina);
 
@@ -474,7 +445,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(Vietate))]
         public async Task Un_altro_profilo_viene_mandato_ad_accesso_negato(string email, string pagina)
         {
-            var client = await Collegato(email);
+            var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync(pagina);
 
@@ -488,7 +459,7 @@ namespace PortPlanner.Tests
         [InlineData("/AccessoNegato/Index")]
         public async Task Senza_accesso_si_va_al_login(string pagina)
         {
-            var risposta = await Anonimo().GetAsync(pagina);
+            var risposta = await CreaClient().GetAsync(pagina);
 
             Assert.Equal("/Login/Login", Destinazione(risposta));
         }
@@ -498,7 +469,7 @@ namespace PortPlanner.Tests
         [InlineData(Dipendente, "Dipendente")]
         public async Task La_pagina_di_accesso_negato_risponde_403_con_un_messaggio_chiaro(string email, string profilo)
         {
-            var client = await Collegato(email);
+            var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync("/AccessoNegato/Index");
             var html = WebUtility.HtmlDecode(await risposta.Content.ReadAsStringAsync());
@@ -511,7 +482,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_supervisore_ha_il_suo_menu_con_la_voce_attiva()
         {
-            var client = await Collegato(Supervisore);
+            var client = await CollegatoSenzaGettone(Supervisore);
 
             var html = await client.GetStringAsync("/Supervisore/Team");
 
@@ -524,7 +495,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_capogruppo_ha_il_suo_menu()
         {
-            var client = await Collegato(Capogruppo);
+            var client = await CollegatoSenzaGettone(Capogruppo);
 
             var html = await client.GetStringAsync("/Capogruppo/Home");
 
@@ -538,7 +509,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_menu_del_supervisore_non_ha_gruppi()
         {
-            var client = await Collegato(Supervisore);
+            var client = await CollegatoSenzaGettone(Supervisore);
 
             var html = await client.GetStringAsync("/Supervisore/Home");
 
@@ -548,7 +519,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_pagina_turni_del_dipendente_non_ha_la_barra_laterale()
         {
-            var client = await Collegato(Dipendente);
+            var client = await CollegatoSenzaGettone(Dipendente);
 
             var html = await client.GetStringAsync("/Dipendente/Turni");
 
@@ -563,7 +534,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_navigazione_a_chiamata_mostra_la_voce_disponibilita()
         {
-            var client = await Collegato(DipendenteAChiamata);
+            var client = await CollegatoSenzaGettone(DipendenteAChiamata);
 
             var html = await client.GetStringAsync("/Dipendente/Turni");
 
@@ -581,7 +552,7 @@ namespace PortPlanner.Tests
         [InlineData(DipendenteAChiamata, true)]
         public async Task Richiedi_assenza_mostra_la_barra_del_contratto_e_profilo_attivo(string email, bool aChiamata)
         {
-            using var client = await Collegato(email);
+            using var client = await CollegatoSenzaGettone(email);
 
             var html = await client.GetStringAsync("/Dipendente/Assenze/Richiedi");
 
@@ -595,7 +566,7 @@ namespace PortPlanner.Tests
         [InlineData(DipendenteAChiamata, false)]
         public async Task Il_profilo_e_le_preferenze_sono_raggiungibili_con_entrambi_i_contratti(string email, bool mostraOre)
         {
-            var client = await Collegato(email);
+            var client = await CollegatoSenzaGettone(email);
             var profilo = await client.GetAsync("/Dipendente/Profilo");
             var htmlProfilo = await profilo.Content.ReadAsStringAsync();
             var preferenze = await client.GetAsync("/Dipendente/Profilo/Preferenze");
@@ -617,7 +588,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Il_pulsante_Esci_e_un_form_post_con_token_antiforgery()
         {
-            var client = await Collegato(Dipendente);
+            var client = await CollegatoSenzaGettone(Dipendente);
 
             var html = await client.GetStringAsync("/Dipendente/Profilo");
             var form = Regex.Match(html,
@@ -636,7 +607,7 @@ namespace PortPlanner.Tests
         [InlineData(Capogruppo, "/Capogruppo/Home")]
         public async Task Esci_dal_desktop_chiude_la_sessione(string email, string pagina)
         {
-            using var client = await Collegato(email);
+            using var client = await CollegatoSenzaGettone(email);
 
             var html = await client.GetStringAsync(pagina);
             var form = Regex.Match(html, "<form[^>]*id=\"POST_LogOut\"[^>]*>.*?</form>", RegexOptions.Singleline).Value;
@@ -652,7 +623,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Dipendente_a_chiamata_apre_la_disponibilita()
         {
-            var client = await Collegato(DipendenteAChiamata);
+            var client = await CollegatoSenzaGettone(DipendenteAChiamata);
 
             var risposta = await client.GetAsync("/Dipendente/Disponibilita");
             var html = await risposta.Content.ReadAsStringAsync();
@@ -666,7 +637,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Toast_dipendente_mostra_esito_errore_e_annulla_POST()
         {
-            using var client = await Collegato(DipendenteAChiamata);
+            using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
             var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
             var salvata = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
@@ -695,7 +666,7 @@ namespace PortPlanner.Tests
                 await (await client.GetAsync(Destinazione(annullamento))).Content.ReadAsStringAsync());
             Assert.Contains("Preferenze di slot ripristinate.", htmlRipristino);
 
-            using var clientErrore = await Collegato(DipendenteAChiamata);
+            using var clientErrore = await CollegatoSenzaGettone(DipendenteAChiamata);
             var paginaErrore = await clientErrore.GetStringAsync("/Dipendente/Profilo/Preferenze");
             var errore = await clientErrore.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
@@ -714,7 +685,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Annulla_monouso_rifiuta_secondo_utilizzo()
         {
-            using var client = await Collegato(DipendenteAChiamata);
+            using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
             var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
             await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
@@ -745,7 +716,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Snapshot_non_applicabile_ad_altro_dipendente()
         {
-            using var client = await Collegato(DipendenteAChiamata);
+            using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
             var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
             var tokenPreferenze = TokenAntiforgery(pagina);
             var profilo = await client.GetStringAsync("/Dipendente/Profilo");
@@ -776,7 +747,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ripristino_disponibilita_rifiuta_stato_modificato()
         {
-            using var client = await Collegato(DipendenteAChiamata);
+            using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
             var html = await client.GetStringAsync("/Dipendente/Disponibilita");
             var token = TokenAntiforgery(html);
             var settimana = Regex.Match(html, "name=\"InizioSettimana\" value=\"([^\"]+)\"").Groups[1].Value;
@@ -817,7 +788,7 @@ namespace PortPlanner.Tests
             Assert.Equal(HttpStatusCode.Redirect, nuovoSalvataggio.StatusCode);
             var giorno = Assert.Single(modificabili.OrderBy(g => g.Indice).Take(1));
             bool statoModificato;
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var dipendente = await db.Dipendenti.Include(d => d.Utente)
@@ -843,7 +814,7 @@ namespace PortPlanner.Tests
                 }));
 
             Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
-            using var verifica = _app.Services.CreateScope();
+            using var verifica = App.Services.CreateScope();
             var dbVerifica = verifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var persona = await dbVerifica.Dipendenti.Include(d => d.Utente)
                 .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
@@ -855,7 +826,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Ripristino_preferenze_rifiuta_stato_modificato()
         {
-            using var client = await Collegato(DipendenteAChiamata);
+            using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
             var html = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
             var token = TokenAntiforgery(html);
             var salvataggio = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
@@ -866,7 +837,7 @@ namespace PortPlanner.Tests
                 }));
             Assert.Equal(HttpStatusCode.Redirect, salvataggio.StatusCode);
 
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var dipendente = await db.Dipendenti.Include(d => d.Utente)
@@ -883,7 +854,7 @@ namespace PortPlanner.Tests
                 }));
 
             Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
-            using var verifica = _app.Services.CreateScope();
+            using var verifica = App.Services.CreateScope();
             var dbVerifica = verifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var persona = await dbVerifica.Dipendenti.Include(d => d.Utente)
                 .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
@@ -894,7 +865,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Disponibilita_fuori_intervallo_reindirizza()
         {
-            using var client = await Collegato(DipendenteAChiamata);
+            using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
 
             HttpResponseMessage risposta = null;
             var errore = await Record.ExceptionAsync(async () =>
@@ -915,7 +886,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Dipendente_a_contratto_viene_reindirizzato_ai_turni_dalla_disponibilita()
         {
-            var client = await Collegato(Dipendente);
+            var client = await CollegatoSenzaGettone(Dipendente);
 
             var risposta = await client.GetAsync("/Dipendente/Disponibilita");
 
@@ -927,7 +898,7 @@ namespace PortPlanner.Tests
         [InlineData(Capogruppo, "/Capogruppo")]
         public async Task Un_altro_profilo_nell_area_dipendente_va_alla_propria_home(string email, string home)
         {
-            var client = await Collegato(email);
+            var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync("/Dipendente/Turni");
 
@@ -937,7 +908,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_dashboard_manda_il_dipendente_alla_schermata_turni()
         {
-            var client = await Collegato(Dipendente);
+            var client = await CollegatoSenzaGettone(Dipendente);
 
             var risposta = await client.GetAsync("/Dashboard/Index");
 
@@ -949,7 +920,7 @@ namespace PortPlanner.Tests
         [InlineData(Capogruppo, "/Capogruppo")]
         public async Task La_dashboard_manda_alla_home_del_profilo(string email, string home)
         {
-            var client = await Collegato(email);
+            var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync("/Dashboard/Index");
 
@@ -961,7 +932,7 @@ namespace PortPlanner.Tests
         [InlineData("//sito-esterno.example/")]
         public async Task Dopo_il_login_non_si_va_su_un_sito_esterno(string returnUrl)
         {
-            var risposta = await InviaLogin(Anonimo(), Supervisore, returnUrl);
+            var risposta = await InviaLogin(CreaClient(), Supervisore, returnUrl);
 
             Assert.Equal("/Dashboard/Index", Destinazione(risposta));
         }
@@ -969,7 +940,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Chi_e_gia_collegato_non_viene_mandato_su_un_sito_esterno()
         {
-            var client = await Collegato(Supervisore);
+            var client = await CollegatoSenzaGettone(Supervisore);
 
             var risposta = await client.GetAsync("/Login/Login?returnUrl=https://sito-esterno.example/");
 
@@ -979,7 +950,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Dopo_il_login_si_torna_alla_pagina_richiesta()
         {
-            var risposta = await InviaLogin(Anonimo(), Supervisore, "/Supervisore/Team");
+            var risposta = await InviaLogin(CreaClient(), Supervisore, "/Supervisore/Team");
 
             Assert.Equal("/Supervisore/Team", Destinazione(risposta));
         }
@@ -987,7 +958,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task La_home_del_supervisore_ha_i_dati_del_seed_e_i_collegamenti()
         {
-            var client = await Collegato(Supervisore);
+            var client = await CollegatoSenzaGettone(Supervisore);
 
             var html = await client.GetStringAsync("/Supervisore/Home");
             var dati = await client.GetStringAsync("/Supervisore/Home/Dati");
@@ -1018,7 +989,7 @@ namespace PortPlanner.Tests
         [InlineData(Dipendente)]
         public async Task I_dati_della_home_del_supervisore_sono_solo_suoi(string email)
         {
-            var client = await Collegato(email);
+            var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync("/Supervisore/Home/Dati");
 
@@ -1034,8 +1005,8 @@ namespace PortPlanner.Tests
         [InlineData(Dipendente, "Capogruppo", false)]
         public async Task La_live_sito_e_riservata_al_profilo_della_sua_area(string email, string area, bool autorizzato)
         {
-            using var client = await Collegato(email);
-            using var scope = _app.Services.CreateScope();
+            using var client = await CollegatoSenzaGettone(email);
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var sitoId = await db.Siti.Where(s => s.Ordine == 1).Select(s => s.Id).SingleAsync();
             using var risposta = await client.GetAsync($"/{area}/LiveSito?sitoId={sitoId}");
@@ -1064,7 +1035,7 @@ namespace PortPlanner.Tests
 
         private Guid AggiungiNotifica(string email, TipoNotifica tipo, string titolo, string link = null, bool letto = false)
         {
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var dipendenteId = db.Dipendenti
                 .Where(d => d.Utente.Email == email)
@@ -1087,7 +1058,7 @@ namespace PortPlanner.Tests
 
         private Guid AggiungiAvviso(string email, string titolo, string link = null, bool letto = false)
         {
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var capogruppoId = db.Team
                 .Where(t => t.DataArchiviazione == null && t.Capogruppo.Utente.Email == email)
@@ -1110,7 +1081,7 @@ namespace PortPlanner.Tests
 
         private string CapogruppoSenzaAvvisi()
         {
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             return db.Team
                 .Where(t => t.DataArchiviazione == null && t.CapogruppoId != null
@@ -1121,7 +1092,7 @@ namespace PortPlanner.Tests
 
         private string AltroCapogruppo(string email)
         {
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             return db.Team
                 .Where(t => t.DataArchiviazione == null && t.CapogruppoId != null
@@ -1138,7 +1109,7 @@ namespace PortPlanner.Tests
             AggiungiAvviso(AltroCapogruppo(Capogruppo), "Avviso estraneo");
             int tutti;
             int nonLetti;
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var id = db.Team.Where(t => t.Capogruppo.Utente.Email == Capogruppo)
@@ -1147,7 +1118,7 @@ namespace PortPlanner.Tests
                 nonLetti = db.Avvisi.Count(a => a.CapogruppoId == id && !a.Letto);
             }
 
-            using var client = await Collegato(Capogruppo);
+            using var client = await CollegatoSenzaGettone(Capogruppo);
             var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Capogruppo/Avvisi"));
 
             Assert.Contains("Avviso del team", html);
@@ -1161,7 +1132,7 @@ namespace PortPlanner.Tests
         public async Task Avvisi_lista_vuota_e_link_non_valido()
         {
             var email = CapogruppoSenzaAvvisi();
-            using var client = await Collegato(email);
+            using var client = await CollegatoSenzaGettone(email);
             var paginaVuota = await client.GetStringAsync("/Capogruppo/Avvisi");
             Assert.Contains("Nessun avviso", WebUtility.HtmlDecode(paginaVuota));
 
@@ -1194,7 +1165,7 @@ namespace PortPlanner.Tests
             var idSingolo = AggiungiAvviso(Capogruppo, "Avviso singolo", "/Capogruppo");
             var idTutti = AggiungiAvviso(Capogruppo, "Avviso da segnare tutti");
             var idAltro = AggiungiAvviso(AltroCapogruppo(Capogruppo), "Avviso altro team");
-            using var client = await Collegato(Capogruppo);
+            using var client = await CollegatoSenzaGettone(Capogruppo);
             var pagina = await client.GetStringAsync("/Capogruppo/Avvisi");
             var token = TokenAntiforgery(pagina);
 
@@ -1206,7 +1177,7 @@ namespace PortPlanner.Tests
                 }));
             Assert.Equal("/Capogruppo", Destinazione(singolo));
 
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 Assert.True(db.Avvisi.Single(a => a.Id == idSingolo).Letto);
@@ -1230,7 +1201,7 @@ namespace PortPlanner.Tests
                 }));
             Assert.Equal("/Capogruppo/Avvisi", Destinazione(annulla));
 
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 Assert.True(db.Avvisi.Single(a => a.Id == idSingolo).Letto);
@@ -1259,7 +1230,7 @@ namespace PortPlanner.Tests
             Guid idAvviso;
             Guid idCapogruppoPrecedente;
             string nuovaEmail;
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 idCapogruppoPrecedente = db.Dipendenti.Include(d => d.Utente)
@@ -1283,18 +1254,18 @@ namespace PortPlanner.Tests
                 idAvviso = avviso.Id;
             }
 
-            using var clientPrecedente = await Collegato(Capogruppo);
+            using var clientPrecedente = await CollegatoSenzaGettone(Capogruppo);
             var paginaPrecedente = await clientPrecedente.GetAsync("/Capogruppo/Avvisi");
             Assert.NotEqual(HttpStatusCode.OK, paginaPrecedente.StatusCode);
             Assert.DoesNotContain("Avviso del periodo precedente",
                 WebUtility.HtmlDecode(await paginaPrecedente.Content.ReadAsStringAsync()));
 
-            using var clientNuovo = await Collegato(nuovaEmail);
+            using var clientNuovo = await CollegatoSenzaGettone(nuovaEmail);
             var paginaNuovo = WebUtility.HtmlDecode(await clientNuovo.GetStringAsync("/Capogruppo/Avvisi"));
             Assert.DoesNotContain("Avviso del periodo precedente", paginaNuovo);
             Assert.Contains("Nessun avviso", paginaNuovo);
 
-            using var scopeVerifica = _app.Services.CreateScope();
+            using var scopeVerifica = App.Services.CreateScope();
             var dbVerifica = scopeVerifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             Assert.Equal(idCapogruppoPrecedente,
                 dbVerifica.Avvisi.Single(a => a.Id == idAvviso).CapogruppoId);
@@ -1305,7 +1276,7 @@ namespace PortPlanner.Tests
         {
             var idAssoluto = AggiungiNotifica(Dipendente, TipoNotifica.ContrattoCambiato, "Contratto cambiato", "https://sito-esterno.example/phish");
             var idVuoto = AggiungiNotifica(Dipendente, TipoNotifica.FerieApprovate, "Ferie approvate", "");
-            using var client = await Collegato(Dipendente);
+            using var client = await CollegatoSenzaGettone(Dipendente);
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
@@ -1327,7 +1298,7 @@ namespace PortPlanner.Tests
                 }));
             Assert.Equal("/Dipendente/Turni", Destinazione(clickFerie));
 
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             Assert.True(db.Notifiche.Single(n => n.Id == idAssoluto).Letto);
             Assert.True(db.Notifiche.Single(n => n.Id == idVuoto).Letto);
@@ -1340,7 +1311,7 @@ namespace PortPlanner.Tests
         public async Task Notifiche_segna_tutte_preserva_solo_filtri_validi(string filtro, string destinazione)
         {
             AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Notifica da leggere");
-            using var client = await Collegato(Dipendente);
+            using var client = await CollegatoSenzaGettone(Dipendente);
             var html = await client.GetStringAsync($"/Dipendente/Notifiche?filtro={filtro}");
             var valoreAtteso = filtro == "arbitrario" ? "" : filtro;
             Assert.Contains($"name=\"filtro\" value=\"{valoreAtteso}\"", html);
@@ -1359,7 +1330,7 @@ namespace PortPlanner.Tests
         public async Task Notifiche_annulla_mantiene_filtro_anche_con_snapshot_scaduto()
         {
             AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Notifica da leggere");
-            using var client = await Collegato(Dipendente);
+            using var client = await CollegatoSenzaGettone(Dipendente);
             var html = await client.GetStringAsync("/Dipendente/Notifiche?filtro=non-letti");
             var segna = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
                 new Dictionary<string, string>
@@ -1392,7 +1363,7 @@ namespace PortPlanner.Tests
         {
             var id1 = AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Nuovo turno 1");
             var id2 = AggiungiNotifica(Dipendente, TipoNotifica.TurnoModificato, "Turno modificato 2");
-            using var client = await Collegato(Dipendente);
+            using var client = await CollegatoSenzaGettone(Dipendente);
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
@@ -1413,7 +1384,7 @@ namespace PortPlanner.Tests
                 new Dictionary<string, string> { ["__RequestVerificationToken"] = tokenAnnulla }));
             Assert.Equal("/Dipendente/Notifiche", Destinazione(primoAnnulla));
 
-            using (var scope = _app.Services.CreateScope())
+            using (var scope = App.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 Assert.False(db.Notifiche.Single(n => n.Id == id1).Letto);
@@ -1431,7 +1402,7 @@ namespace PortPlanner.Tests
         public async Task Notifiche_annulla_rifiuta_snapshot_di_altro_utente()
         {
             var idAltro = AggiungiNotifica(DipendenteAChiamata, TipoNotifica.NuovoTurno, "Turno chiamato");
-            using var client = await Collegato(DipendenteAChiamata);
+            using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
 
             var paginaChiamato = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, paginaChiamato.StatusCode);
@@ -1452,7 +1423,7 @@ namespace PortPlanner.Tests
                 await (await client.GetAsync(Destinazione(annulla))).Content.ReadAsStringAsync());
             Assert.Contains("L'annullamento non è più disponibile.", esito);
 
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             Assert.True(db.Notifiche.Single(n => n.Id == idAltro).Letto);
         }
@@ -1462,7 +1433,7 @@ namespace PortPlanner.Tests
         {
             var idMio = AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Mia notifica");
             var idAltro = AggiungiNotifica(DipendenteAChiamata, TipoNotifica.NuovoTurno, "Altra notifica");
-            using var client = await Collegato(Dipendente);
+            using var client = await CollegatoSenzaGettone(Dipendente);
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
@@ -1472,7 +1443,7 @@ namespace PortPlanner.Tests
                 new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
             Assert.Equal(HttpStatusCode.Redirect, segna.StatusCode);
 
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             Assert.True(db.Notifiche.Single(n => n.Id == idMio).Letto);
             Assert.False(db.Notifiche.Single(n => n.Id == idAltro).Letto);

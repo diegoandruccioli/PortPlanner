@@ -139,8 +139,7 @@ namespace PortPlanner.Tests
             using var fabbrica = new WebApplicationFactory<Program>();
             using var app = fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
-                var opzioni = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                    .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+                var opzioni = ContestoDiTest.Opzioni();
                 services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
                 services.AddSingleton(opzioni);
             }));
