@@ -80,6 +80,24 @@ namespace PortPlanner.Tests
             Assert.Equal("Sito 1, Mar 17, Barca A: 2 team", cella.Descrizione);
         }
 
+        [Theory]
+        [InlineData(new string[0], null)]
+        [InlineData(new[] { "Team 2" }, "Capogruppo assente: Team 2")]
+        [InlineData(new[] { "Team 1", "Team 2" }, "Capogruppo assente: Team 1, Team 2")]
+        public void La_nota_del_capogruppo_assente_nomina_i_team_e_non_cambia_il_resto_della_cella(string[] team, string nota)
+        {
+            var griglia = Griglia(new int?[] { 2 });
+            griglia.Siti.Single().Giorni.Single().TeamCapogruppoAssente = team.ToList();
+            var model = new IndexViewModel();
+            model.SetGriglia(griglia, Oggi, (barca, data) => $"giorno/{barca}/{data:yyyy-MM-dd}", barca => $"barca/{barca}", sito => $"sito/{sito}");
+
+            var cella = model.Griglia.Righe.Single().Celle.Single();
+
+            Assert.Equal(nota, cella.CapogruppoAssente);
+            Assert.Equal($"giorno/{BarcaId}/2026-11-17", cella.Url);
+            Assert.Equal("Sito 1, Mar 17, Barca A: 2 team", cella.Descrizione);
+        }
+
         [Fact]
         public void La_cella_con_la_barca_ma_senza_team_resta_bianca_e_cliccabile()
         {

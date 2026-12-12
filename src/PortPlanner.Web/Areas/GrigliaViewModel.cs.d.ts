@@ -1,4 +1,4 @@
-//#hash:9s6IdIvSbzs=
+//#hash:iCspLdlOcPQ=
 declare module PortPlanner.Griglia.Server {
 	/** I pezzi della griglia sito per giorno, comuni alle Home e alla Pianificazione. Li disegna il componente pp-griglia.Una griglia pronta da disegnare per un certo numero di giorni. */
 	interface periodoGrigliaViewModel {
@@ -32,6 +32,8 @@ declare module PortPlanner.Griglia.Server {
 		url: string;
 		evidenziata: boolean;
 		numeroTeam: number;
+		/** La nota del marcatore rosso, per esempio "Capogruppo assente: Team 2". Vuota se non c'è niente da segnalare. */
+		capogruppoAssente: string;
 		/** Il testo letto da chi non vede la griglia. */
 		descrizione: string;
 	}

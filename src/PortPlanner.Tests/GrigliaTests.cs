@@ -61,6 +61,52 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Con_il_flag_il_giorno_elenca_i_team_con_il_capogruppo_assente_sul_sito_dove_lavorano()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+
+            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7, ConCapogruppiAssenti = true });
+
+            // Nel seed Anna Conti, capogruppo del Team 2, è assente da Oggi+2 a Oggi+3.
+            var segnalati = griglia.Siti
+                .SelectMany(s => s.Giorni.Where(g => g.TeamCapogruppoAssente.Count > 0).Select(g => (Sito: s, Giorno: g)))
+                .ToList();
+            Assert.Equal(new[] { Oggi.AddDays(2), Oggi.AddDays(3) }, segnalati.Select(x => x.Giorno.Data).Distinct().Order());
+            Assert.All(segnalati, x =>
+            {
+                Assert.Equal(new[] { "Team 2" }, x.Giorno.TeamCapogruppoAssente);
+                Assert.Contains(x.Giorno.Slot, s => s.TeamNome == "Team 2");
+            });
+        }
+
+        [Fact]
+        public async Task Senza_il_flag_i_team_con_il_capogruppo_assente_non_si_calcolano()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+
+            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7 });
+
+            Assert.All(griglia.Siti.SelectMany(s => s.Giorni), g => Assert.Empty(g.TeamCapogruppoAssente));
+        }
+
+        [Fact]
+        public async Task Il_capogruppo_assente_segnala_ogni_sito_dove_il_suo_team_lavora_nello_stesso_giorno()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var anna = contesto.Dipendenti.Single(d => d.Utente.Nome == "Anna");
+            var team2 = contesto.Team.Single(t => t.CapogruppoId == anna.Id);
+            var giorno = Oggi.AddDays(2);
+            var siti = contesto.AssegnazioniTeam.Where(a => a.TeamId == team2.Id && a.Data == giorno)
+                .Select(a => a.Barca.SitoId).Distinct().ToList();
+
+            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = giorno, Giorni = 1, ConCapogruppiAssenti = true });
+
+            var segnalati = griglia.Siti.Where(s => s.Giorni.Single().TeamCapogruppoAssente.Count > 0).Select(s => s.Id);
+            Assert.NotEmpty(siti);
+            Assert.Equal(siti.Order(), segnalati.Order());
+        }
+
+        [Fact]
         public async Task Oggi_le_barche_sono_sui_siti_1_e_2_e_gli_altri_due_sono_liberi()
         {
             var griglia = await GrigliaDelSeed(7);

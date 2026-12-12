@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Services.Pianificazione
 {
@@ -15,6 +16,9 @@ namespace PortPlanner.Services.Pianificazione
 
         // Le anomalie costano altre letture: le chiede solo chi le mostra.
         public bool ConAnomalie { get; set; }
+
+        // Chiede quali team hanno il capogruppo assente nel giorno: la Home del supervisore li segnala.
+        public bool ConCapogruppiAssenti { get; set; }
     }
 
     public class GrigliaDTO
@@ -58,6 +62,10 @@ namespace PortPlanner.Services.Pianificazione
 
         // Team diversi che lavorano nel giorno: lo stesso team in più slot conta una volta.
         public int NumeroTeam { get; set; }
+
+        // I team di quel giorno il cui capogruppo ha un'assenza approvata, in ordine di nome.
+        // Vuoto se non sono stati chiesti (ConCapogruppiAssenti).
+        public List<string> TeamCapogruppoAssente { get; set; } = new();
 
         // Sempre quattro, nell'ordine della giornata.
         public List<SlotGrigliaDTO> Slot { get; set; }
@@ -128,7 +136,26 @@ namespace PortPlanner.Services.Pianificazione
             if (qry.ConAnomalie)
                 await AggiungiAnomalie(griglia, da, a);
 
+            if (qry.ConCapogruppiAssenti)
+                await AggiungiCapogruppiAssenti(griglia, da, a);
+
             return griglia;
+        }
+
+        // Il capogruppo assente resta il capogruppo: il team lavora comunque e la richiesta passa al supervisore.
+        private async Task AggiungiCapogruppiAssenti(GrigliaDTO griglia, DateOnly da, DateOnly a)
+        {
+            var assenti = await _assenze.Query(new CapogruppiAssentiQuery { Dal = da, Al = a });
+
+            foreach (var sito in griglia.Siti)
+            foreach (var giorno in sito.Giorni)
+            {
+                giorno.TeamCapogruppoAssente = assenti
+                    .Where(x => x.SitoId == sito.Id && x.Data == giorno.Data)
+                    .Select(x => x.TeamNome)
+                    .OrderBy(nome => nome, StringComparer.CurrentCulture)
+                    .ToList();
+            }
         }
 
         // Su un sito c'è al massimo una barca al giorno: la partenza di una precede l'arrivo della successiva.

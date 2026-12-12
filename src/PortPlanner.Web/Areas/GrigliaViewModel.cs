@@ -60,6 +60,9 @@ namespace PortPlanner.Web.Areas
         public bool Evidenziata { get; set; }
         public int NumeroTeam { get; set; }
 
+        // La nota del marcatore rosso, per esempio "Capogruppo assente: Team 2". Vuota se non c'è niente da segnalare.
+        public string CapogruppoAssente { get; set; }
+
         // Il testo letto da chi non vede la griglia.
         public string Descrizione { get; set; }
     }

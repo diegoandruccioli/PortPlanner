@@ -80,6 +80,7 @@ $griglia-linea: $border-width solid $gray-500;
 
 // Cella e barra stanno sulla stessa riga: la barra in alto, il contenuto della cella in basso.
 .pp-griglia-cella {
+    position: relative;
     grid-row: 1;
     display: flex;
     align-items: flex-end;
@@ -91,9 +92,39 @@ $griglia-linea: $border-width solid $gray-500;
     text-decoration: none;
 }
 
-a.pp-griglia-cella:hover,
-a.pp-griglia-cella:focus-visible {
-    box-shadow: inset 0 0 0 2px $primary;
+// Il link copre tutta la cella; il marcatore gli sta sopra e non lo attiva.
+.pp-griglia-apri {
+    position: absolute;
+    inset: 0;
+
+    &:hover,
+    &:focus-visible {
+        box-shadow: inset 0 0 0 2px $primary;
+    }
+}
+
+// Capogruppo assente: cerchio rosso con triangolo, in basso a destra della cella.
+.pp-griglia-marcatore {
+    position: absolute;
+    right: .25rem;
+    bottom: .25rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 1px solid $danger-border-subtle;
+    border-radius: 50%;
+    background: $danger-bg-subtle;
+    color: $danger-text-emphasis;
+    font-size: .7rem;
+
+    &:hover,
+    &:focus-visible {
+        box-shadow: 0 0 0 2px $danger-text-emphasis;
+    }
 }
 
 .pp-griglia-barra {
