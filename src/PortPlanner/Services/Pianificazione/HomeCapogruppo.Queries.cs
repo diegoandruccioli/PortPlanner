@@ -96,20 +96,32 @@ namespace PortPlanner.Services.Pianificazione
 
     public partial class PianificazioneService
     {
-        private static SegmentoDTO SegmentoDelTeam(Slot slot, Guid teamId, bool gestita,
+        // La regola degli stati di uno slot per un team, condivisa da Home, Pianificazione del capogruppo e scheda barca.
+        // L'assegnazione propria prevale sul blocco e vale anche su una barca non gestita.
+        internal static (StatoSegmento Stato, string AltroTeam) SegmentoDelTeam(Guid teamId, bool gestita,
             AssegnazioneTeam assegnazione, bool bloccato, bool iniziato)
         {
-            // L'assegnazione prevale sul blocco.
             if (assegnazione?.TeamId == teamId)
-                return new(slot, assegnazione.Origine == OrigineAssegnazione.Supervisore ? StatoSegmento.Imposto : StatoSegmento.Scelto);
+                return (assegnazione.Origine == OrigineAssegnazione.Supervisore ? StatoSegmento.Imposto : StatoSegmento.Scelto, null);
             if (!gestita)
-                return new(slot, StatoSegmento.Vuoto);
+                return (StatoSegmento.Vuoto, null);
             if (assegnazione != null)
-                return new(slot, StatoSegmento.AltroTeam, assegnazione.Team.Nome);
+                return (StatoSegmento.AltroTeam, assegnazione.Team.Nome);
             if (bloccato)
-                return new(slot, StatoSegmento.NonLavorativo);
-            return new(slot, iniziato ? StatoSegmento.Vuoto : StatoSegmento.DaScegliere);
+                return (StatoSegmento.NonLavorativo, null);
+            return (iniziato ? StatoSegmento.Vuoto : StatoSegmento.DaScegliere, null);
         }
+
+        // Il team gestisce la barca. Home e Pianificazione del capogruppo escludono un gestore archiviato
+        // (conArchiviati: false). La scheda barca del supervisore lo conta (conArchiviati: true): deve
+        // mostrare chi gestisce ancora la barca per poterla riassegnare.
+        internal static bool Gestita(Barca barca, Guid teamId, bool conArchiviati) =>
+            barca.Gestione?.TeamGestoreId == teamId
+                && (conArchiviati || barca.Gestione.TeamGestore.DataArchiviazione == null);
+
+        // Su un sito c'è al massimo una barca al giorno: la partenza di una precede l'arrivo della successiva.
+        internal static Barca BarcaDelGiorno(IEnumerable<Barca> barche, DateOnly data) =>
+            barche.SingleOrDefault(b => b.Arrivo <= data && data <= b.Partenza);
 
         public async Task<HomeCapogruppoDTO> Query(HomeCapogruppoQuery qry)
         {
@@ -130,7 +142,7 @@ namespace PortPlanner.Services.Pianificazione
                 .OrderBy(b => b.Arrivo)
                 .ToListAsync();
 
-            bool Gestita(Barca b) => b.Gestione?.TeamGestoreId == qry.TeamId && b.Gestione.TeamGestore.DataArchiviazione == null;
+            bool GestitaDalTeam(Barca b) => Gestita(b, qry.TeamId, conArchiviati: false);
 
             bool Iniziato(DateOnly data, Slot slot) => RichiesteTempo.InizioSlot(data, slot) <= qry.Istante;
 
@@ -139,7 +151,8 @@ namespace PortPlanner.Services.Pianificazione
                 var assegnazione = barca?.AssegnazioniTeam.SingleOrDefault(x => x.Data == data && x.Slot == slot);
 
                 var bloccato = barca?.SlotNonLavorativi.Any(x => x.Data == data && x.Slot == slot) == true;
-                return SegmentoDelTeam(slot, qry.TeamId, barca != null && Gestita(barca), assegnazione, bloccato, Iniziato(data, slot));
+                var (stato, altroTeam) = SegmentoDelTeam(qry.TeamId, barca != null && GestitaDalTeam(barca), assegnazione, bloccato, Iniziato(data, slot));
+                return new(slot, stato, altroTeam);
             }
 
             var nomiSiti = siti.ToDictionary(s => s.Id, s => s.Nome);
@@ -165,7 +178,7 @@ namespace PortPlanner.Services.Pianificazione
                 Iniziato(t.Data, t.Slot) && qry.Istante < RichiesteTempo.FineSlot(t.Data, t.Slot));
 
             var daPianificare = barche
-                .Where(Gestita)
+                .Where(GestitaDalTeam)
                 .Select(b =>
                 {
                     var primo = b.Arrivo > qry.Oggi ? b.Arrivo : qry.Oggi;
@@ -191,7 +204,7 @@ namespace PortPlanner.Services.Pianificazione
                     var giorniDelSito = giorni.Select(data =>
                     {
                         // Su un sito c'è al massimo una barca al giorno.
-                        var barca = delSito.SingleOrDefault(b => b.Arrivo <= data && data <= b.Partenza);
+                        var barca = BarcaDelGiorno(delSito, data);
 
                         return new GiornoCapogruppoDTO
                         {
@@ -206,11 +219,11 @@ namespace PortPlanner.Services.Pianificazione
                         Id = sito.Id,
                         Nome = sito.Nome,
                         TeamAlLavoroAdesso = adesso?.Dove.Any(d => d.SitoId == sito.Id) == true,
-                        Attenuata = delSito.Any(Gestita) == false && giorniDelSito
+                        Attenuata = delSito.Any(GestitaDalTeam) == false && giorniDelSito
                             .SelectMany(g => g.Segmenti)
                             .All(s => s.Stato is not (StatoSegmento.Scelto or StatoSegmento.Imposto)),
                         Barche = delSito
-                            .Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, Gestita(b)))
+                            .Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, GestitaDalTeam(b)))
                             .ToList(),
                         Giorni = giorniDelSito
                     };
