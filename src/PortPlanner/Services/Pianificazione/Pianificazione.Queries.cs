@@ -134,7 +134,7 @@ namespace PortPlanner.Services.Pianificazione
         // Su un sito c'è al massimo una barca al giorno: la partenza di una precede l'arrivo della successiva.
         private static GiornoSitoDTO Giorno(List<Barca> barcheDelSito, DateOnly data)
         {
-            var barca = barcheDelSito.SingleOrDefault(b => b.Arrivo <= data && data <= b.Partenza);
+            var barca = BarcaDelGiorno(barcheDelSito, data);
 
             var slot = Enum.GetValues<Slot>().Select(s =>
             {

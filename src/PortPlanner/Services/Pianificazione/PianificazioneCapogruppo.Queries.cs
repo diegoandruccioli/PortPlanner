@@ -81,33 +81,22 @@ namespace PortPlanner.Services.Pianificazione
                 ? await AnomalieDelTeam(qry.TeamId, da, a)
                 : new Dictionary<(Guid, DateOnly, Slot), List<string>>();
 
-            bool Gestita(Barca b) => b.Gestione?.TeamGestoreId == qry.TeamId && b.Gestione.TeamGestore.DataArchiviazione == null;
+            bool GestitaDalTeam(Barca b) => Gestita(b, qry.TeamId, conArchiviati: false);
 
             SegmentoPianificazioneDTO Segmento(Barca barca, DateOnly data, Slot slot)
             {
                 var assegnazione = barca?.AssegnazioniTeam.SingleOrDefault(x => x.Data == data && x.Slot == slot);
-
-                // L'assegnazione vince sul blocco.
-                if (assegnazione?.TeamId == qry.TeamId)
-                {
-                    return new SegmentoPianificazioneDTO(slot,
-                        assegnazione.Origine == OrigineAssegnazione.Supervisore ? StatoSegmento.Imposto : StatoSegmento.Scelto,
-                        null,
-                        anomalie.GetValueOrDefault((barca.Id, data, slot)) ?? new List<string>());
-                }
-
-                if (barca == null || Gestita(barca) == false)
-                    return Senza(slot, StatoSegmento.Vuoto);
-
-                if (assegnazione != null)
-                    return new SegmentoPianificazioneDTO(slot, StatoSegmento.AltroTeam, assegnazione.Team.Nome, new List<string>());
-
-                if (barca.SlotNonLavorativi.Any(x => x.Data == data && x.Slot == slot))
-                    return Senza(slot, StatoSegmento.NonLavorativo);
-
+                var bloccato = barca?.SlotNonLavorativi.Any(x => x.Data == data && x.Slot == slot) == true;
                 // Uno slot già iniziato non si sceglie più.
                 var iniziato = RichiesteTempo.InizioSlot(data, slot) <= qry.Istante;
-                return Senza(slot, iniziato ? StatoSegmento.Vuoto : StatoSegmento.DaScegliere);
+
+                var (stato, altroTeam) = SegmentoDelTeam(qry.TeamId, barca != null && GestitaDalTeam(barca), assegnazione, bloccato, iniziato);
+
+                // Le anomalie sono solo quelle degli slot propri.
+                var anomalieDelloSlot = stato is StatoSegmento.Scelto or StatoSegmento.Imposto
+                    ? anomalie.GetValueOrDefault((barca.Id, data, slot)) ?? new List<string>()
+                    : new List<string>();
+                return new SegmentoPianificazioneDTO(slot, stato, altroTeam, anomalieDelloSlot);
             }
 
             return new PianificazioneCapogruppoDTO
@@ -121,11 +110,11 @@ namespace PortPlanner.Services.Pianificazione
                     {
                         Id = sito.Id,
                         Nome = sito.Nome,
-                        Barche = delSito.Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, Gestita(b))).ToList(),
+                        Barche = delSito.Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, GestitaDalTeam(b))).ToList(),
                         Giorni = giorni.Select(data =>
                         {
                             // Su un sito c'è al massimo una barca al giorno.
-                            var barca = delSito.SingleOrDefault(b => b.Arrivo <= data && data <= b.Partenza);
+                            var barca = BarcaDelGiorno(delSito, data);
 
                             return new GiornoPianificazioneCapogruppoDTO
                             {
@@ -138,9 +127,6 @@ namespace PortPlanner.Services.Pianificazione
                 }).ToList()
             };
         }
-
-        private static SegmentoPianificazioneDTO Senza(Slot slot, StatoSegmento stato) =>
-            new(slot, stato, null, new List<string>());
 
         // Le anomalie dei soli turni del team: degli altri team non si legge nemmeno una persona.
         private async Task<Dictionary<(Guid BarcaId, DateOnly Data, Slot Slot), List<string>>> AnomalieDelTeam(Guid teamId, DateOnly da, DateOnly a)
