@@ -6,12 +6,12 @@
     const durata = Number(datiToast?.dataset.durata) || 6000;
     const azioni = PortPlanner.azioni(document.body, "team", residua > 0 ? Math.min(residua, durata) : durata);
     if (datiToast && formUndo) {
-        azioni.mostraAnnullabile(datiToast.dataset.message, residua > 0 ? () => {
+        azioni.mostraAnnullabile(datiToast.dataset.message!, residua > 0 ? () => {
             if (performance.now() >= scadenza) {
-                document.querySelector<HTMLButtonElement>("#avviso [data-annulla]").hidden = true;
+                document.querySelector<HTMLButtonElement>("#avviso [data-annulla]")!.hidden = true;
                 return;
             }
-            formUndo.querySelector<HTMLInputElement>("[name=token]").value = datiToast.dataset.token;
+            formUndo.querySelector<HTMLInputElement>("[name=token]")!.value = datiToast.dataset.token!;
             formUndo.requestSubmit();
         } : undefined);
     }
@@ -20,7 +20,7 @@
     const capogruppoModifica = document.querySelector<HTMLSelectElement>("#capogruppoModifica");
     if (formModifica && capogruppoModifica) {
         const nomeCapogruppo = (opzione: HTMLOptionElement) => opzione.textContent.split(" · ")[0];
-        const finestraModifica = formModifica.closest<HTMLElement>(".modal");
+        const finestraModifica = formModifica.closest<HTMLElement>(".modal")!;
         const modaleModifica = (window as any).bootstrap.Modal.getOrCreateInstance(finestraModifica);
         let confermato = false;
         formModifica.addEventListener("submit", async evento => {
@@ -29,7 +29,7 @@
             if (confermato || !attuale || !scelto || scelto === attuale)
                 return;
             evento.preventDefault();
-            const nomeTeam = formModifica.querySelector<HTMLInputElement>("[name=nome]").defaultValue;
+            const nomeTeam = formModifica.querySelector<HTMLInputElement>("[name=nome]")!.defaultValue;
             await new Promise<void>(risolvi => {
                 finestraModifica.addEventListener("hidden.bs.modal", () => risolvi(), { once: true });
                 modaleModifica.hide();
@@ -54,14 +54,14 @@
         return;
 
     const squadra = new Map(Array.from(gestione.querySelectorAll<HTMLElement>("div[data-team]"),
-        elemento => [elemento.dataset.team, elemento.dataset]));
+        elemento => [elemento.dataset.team!, elemento.dataset] as [string, DOMStringMap]));
     const persone = Array.from(gestione.querySelectorAll<HTMLTemplateElement>("template[data-persona]"));
     const teamSelezionato = gestione.dataset.teamSelezionato;
-    const form = gestione.querySelector<HTMLFormElement>("#appartenenzaTeam");
-    const finestra = gestione.querySelector<HTMLElement>("#sceltaMembroTeam");
+    const form = gestione.querySelector<HTMLFormElement>("#appartenenzaTeam")!;
+    const finestra = gestione.querySelector<HTMLElement>("#sceltaMembroTeam")!;
     const modale = (window as any).bootstrap.Modal.getOrCreateInstance(finestra);
-    const elenco = finestra.querySelector<HTMLElement>("[data-opzioni-membri]");
-    const continua = finestra.querySelector<HTMLButtonElement>("[data-continua-membri]");
+    const elenco = finestra.querySelector<HTMLElement>("[data-opzioni-membri]")!;
+    const continua = finestra.querySelector<HTMLButtonElement>("[data-continua-membri]")!;
 
     interface Opzione {
         valore: string;
@@ -71,13 +71,13 @@
 
     function scegli(titolo: string, opzioni: Opzione[], conferma = "Continua",
         istruzioni = ""): Promise<string | null> {
-        finestra.querySelector(".modal-title").textContent = titolo;
-        finestra.querySelector("[data-istruzioni-membri]").textContent = istruzioni;
+        finestra.querySelector(".modal-title")!.textContent = titolo;
+        finestra.querySelector("[data-istruzioni-membri]")!.textContent = istruzioni;
         continua.textContent = conferma;
         continua.disabled = true;
 
         return new Promise(risolvi => {
-            let scelta: string = null;
+            let scelta: string | null = null;
             elenco.replaceChildren();
             for (const opzione of opzioni) {
                 const etichetta = document.createElement("label");
@@ -104,11 +104,11 @@
         if (mostraTeam && persona.dataset.team) {
             const appartenenza = document.createElement("span");
             appartenenza.className = "small ms-2";
-            appartenenza.textContent = "ora in " + squadra.get(persona.dataset.team).nome;
+            appartenenza.textContent = "ora in " + squadra.get(persona.dataset.team)!.nome;
             contenuto.append(appartenenza);
         }
         return {
-            valore: persona.dataset.persona, contenuto,
+            valore: persona.dataset.persona!, contenuto,
             gruppo: mostraTeam ? (persona.dataset.team ? "Altri team" : "Senza team") : undefined
         };
     }
@@ -125,11 +125,11 @@
 
     async function modifica(persona: HTMLTemplateElement, destinazioneId: string, ruolo = "") {
         const { persona: id, nome, team: provenienzaId } = persona.dataset;
-        const da = squadra.get(provenienzaId);
+        const da = squadra.get(provenienzaId!);
         const a = squadra.get(destinazioneId);
         const ultimo = da?.membri === "1";
         const cambiaCapogruppo = da && !ultimo && da.capogruppoId === id;
-        let sostituto: string = null;
+        let sostituto: string | null = null;
         if (ultimo && Number(da.richiesteBloccanti) > 0) {
             azioni.mostraErrore("Il team ha richieste future ancora modificabili. L’archiviazione è bloccata.");
             return;
@@ -149,7 +149,7 @@
         }
 
         if (da) {
-            const turni = gestione.querySelector<HTMLTemplateElement>('template[data-turni="' + id + '"]');
+            const turni = gestione!.querySelector<HTMLTemplateElement>('template[data-turni="' + id + '"]')!;
             const righe = a
                 ? ["Da " + da.nome + " (capogruppo " + da.capogruppo + ") → A " + a.nome
                     + " (capogruppo " + a.capogruppo + "). Lo spostamento è definitivo."]
@@ -163,7 +163,7 @@
             turni.content.querySelectorAll<HTMLElement>("span").forEach(t =>
                 righe.push(t.textContent + (ultimo && t.dataset.team === provenienzaId ? " · verrà liberato" : " · resta assegnato")));
             if (!ultimo) {
-                const responsabile = sostituto ? persone.find(p => p.dataset.persona === sostituto).dataset.nome : da.capogruppo;
+                const responsabile = sostituto ? persone.find(p => p.dataset.persona === sostituto)!.dataset.nome : da.capogruppo;
                 righe.push((sostituto ? "Nuovo capogruppo di " + da.nome + " · " : "Capogruppo di " + da.nome + " · ")
                     + responsabile + " riceverà un avviso.");
             }
@@ -184,28 +184,28 @@
             versioneProvenienza: da?.versione, versioneDestinazione: a?.versione, confermata: da ? "true" : "false"
         };
         Object.entries(valori).forEach(([chiave, valore]) =>
-            form.querySelector<HTMLInputElement>('[name="' + chiave + '"]').value = valore ?? "");
+            form.querySelector<HTMLInputElement>('[name="' + chiave + '"]')!.value = valore ?? "");
         form.requestSubmit();
     }
 
     document.querySelectorAll<HTMLButtonElement>("[data-aggiungi-membro]").forEach(bottone => {
         const dropdown = (window as any).bootstrap.Dropdown.getOrCreateInstance(bottone);
-        const menu = bottone.parentElement.querySelector<HTMLElement>("[data-elenco-aggiunta]");
-        const ricerca = menu.querySelector<HTMLInputElement>("input[type=search]");
-        const risultati = menu.querySelector<HTMLElement>("[data-risultati-aggiunta]");
+        const menu = bottone.parentElement!.querySelector<HTMLElement>("[data-elenco-aggiunta]")!;
+        const ricerca = menu.querySelector<HTMLInputElement>("input[type=search]")!;
+        const risultati = menu.querySelector<HTMLElement>("[data-risultati-aggiunta]")!;
         const candidati = persone.filter(p => p.dataset.ruolo === bottone.dataset.aggiungiMembro
             && p.dataset.team !== teamSelezionato && (!p.dataset.team || squadra.has(p.dataset.team)));
         function render() {
             risultati.replaceChildren();
             const filtri = ricerca.value.trim().toLocaleLowerCase("it").split(/\s+/);
-            let gruppo: string;
-            for (const persona of candidati.filter(p => filtri.every(f => p.dataset.nome.toLocaleLowerCase("it").includes(f)))) {
+            let gruppo: string | undefined;
+            for (const persona of candidati.filter(p => filtri.every(f => p.dataset.nome!.toLocaleLowerCase("it").includes(f)))) {
                 const opzione = opzionePersona(persona, true);
                 if (gruppo !== opzione.gruppo) {
                     gruppo = opzione.gruppo;
                     const intestazione = document.createElement("div");
                     intestazione.className = "list-group-item list-group-item-secondary small fw-semibold";
-                    intestazione.textContent = gruppo;
+                    intestazione.textContent = gruppo!;
                     risultati.append(intestazione);
                 }
                 const scegliPersona = document.createElement("button");
@@ -214,7 +214,7 @@
                 scegliPersona.append(opzione.contenuto);
                 scegliPersona.onclick = async () => {
                     dropdown.hide();
-                    await modifica(persona, teamSelezionato, bottone.dataset.aggiungiMembro);
+                    await modifica(persona, teamSelezionato!, bottone.dataset.aggiungiMembro!);
                     bottone.focus();
                 };
                 risultati.append(scegliPersona);
@@ -239,7 +239,7 @@
                     azioni.mostraErrore("Il lavoratore ha cambiato team. Ricarica la pagina.");
                     return;
                 }
-                const a = sposta ? await scegliDestinazione(persona.dataset.nome) : "";
+                const a = sposta ? await scegliDestinazione(persona.dataset.nome!) : "";
                 if (a !== null)
                     await modifica(persona, a);
             } finally {

@@ -6,23 +6,23 @@
     const azioni = PortPlanner.azioni<any>(pagina, "assenze", 10000);
     azioni.mostraSalvato("Annulla", () => "Decisione annullata.");
 
-    const finestraMalattia = document.getElementById("registraMalattia");
+    const finestraMalattia = document.getElementById("registraMalattia")!;
     const modaleMalattia = (window as any).bootstrap.Modal.getOrCreateInstance(finestraMalattia);
-    const dipendenteMalattia = finestraMalattia.querySelector<HTMLSelectElement>("#dipendenteMalattia");
-    const dalMalattia = finestraMalattia.querySelector<HTMLInputElement>("#dalMalattia");
-    const alMalattia = finestraMalattia.querySelector<HTMLInputElement>("#alMalattia");
-    const motivoMalattia = finestraMalattia.querySelector<HTMLTextAreaElement>("#motivoMalattia");
-    const registraMalattia = finestraMalattia.querySelector<HTMLButtonElement>("[data-registra-malattia]");
+    const dipendenteMalattia = finestraMalattia.querySelector<HTMLSelectElement>("#dipendenteMalattia")!;
+    const dalMalattia = finestraMalattia.querySelector<HTMLInputElement>("#dalMalattia")!;
+    const alMalattia = finestraMalattia.querySelector<HTMLInputElement>("#alMalattia")!;
+    const motivoMalattia = finestraMalattia.querySelector<HTMLTextAreaElement>("#motivoMalattia")!;
+    const registraMalattia = finestraMalattia.querySelector<HTMLButtonElement>("[data-registra-malattia]")!;
 
-    const finestraRifiuto = document.getElementById("rifiutaRichiesta");
+    const finestraRifiuto = document.getElementById("rifiutaRichiesta")!;
     const modaleRifiuto = (window as any).bootstrap.Modal.getOrCreateInstance(finestraRifiuto);
-    const motivoRifiuto = finestraRifiuto.querySelector<HTMLTextAreaElement>("#motivoRifiuto");
-    const confermaRifiuto = finestraRifiuto.querySelector<HTMLButtonElement>("[data-conferma-rifiuto]");
-    let assenzaDaRifiutare: string = null;
+    const motivoRifiuto = finestraRifiuto.querySelector<HTMLTextAreaElement>("#motivoRifiuto")!;
+    const confermaRifiuto = finestraRifiuto.querySelector<HTMLButtonElement>("[data-conferma-rifiuto]")!;
+    let assenzaDaRifiutare: string | null = null;
 
     async function approva(bottone: HTMLButtonElement, assenzaId: string) {
         try {
-            const url = new URL(pagina.dataset.urlTurniCoinvolti, location.href);
+            const url = new URL(pagina!.dataset.urlTurniCoinvolti!, location.href);
             url.searchParams.set("assenzaId", assenzaId);
             const risposta = await fetch(url.toString(), {
                 credentials: "same-origin",
@@ -34,7 +34,7 @@
             }
 
             const dati: { turni: Array<{ descrizione: string }> } = await risposta.json();
-            const card = bottone.closest<HTMLElement>("[data-assenza-id]");
+            const card = bottone.closest<HTMLElement>("[data-assenza-id]")!;
             const nome = card.querySelector("strong")?.textContent?.trim() ?? "il dipendente";
             const periodo = card.querySelector(".badge-stato-assenza")?.textContent?.trim() ?? "";
             const righe = ["Periodo: " + periodo];

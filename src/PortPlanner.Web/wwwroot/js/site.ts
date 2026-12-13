@@ -55,9 +55,9 @@ namespace utilities {
      * Naviga un url mantenendo la funzionalità di +ctrl per aprire in una nuova tab
      */
     export function navigateUrlExcludeOnitNotNavigate(url: string) {
-        if (event.target instanceof HTMLButtonElement == false &&
-            event.target instanceof HTMLAnchorElement == false &&
-            (event.target instanceof HTMLTableCellElement && event.target.hasAttribute('data-onit-not-navigate') == false)
+        if (event!.target instanceof HTMLButtonElement == false &&
+            event!.target instanceof HTMLAnchorElement == false &&
+            (event!.target instanceof HTMLTableCellElement && event!.target.hasAttribute('data-onit-not-navigate') == false)
         ) {
             if (window.event && (<KeyboardEvent>window.event).ctrlKey) {
                 window.open(url)
@@ -152,23 +152,23 @@ namespace utilities {
         return urlBase.pathname + '?' + params.toString();
     }
 
-    export function alertError(text: string, duration = 0, onclickCallback = null) {
+    export function alertError(text: string, duration = 0, onclickCallback: Function | null = null) {
         alertToastify(text, 'error', duration, onclickCallback);
     }
 
-    export function alertInfo(text: string, duration = 0, onclickCallback = null) {
+    export function alertInfo(text: string, duration = 0, onclickCallback: Function | null = null) {
         alertToastify(text, 'info', duration, onclickCallback);
     }
 
-    export function alertWarning(text: string, duration = 0, onclickCallback = null) {
+    export function alertWarning(text: string, duration = 0, onclickCallback: Function | null = null) {
         alertToastify(text, 'warning', duration, onclickCallback);
     }
 
-    export function alertSuccess(text: string, duration = 0, onclickCallback = null) {
+    export function alertSuccess(text: string, duration = 0, onclickCallback: Function | null = null) {
         alertToastify(text, 'success', duration, onclickCallback);
     }
 
-    export function alertToastify(text: string, level: string, duration = 0, onClick: Function) {
+    export function alertToastify(text: string, level: string, duration = 0, onClick: Function | null) {
         Toastify({ close: true, gravity: 'bottom', position: 'left', className: 'onit-toastify onit-toastify-' + level, text: text, duration: duration, callback: onClick }).showToast();
     }
 }
