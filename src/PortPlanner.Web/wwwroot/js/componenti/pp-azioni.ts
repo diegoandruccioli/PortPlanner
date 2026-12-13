@@ -23,7 +23,7 @@ namespace PortPlanner {
 
         async function invia(azione: string, corpo: any): Promise<TEsito> {
             const gettone = <HTMLInputElement>pagina.querySelector("input[name=__RequestVerificationToken]");
-            const risposta = await fetch(pagina.dataset["url" + azione], {
+            const risposta = await fetch(pagina.dataset["url" + azione]!, {
                 method: "POST",
                 credentials: "same-origin",
                 headers: {
@@ -59,9 +59,9 @@ namespace PortPlanner {
         }
 
         function chiedi(conferma: Conferma): Promise<boolean> {
-            const finestra = document.getElementById("conferma");
-            finestra.querySelector(".modal-title").textContent = conferma.titolo;
-            finestra.querySelector(".modal-body").replaceChildren(...conferma.righe.map(riga => {
+            const finestra = document.getElementById("conferma")!;
+            finestra.querySelector(".modal-title")!.textContent = conferma.titolo;
+            finestra.querySelector(".modal-body")!.replaceChildren(...conferma.righe.map(riga => {
                 const p = document.createElement("p");
                 p.textContent = riga;
                 return p;
@@ -81,12 +81,12 @@ namespace PortPlanner {
             });
         }
 
-        function mostra(avviso: Avviso, annulla?: () => void) {
-            const toast = document.getElementById("avviso");
+        function mostra(avviso: Avviso, annulla?: (() => void) | null) {
+            const toast = document.getElementById("avviso")!;
             toast.classList.toggle("text-bg-success", !avviso.errore);
             toast.classList.toggle("text-bg-danger", !!avviso.errore);
-            toast.querySelector("[data-icona]").className = avviso.errore ? "fa-solid fa-circle-exclamation me-2" : "fa-solid fa-check me-2";
-            toast.querySelector("[data-testo]").textContent = avviso.testo;
+            toast.querySelector("[data-icona]")!.className = avviso.errore ? "fa-solid fa-circle-exclamation me-2" : "fa-solid fa-check me-2";
+            toast.querySelector("[data-testo]")!.textContent = avviso.testo;
 
             const pulsante = <HTMLButtonElement>toast.querySelector("[data-annulla]");
             pulsante.hidden = !annulla;

@@ -4,7 +4,7 @@ namespace PortPlanner {
     const gestoriPerEvento: { [evento: string]: (() => any)[] } = {};
     const debounce: { [evento: string]: number } = {};
     let connessione: any;
-    let timerRipristino: number;
+    let timerRipristino: number | undefined;
     let avvioInCorso = false;
     let ricaricaPendente = false;
 
