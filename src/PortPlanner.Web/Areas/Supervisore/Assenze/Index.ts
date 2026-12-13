@@ -34,7 +34,7 @@
             }
 
             const dati: { turni: Array<{ descrizione: string }> } = await risposta.json();
-            const card = bottone.closest<HTMLElement>("[data-assenza-id]")!;
+            const card = bottone.closest<HTMLElement>(".card-richiesta-assenza")!;
             const nome = card.querySelector("strong")?.textContent?.trim() ?? "il dipendente";
             const periodo = card.querySelector(".badge-stato-assenza")?.textContent?.trim() ?? "";
             const righe = ["Periodo: " + periodo];

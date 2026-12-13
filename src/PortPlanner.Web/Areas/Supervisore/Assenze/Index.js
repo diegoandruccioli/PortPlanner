@@ -30,7 +30,7 @@
                 throw new Error((_a = problema === null || problema === void 0 ? void 0 : problema.errore) !== null && _a !== void 0 ? _a : "Non è stato possibile caricare i turni coinvolti.");
             }
             const dati = await risposta.json();
-            const card = bottone.closest("[data-assenza-id]");
+            const card = bottone.closest(".card-richiesta-assenza");
             const nome = (_d = (_c = (_b = card.querySelector("strong")) === null || _b === void 0 ? void 0 : _b.textContent) === null || _c === void 0 ? void 0 : _c.trim()) !== null && _d !== void 0 ? _d : "il dipendente";
             const periodo = (_g = (_f = (_e = card.querySelector(".badge-stato-assenza")) === null || _e === void 0 ? void 0 : _e.textContent) === null || _f === void 0 ? void 0 : _f.trim()) !== null && _g !== void 0 ? _g : "";
             const righe = ["Periodo: " + periodo];
