@@ -210,7 +210,17 @@ namespace PortPlanner.Services.Richieste
             if (giaAssegnata)
                 throw new InvalidOperationException("La persona è già assegnata a un team nello slot richiesto.");
 
-            var avvisi = await PreparaAvvisiAccettazione(richiesta, decisore, cmd.Istante);
+            var valutazione = await _validazione.Query(new ValutaTurnoQuery
+            {
+                DipendenteId = richiesta.DipendenteId.Value,
+                Data = richiesta.Data,
+                Slot = richiesta.Slot,
+                Istante = cmd.Istante
+            });
+            if (valutazione.AvvisiForti.Count > 0)
+                throw new InvalidOperationException("Il lavoratore non è più disponibile per il turno richiesto. La richiesta resta in attesa.");
+
+            var avvisi = PreparaAvvisiAccettazione(richiesta, decisore, cmd.Istante, valutazione.Avvisi.Select(a => a.Testo).ToList());
             var assegnazionePersona = new AssegnazionePersona
             {
                 AssegnazioneTeam = assegnazione,

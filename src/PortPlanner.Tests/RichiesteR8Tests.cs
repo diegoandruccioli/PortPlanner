@@ -1,10 +1,63 @@
 using PortPlanner.Domain;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
 {
     public partial class RichiesteTests
     {
+        [Theory]
+        [InlineData(true, "scaduto")]
+        [InlineData(false, "scaduto")]
+        [InlineData(true, "non iniziato")]
+        [InlineData(false, "non iniziato")]
+        [InlineData(true, "assenza")]
+        [InlineData(false, "assenza")]
+        public async Task Accettazione_rifiutata_se_il_lavoratore_non_e_piu_richiedibile(bool supervisore, string condizione)
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            comando.Istante = PrimaDelloSlot.AddDays(-2);
+            var validazione = new ValutaTurnoQuery
+            {
+                DipendenteId = comando.DipendenteId, Data = comando.Data, Slot = comando.Slot, Istante = comando.Istante
+            };
+            Assert.Empty((await new ValidazioneService(ambiente.Db).Query(validazione)).AvvisiForti);
+            var richiesta = await Crea(ambiente, comando);
+
+            switch (condizione)
+            {
+                case "scaduto":
+                    ambiente.Persona.DataFineContratto = DataRichiesta.AddDays(-1);
+                    break;
+                case "non iniziato":
+                    ambiente.Persona.DataInizioContratto = DataRichiesta.AddDays(1);
+                    break;
+                case "assenza":
+                    ambiente.Db.Assenze.Add(new Assenza
+                    {
+                        DipendenteId = ambiente.Persona.Id, Dal = DataRichiesta, Al = DataRichiesta,
+                        Stato = StatoAssenza.Approvata, Tipo = TipoAssenza.Malattia
+                    });
+                    break;
+            }
+            await ambiente.Db.SaveChangesAsync();
+
+            var decisore = supervisore ? ambiente.Supervisore.Id : ambiente.Destinatario.Id;
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Accetta(ambiente, richiesta.Id, decisore));
+            Assert.Contains("non è più disponibile per il turno richiesto", errore.Message);
+            var pendente = Assert.Single(ambiente.Db.Richieste);
+            Assert.Equal(StatoRichiesta.InAttesa, pendente.Stato);
+            Assert.Null(pendente.DecisoreId);
+            Assert.Null(pendente.DecisaIl);
+            Assert.Null(pendente.DecisioneId);
+            Assert.Null(pendente.AssegnazionePersonaId);
+            Assert.Empty(ambiente.Db.AssegnazioniPersone);
+            Assert.Empty(ambiente.Db.Avvisi);
+            Assert.Empty(ambiente.Db.Notifiche);
+            Assert.False(ambiente.Db.ChangeTracker.HasChanges());
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
@@ -15,7 +68,7 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
             var servizio = new RichiesteService(ambiente.Db);
             var elenco = await servizio.Query(new RichiesteRicevuteQuery(null, PrimaDelloSlot));
-            Assert.NotEmpty(Assert.Single(elenco.Righe).Avvisi);
+            Assert.Contains(Assert.Single(elenco.Righe).Avvisi, a => a.Contains("h di lavoro consecutive"));
 
             var decisore = supervisore ? ambiente.Supervisore.Id : ambiente.Destinatario.Id;
             var accettata = await Accetta(ambiente, richiesta.Id, decisore);

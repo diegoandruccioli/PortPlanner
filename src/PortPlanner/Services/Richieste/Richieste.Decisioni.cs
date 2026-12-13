@@ -40,20 +40,16 @@ namespace PortPlanner.Services.Richieste
                 && a.Data == richiesta.Data && a.Slot == richiesta.Slot && a.TeamId == richiesta.TeamRichiedenteId)
                 ?? throw new InvalidOperationException("Il team richiedente non è più assegnato allo slot richiesto.");
 
-        private async Task<List<Avviso>> PreparaAvvisiAccettazione(Richiesta richiesta, Utente decisore, DateTimeOffset istante)
+        private static List<Avviso> PreparaAvvisiAccettazione(Richiesta richiesta, Utente decisore,
+            DateTimeOffset istante, IReadOnlyList<string> motivi)
         {
             var origine = TeamAttivo(richiesta.Dipendente.Team);
             var nome = richiesta.Dipendente.Utente.NomeCompleto;
             var avvisi = AvvisiService.PreparaCambioPerSlot(origine, richiesta.TeamRichiedente, nome, richiesta.Barca,
                 richiesta.Data, richiesta.Slot, decisore.NomeCompleto, istante).Select(x => x.Avviso).ToList();
-            if (decisore.IsSupervisore && origine?.CapogruppoId is Guid capo)
-            {
-                var motivi = await AvvisiService.ValutaVincoli(_validazione, richiesta.Dipendente.Id,
-                    richiesta.Data, richiesta.Slot, istante);
-                if (motivi.Count > 0)
-                    avvisi.Add(AvvisiService.PreparaVincolo(capo, nome, richiesta.Barca, richiesta.Data, richiesta.Slot,
-                        decisore.NomeCompleto, istante, motivi));
-            }
+            if (decisore.IsSupervisore && origine?.CapogruppoId is Guid capo && motivi.Count > 0)
+                avvisi.Add(AvvisiService.PreparaVincolo(capo, nome, richiesta.Barca, richiesta.Data, richiesta.Slot,
+                    decisore.NomeCompleto, istante, motivi));
             if (PreparaEsito(richiesta, "accettata", decisore.NomeCompleto, istante) is { } esito)
                 avvisi.Add(esito);
             return avvisi;
