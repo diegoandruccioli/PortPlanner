@@ -13,4 +13,9 @@ $color-background-subtitle: #EFEFEF;
 
 // Le larghezze condivise mantengono coerenti il contenuto e la navigazione mobile.
 $dipendente-larghezza-max: 390px;
+
+// Soglia sotto cui i filtri della tabella utenti passano da cinque a tre colonne.
+$anagrafica-filtri-schermo-stretto: 1311.98px;
+
+// Telefono più piccolo del mockup: sotto questa soglia le schede mobili si restringono.
 $dipendente-schermo-stretto: 360px;

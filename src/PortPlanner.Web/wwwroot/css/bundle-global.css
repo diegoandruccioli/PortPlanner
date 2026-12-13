@@ -12132,6 +12132,7 @@ textarea.form-control-lg {
 }
 
 .pp-griglia-cella {
+  position: relative;
   grid-row: 1;
   display: flex;
   align-items: flex-end;
@@ -12143,9 +12144,33 @@ textarea.form-control-lg {
   text-decoration: none;
 }
 
-a.pp-griglia-cella:hover,
-a.pp-griglia-cella:focus-visible {
+.pp-griglia-apri {
+  position: absolute;
+  inset: 0;
+}
+.pp-griglia-apri:hover, .pp-griglia-apri:focus-visible {
   box-shadow: inset 0 0 0 2px #0d6efd;
+}
+
+.pp-griglia-marcatore {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid #f1aeb5;
+  border-radius: 50%;
+  background: #f8d7da;
+  color: #58151c;
+  font-size: 0.7rem;
+}
+.pp-griglia-marcatore:hover, .pp-griglia-marcatore:focus-visible {
+  box-shadow: 0 0 0 2px #58151c;
 }
 
 .pp-griglia-barra {

@@ -52,8 +52,12 @@ namespace PortPlanner.Services.Assenze
     public class CapogruppoAssenteDTO
     {
         public Guid TeamId { get; set; }
+        public string TeamNome { get; set; }
         public Guid CapogruppoId { get; set; }
         public DateOnly Data { get; set; }
+
+        // Il sito dove il team lavora quel giorno: con più siti nello stesso giorno c'è una riga per sito.
+        public Guid SitoId { get; set; }
     }
 
     // Chi è assente in un giorno: contano solo le assenze approvate.
@@ -300,7 +304,7 @@ namespace PortPlanner.Services.Assenze
             return turni.Select(InTurnoDTO).ToList();
         }
 
-        // Restituisce un team e un giorno se il capogruppo ha un'assenza approvata e il team è assegnato.
+        // Restituisce un team, un sito e un giorno se il capogruppo ha un'assenza approvata e il team è assegnato.
         public async Task<List<CapogruppoAssenteDTO>> Query(CapogruppiAssentiQuery qry)
         {
             VerificaPeriodo(qry.Dal, qry.Al);
@@ -311,8 +315,10 @@ namespace PortPlanner.Services.Assenze
                 .Select(a => new
                 {
                     a.TeamId,
+                    TeamNome = a.Team.Nome,
                     a.Team.CapogruppoId,
-                    a.Data
+                    a.Data,
+                    a.Barca.SitoId
                 })
                 .Distinct()
                 .ToListAsync();
@@ -338,11 +344,14 @@ namespace PortPlanner.Services.Assenze
                 .Select(t => new CapogruppoAssenteDTO
                 {
                     TeamId = t.TeamId,
+                    TeamNome = t.TeamNome,
                     CapogruppoId = t.CapogruppoId.Value,
-                    Data = t.Data
+                    Data = t.Data,
+                    SitoId = t.SitoId
                 })
                 .OrderBy(t => t.Data)
                 .ThenBy(t => t.TeamId)
+                .ThenBy(t => t.SitoId)
                 .ToList();
         }
     }

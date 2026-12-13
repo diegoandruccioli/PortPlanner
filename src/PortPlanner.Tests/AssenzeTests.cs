@@ -436,6 +436,14 @@ namespace PortPlanner.Tests
             Assert.Contains(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(2));
             Assert.Contains(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(3));
             Assert.DoesNotContain(assenti, a => a.TeamId == team2.Id && a.Data == Oggi.AddDays(1));
+
+            // Ogni riga dice anche dove lavora il team: nome e sito della barca assegnata quel giorno.
+            Assert.All(assenti.Where(a => a.TeamId == team2.Id), a =>
+            {
+                Assert.Equal(team2.Nome, a.TeamNome);
+                Assert.True(contesto.AssegnazioniTeam.Any(x =>
+                    x.TeamId == team2.Id && x.Data == a.Data && x.Barca.SitoId == a.SitoId));
+            });
         }
 
         [Theory]

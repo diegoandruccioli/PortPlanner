@@ -12,6 +12,8 @@ namespace PortPlanner.Tests
         [InlineData(TipoAvviso.RiposoSettimanale, "Riposo settimanale")]
         [InlineData(TipoAvviso.StraordinariAnnui, "Straordinari annui")]
         [InlineData(TipoAvviso.LavoroNotturno, "Lavoro notturno")]
+        [InlineData(TipoAvviso.UnTurnoAlGiorno, "Un turno al giorno")]
+        [InlineData(TipoAvviso.DisponibilitaNonDichiarata, "Disponibilità rispettata")]
         public void Mostra_l_etichetta_italiana(TipoAvviso tipo, string etichetta) =>
             Assert.Equal(etichetta, tipo.Etichetta());
     }

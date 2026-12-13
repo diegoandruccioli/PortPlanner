@@ -59,7 +59,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                         barca, sito.Giorni.Select(g => g.BarcaId).ToList(), indirizzi.Barca)).ToList(),
                     Righe = Enum.GetValues<Slot>().Select(slot => new RigaSlotViewModel
                     {
-                        Orario = $"{slot.OraInizio()} - {slot.OraFine()}",
+                        Orario = GrigliaViewModel.Fascia(slot),
                         Celle = sito.Giorni.Select(giorno => (CellaSlotViewModel)Cella(sito, giorno, slot, nomeTeam, indirizzi)).ToList()
                     }).ToList()
                 }).ToList(),
@@ -72,7 +72,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
         private static CellaPianificazioneViewModel Cella(SitoPianificazioneCapogruppoDTO sito, GiornoPianificazioneCapogruppoDTO giorno,
             Slot slot, string nomeTeam, IndirizziPianificazione indirizzi)
         {
-            var dove = $"{sito.Nome}, {GrigliaViewModel.Etichetta(giorno.Data)}, {slot.OraInizio()} - {slot.OraFine()}";
+            var dove = GrigliaViewModel.Dove(sito.Nome, giorno.Data, slot);
 
             if (giorno.BarcaId is not { } barcaId)
                 return new CellaPianificazioneViewModel { Stato = "vuoto", Descrizione = $"{dove}: sito libero", Anomalie = new() };

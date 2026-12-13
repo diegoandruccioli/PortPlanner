@@ -47,7 +47,7 @@ Vue.component("pp-pianificazione", {
         // La memoria del browser può non esserci: in quel caso la pagina funziona lo stesso.
         leggiStato: function () {
             try {
-                return JSON.parse(sessionStorage.getItem("pp-pianificazione")) || {};
+                return JSON.parse(sessionStorage.getItem("pp-pianificazione") ?? "null") || {};
             } catch {
                 return {};
             }

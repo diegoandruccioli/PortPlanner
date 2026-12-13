@@ -56,7 +56,7 @@ namespace PortPlanner.Services.Disponibilita
             VerificaContrattoAChiamata(dipendente);
             VerificaGiorni(cmd.InizioSettimana, cmd.Giorni);
 
-            var fineSettimana = cmd.InizioSettimana.AddDays(6);
+            var fineSettimana = cmd.InizioSettimana.FineSettimana();
             var righe = await _dbContext.DisponibilitaGiorni
                 .Where(d => d.DipendenteId == cmd.DipendenteId
                     && d.Data >= cmd.InizioSettimana && d.Data <= fineSettimana)
@@ -180,7 +180,7 @@ namespace PortPlanner.Services.Disponibilita
         {
             if (giorni == null || giorni.Count != 7
                 || giorni.Select(g => g.Data).Distinct().Count() != 7
-                || giorni.Any(g => g.Data < inizioSettimana || g.Data > inizioSettimana.AddDays(6))
+                || giorni.Any(g => g.Data < inizioSettimana || g.Data > inizioSettimana.FineSettimana())
                 || Enumerable.Range(0, 7).Any(giorno =>
                     !giorni.Any(g => g.Data == inizioSettimana.AddDays(giorno))))
                 throw new InvalidOperationException("La disponibilità deve contenere una sola voce per ciascuno dei sette giorni.");
@@ -203,7 +203,7 @@ namespace PortPlanner.Services.Disponibilita
             Guid dipendenteId,
             DateOnly inizioSettimana)
         {
-            var fineSettimana = inizioSettimana.AddDays(6);
+            var fineSettimana = inizioSettimana.FineSettimana();
             var giorniConTurno = await _dbContext.AssegnazioniPersone
                 .Where(a => a.DipendenteId == dipendenteId && !a.NonSvolto
                     && a.AssegnazioneTeam.Data >= inizioSettimana

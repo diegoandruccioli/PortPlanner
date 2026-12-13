@@ -58,6 +58,9 @@ namespace PortPlanner.Services.Pianificazione
             var scheda = gestore == null ? null :
                 new TeamGestoreDTO(gestore.Id, gestore.Nome, gestore.CapogruppoId, gestore.Capogruppo?.Utente.NomeCompleto, membri);
 
+            // La scheda mostra anche un gestore archiviato: conArchiviati: true.
+            var idGestore = gestore?.Id ?? Guid.Empty;
+            var gestita = Gestita(barca, idGestore, conArchiviati: true);
             var turni = barca.AssegnazioniTeam.ToDictionary(t => (t.Data, t.Slot));
             var blocchi = barca.SlotNonLavorativi.Select(b => (b.Data, b.Slot)).ToHashSet();
             var giorni = Enumerable.Range(0, barca.Partenza.DayNumber - barca.Arrivo.DayNumber + 1)
@@ -66,8 +69,8 @@ namespace PortPlanner.Services.Pianificazione
                     var turno = turni.GetValueOrDefault((data, slot));
                     var bloccato = blocchi.Contains((data, slot));
                     var iniziato = RichiesteTempo.InizioSlot(data, slot) <= qry.Istante;
-                    var segmento = SegmentoDelTeam(slot, gestore?.Id ?? Guid.Empty, gestore != null, turno, bloccato, iniziato);
-                    return new CellaBarcaDTO(slot, bloccato, iniziato, turno?.TeamId, turno?.Team.Nome, turno?.Origine, segmento.Stato);
+                    var (statoSlot, _) = SegmentoDelTeam(idGestore, gestita, turno, bloccato, iniziato);
+                    return new CellaBarcaDTO(slot, bloccato, iniziato, turno?.TeamId, turno?.Team.Nome, turno?.Origine, statoSlot);
                 }).ToArray())).ToArray();
 
             var celle = giorni.SelectMany(g => g.Celle).ToList();

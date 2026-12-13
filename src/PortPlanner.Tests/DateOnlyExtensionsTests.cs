@@ -45,6 +45,31 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        [InlineData(6)]
+        public void FineSettimana_DiOgniGiornoDellaSettimanaELaDomenica(int giorniDalLunedi)
+        {
+            var fine = Lunedi.AddDays(giorniDalLunedi).FineSettimana();
+
+            Assert.Equal(new DateOnly(2026, 11, 22), fine);
+            Assert.Equal(DayOfWeek.Sunday, fine.DayOfWeek);
+        }
+
+        [Fact]
+        public void FineSettimana_CambiaDiMeseEDiAnno()
+        {
+            Assert.Equal(new DateOnly(2027, 1, 3), new DateOnly(2026, 12, 30).FineSettimana());
+            Assert.Equal(new DateOnly(2026, 12, 6), new DateOnly(2026, 11, 30).FineSettimana());
+        }
+
+        [Fact]
+        public void FineSettimana_DelPrimoGiornoDelCalendarioNonVaInErrore()
+        {
+            Assert.Equal(DayOfWeek.Sunday, DateOnly.MinValue.FineSettimana().DayOfWeek);
+        }
+
+        [Theory]
         [InlineData(2026, 11, 16, "16/11")]
         [InlineData(2026, 1, 5, "05/01")]
         [InlineData(2026, 12, 31, "31/12")]

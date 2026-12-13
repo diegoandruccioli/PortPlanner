@@ -257,7 +257,7 @@ Bozze 138–140 (badge anche in 01, 11, 23, 115). Il capogruppo resta un incaric
 - **Richieste:** quelle destinate al capogruppo assente compaiono subito nella pagina Richieste del supervisore con il badge rosso "Assente 18 – 20 nov"; gli Avvisi restano al capogruppo fino al rientro.
 - **Evidenza:** badge accanto al capogruppo in Gestione team e nella 2.1, con la riga "Anna Conti (capogruppo) è assente: le richieste del team passano a te".
 - **Barca gestita:** gli slot già scelti restano; il supervisore può modificarli dalla 2.0.
-- **Live page (01):** marcatore rosso sulle celle del team con capogruppo assente (Mer 18 – Ven 20); la nota "Capogruppo assente (team nello slot)" compare al click sul marcatore.
+- **Live page (01, solo supervisore):** marcatore rosso sulle celle del team con capogruppo assente (Mer 18 – Ven 20); la nota «Capogruppo assente: Team 2» nomina i team e compare al click sul marcatore, che non apre la cella.
 - **Conferma di approvazione (139–140):** approvando le ferie di un capogruppo la finestra avvisa che le richieste del team passano al supervisore, senza sostituto.
 
 ## 4. Ruolo Capogruppo (desktop 1440×900)
@@ -416,7 +416,7 @@ Bozze: 109 (con contratto), 110 (a chiamata). Si apre dal link nei Turni o dalla
 
 Bozze: 111 (con contratto), 112 (a chiamata), 113 e 114 (tutte lette, con toast e Annulla). Elenco cronologico con pallino azzurro sui non letti, schede Non letti e Tutte, azione "Segna tutte come lette".
 
-- **Eventi sui turni:** nuovo turno assegnato (con badge "Preavviso breve" se meno di 24 h), turno modificato, turno tolto, correzione delle ore.
+- **Eventi sui turni:** nuovo turno assegnato (con badge "Preavviso breve" se meno di 24 h), turno modificato (non ancora generato: manca «Sposta turno»), turno tolto, correzione delle ore.
 - **Eventi sul team:** aggiunta a un altro team per uno slot, cambio di team.
 - **Promemoria:** disponibilità non inviata (chiamati), patente in scadenza (esempio: patente muletto scade il 12/12/2026), correzione delle ore.
 - Il click su una notifica apre la pagina collegata (turni, Le mie ore).
@@ -578,7 +578,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
 - **Ordine "ruolo specifico" nella lista delle richieste:** risolto: l'ordine per ruolo del documento originale è sostituito dall'ordine per patente del ruolo scelto (vedi 3.5).
 - **Contenuto della voce del dropdown dipendenti:** deciso (vedi 3.5).
 - **Vista a 31 giorni:** solo nella Pianificazione; quelle delle due Home (143, 144) sono superate.
-- **Notifiche, filtri e scadenza delle richieste** risolti (3.7, 4.4, 4.5), insieme alle notifiche al dipendente (5.7) e al riepilogo ore (3.11). Assenze (ferie, permessi, malattia) fatte: vedi 3.12, 5.8 e 6.8. Cambio contratto fatto: vedi 3.13. Vincoli dei chiamati: le regole (un turno al giorno, disponibilità dichiarata, preavviso 24 h) sono in `ValidazioneService` (D36, #42); il modal a tre righe della 3.14 è ancora da fare.
+- **Notifiche, filtri e scadenza delle richieste** risolti (3.7, 4.4, 4.5), insieme alle notifiche al dipendente (5.7) e al riepilogo ore (3.11). Assenze (ferie, permessi, malattia) fatte: vedi 3.12, 5.8 e 6.8. Cambio contratto fatto: vedi 3.13. Vincoli dei chiamati: le regole (un turno al giorno, disponibilità dichiarata, preavviso 24 h) sono in `ValidazioneService` (D36, #42) e il modal a tre righe della 3.14 le mostra.
 - **Capogruppo assente:** deciso, nessun sostituto; le richieste passano al supervisore, gli avvisi restano al capogruppo (vedi 3.15).
 - **Non necessari (deciso):** login e scelta del ruolo, versioni tablet e mobile disegnate per gli altri ruoli (la sidebar diventa comunque un menu a scomparsa sotto i 992 px).
 - **Blocchi voluti oltre i tre ammessi:** oltre ai tre blocchi veri (stessa persona su due siti nello stesso slot, nave su più siti, partenza dopo l'arrivo della successiva) il codice ne applica quattro, decisi di proposito e non contrattuali (decisione di Diego, 06/12/2026):
@@ -586,6 +586,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
   - **V2:** non si può richiedere una persona senza il ruolo tra le competenze. `GestioneSlot.Richieste.cs:132` e `:154-155`, controllo ripetuto in `Richieste/_RichiesteService.cs:122-124`. Nella 2.1 la stessa condizione è solo un avviso.
   - **V3:** "Assegna team" non inserisce chi è assente o ha il contratto scaduto o non iniziato; la persona resta fuori e il toast la elenca (vedi 3.4, «Chi entra nello slot»; chi è escluso si aggiunge a mano dalla 2.1). `DettaglioGiorno.Commands.cs:143-150`.
   - **D2:** un lavoratore a chiamata non può essere capogruppo (blocco, vedi 4.6). `Team.Membri.cs:144-148`, chiamato da `Team.Membri.cs:55` e `Team.Commands.cs:43,74`.
+- **Badge «Preavviso breve» del dipendente:** deciso da Diego il 09/12/2026 per il gruppo, da realizzare (D37). Lo vedono tutti i dipendenti, anche a contratto, quindi il preavviso di 24 ore non è più solo dei chiamati. Compare in card «Oggi», «Prossimi turni» e nella notifica «Nuovo turno assegnato», e sparisce a turno finito. La data di assegnazione si registra sulla persona (aggiunta dal supervisore, team in uno slot, sostituzione); se il turno viene spostato il preavviso riparte; un turno già iniziato all'assegnazione ha preavviso breve. Le richieste accettate e la gestione barca del capogruppo la registreranno in una seconda fase (stessa D37). La notifica «Turno tolto» è decisa a parte (D38); «Turno modificato» non ha ancora un'azione che la generi, perché non esiste «Sposta turno».
 - **Fuori ambito:** mockup in Figma. Il docente ha stabilito che il prototipo cliccabile lo sostituisce.
 
 - **Pagine nuove del capogruppo (4.8–4.9):** da precisare quando si realizzano: come la pagina Team mostra ore e assenze (la bozza del supervisore non le ha), cosa apre un turno futuro nel Dettaglio utente (il capogruppo non ha la 2.0).

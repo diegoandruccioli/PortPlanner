@@ -1,72 +1,28 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Domain;
-using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
-using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
-using Xunit;
 
 namespace PortPlanner.Tests
 {
-    public class AssenzeSupervisoreTests : IDisposable
+    public class AssenzeSupervisoreTests : AppWebDiTest
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
         private static int _giorniRichiesta;
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
 
-        // Crea una factory con un database in memoria dedicato alla classe di test.
-        public AssenzeSupervisoreTests()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-        }
-
-        // Rilascia l'applicazione e la factory di test.
-        public void Dispose()
-        {
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
-
-        private async Task<HttpClient> AccediComeAsync(string email, WebApplicationFactory<Program> app = null)
-        {
-            var client = (app ?? _app).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var loginPage = await client.GetStringAsync("/Login/Login");
-            var token = Regex.Match(loginPage, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
-            var res = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-                ["__RequestVerificationToken"] = token
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
-            return client;
-        }
-
-        private Task<HttpClient> AccediComeSupervisoreAsync() => AccediComeAsync("mario.rossi@portplanner.it");
+        private Task<HttpClient> AccediComeSupervisoreAsync() => Collegato("mario.rossi@portplanner.it");
 
         private static string TokenAntiforgery(string html) =>
             Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
@@ -86,7 +42,7 @@ namespace PortPlanner.Tests
 
         private async Task<AssenzaDTO> CreaRichiestaInAttesaAsync()
         {
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var dipendente = await contesto.Dipendenti
                 .Include(d => d.Utente)
@@ -132,7 +88,7 @@ namespace PortPlanner.Tests
                 "/Supervisore/Assenze/Rifiuta", new { assenzaId = assenza.Id, motivo });
 
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var aggiornata = await contesto.Assenze.SingleAsync(a => a.Id == assenza.Id);
             Assert.Equal(StatoAssenza.Rifiutata, aggiornata.Stato);
@@ -165,7 +121,7 @@ namespace PortPlanner.Tests
         public async Task RegistraMalattia_da_supervisore_legge_JSON()
         {
             using var client = await AccediComeSupervisoreAsync();
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var dipendenteId = await contesto.Dipendenti.Select(d => d.Id).FirstAsync();
             var dal = new DateOnly(2037, 1, 10);
@@ -189,7 +145,7 @@ namespace PortPlanner.Tests
         public async Task RegistraMalattia_con_periodo_invertito_restituisce_errore_400_in_JSON()
         {
             using var client = await AccediComeSupervisoreAsync();
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var dipendenteId = await contesto.Dipendenti.Select(d => d.Id).FirstAsync();
             var dal = new DateOnly(2037, 1, 11);
@@ -212,7 +168,7 @@ namespace PortPlanner.Tests
         public async Task TurniCoinvolti_restituisce_la_descrizione_pronta_del_turno()
         {
             using var client = await AccediComeSupervisoreAsync();
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var assegnazioni = await contesto.AssegnazioniPersone
                 .Include(p => p.Dipendente)
@@ -286,7 +242,7 @@ namespace PortPlanner.Tests
             Assert.Contains("/js/componenti/pp-azioni.js", html);
             Assert.Contains("/Areas/Supervisore/Assenze/Index.js", html);
 
-            using var scope = _app.Services.CreateScope();
+            using var scope = App.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             foreach (var dipendenteId in await contesto.Dipendenti.Select(d => d.Id).ToListAsync())
                 Assert.Contains($"<option value=\"{dipendenteId}\"", html);
@@ -355,7 +311,7 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task RegistraMalattia_SoloSupervisore_CapogruppoRifiutato()
         {
-            var client = await AccediComeAsync("anna.conti@portplanner.it");
+            var client = await Collegato("anna.conti@portplanner.it");
             var res = await PostJsonAsync(client, "/Capogruppo/Home", "/Supervisore/Assenze/RegistraMalattia", new
             {
                 dipendenteId = Guid.NewGuid(),
@@ -369,15 +325,13 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task ApprovaFerieCapogruppo_MostraRiquadroConfermaConNomeTeamEPeriodo()
         {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            using var app = _app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            var options = ContestoDiTest.Opzioni();
+            using var app = App.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
                 services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
                 services.AddSingleton(options);
             }));
-            using var client = await AccediComeAsync("mario.rossi@portplanner.it", app);
+            using var client = await Collegato(app, "mario.rossi@portplanner.it");
             using var scope = app.Services.CreateScope();
             var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var anna = await contesto.Dipendenti.Include(d => d.Utente)
