@@ -278,28 +278,12 @@ namespace PortPlanner.Services.Pianificazione
                 return;
 
             var barca = await _dbContext.Barche.Include(b => b.Sito).SingleAsync(b => b.Id == cmd.BarcaId);
-            var dettaglio = $"{cmd.Data:dd/MM/yyyy} · {cmd.Slot.OraInizio()}–{cmd.Slot.OraFine()} · {barca.Nome} · {barca.Sito.Nome}.";
-            var nome = entra.Utente.NomeCompleto;
-
-            var avvisi = new[]
+            foreach (var (destinatario, avviso) in AvvisiService.PreparaCambioPerSlot(origine, ricevente,
+                entra.Utente.NomeCompleto, barca, cmd.Data, cmd.Slot, cmd.Mittente, cmd.Istante))
             {
-                (Destinatario: ricevente, Titolo: $"{nome} ({origine.Nome}) lavora con il tuo team"),
-                (Destinatario: origine, Titolo: $"{nome} lavora con il {ricevente.Nome}")
-            };
-            foreach (var avviso in avvisi)
-            {
-                var nuovo = AvvisiService.Prepara(new CreaAvvisoCommand
-                {
-                    CapogruppoId = avviso.Destinatario.CapogruppoId.Value,
-                    Tipo = TipoAvvisoInformativo.MembroAssegnatoAdAltroTeamPerSlot,
-                    Titolo = avviso.Titolo,
-                    Dettaglio = dettaglio,
-                    Mittente = cmd.Mittente,
-                    Data = cmd.Istante
-                });
-                _dbContext.Avvisi.Add(nuovo);
-                esito.AvvisiIds.Add(nuovo.Id);
-                esito.CapigruppoAvvisati.Add($"{avviso.Destinatario.Capogruppo.Utente.NomeBreve} ({avviso.Destinatario.Nome})");
+                _dbContext.Avvisi.Add(avviso);
+                esito.AvvisiIds.Add(avviso.Id);
+                esito.CapigruppoAvvisati.Add($"{destinatario.Capogruppo.Utente.NomeBreve} ({destinatario.Nome})");
             }
         }
 

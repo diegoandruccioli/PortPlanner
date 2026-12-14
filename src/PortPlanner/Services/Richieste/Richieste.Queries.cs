@@ -28,6 +28,7 @@ namespace PortPlanner.Services.Richieste
         public StatoRichiesta Stato { get; set; }
         public Guid? DecisoreId { get; set; }
         public DateTimeOffset? DecisaIl { get; set; }
+        public Guid? DecisioneId { get; set; }
         public Guid? AssegnazionePersonaId { get; set; }
         public Guid? AssegnazionePersonaIdStorico { get; set; }
         public Guid? AssegnazioneDipendenteIdStorico { get; set; }
@@ -106,6 +107,7 @@ namespace PortPlanner.Services.Richieste
                     Stato = r.Stato,
                     DecisoreId = r.DecisoreId,
                     DecisaIl = r.DecisaIl,
+                    DecisioneId = r.DecisioneId,
                     AssegnazionePersonaId = r.AssegnazionePersonaId,
                     AssegnazionePersonaIdStorico = r.AssegnazionePersonaIdStorico ?? r.AssegnazionePersonaId,
                     AssegnazioneDipendenteIdStorico = r.AssegnazionePersonaIdStorico.HasValue

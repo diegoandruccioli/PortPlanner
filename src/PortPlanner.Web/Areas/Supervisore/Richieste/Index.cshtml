@@ -1,4 +1,14 @@
+@model PortPlanner.Web.Areas.RichiestePagina
 @{
     ViewData["Title"] = "Richieste";
 }
-<partial name="_InSviluppo" />
+<h1 class="h3 mb-3">Richieste</h1>
+<p class="alert alert-info">
+    <i class="fa-solid fa-circle-info me-2" aria-hidden="true"></i>Come supervisore puoi accettare o rifiutare le richieste al posto di qualsiasi capogruppo. Scadono quando inizia lo slot richiesto.
+</p>
+<partial name="_RichiesteRicevute" model="Model" />
+
+@section scripts {
+    <script src="~/js/componenti/pp-azioni.js" asp-append-version="true"></script>
+    <script src="~/js/componenti/pp-richieste.js" asp-append-version="true"></script>
+}

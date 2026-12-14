@@ -12,8 +12,6 @@ namespace PortPlanner.Services.Pianificazione
     // L'avviso al capogruppo quando il supervisore assegna una persona del suo team con un vincolo violato.
     public partial class PianificazioneService
     {
-        private const int LunghezzaMassimaDettaglio = 500;
-
         private async Task AvvisaVincolo(EsitoPersonaDTO esito, ComandoPersona cmd, Dipendente entra)
         {
             // L'avviso racconta cosa ha fatto il supervisore: quello che compone il capogruppo non lo produce.
@@ -43,34 +41,13 @@ namespace PortPlanner.Services.Pianificazione
                 return null;
 
             // Gli stessi avvisi che il supervisore legge nel toast: le richieste in attesa non contano.
-            var valutazione = await _validazione.Query(new ValutaTurnoQuery
-            {
-                DipendenteId = entra.Id,
-                Data = cmd.Data,
-                Slot = cmd.Slot,
-                Istante = cmd.Istante
-            });
-            var motivi = valutazione.Avvisi.Select(a => a.Testo).ToList();
+            var motivi = await AvvisiService.ValutaVincoli(_validazione, entra.Id, cmd.Data, cmd.Slot, cmd.Istante);
             if (motivi.Count == 0)
                 return null;
 
             var barca = await _dbContext.Barche.SingleAsync(b => b.Id == cmd.BarcaId);
-            var giorno = $"{cmd.Data.AbbreviazioneGiorno()} {cmd.Data.Day} {cmd.Data.AbbreviazioneMese()}";
-            var dettaglio = $"{giorno} · Slot {cmd.Slot.OraInizio()} – {cmd.Slot.OraFine()} · {barca.Nome}. {string.Join(". ", motivi)}.";
-            if (dettaglio.Length > LunghezzaMassimaDettaglio)
-                dettaglio = dettaglio[..(LunghezzaMassimaDettaglio - 1)] + "…";
-
-            var quanti = motivi.Count == 1 ? "un avviso" : $"{motivi.Count} avvisi";
-            var avviso = AvvisiService.Prepara(new CreaAvvisoCommand
-            {
-                CapogruppoId = team.CapogruppoId.Value,
-                Tipo = TipoAvvisoInformativo.VincoloContrattualeViolato,
-                Titolo = $"{entra.Utente.NomeCompleto} assegnato con {quanti}",
-                Dettaglio = dettaglio,
-                Mittente = cmd.Mittente,
-                Link = $"/Capogruppo/GestioneBarca?barcaId={cmd.BarcaId}",
-                Data = cmd.Istante
-            });
+            var avviso = AvvisiService.PreparaVincolo(team.CapogruppoId.Value, entra.Utente.NomeCompleto, barca,
+                cmd.Data, cmd.Slot, cmd.Mittente, cmd.Istante, motivi);
             _dbContext.Avvisi.Add(avviso);
 
             return (avviso.Id, $"{team.Capogruppo.Utente.NomeBreve} ({team.Nome})");

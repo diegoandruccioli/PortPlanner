@@ -14,6 +14,7 @@ namespace PortPlanner.Domain
         public string Mittente { get; set; }
         public string Link { get; set; }
         public bool Letto { get; set; }
+        public Guid? DecisioneRichiestaId { get; set; }
         public DateTimeOffset Data { get; set; }
     }
 }

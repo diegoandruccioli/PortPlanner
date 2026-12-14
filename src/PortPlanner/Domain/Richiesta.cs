@@ -43,6 +43,7 @@ namespace PortPlanner.Domain
         public Utente Decisore { get; set; }
 
         public DateTimeOffset? DecisaIl { get; set; }
+        public Guid? DecisioneId { get; set; }
 
         public Guid? AssegnazionePersonaId { get; set; }
         public AssegnazionePersona AssegnazionePersona { get; set; }
