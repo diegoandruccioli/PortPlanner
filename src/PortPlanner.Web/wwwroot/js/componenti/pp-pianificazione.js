@@ -70,9 +70,12 @@ Vue.component("pp-pianificazione", {
                 && (this.teamScelto === "" || cella.teamId === this.teamScelto)
                 && (!this.soloAnomalie || cella.anomalie.length > 0);
         },
-        classi: function (cella) {
+        classi: function (cella, colonna) {
             const evidente = this.teamScelto !== "" && this.scelta(cella);
             return {
+                // Sabato, domenica e festivi: lo sfondo indaco c'è solo dove la cella non ha già un colore di stato.
+                "pp-non-feriale": colonna.nonFeriale && !cella.team && !cella.nonLavorativo
+                    && cella.stato !== "da-scegliere" && cella.stato !== "altro-team" && cella.stato !== "non-lavorativo",
                 "bg-primary-subtle text-primary-emphasis": cella.team && !evidente && cella.stato !== "altro-team",
                 "text-bg-primary": evidente,
                 "pp-piano-attenuata": this.filtrata() && !!cella.team && !this.scelta(cella),
@@ -100,16 +103,19 @@ Vue.component("pp-pianificazione", {
             <div class="pp-piano-blocco pp-piano-testata">
                 <div class="pp-piano-angolo"></div>
                 <div v-for="(c, i) in colonne" :key="'giorno' + i" class="pp-piano-giorno small fw-bold"
-                     :class="{ 'text-bg-primary rounded-top': c.oggi }">
+                     :class="{ 'text-bg-primary rounded-top': c.oggi, 'pp-non-feriale': c.nonFeriale && !c.oggi }"
+                     :title="c.nomeFestivo">
                     {{ c.numero }}
                     <span class="d-block fw-normal pp-piano-minuto">{{ c.sigla }}</span>
+                    <i v-if="c.nomeFestivo" class="fa-solid fa-calendar-day pp-icona-festivo" aria-hidden="true"></i>
+                    <span v-if="c.nomeFestivo" class="visually-hidden">Festivo: {{ c.nomeFestivo }}</span>
                 </div>
             </div>
             <div v-for="sito in siti" :key="sito.nome" class="pp-piano-blocco">
                 <div class="pp-piano-sito small fw-bold">{{ sito.nome }}</div>
                 <div class="pp-piano-orario pp-piano-riga-barche"></div>
                 <div v-for="(c, i) in colonne" :key="'sfondo' + i" class="pp-piano-sfondo" aria-hidden="true"
-                     :style="{ gridColumn: i + 3 }"></div>
+                     :class="{ 'pp-non-feriale': c.nonFeriale }" :style="{ gridColumn: i + 3 }"></div>
                 <a v-for="(barra, b) in sito.barre" :key="b" :href="barra.url" :title="barra.etichetta" :aria-label="barra.etichetta"
                    class="pp-piano-barra badge text-start text-truncate text-decoration-none"
                    :class="barra.secondaria ? 'text-bg-secondary' : 'text-bg-primary'"
@@ -118,7 +124,7 @@ Vue.component("pp-pianificazione", {
                 </a>
                 <template v-for="(riga, r) in sito.righe">
                     <div class="pp-piano-orario text-secondary pp-piano-minuto" :key="'orario' + r" :style="{ gridRow: r + 2 }">{{ riga.orario }}</div>
-                    <div v-for="(cella, i) in riga.celle" :key="r + '-' + i" class="pp-piano-cella small" :class="classi(cella)"
+                    <div v-for="(cella, i) in riga.celle" :key="r + '-' + i" class="pp-piano-cella small" :class="classi(cella, colonne[i])"
                          :style="{ gridRow: r + 2, gridColumn: i + 3 }">
                         <a v-if="cella.url" class="pp-piano-apri" :href="cella.url" :title="cella.descrizione" :aria-label="cella.descrizione"></a>
                         <span v-else class="visually-hidden">{{ cella.descrizione }}</span>

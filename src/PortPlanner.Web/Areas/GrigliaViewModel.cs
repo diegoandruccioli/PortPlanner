@@ -28,6 +28,12 @@ namespace PortPlanner.Web.Areas
         // Le due righe dell'intestazione quando le colonne sono strette.
         public int Numero { get; set; }
         public string Sigla { get; set; }
+
+        // Sabato, domenica o festivo: la colonna ha lo sfondo dei giorni non feriali.
+        public bool NonFeriale { get; set; }
+
+        // Il nome della festa («Natale»), vuoto se non è un festivo. Compare nel tooltip e per i lettori di schermo.
+        public string NomeFestivo { get; set; }
     }
 
     [TypeScriptModule("PortPlanner.Griglia.Server")]
@@ -105,7 +111,9 @@ namespace PortPlanner.Web.Areas
                 Etichetta = Etichetta(data),
                 Oggi = data == oggi,
                 Numero = data.Day,
-                Sigla = Sigla(data, oggi)
+                Sigla = Sigla(data, oggi),
+                NonFeriale = Calendario.ENonFeriale(data),
+                NomeFestivo = Calendario.EFestivo(data, out var nome) ? nome : null
             }).ToList();
 
         // Una barra per barca, dal primo all'ultimo giorno in cui è sul sito dentro la finestra.
