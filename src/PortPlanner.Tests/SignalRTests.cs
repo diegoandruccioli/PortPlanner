@@ -33,7 +33,8 @@ namespace PortPlanner.Tests
 
         public void Dispose() => _factory.Dispose();
 
-        private WebApplicationFactory<Program> App(RecordingPublisher publisher = null)
+        private WebApplicationFactory<Program> App(RecordingPublisher publisher = null,
+            Action<IServiceCollection> altriServizi = null)
         {
             var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -45,6 +46,7 @@ namespace PortPlanner.Tests
                 services.AddSingleton(options);
                 if (publisher != null)
                     services.AddSingleton<IPublishDomainEvents>(publisher);
+                altriServizi?.Invoke(services);
             }));
         }
 
@@ -202,6 +204,59 @@ namespace PortPlanner.Tests
                 Assert.Contains(id, eventoNotifiche.NotificaIds);
                 Assert.Equal(nonLette, eventoNotifiche.NonLette);
             }
+        }
+
+        // Il comando è già salvato: se il conteggio delle notifiche non si può ottenere, la risposta resta 200.
+        [Fact]
+        public async Task Errore_nel_conteggio_notifiche_non_fa_fallire_il_comando_del_supervisore()
+        {
+            var publisher = new RecordingPublisher();
+            using var app = App(publisher, servizi => servizi.AddScoped<NotificheService>(
+                _ => throw new InvalidOperationException("Conteggio non disponibile.")));
+            using var client = await Collegato(app, "mario.rossi@portplanner.it");
+            var tokenPage = await client.GetStringAsync("/Supervisore/Assenze");
+            var (dipendenteId, barcaId, teamId, slot) = await TurnoDiSaraOggi(app);
+
+            using var risposta = await PostJson(client, tokenPage, "/Supervisore/GestioneSlot/Rimuovi", new
+            {
+                barcaId,
+                data = Orologio.Oggi.ToString("yyyy-MM-dd"),
+                slot = (int)slot,
+                teamAttualeId = teamId,
+                dipendenteId
+            });
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            Assert.False(await db.AssegnazioniPersone.AnyAsync(p => p.DipendenteId == dipendenteId
+                && p.AssegnazioneTeam.Data == Orologio.Oggi && p.AssegnazioneTeam.Slot == slot));
+            Assert.Single(await db.Notifiche
+                .Where(n => n.DipendenteId == dipendenteId && n.Tipo == TipoNotifica.TurnoRimosso).ToListAsync());
+            Assert.Empty(publisher.Eventi.OfType<NotificheCambiateEvent>());
+        }
+
+        // Il gettone di annullamento del capogruppo si registra anche se il tempo reale non risponde.
+        [Fact]
+        public async Task Errore_nel_conteggio_notifiche_non_toglie_il_gettone_di_annullamento_al_capogruppo()
+        {
+            using var app = App(new RecordingPublisher(), servizi => servizi.AddScoped<NotificheService>(
+                _ => throw new InvalidOperationException("Conteggio non disponibile.")));
+            using var client = await Collegato(app, "anna.conti@portplanner.it");
+            var tokenPage = await client.GetStringAsync("/Capogruppo/Home");
+            var (dipendenteId, barcaId, _, slot) = await TurnoDiSaraOggi(app);
+
+            using var risposta = await PostJson(client, tokenPage, "/Capogruppo/GestioneSlot/Rimuovi", new
+            {
+                barcaId,
+                data = Orologio.Oggi.ToString("yyyy-MM-dd"),
+                slot = (int)slot,
+                dipendenteId
+            });
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            using var json = JsonDocument.Parse(await risposta.Content.ReadAsStringAsync());
+            Assert.False(string.IsNullOrEmpty(json.RootElement.GetProperty("gettone").GetString()));
         }
 
         [Fact]
@@ -549,6 +604,19 @@ namespace PortPlanner.Tests
             }
 
             throw new InvalidOperationException("Non è stato trovato uno slot libero per il test.");
+        }
+
+        private static async Task<(Guid DipendenteId, Guid BarcaId, Guid TeamId, Slot Slot)> TurnoDiSaraOggi(
+            WebApplicationFactory<Program> app)
+        {
+            var dipendenteId = await DipendenteSaraId(app);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var a = await db.AssegnazioniPersone
+                .Where(p => p.DipendenteId == dipendenteId && p.AssegnazioneTeam.Data == Orologio.Oggi)
+                .Select(p => new { p.AssegnazioneTeam.BarcaId, p.AssegnazioneTeam.TeamId, p.AssegnazioneTeam.Slot })
+                .FirstAsync();
+            return (dipendenteId, a.BarcaId, a.TeamId, a.Slot);
         }
 
         private static async Task<Guid> DipendenteSaraId(WebApplicationFactory<Program> app)

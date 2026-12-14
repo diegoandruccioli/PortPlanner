@@ -238,6 +238,40 @@ namespace PortPlanner.Tests
             Assert.Empty(Create());
         }
 
+        // Ripetere «Annulla» con gli stessi id non deve moltiplicare le correzioni delle notifiche già lette.
+        [Fact]
+        public async Task Ripetendo_l_annullamento_la_correzione_delle_notifiche_lette_resta_una()
+        {
+            var esito = await Rimuovi("Team 1", Slot.Dalle0Alle6);
+            Assert.NotEmpty(esito.NotificaIds);
+            using (var contesto = new PortPlannerDbContext(_options))
+            {
+                foreach (var notifica in contesto.Notifiche.Where(n => esito.NotificaIds.Contains(n.Id)))
+                    notifica.Letto = true;
+                contesto.SaveChanges();
+            }
+
+            Task<EsitoSlotDTO> Annulla(string teamAttuale) => Esegui(s => s.Handle(new RipristinaSlotCommand
+            {
+                BarcaId = Barca("Barca A"), Data = Oggi, Slot = Slot.Dalle0Alle6, Precedente = esito.Precedente,
+                TeamAttualeId = teamAttuale == null ? null : Team(teamAttuale), Oggi = Oggi, NotificaIds = esito.NotificaIds
+            }));
+            await Annulla(null);
+            var dopoIlPrimo = ContaCorrezioni(esito.Precedente.Persone.Select(p => p.DipendenteId));
+            await Annulla("Team 1");
+
+            Assert.Equal(esito.Precedente.Persone.Count, dopoIlPrimo);
+            Assert.Equal(dopoIlPrimo, ContaCorrezioni(esito.Precedente.Persone.Select(p => p.DipendenteId)));
+        }
+
+        private int ContaCorrezioni(IEnumerable<Guid> dipendenteIds)
+        {
+            using var contesto = new PortPlannerDbContext(_options);
+            var ids = dipendenteIds.ToList();
+            return contesto.Notifiche.Count(n => ids.Contains(n.DipendenteId)
+                && n.Tipo == TipoNotifica.NuovoTurno && n.Dettaglio.EndsWith("ripristinato dopo annullamento"));
+        }
+
         [Fact]
         public async Task Assegnando_un_team_a_uno_slot_libero_avvisa_i_membri_che_entrano()
         {
