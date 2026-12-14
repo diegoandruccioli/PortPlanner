@@ -2,7 +2,6 @@ using System.Net;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using JsonSerializer = System.Text.Json.JsonSerializer;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -349,8 +348,7 @@ namespace PortPlanner.Tests
         [InlineData(true)]
         public async Task Controller_dopo_undo_creazione_seleziona_il_primo_team_o_mostra_il_vuoto(bool conAltriTeam)
         {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-            await using var db = new PortPlannerDbContext(options);
+            await using var db = ContestoDiTest.Vuoto();
             var capogruppo = new Dipendente { Utente = new Utente { Nome = "Uno", Cognome = "Demo" } };
             var altro = new Dipendente { Utente = new Utente { Nome = "Due", Cognome = "Demo" } };
             db.Dipendenti.AddRange(capogruppo, altro);
@@ -470,11 +468,7 @@ namespace PortPlanner.Tests
         private static WebApplicationFactory<Program> AppIsolata(
             WebApplicationFactory<Program> fabbrica, Func<DateTimeOffset> ora = null, SaveChangesInterceptor interceptor = null)
         {
-            var builderOptions = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString());
-            if (interceptor != null)
-                builderOptions.AddInterceptors(interceptor);
-            var options = builderOptions.Options;
+            var options = interceptor == null ? ContestoDiTest.Opzioni() : ContestoDiTest.Opzioni(interceptor);
             return fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
                 services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();

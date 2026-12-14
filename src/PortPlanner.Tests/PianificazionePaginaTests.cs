@@ -8,7 +8,7 @@ namespace PortPlanner.Tests
     // Il modello della pagina Pianificazione: un blocco per sito, quattro righe di slot, una cella per giorno.
     public class PianificazionePaginaTests
     {
-        private static readonly DateOnly Oggi = new(2026, 11, 17);
+        private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly Guid BarcaId = Guid.NewGuid();
         private static readonly Guid TeamId = Guid.NewGuid();
 

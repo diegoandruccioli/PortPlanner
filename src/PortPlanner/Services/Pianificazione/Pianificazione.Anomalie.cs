@@ -58,12 +58,9 @@ namespace PortPlanner.Services.Pianificazione
         // Riempie le anomalie di ogni slot con un team: quelle della 2.0 più i vincoli contrattuali.
         private async Task AggiungiAnomalie(GrigliaDTO griglia, DateOnly da, DateOnly a)
         {
-            var assegnazioni = (await _dbContext.AssegnazioniTeam
+            var assegnazioni = (await ConPersoneDelTurno(_dbContext.AssegnazioniTeam
                     .AsNoTracking()
-                    .Where(x => x.Data >= da && x.Data <= a)
-                    .Include(x => x.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
-                    .Include(x => x.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
-                    .Include(x => x.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli)
+                    .Where(x => x.Data >= da && x.Data <= a))
                     .ToListAsync())
                 .ToDictionary(x => (x.BarcaId, x.Data, x.Slot));
 

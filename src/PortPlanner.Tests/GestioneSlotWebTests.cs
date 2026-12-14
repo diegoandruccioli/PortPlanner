@@ -1,14 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PortPlanner.Domain;
-using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
@@ -16,54 +13,27 @@ using PortPlanner.Web.Infrastructure;
 namespace PortPlanner.Tests
 {
     // La 2.1 del supervisore passando da HTTP: pagina, pannello dei candidati e comandi.
-    public sealed class GestioneSlotWebTests : IDisposable
+    public sealed class GestioneSlotWebTests : AppWebDiTest
     {
         private const string Pagina = "/Supervisore/GestioneSlot";
         private const string Supervisore = "mario.rossi@portplanner.it";
         private const string Capogruppo = "anna.conti@portplanner.it";
 
-        private readonly WebApplicationFactory<Program> _fabbrica = new();
-        private readonly WebApplicationFactory<Program> _app;
-        private readonly IServiceScope _scope;
-        private readonly PortPlannerDbContext _db;
-
-        // Un database tutto suo: due app avviate insieme su quello predefinito possono seminarlo due volte.
-        public GestioneSlotWebTests()
-        {
-            var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-
-            _app = _fabbrica.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<PortPlannerDbContext>>();
-                services.AddSingleton(options);
-            }));
-            _scope = _app.Services.CreateScope();
-            _db = _scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
-        }
-
-        public void Dispose()
-        {
-            _scope.Dispose();
-            _app.Dispose();
-            _fabbrica.Dispose();
-        }
 
         // Il turno del Team 2 imposto dal supervisore fra due giorni: Neri, Moro e Riva.
         private async Task<AssegnazioneTeam> Turno()
         {
             var data = Orologio.Oggi.AddDays(2);
-            return await _db.AssegnazioniTeam
+            return await Db.AssegnazioniTeam
                 .AsNoTracking()
                 .SingleAsync(a => a.Barca.Nome == "Barca A" && a.Data == data && a.Slot == Slot.Dalle12Alle18);
         }
 
         private async Task<Guid> Persona(string cognome) =>
-            await _db.Dipendenti.Where(d => d.Utente.Cognome == cognome).Select(d => d.Id).SingleAsync();
+            await Db.Dipendenti.Where(d => d.Utente.Cognome == cognome).Select(d => d.Id).SingleAsync();
 
         private async Task<List<Guid>> NelTurno(Guid turnoId) =>
-            await _db.AssegnazioniPersone.AsNoTracking()
+            await Db.AssegnazioniPersone.AsNoTracking()
                 .Where(p => p.AssegnazioneTeamId == turnoId)
                 .Select(p => p.DipendenteId)
                 .OrderBy(id => id)
@@ -79,24 +49,6 @@ namespace PortPlanner.Tests
             ["slot"] = (int)turno.Slot,
             ["teamAttualeId"] = turno.TeamId
         };
-
-        private static string Gettone(string html) =>
-            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]*)\"").Groups[1].Value;
-
-        private async Task<HttpClient> Collegato(string email)
-        {
-            var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var accesso = await client.GetStringAsync("/Login/Login");
-            using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["__RequestVerificationToken"] = Gettone(accesso),
-                ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-                ["RememberMe"] = "false"
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return client;
-        }
 
         private static async Task<HttpResponseMessage> Invia(HttpClient client, string azione, object corpo, string gettone)
         {

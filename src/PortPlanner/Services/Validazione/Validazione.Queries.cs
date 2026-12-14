@@ -284,7 +284,7 @@ namespace PortPlanner.Services.Validazione
             var disponibili = (await GiorniDisponibili(new List<Guid> { qry.DipendenteId }))
                 .GetValueOrDefault(qry.DipendenteId);
             var lunedi = qry.Data.InizioSettimana();
-            var domenica = lunedi.AddDays(6);
+            var domenica = lunedi.FineSettimana();
 
             var avvisi = turni
                 .Where(t => t.Data >= lunedi && t.Data <= domenica)
@@ -356,7 +356,7 @@ namespace PortPlanner.Services.Validazione
                 : null;
 
             var inizioSettimana = qry.Data.InizioSettimana();
-            var fineSettimana = inizioSettimana.AddDays(6);
+            var fineSettimana = inizioSettimana.FineSettimana();
             return new RiepilogoOreDTO
             {
                 OreSettimana = RegoleContrattuali.OreNellaSettimana(turni, qry.Data),
@@ -498,7 +498,7 @@ namespace PortPlanner.Services.Validazione
                 return new List<string>();
 
             var lunedi = data.InizioSettimana();
-            var domenica = lunedi.AddDays(6);
+            var domenica = lunedi.FineSettimana();
             var avvisi = turni
                 .Where(t => t.Data >= lunedi && t.Data <= domenica)
                 .SelectMany(t => TuttiGliAvvisi(contratto, turni, t.Data, t.Slot))

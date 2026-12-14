@@ -57,6 +57,9 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Url = urlGiorno(barcaId, giorno.Data),
                 Evidenziata = giorno.NumeroTeam > 0,
                 NumeroTeam = giorno.NumeroTeam,
+                CapogruppoAssente = giorno.TeamCapogruppoAssente.Count == 0
+                    ? null
+                    : $"Capogruppo assente: {string.Join(", ", giorno.TeamCapogruppoAssente)}",
                 Descrizione = $"{dove}, {barca}: {team}"
             };
         }

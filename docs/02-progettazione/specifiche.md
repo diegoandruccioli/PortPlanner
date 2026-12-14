@@ -257,7 +257,7 @@ Bozze 138–140 (badge anche in 01, 11, 23, 115). Il capogruppo resta un incaric
 - **Richieste:** quelle destinate al capogruppo assente compaiono subito nella pagina Richieste del supervisore con il badge rosso "Assente 18 – 20 nov"; gli Avvisi restano al capogruppo fino al rientro.
 - **Evidenza:** badge accanto al capogruppo in Gestione team e nella 2.1, con la riga "Anna Conti (capogruppo) è assente: le richieste del team passano a te".
 - **Barca gestita:** gli slot già scelti restano; il supervisore può modificarli dalla 2.0.
-- **Live page (01):** marcatore rosso sulle celle del team con capogruppo assente (Mer 18 – Ven 20); la nota "Capogruppo assente (team nello slot)" compare al click sul marcatore.
+- **Live page (01, solo supervisore):** marcatore rosso sulle celle del team con capogruppo assente (Mer 18 – Ven 20); la nota «Capogruppo assente: Team 2» nomina i team e compare al click sul marcatore, che non apre la cella.
 - **Conferma di approvazione (139–140):** approvando le ferie di un capogruppo la finestra avvisa che le richieste del team passano al supervisore, senza sostituto.
 
 ## 4. Ruolo Capogruppo (desktop 1440×900)

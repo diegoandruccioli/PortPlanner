@@ -174,13 +174,10 @@ namespace PortPlanner.Services.Pianificazione
                 Slot = qry.Slot
             };
 
-            var assegnazione = await _dbContext.AssegnazioniTeam
+            var assegnazione = await ConPersoneDelTurno(_dbContext.AssegnazioniTeam
                 .AsNoTracking()
-                .Where(a => a.BarcaId == qry.BarcaId && a.Data == qry.Data && a.Slot == qry.Slot)
+                .Where(a => a.BarcaId == qry.BarcaId && a.Data == qry.Data && a.Slot == qry.Slot))
                 .Include(a => a.Team).ThenInclude(t => t.Capogruppo).ThenInclude(c => c.Utente)
-                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Utente)
-                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Patenti)
-                .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Ruoli)
                 .Include(a => a.Persone).ThenInclude(p => p.Dipendente).ThenInclude(d => d.Team)
                 .SingleOrDefaultAsync();
             if (assegnazione == null)

@@ -16,7 +16,7 @@ namespace PortPlanner.Web.Infrastructure
         private readonly Dictionary<string, (Guid UtenteId, object Comando, DateTimeOffset ScadeIl)> _voci = new();
         private readonly Func<DateTimeOffset> _adesso;
 
-        public AnnullaSlotStore() : this(() => DateTimeOffset.UtcNow)
+        public AnnullaSlotStore() : this(() => Orologio.Adesso)
         {
         }
 

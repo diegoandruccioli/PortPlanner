@@ -29,30 +29,23 @@ namespace PortPlanner.Web.Areas
 
         public override void OnActionExecuting(ActionExecutingContext context)
         {
-            try
+            var identita = LeggiIdentita(context);
+
+            if (identita != null)
             {
-                var identita = LeggiIdentita(context);
-
-                if (identita != null)
-                {
-                    ViewData[IdentitaViewModel.VIEWDATA_IDENTITACORRENTE_KEY] = identita;
-                }
-                else
-                {
-                    // Nessun accesso valido, oppure un cookie vecchio senza il profilo: si torna al login.
-                    HttpContext.SignOutAsync();
-                    this.SignOut();
-
-                    context.Result = new RedirectResult(context.HttpContext.Request.GetEncodedUrl());
-                    Alerts.AddError(this, "L'utente non possiede i diritti per visualizzare la risorsa richiesta");
-                }
-
-                base.OnActionExecuting(context);
+                ViewData[IdentitaViewModel.VIEWDATA_IDENTITACORRENTE_KEY] = identita;
             }
-            catch (Exception)
+            else
             {
-                throw;
+                // Nessun accesso valido, oppure un cookie vecchio senza il profilo: si torna al login.
+                HttpContext.SignOutAsync();
+                this.SignOut();
+
+                context.Result = new RedirectResult(context.HttpContext.Request.GetEncodedUrl());
+                Alerts.AddError(this, "L'utente non possiede i diritti per visualizzare la risorsa richiesta");
             }
+
+            base.OnActionExecuting(context);
         }
 
         // Ricostruisce l'identità dai claim del cookie. Se manca qualcosa d'essenziale restituisce null.

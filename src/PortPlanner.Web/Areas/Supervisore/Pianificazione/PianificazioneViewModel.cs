@@ -35,7 +35,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Barre = GrigliaViewModel.Barre(sito, urlBarca),
                 Righe = Enum.GetValues<Slot>().Select(slot => new RigaSlotViewModel
                 {
-                    Orario = $"{slot.OraInizio()} - {slot.OraFine()}",
+                    Orario = GrigliaViewModel.Fascia(slot),
                     Celle = sito.Giorni.Select(giorno => Cella(sito, giorno, slot, urlGiorno)).ToList()
                 }).ToList()
             }).ToList()
@@ -45,7 +45,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             Func<Guid, DateOnly, string> urlGiorno)
         {
             var dati = giorno.Slot.Single(s => s.Slot == slot);
-            var dove = $"{sito.Nome}, {GrigliaViewModel.Etichetta(giorno.Data)}, {slot.OraInizio()} - {slot.OraFine()}";
+            var dove = GrigliaViewModel.Dove(sito.Nome, giorno.Data, slot);
 
             if (giorno.BarcaId is not { } barcaId)
                 return new CellaSlotViewModel { Descrizione = $"{dove}: sito libero", Anomalie = new() };
