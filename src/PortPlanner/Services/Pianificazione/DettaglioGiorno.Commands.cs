@@ -141,6 +141,11 @@ namespace PortPlanner.Services.Pianificazione
 
             var precedente = Fotografia(attuale);
             var richieste = await AnnullaRichieste(cmd, attuale);
+            var entrati = persone.Select(p => p.DipendenteId).ToHashSet();
+            var giaNelloSlot = attuale?.Persone.Select(p => p.DipendenteId).ToHashSet() ?? new HashSet<Guid>();
+            var notifiche = await PreparaNotificheTurnoRimosso(cmd, attuale, entrati);
+            foreach (var dipendenteId in persone.Select(p => p.DipendenteId).Where(id => !giaNelloSlot.Contains(id)))
+                notifiche.Add(await NotificaNuovoTurno(cmd, dipendenteId));
             await Sostituisci(cmd, attuale, new TurnoSalvatoDTO
             {
                 TeamId = team.Id,
@@ -150,7 +155,6 @@ namespace PortPlanner.Services.Pianificazione
 
             var avvisiIds = new List<Guid>();
             var avvisati = new List<string>();
-            var entrati = persone.Select(p => p.DipendenteId).ToHashSet();
             foreach (var membro in team.Membri.Where(m => entrati.Contains(m.Id)))
             {
                 if (await PreparaAvvisoDiVincolo(cmd, membro) is not { } avviso)
@@ -163,7 +167,7 @@ namespace PortPlanner.Services.Pianificazione
 
             await SalvaSlot(cmd);
 
-            return new EsitoSlotDTO
+            var esito = new EsitoSlotDTO
             {
                 AvvisiIds = avvisiIds,
                 CapigruppoAvvisati = avvisati,
@@ -173,6 +177,8 @@ namespace PortPlanner.Services.Pianificazione
                 Esclusi = esclusi,
                 RichiestaIds = richieste
             };
+            RegistraNotifiche(esito, notifiche);
+            return esito;
         }
 
         private async Task<(List<PersonaSalvataDTO> Persone, List<string> Esclusi)> MembriPerSlot(ComandoSlot cmd, Team team)
@@ -330,11 +336,15 @@ namespace PortPlanner.Services.Pianificazione
             if (attuale != null && cmd.AvvisiIds?.Count > 0)
                 await TogliAvvisiDiVincolo(cmd.AvvisiIds, attuale.Persone.Select(p => p.DipendenteId).ToList());
 
+            // Le notifiche da annullare riguardano chi esce dallo slot e chi vi rientra.
+            var destinatariAnnullamento = (cmd.Precedente?.Persone.Select(p => p.DipendenteId) ?? Enumerable.Empty<Guid>())
+                .Concat(attuale?.Persone.Select(p => p.DipendenteId) ?? Enumerable.Empty<Guid>())
+                .Distinct().ToList();
             if (!invariato)
                 await Sostituisci(cmd, attuale, turno);
             var modificaSlot = !invariato || (cmd.NonLavorativo.HasValue && cmd.NonLavorativo.Value != eraNonLavorativo);
             var notificheModificate = await NotificheService.PreparaAnnullamentoTurni(
-                _dbContext, cmd.NotificaIds, cmd.Precedente?.Persone.Select(p => p.DipendenteId).ToList() ?? new List<Guid>(),
+                _dbContext, cmd.NotificaIds, destinatariAnnullamento,
                 cmd.Data, cmd.Slot, await NomeBarca(cmd.BarcaId), await NomeSito(cmd.BarcaId), cmd.Istante);
             await SalvaSlot(cmd, modificaSlot);
 
@@ -372,20 +382,42 @@ namespace PortPlanner.Services.Pianificazione
             ? _mutationGate.SalvaSlot(_dbContext, new ChiaveSlot(cmd.BarcaId, cmd.Data, cmd.Slot))
             : _dbContext.SaveChangesAsync();
 
-        private async Task<List<Notifica>> PreparaNotificheTurnoRimosso(ComandoSlot cmd, AssegnazioneTeam turno)
+        // Chi resta nello slot (per esempio perché è anche nel team che entra) non perde il turno e non si avvisa.
+        private async Task<List<Notifica>> PreparaNotificheTurnoRimosso(ComandoSlot cmd, AssegnazioneTeam turno,
+            IReadOnlySet<Guid> restano = null)
         {
-            if (turno == null || turno.Persone.Count == 0)
+            var persone = turno?.Persone.Where(p => restano == null || !restano.Contains(p.DipendenteId)).ToList();
+            if (persone == null || persone.Count == 0)
                 return new List<Notifica>();
 
             var info = await _dbContext.Barche
                 .Where(b => b.Id == cmd.BarcaId)
                 .Select(b => new { b.Nome, Sito = b.Sito.Nome })
                 .SingleAsync();
-            var notifiche = turno.Persone.Select(persona =>
+            var notifiche = persone.Select(persona =>
                 NotificheService.PreparaTurnoRimosso(persona.DipendenteId, cmd.Data, cmd.Slot,
                     info.Nome, info.Sito, cmd.Istante)).ToList();
             _dbContext.Notifiche.AddRange(notifiche);
             return notifiche;
+        }
+
+        // «Nuovo turno assegnato» a chi entra in uno slot: si salva con l'assegnazione; chi chiama la registra per l'annullamento.
+        private async Task<Notifica> NotificaNuovoTurno(ComandoSlot cmd, Guid dipendenteId)
+        {
+            var info = await InfoBarca(cmd.BarcaId);
+            var notifica = NotificheService.PreparaNuovoTurno(dipendenteId, cmd.Data, cmd.Slot,
+                info.Nome, info.Sito, cmd.Istante);
+            _dbContext.Notifiche.Add(notifica);
+            return notifica;
+        }
+
+        private async Task<(string Nome, string Sito)> InfoBarca(Guid barcaId)
+        {
+            var info = await _dbContext.Barche
+                .Where(b => b.Id == barcaId)
+                .Select(b => new { b.Nome, Sito = b.Sito.Nome })
+                .SingleAsync();
+            return (info.Nome, info.Sito);
         }
 
         private static void RegistraNotifiche(EsitoSlotDTO esito, IEnumerable<Notifica> notifiche)

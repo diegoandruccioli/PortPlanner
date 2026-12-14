@@ -264,8 +264,68 @@ namespace PortPlanner.Tests
             })));
 
             var correzione = Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.NuovoTurno, cmd.Istante));
-            Assert.Equal("Turno ripristinato dopo annullamento", correzione.Dettaglio);
+            Assert.Equal("Mar 17 nov · 6 – 12 · Barca A · Sito 1 · ripristinato dopo annullamento", correzione.Dettaglio);
             Assert.True(Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante)).Letto);
+        }
+
+        [Fact]
+        public async Task Aggiungendo_una_persona_crea_la_notifica_NuovoTurno_con_lo_slot()
+        {
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Operaio });
+
+            var esito = await Esegui(s => s.Handle(cmd));
+
+            var notifica = Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.NuovoTurno, cmd.Istante));
+            Assert.Equal("Nuovo turno assegnato", notifica.Titolo);
+            Assert.Contains("Mar 17 nov · 6 – 12 · Barca A · Sito 1", notifica.Dettaglio);
+            Assert.Equal(new[] { notifica.Id }, esito.NotificaIds);
+            Assert.Equal(new[] { notifica.Id }, esito.NotifichePerDipendente[cmd.DipendenteId]);
+        }
+
+        [Fact]
+        public async Task Annullando_un_inserimento_letto_la_correzione_e_Turno_tolto()
+        {
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Operaio });
+            var esito = await Esegui(s => s.Handle(cmd));
+            Leggi(c =>
+            {
+                c.Notifiche.Single(n => n.Id == esito.NotificaIds[0]).Letto = true;
+                c.SaveChanges();
+                return true;
+            });
+
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Entrato = esito.Entrato, NotificaIds = esito.NotificaIds
+            })));
+
+            var correzione = Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante));
+            Assert.Contains("Mar 17 nov · 6 – 12 · Barca A · Sito 1", correzione.Dettaglio);
+        }
+
+        // Gli id arrivano dal browser del supervisore: una notifica di un altro slot non si tocca.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task Annullando_non_si_toccano_le_notifiche_di_un_altro_slot(bool letta)
+        {
+            var fontana = Persona("Fontana");
+            var estranea = new Notifica
+            {
+                Id = Guid.NewGuid(), DipendenteId = fontana, Tipo = TipoNotifica.NuovoTurno,
+                Titolo = "Nuovo turno assegnato", Dettaglio = "Mer 18 nov · 12 – 18 · Barca B · Sito 2 · è stato assegnato",
+                Link = "/Dipendente/Turni", Letto = letta, Data = DateTimeOffset.UtcNow.AddDays(-5)
+            };
+            Leggi(c => { c.Notifiche.Add(estranea); c.SaveChanges(); return true; });
+            var prima = Leggi(c => c.Notifiche.Count());
+
+            await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand
+            {
+                Entrato = fontana, NotificaIds = new List<Guid> { estranea.Id }
+            })));
+
+            Assert.Equal(letta, Leggi(c => c.Notifiche.Single(n => n.Id == estranea.Id).Letto));
+            Assert.Equal(prima, Leggi(c => c.Notifiche.Count()));
         }
 
         [Fact]

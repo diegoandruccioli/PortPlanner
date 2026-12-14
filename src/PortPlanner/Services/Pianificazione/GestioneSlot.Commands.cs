@@ -96,6 +96,9 @@ namespace PortPlanner.Services.Pianificazione
             });
             await AvvisaCapigruppi(esito, cmd, turno, entra);
             await AvvisaVincolo(esito, cmd, entra);
+            var notificaNuovoTurno = await NotificaNuovoTurno(cmd, entra.Id);
+            NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
+                entra.Id, notificaNuovoTurno.Id);
             await SalvaSlot(cmd);
 
             await Descrivi(esito, cmd, entra, cmd.Ruolo);
@@ -135,8 +138,7 @@ namespace PortPlanner.Services.Pianificazione
             });
             await AvvisaCapigruppi(esito, cmd, turno, entra);
             await AvvisaVincolo(esito, cmd, entra);
-            var notificaNuovoTurno = NotificheService.PreparaNuovoTurno(entra.Id, cmd.Istante);
-            _dbContext.Notifiche.Add(notificaNuovoTurno);
+            var notificaNuovoTurno = await NotificaNuovoTurno(cmd, entra.Id);
             NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
                 entra.Id, notificaNuovoTurno.Id);
             await SalvaSlot(cmd);

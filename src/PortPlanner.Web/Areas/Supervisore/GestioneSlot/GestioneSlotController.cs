@@ -67,7 +67,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
         [ValidateAntiForgeryToken]

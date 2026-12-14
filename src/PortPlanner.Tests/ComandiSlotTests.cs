@@ -208,6 +208,50 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Sostituendo_il_team_avvisa_chi_esce_e_chi_entra_e_annullando_le_toglie()
+        {
+            var uscenti = Turno(Slot.Dalle0Alle6).Persone.Select(p => p.DipendenteId).ToHashSet();
+
+            var esito = await Assegna("Team 3", "Team 1", Slot.Dalle0Alle6);
+
+            var entrati = Turno(Slot.Dalle0Alle6).Persone.Select(p => p.DipendenteId).ToHashSet();
+            List<Notifica> Create()
+            {
+                using var contesto = new PortPlannerDbContext(_options);
+                return contesto.Notifiche.Where(n => esito.NotificaIds.Contains(n.Id)).ToList();
+            }
+
+            var create = Create();
+            Assert.Equal(uscenti.Count + entrati.Count, create.Count);
+            Assert.All(create.Where(n => uscenti.Contains(n.DipendenteId)),
+                n => Assert.Equal(TipoNotifica.TurnoRimosso, n.Tipo));
+            Assert.All(create.Where(n => entrati.Contains(n.DipendenteId)),
+                n => Assert.Equal(TipoNotifica.NuovoTurno, n.Tipo));
+            Assert.Equal(esito.NotificaIds.Count, esito.NotifichePerDipendente.Values.Sum(ids => ids.Count));
+
+            await Esegui(s => s.Handle(new RipristinaSlotCommand
+            {
+                BarcaId = Barca("Barca A"), Data = Oggi, Slot = Slot.Dalle0Alle6, Precedente = esito.Precedente,
+                TeamAttualeId = Team("Team 3"), Oggi = Oggi, NotificaIds = esito.NotificaIds
+            }));
+
+            Assert.Empty(Create());
+        }
+
+        [Fact]
+        public async Task Assegnando_un_team_a_uno_slot_libero_avvisa_i_membri_che_entrano()
+        {
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            var entrati = Turno(Slot.Dalle12Alle18).Persone.Select(p => p.DipendenteId).ToHashSet();
+            using var contesto = new PortPlannerDbContext(_options);
+            var create = contesto.Notifiche.Where(n => esito.NotificaIds.Contains(n.Id)).ToList();
+            Assert.Equal(entrati.Count, create.Count);
+            Assert.All(create, n => Assert.Equal(TipoNotifica.NuovoTurno, n.Tipo));
+            Assert.Equal(entrati, create.Select(n => n.DipendenteId).ToHashSet());
+        }
+
+        [Fact]
         public async Task Annullando_una_sostituzione_tornano_team_origine_e_persone()
         {
             var prima = Turno(Slot.Dalle6Alle12);

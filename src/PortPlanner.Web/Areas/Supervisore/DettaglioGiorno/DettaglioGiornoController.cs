@@ -29,7 +29,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.AssegnaTeamConAvviso(cmd));
+            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.AssegnaTeamConAvviso(cmd)));
 
         [HttpPost]
         [ValidateAntiForgeryToken]
