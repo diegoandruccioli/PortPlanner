@@ -1,5 +1,5 @@
 @using PortPlanner.Domain
-@using PortPlanner.Web.Areas.Supervisore
+@using PortPlanner.Web.Areas
 @model PortPlanner.Web.Areas.Supervisore.TeamIndexViewModel
 @{
     ViewData["Title"] = "Gestione team";
@@ -46,14 +46,9 @@
                             <span class="d-block small mt-1">Capogruppo: @team.Capogruppo</span>
                             @if (team.AssenzaCapogruppo is { } assenza)
                             {
-                                <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente · @assenza.Tipo · @assenza.Periodo</span>
+                                <partial name="_AssenzaTeam" model="assenza" />
                             }
-                            <span class="d-block small opacity-75">
-                                @team.NumeroMembri @(team.NumeroMembri == 1 ? "membro" : "membri") ·
-                                @team.NumeroGruisti @(team.NumeroGruisti == 1 ? "gruista" : "gruisti") ·
-                                @team.NumeroMulettisti @(team.NumeroMulettisti == 1 ? "muletista" : "mulettisti") ·
-                                @team.NumeroOperai @(team.NumeroOperai == 1 ? "operaio" : "operai")
-                            </span>
+                            <partial name="_ComposizioneTeam" model="(team.NumeroMembri, team.NumeroGruisti, team.NumeroMulettisti, team.NumeroOperai)" />
                         </a>
                     }
                 </div>
@@ -69,6 +64,7 @@
         else
         {
             var team = Model.TeamSelezionato;
+            var riepilogoAnomalie = ("Anomalie anagrafiche", (IReadOnlyList<string>)team.Anomalie);
             <article class="card">
                 <div class="card-header bg-body d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
@@ -91,26 +87,20 @@
                     <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @team.Capogruppo
                         @if (team.AssenzaCapogruppo is { } assenza)
                         {
-                            <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente · @assenza.Tipo · @assenza.Periodo</span>
+                            <partial name="_AssenzaTeam" model="assenza" />
                         }
                     </p>
-                    @if (team.Anomalie.Count > 0)
-                    {
-                        <div class="alert alert-warning" role="status">
-                            <strong><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalie anagrafiche</strong>
-                            <ul class="mb-0 mt-2">@foreach (var anomalia in team.Anomalie) { <li>@anomalia</li> }</ul>
-                        </div>
-                    }
+                    <partial name="_AnomalieTeam" model="riepilogoAnomalie" />
                     @foreach (var ruolo in Model.Ruoli)
                     {
                         var membri = team.Membri.Where(m => m.RuoloPrincipale == ruolo).ToList();
-                        <section class="mb-4" aria-label="@TeamIndexViewModel.NomeRuolo(ruolo)">
+                        <section class="mb-4" aria-label="@TeamPresentazione.NomeRuolo(ruolo)">
                             <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
-                                <h3 class="h6 mb-0">@TeamIndexViewModel.NomeRuolo(ruolo) <span class="text-body-secondary fw-normal">(@membri.Count)</span></h3>
+                                <h3 class="h6 mb-0">@TeamPresentazione.NomeRuolo(ruolo) <span class="text-body-secondary fw-normal">(@membri.Count)</span></h3>
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"
                                             data-bs-auto-close="outside" aria-expanded="false" data-aggiungi-membro="@((int)ruolo)"
-                                            aria-label="Aggiungi in @TeamIndexViewModel.NomeRuolo(ruolo)">
+                                            aria-label="Aggiungi in @TeamPresentazione.NomeRuolo(ruolo)">
                                         <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Aggiungi
                                     </button>
                                     <div class="dropdown-menu dropdown-menu-end p-2 overflow-auto" data-elenco-aggiunta>

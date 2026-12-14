@@ -53,12 +53,7 @@ namespace PortPlanner.Services.GestioneTeam
     {
         public async Task<List<TeamElencoDTO>> Query(ElencoTeamQuery qry)
         {
-            var teams = await _dbContext.Team
-                .AsNoTracking()
-                .Where(t => t.DataArchiviazione == null)
-                .Include(t => t.Capogruppo).ThenInclude(d => d.Utente)
-                .Include(t => t.Membri).ThenInclude(d => d.Utente)
-                .Include(t => t.Membri).ThenInclude(d => d.Patenti)
+            var teams = await TeamAttiviConMembri()
                 .OrderBy(t => t.Nome)
                 .ToListAsync();
             var assegnazioni = await _dbContext.AssegnazioniTeam.AsNoTracking().ToListAsync();
@@ -70,11 +65,7 @@ namespace PortPlanner.Services.GestioneTeam
 
             return teams.Select(t =>
             {
-                var membri = t.Membri
-                    .OrderBy(d => d.RuoloPrincipale)
-                    .ThenBy(d => d.Utente.Cognome)
-                    .ThenBy(d => d.Utente.Nome)
-                    .ToList();
+                var membri = MembriOrdinati(t).ToList();
                 var anomalie = membri
                     .SelectMany(d => d.AnomalieAnagraficheAl(qry.DataRiferimento)
                         .Select(a => $"{a} ({d.Utente.NomeCompleto})"))
@@ -116,6 +107,18 @@ namespace PortPlanner.Services.GestioneTeam
                 };
             }).ToList();
         }
+
+        private IQueryable<Team> TeamAttiviConMembri() => _dbContext.Team
+            .AsNoTracking()
+            .Where(t => t.DataArchiviazione == null)
+            .Include(t => t.Capogruppo).ThenInclude(d => d.Utente)
+            .Include(t => t.Membri).ThenInclude(d => d.Utente)
+            .Include(t => t.Membri).ThenInclude(d => d.Patenti);
+
+        private static IOrderedEnumerable<Dipendente> MembriOrdinati(Team team) => team.Membri
+            .OrderBy(d => d.RuoloPrincipale)
+            .ThenBy(d => d.Utente.Cognome)
+            .ThenBy(d => d.Utente.Nome);
 
         public async Task<List<TeamPersonaDisponibileDTO>> PersoneSenzaTeam()
         {
