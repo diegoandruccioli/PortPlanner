@@ -27,7 +27,8 @@ Vue.component("pp-griglia", {
             <div class="pp-griglia-riga pp-griglia-testata">
                 <div class="pp-griglia-sito"></div>
                 <div v-for="(c, i) in colonne" :key="'giorno' + i" class="pp-griglia-giorno small fw-bold"
-                     :class="{ 'text-bg-primary rounded-top': c.oggi }">
+                     :class="{ 'text-bg-primary rounded-top': c.oggi, 'pp-non-feriale': c.nonFeriale && !c.oggi }"
+                     :title="c.nomeFestivo">
                     <template v-if="compatta">
                         {{ c.numero }}
                         <span class="d-block fw-normal pp-griglia-sigla">{{ c.sigla }}</span>
@@ -36,12 +37,15 @@ Vue.component("pp-griglia", {
                         {{ c.etichetta }}
                         <span v-if="c.oggi" class="d-block fw-normal">Oggi</span>
                     </template>
+                    <i v-if="c.nomeFestivo" class="fa-solid fa-calendar-day pp-icona-festivo" aria-hidden="true"></i>
+                    <span v-if="c.nomeFestivo" class="visually-hidden">Festivo: {{ c.nomeFestivo }}</span>
                 </div>
             </div>
             <div v-for="riga in righe" :key="riga.nome" class="pp-griglia-riga" :class="{ 'pp-griglia-attenuata': riga.attenuata }">
                 <div class="pp-griglia-sito small fw-bold">{{ riga.nome }}</div>
                 <div v-for="(cella, i) in riga.celle" :key="'cella' + i"
-                     class="pp-griglia-cella" :class="{ 'bg-primary-subtle': cella.evidenziata }"
+                     class="pp-griglia-cella"
+                     :class="{ 'bg-primary-subtle': cella.evidenziata, 'pp-non-feriale': colonne[i].nonFeriale && !cella.evidenziata }"
                      :style="{ gridColumn: i + 2 }">
                     <a v-if="cella.url" class="pp-griglia-apri" :href="cella.url" :title="cella.descrizione" :aria-label="cella.descrizione"></a>
                     <slot name="cella" :cella="cella"></slot>

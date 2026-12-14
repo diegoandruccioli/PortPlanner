@@ -12084,6 +12084,18 @@ textarea.form-control-lg {
   border-width: 3px;
 }
 
+.pp-non-feriale {
+  background-color: #e0cffc;
+}
+
+.pp-griglia-attenuata .pp-non-feriale {
+  background-color: #eae0fb;
+}
+
+.pp-icona-festivo {
+  color: #3d0a91;
+}
+
 .pp-griglia {
   --pp-giorno-minimo: 5.5rem;
   overflow: auto;

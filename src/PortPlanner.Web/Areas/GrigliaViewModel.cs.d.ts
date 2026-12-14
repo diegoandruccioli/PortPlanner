@@ -13,6 +13,10 @@ declare module PortPlanner.Griglia.Server {
 		/** Le due righe dell'intestazione quando le colonne sono strette. */
 		numero: number;
 		sigla: string;
+		/** Sabato, domenica o festivo: la colonna ha lo sfondo dei giorni non feriali. */
+		nonFeriale: boolean;
+		/** Il nome della festa («Natale»), vuoto se non è un festivo. Compare nel tooltip e per i lettori di schermo. */
+		nomeFestivo: string;
 	}
 	interface rigaGrigliaViewModel {
 		nome: string;

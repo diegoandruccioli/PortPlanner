@@ -28,6 +28,22 @@ $griglia-giorno-minimo: 5.5rem;
 $griglia-giorno-compatto: 2.5rem;
 // Le linee tra giorni e siti si devono vedere anche sulle celle colorate: sono più scure del bordo di Bootstrap.
 $griglia-linea: $border-width solid $gray-500;
+// Sabato, domenica e festivi (D39): indaco chiaro, la famiglia di colore che il resto del progetto non usa.
+// Il testo scuro resta leggibile; le celle con uno stato (team, altro team, non lavorativo) mantengono il loro colore.
+$griglia-non-feriale: $indigo-100;
+
+.pp-non-feriale {
+    background-color: $griglia-non-feriale;
+}
+
+// Nei siti attenuati del capogruppo il grigio resta, mescolato con l'indaco, così la colonna non si interrompe.
+.pp-griglia-attenuata .pp-non-feriale {
+    background-color: mix($gray-100, $griglia-non-feriale, 40%);
+}
+
+.pp-icona-festivo {
+    color: $indigo-700;
+}
 
 .pp-griglia {
     --pp-giorno-minimo: #{$griglia-giorno-minimo};
