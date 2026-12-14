@@ -1,0 +1,69 @@
+@model PortPlanner.Web.Areas.Dipendente.Notifiche.IndexViewModel
+@using PortPlanner.Web.Areas.Dipendente.Notifiche
+
+<div class="pp-notifiche-barra">
+    <nav class="pp-notifiche-schede" aria-label="Filtro notifiche">
+        <a class="pp-notifiche-scheda @(Model.SoloNonLetti ? "attiva" : "")"
+           href="@Url.Action(MVC.Dipendente.Notifiche.ActionNames.Index, MVC.Dipendente.Notifiche.Name, new { area = MVC.Dipendente.Name, filtro = "non-letti" })"
+           aria-current="@(Model.SoloNonLetti ? "page" : null)">
+            Non letti (@Model.TotaleNonLette)
+        </a>
+        <a class="pp-notifiche-scheda @(!Model.SoloNonLetti ? "attiva" : "")"
+           href="@Url.Action(MVC.Dipendente.Notifiche.ActionNames.Index, MVC.Dipendente.Notifiche.Name, new { area = MVC.Dipendente.Name, filtro = "tutte" })"
+           aria-current="@(!Model.SoloNonLetti ? "page" : null)">
+            Tutte (@Model.TotaleTutte)
+        </a>
+    </nav>
+    @if (Model.TotaleNonLette > 0)
+    {
+        <form method="post" action="/Dipendente/Notifiche/SegnaTutteLette">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="filtro" value="@(ViewData["FiltroNotifiche"] as string ?? "")" />
+            <button class="btn btn-link btn-sm pp-notifiche-segna-tutte" type="submit">Segna tutte come lette</button>
+        </form>
+    }
+</div>
+
+@if (Model.Notifiche.Count == 0)
+{
+    <div class="pp-turni-vuoto text-center">
+        <i class="fa-regular fa-bell-slash fa-3x text-secondary mb-3" aria-hidden="true"></i>
+        <h3 class="h6">@(Model.SoloNonLetti ? "Nessuna notifica non letta" : "Nessuna notifica")</h3>
+        <p class="text-body-secondary mb-0">
+            @(Model.SoloNonLetti ? "Hai letto tutte le tue notifiche." : "Quando riceverai un aggiornamento lo vedrai qui.")
+        </p>
+    </div>
+}
+else
+{
+    <ul class="pp-notifiche-lista list-unstyled mb-0">
+        @foreach (var notifica in Model.Notifiche)
+        {
+            <li class="pp-notifica-voce @(!notifica.Letto ? "non-letta" : "")">
+                <form method="post" action="/Dipendente/Notifiche/Apri">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@notifica.Id" />
+                    <button class="pp-notifica-pulsante" type="submit">
+                        <span class="pp-notifica-punto" aria-hidden="true">
+                            @if (!notifica.Letto)
+                            {
+                                <span class="pp-notifica-pallino"></span>
+                            }
+                        </span>
+                        <span class="pp-notifica-icona" aria-hidden="true">
+                            <i class="@IndexViewModel.IconaPerTipo(notifica.Tipo)"></i>
+                        </span>
+                        <span class="pp-notifica-contenuto">
+                            <span class="pp-notifica-titolo">@notifica.Titolo</span>
+                            @if (!string.IsNullOrWhiteSpace(notifica.Dettaglio))
+                            {
+                                <span class="pp-notifica-dettaglio">@notifica.Dettaglio</span>
+                            }
+                            <span class="pp-notifica-data">@Model.FormattaIstante(notifica.Data)</span>
+                        </span>
+                    </button>
+                </form>
+            </li>
+        }
+    </ul>
+}

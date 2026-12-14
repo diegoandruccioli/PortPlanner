@@ -64,7 +64,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     DecisoreId = UtenteCorrenteId(),
                     Istante = Orologio.Adesso
                 });
-                await Pubblica(new NotificheCambiateEvent(esito.Assenza.DipendenteId));
+                await PubblicaNotificheCambiate(esito.Assenza.DipendenteId, Array.Empty<Guid>());
                 await Pubblica(new HomeAggiornataEvent());
                 return Json(new
                 {
@@ -89,7 +89,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     MotivoRifiuto = richiesta.Motivo,
                     Istante = Orologio.Adesso
                 });
-                await Pubblica(new NotificheCambiateEvent(esito.DipendenteId));
+                await PubblicaNotificheCambiate(esito.DipendenteId, Array.Empty<Guid>());
                 await Pubblica(new HomeAggiornataEvent());
                 return Json(new
                 {
@@ -115,7 +115,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     StatoDopo = richiesta.StatoDopo,
                     Istante = Orologio.Adesso
                 });
-                await Pubblica(new NotificheCambiateEvent(esito.DipendenteId));
+                await PubblicaNotificheCambiate(esito.DipendenteId, Array.Empty<Guid>());
                 await Pubblica(new HomeAggiornataEvent());
                 return Json(new { ok = true, assenzaId = esito.Id, stato = esito.Stato });
             });
@@ -146,7 +146,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     DecisoreId = UtenteCorrenteId(),
                     Istante = Orologio.Adesso
                 });
-                await Pubblica(new NotificheCambiateEvent(esito.DipendenteId));
+                await PubblicaNotificheCambiate(esito.DipendenteId, Array.Empty<Guid>());
                 await Pubblica(new HomeAggiornataEvent());
                 return Json(new { ok = true, assenzaId = esito.Id });
             });

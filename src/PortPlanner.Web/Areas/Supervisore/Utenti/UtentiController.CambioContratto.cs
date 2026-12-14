@@ -25,7 +25,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     Orologio.Oggi, Orologio.Adesso, Identita.NomeCompleto));
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
-                await Pubblica(new NotificheCambiateEvent(id));
+                await PubblicaNotificheCambiate(id, Array.Empty<Guid>());
                 TempData["MessaggioLavoratore"] = nuovoTipo == TipoContratto.AChiamata
                     ? $"Contratto di {risultato.Nome} cambiato: ora è a chiamata"
                     : $"Contratto di {risultato.Nome} cambiato: ora è a contratto, {risultato.OreSettimanali} h";
@@ -62,7 +62,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     id, snapshot, versione, Orologio.Oggi, Orologio.Adesso));
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
-                await Pubblica(new NotificheCambiateEvent(id));
+                await PubblicaNotificheCambiate(id, Array.Empty<Guid>());
                 TempData["MessaggioLavoratore"] = "Contratto precedente ripristinato.";
             }
             catch (InvalidOperationException ex)

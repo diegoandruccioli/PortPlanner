@@ -106,6 +106,14 @@ namespace PortPlanner.Tests
         private static string[] Cognomi(AssegnazioneTeam turno) =>
             turno.Persone.Select(p => p.Dipendente.Utente.Cognome).OrderBy(c => c).ToArray();
 
+        private List<Notifica> Notifiche(Guid dipendenteId, TipoNotifica tipo, DateTimeOffset data)
+        {
+            using var contesto = new PortPlannerDbContext(_options);
+            return contesto.Notifiche
+                .Where(n => n.DipendenteId == dipendenteId && n.Tipo == tipo && n.Data == data)
+                .ToList();
+        }
+
         [Fact]
         public async Task Assegnando_uno_slot_libero_entrano_i_membri_col_ruolo_principale_e_l_origine_e_il_supervisore()
         {
@@ -182,6 +190,102 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Rimuovendo_team_crea_notifica_per_ogni_membro()
+        {
+            var turno = Turno(Slot.Dalle6Alle12);
+            var dipendenti = turno.Persone.Select(p => p.DipendenteId).ToArray();
+            var comando = Comando<RimuoviTeamCommand>(Slot.Dalle6Alle12, "Team 2");
+            comando.Istante = new DateTimeOffset(2026, 11, 17, 7, 0, 0, TimeSpan.Zero);
+
+            var esito = await Esegui(s => s.Handle(comando));
+
+            foreach (var id in dipendenti)
+            {
+                var notifica = Assert.Single(Notifiche(id, TipoNotifica.TurnoRimosso, comando.Istante));
+                Assert.Equal("Turno tolto", notifica.Titolo);
+            }
+            Assert.Equal(dipendenti.Length, esito.Precedente.Persone.Count);
+        }
+
+        [Fact]
+        public async Task Sostituendo_il_team_avvisa_chi_esce_e_chi_entra_e_annullando_le_toglie()
+        {
+            var uscenti = Turno(Slot.Dalle0Alle6).Persone.Select(p => p.DipendenteId).ToHashSet();
+
+            var esito = await Assegna("Team 3", "Team 1", Slot.Dalle0Alle6);
+
+            var entrati = Turno(Slot.Dalle0Alle6).Persone.Select(p => p.DipendenteId).ToHashSet();
+            List<Notifica> Create()
+            {
+                using var contesto = new PortPlannerDbContext(_options);
+                return contesto.Notifiche.Where(n => esito.NotificaIds.Contains(n.Id)).ToList();
+            }
+
+            var create = Create();
+            Assert.Equal(uscenti.Count + entrati.Count, create.Count);
+            Assert.All(create.Where(n => uscenti.Contains(n.DipendenteId)),
+                n => Assert.Equal(TipoNotifica.TurnoRimosso, n.Tipo));
+            Assert.All(create.Where(n => entrati.Contains(n.DipendenteId)),
+                n => Assert.Equal(TipoNotifica.NuovoTurno, n.Tipo));
+            Assert.Equal(esito.NotificaIds.Count, esito.NotifichePerDipendente.Values.Sum(ids => ids.Count));
+
+            await Esegui(s => s.Handle(new RipristinaSlotCommand
+            {
+                BarcaId = Barca("Barca A"), Data = Oggi, Slot = Slot.Dalle0Alle6, Precedente = esito.Precedente,
+                TeamAttualeId = Team("Team 3"), Oggi = Oggi, NotificaIds = esito.NotificaIds
+            }));
+
+            Assert.Empty(Create());
+        }
+
+        // Ripetere «Annulla» con gli stessi id non deve moltiplicare le correzioni delle notifiche già lette.
+        [Fact]
+        public async Task Ripetendo_l_annullamento_la_correzione_delle_notifiche_lette_resta_una()
+        {
+            var esito = await Rimuovi("Team 1", Slot.Dalle0Alle6);
+            Assert.NotEmpty(esito.NotificaIds);
+            using (var contesto = new PortPlannerDbContext(_options))
+            {
+                foreach (var notifica in contesto.Notifiche.Where(n => esito.NotificaIds.Contains(n.Id)))
+                    notifica.Letto = true;
+                contesto.SaveChanges();
+            }
+
+            Task<EsitoSlotDTO> Annulla(string teamAttuale) => Esegui(s => s.Handle(new RipristinaSlotCommand
+            {
+                BarcaId = Barca("Barca A"), Data = Oggi, Slot = Slot.Dalle0Alle6, Precedente = esito.Precedente,
+                TeamAttualeId = teamAttuale == null ? null : Team(teamAttuale), Oggi = Oggi, NotificaIds = esito.NotificaIds
+            }));
+            await Annulla(null);
+            var dopoIlPrimo = ContaCorrezioni(esito.Precedente.Persone.Select(p => p.DipendenteId));
+            await Annulla("Team 1");
+
+            Assert.Equal(esito.Precedente.Persone.Count, dopoIlPrimo);
+            Assert.Equal(dopoIlPrimo, ContaCorrezioni(esito.Precedente.Persone.Select(p => p.DipendenteId)));
+        }
+
+        private int ContaCorrezioni(IEnumerable<Guid> dipendenteIds)
+        {
+            using var contesto = new PortPlannerDbContext(_options);
+            var ids = dipendenteIds.ToList();
+            return contesto.Notifiche.Count(n => ids.Contains(n.DipendenteId)
+                && n.Tipo == TipoNotifica.NuovoTurno && n.Dettaglio.EndsWith("ripristinato dopo annullamento"));
+        }
+
+        [Fact]
+        public async Task Assegnando_un_team_a_uno_slot_libero_avvisa_i_membri_che_entrano()
+        {
+            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+
+            var entrati = Turno(Slot.Dalle12Alle18).Persone.Select(p => p.DipendenteId).ToHashSet();
+            using var contesto = new PortPlannerDbContext(_options);
+            var create = contesto.Notifiche.Where(n => esito.NotificaIds.Contains(n.Id)).ToList();
+            Assert.Equal(entrati.Count, create.Count);
+            Assert.All(create, n => Assert.Equal(TipoNotifica.NuovoTurno, n.Tipo));
+            Assert.Equal(entrati, create.Select(n => n.DipendenteId).ToHashSet());
+        }
+
+        [Fact]
         public async Task Annullando_una_sostituzione_tornano_team_origine_e_persone()
         {
             var prima = Turno(Slot.Dalle6Alle12);
@@ -244,6 +348,39 @@ namespace PortPlanner.Tests
 
             Assert.False(Bloccato(Slot.Dalle6Alle12));
             Assert.Equal(prima, Cognomi(Turno(Slot.Dalle6Alle12)));
+        }
+
+        [Fact]
+        public async Task Bloccando_slot_team_notifica_membri()
+        {
+            var turno = Turno(Slot.Dalle6Alle12);
+            var dipendenti = turno.Persone.Select(p => p.DipendenteId).ToArray();
+            var comando = Comando<BloccaSlotCommand>(Slot.Dalle6Alle12, "Team 2");
+            comando.Istante = new DateTimeOffset(2026, 11, 17, 7, 0, 0, TimeSpan.Zero);
+
+            await Esegui(s => s.Handle(comando));
+
+            foreach (var id in dipendenti)
+                Assert.Single(Notifiche(id, TipoNotifica.TurnoRimosso, comando.Istante));
+        }
+
+        [Fact]
+        public async Task Annullando_blocco_non_letta_la_elimina()
+        {
+            var comando = Comando<BloccaSlotCommand>(Slot.Dalle6Alle12, "Team 2");
+            comando.Istante = new DateTimeOffset(2026, 11, 17, 7, 0, 0, TimeSpan.Zero);
+            var esito = await Esegui(s => s.Handle(comando));
+            var dipendenteId = esito.Precedente.Persone[0].DipendenteId;
+            Assert.Single(Notifiche(dipendenteId, TipoNotifica.TurnoRimosso, comando.Istante));
+
+            var annullo = Comando<RipristinaSlotCommand>(Slot.Dalle6Alle12, null);
+            annullo.Precedente = esito.Precedente;
+            annullo.NonLavorativo = esito.EraNonLavorativo;
+            annullo.NotificaIds = esito.NotificaIds;
+            annullo.Istante = comando.Istante.AddHours(1);
+            await Esegui(s => s.Handle(annullo));
+
+            Assert.Empty(Notifiche(dipendenteId, TipoNotifica.TurnoRimosso, comando.Istante));
         }
 
         [Theory]

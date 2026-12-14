@@ -11,6 +11,7 @@ namespace Supervisore.DettaglioGiorno {
         esclusi: string[];
         richiestaIds: string[];
         avvisiIds: string[];
+        notificaIds: string[];
         capigruppoAvvisati: string[];
     }
 
@@ -44,7 +45,8 @@ namespace Supervisore.DettaglioGiorno {
             precedente: esito.precedente,
             nonLavorativo: esito.eraNonLavorativo,
             richiestaIds: esito.richiestaIds,
-            avvisiIds: esito.avvisiIds
+            avvisiIds: esito.avvisiIds,
+            notificaIds: esito.notificaIds
         }));
     }
 

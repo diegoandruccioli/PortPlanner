@@ -81,26 +81,54 @@
             </div>
         }
         @section scripts{
-            @if (!notificheAttive)
-            {
-                <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
-                <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
-                <script>
-                    PortPlanner.tempoReale({
-                        NotificheCambiate: async () => {
+            <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
+            <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
+            <script>
+                let richiestaElenco = null;
+                PortPlanner.tempoReale({
+                    NotificheCambiate: async () => {
+                        const badge = document.getElementById("badgeNotifiche");
+                        if (badge) {
                             const risposta = await fetch("/Dipendente/Notifiche/Conteggio", {
                                 credentials: "same-origin", headers: { "Accept": "application/json" }
                             });
-                            if (!risposta.ok) return;
-                            const dati = await risposta.json();
-                            const badge = document.getElementById("badgeNotifiche");
-                            badge.textContent = dati.nonLette;
-                            badge.classList.toggle("d-none", dati.nonLette === 0);
-                            document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
+                            if (risposta.ok) {
+                                const dati = await risposta.json();
+                                badge.textContent = dati.nonLette;
+                                badge.classList.toggle("d-none", dati.nonLette === 0);
+                                document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
+                            }
                         }
-                    });
-                </script>
-            }
+                        @if (notificheAttive)
+                        {
+                            <text>
+                            const filtro = new URLSearchParams(location.search).get("filtro") || "tutte";
+                            const elenco = document.getElementById("elencoNotifiche");
+                            if (elenco) {
+                                // Conta solo l'ultima richiesta: una risposta più lenta non deve sostituire una più recente.
+                                if (richiestaElenco) richiestaElenco.abort();
+                                const richiesta = new AbortController();
+                                richiestaElenco = richiesta;
+                                try {
+                                    const rispostaElenco = await fetch(`/Dipendente/Notifiche/Elenco?filtro=${encodeURIComponent(filtro)}`, {
+                                        credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" },
+                                        signal: richiesta.signal
+                                    });
+                                    if (rispostaElenco.ok) {
+                                        const html = await rispostaElenco.text();
+                                        // Con il focus dentro la lista si lascia stare: il prossimo evento la aggiorna.
+                                        if (!richiesta.signal.aborted && !elenco.contains(document.activeElement))
+                                            elenco.innerHTML = html;
+                                    }
+                                } catch (errore) {
+                                    if (errore.name !== "AbortError") throw errore;
+                                }
+                            }
+                            </text>
+                        }
+                    }
+                });
+            </script>
         }
     </header>
     <main class="pp-dipendente-main">

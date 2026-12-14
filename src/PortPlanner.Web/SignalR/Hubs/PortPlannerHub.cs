@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -8,7 +9,7 @@ namespace PortPlanner.Web.SignalR.Hubs
     {
         Task HomeAggiornata();
         Task AvvisiCambiati();
-        Task NotificheCambiate();
+        Task NotificheCambiate(IReadOnlyCollection<System.Guid> notificaIds, int nonLette);
     }
 
     [Authorize]

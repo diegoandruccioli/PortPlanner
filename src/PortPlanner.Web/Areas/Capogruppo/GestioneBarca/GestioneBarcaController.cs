@@ -68,7 +68,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return Esegui(async () =>
             {
                 var istante = Orologio.Adesso;
-                await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                var notifiche = await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                await PubblicaNotificheCambiate(notifiche);
                 return new { };
             });
         }

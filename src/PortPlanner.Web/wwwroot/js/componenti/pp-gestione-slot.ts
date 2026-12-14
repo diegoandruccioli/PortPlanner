@@ -10,6 +10,7 @@ namespace PortPlanner.GestioneSlot {
         uscito: any;
         richiestaIds: string[];
         avvisiIds: string[];
+        notificaIds: string[];
         capigruppoAvvisati: string[];
         nomeEntrato: string;
         nomeUscito: string;
@@ -48,7 +49,10 @@ namespace PortPlanner.GestioneSlot {
         await azioni.esegui(azione, corpo, testo,
             esito => esito.gettone
                 ? { gettone: esito.gettone }
-                : { ...comando(), entrato: esito.entrato, uscito: esito.uscito, richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds });
+                : {
+                    ...comando(), entrato: esito.entrato, uscito: esito.uscito,
+                    richiestaIds: esito.richiestaIds, avvisiIds: esito.avvisiIds, notificaIds: esito.notificaIds
+                });
     }
 
     // Patente mancante, avvisi contrattuali e capigruppo avvisati non bloccano: si dicono nel messaggio.

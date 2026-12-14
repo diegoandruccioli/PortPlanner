@@ -23,7 +23,8 @@ namespace PortPlanner.Web.SignalR
                     new[] { GruppiHub.Supervisori, GruppiHub.Capogruppi }
                         .Select(gruppo => _hub.Clients.Group(gruppo).HomeAggiornata())),
                 AvvisiCambiatiEvent => _hub.Clients.Group(GruppiHub.Capogruppi).AvvisiCambiati(),
-                NotificheCambiateEvent e => _hub.Clients.Group(GruppiHub.Dipendente(e.DipendenteId)).NotificheCambiate(),
+                NotificheCambiateEvent e => _hub.Clients.Group(GruppiHub.Dipendente(e.DipendenteId))
+                    .NotificheCambiate(e.NotificaIds, e.NonLette),
                 _ => throw new ArgumentException($"Evento sconosciuto: {evnt?.GetType().FullName ?? "null"}")
             };
     }

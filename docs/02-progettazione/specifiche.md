@@ -416,7 +416,7 @@ Bozze: 109 (con contratto), 110 (a chiamata). Si apre dal link nei Turni o dalla
 
 Bozze: 111 (con contratto), 112 (a chiamata), 113 e 114 (tutte lette, con toast e Annulla). Elenco cronologico con pallino azzurro sui non letti, schede Non letti e Tutte, azione "Segna tutte come lette".
 
-- **Eventi sui turni:** nuovo turno assegnato (con badge "Preavviso breve" se meno di 24 h), turno modificato (non ancora generato: manca «Sposta turno»), turno tolto, correzione delle ore.
+- **Eventi sui turni:** nuovo turno assegnato (con badge "Preavviso breve" se meno di 24 h), turno modificato (non ancora generato: manca «Sposta turno»), turno tolto, correzione delle ore. Se il supervisore annulla un'azione e la notifica era già letta, resta nello storico e ne arriva una di correzione; se non era letta, sparisce (D38).
 - **Eventi sul team:** aggiunta a un altro team per uno slot, cambio di team.
 - **Promemoria:** disponibilità non inviata (chiamati), patente in scadenza (esempio: patente muletto scade il 12/12/2026), correzione delle ore.
 - Il click su una notifica apre la pagina collegata (turni, Le mie ore).

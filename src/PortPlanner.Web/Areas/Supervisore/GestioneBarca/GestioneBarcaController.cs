@@ -44,6 +44,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 var esito = await _pianificazione.Handle(Comando(dati));
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return new { esito.Barca, esito.Team, esito.Avvisati, gettone };
             });
 
@@ -57,7 +58,8 @@ namespace PortPlanner.Web.Areas.Supervisore
             return Esegui(async () =>
             {
                 var istante = Orologio.Adesso;
-                await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                var notifiche = await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                await PubblicaNotificheCambiate(notifiche);
                 return new { };
             });
         }

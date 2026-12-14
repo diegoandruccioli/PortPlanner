@@ -40,6 +40,20 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (Identita.DipendenteId == null)
                 return Forbid();
 
+            return View(await CaricaElenco(filtro));
+        }
+
+        [HttpGet]
+        public virtual async Task<IActionResult> Elenco(string filtro = "tutte")
+        {
+            if (Identita.DipendenteId == null)
+                return Forbid();
+
+            return PartialView("_Elenco", await CaricaElenco(filtro));
+        }
+
+        private async Task<NotificheViewModel> CaricaElenco(string filtro)
+        {
             var dipendenteId = Identita.DipendenteId.Value;
             var oggi = Orologio.Oggi;
             filtro = FiltroValido(filtro);
@@ -61,7 +75,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             var nonLette = tutte.Where(n => !n.Letto).ToList();
             var visibili = soloNonLetti ? nonLette : tutte;
 
-            return View(new NotificheViewModel
+            return new NotificheViewModel
             {
                 NomeCompleto = Identita.NomeCompleto,
                 Iniziali = Identita.Iniziali,
@@ -71,7 +85,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                 TotaleNonLette = nonLette.Count,
                 TotaleTutte = tutte.Count,
                 Notifiche = visibili
-            });
+            };
         }
 
         [HttpPost]
