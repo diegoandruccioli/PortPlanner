@@ -178,6 +178,8 @@ namespace PortPlanner.Tests
                 .Select(p => p.DipendenteId)
                 .ToHashSet();
 
+            Assert.NotEmpty(dipendenteIds);
+
             var blocco = await Modifica(AzioneGestioneBarca.Blocca, Fascia);
             Assert.True((await Esegui(s => s.Query(blocco))).Conferma);
             var esito = await Esegui(s => s.Handle(blocco with { Confermato = true }));
@@ -187,6 +189,31 @@ namespace PortPlanner.Tests
 
             Assert.Equal(dipendenteIds, notifiche.Select(n => n.DipendenteId).ToHashSet());
             Assert.All(notifiche, n => Assert.Equal(Ora, n.Data));
+            Assert.Equal(dipendenteIds, esito.NotifichePerDipendente.Keys.ToHashSet());
+            await Annulla(esito);
+            Assert.Empty(db.Notifiche.AsNoTracking()
+                .Where(n => dipendenteIds.Contains(n.DipendenteId) && n.Tipo == TipoNotifica.TurnoRimosso));
+        }
+
+        [Fact]
+        public async Task Cambiando_gestore_notifica_i_membri_dei_turni_tolti_e_annullando_le_notifiche_non_lette()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            using var db = new PortPlannerDbContext(_db);
+            var dipendenteIds = db.AssegnazioniPersone.AsNoTracking()
+                .Where(p => p.AssegnazioneTeam.BarcaId == _barca && p.AssegnazioneTeam.Slot == Fascia)
+                .Select(p => p.DipendenteId)
+                .ToHashSet();
+            Assert.NotEmpty(dipendenteIds);
+
+            var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
+            var esito = await Esegui(s => s.Handle(cambio with { Confermato = true }));
+            var notifiche = db.Notifiche.AsNoTracking()
+                .Where(n => dipendenteIds.Contains(n.DipendenteId) && n.Tipo == TipoNotifica.TurnoRimosso)
+                .ToList();
+
+            Assert.Equal(dipendenteIds, notifiche.Select(n => n.DipendenteId).ToHashSet());
             Assert.Equal(dipendenteIds, esito.NotifichePerDipendente.Keys.ToHashSet());
             await Annulla(esito);
             Assert.Empty(db.Notifiche.AsNoTracking()

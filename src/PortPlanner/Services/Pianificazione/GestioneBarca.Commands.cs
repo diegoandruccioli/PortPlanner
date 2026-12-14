@@ -51,14 +51,12 @@ namespace PortPlanner.Services.Pianificazione
             foreach (var turno in piano.TurniDaTogliere)
             {
                 var slot = Comando(barca.Id, turno.Data, turno.Slot, cmd.Oggi, cmd.Istante);
+                // Le notifiche si preparano prima di togliere il turno, quando le sue persone ci sono ancora.
+                // Chi perde il turno lo sa sia con «Blocca» sia con «Cambia gestore».
+                var perTurno = await PreparaNotificheTurnoRimosso(slot, turno);
+                notifiche.AddRange(perTurno);
                 var precedente = await TogliScelta(slot, turno);
-                if (cmd.Azione == AzioneGestioneBarca.Blocca)
-                {
-                    var perTurno = await PreparaNotificheTurnoRimosso(slot, turno);
-                    notifiche.AddRange(perTurno);
-                    precedente = precedente with { NotificaIds = perTurno.Select(n => n.Id).ToArray() };
-                }
-                precedenti.Add(precedente);
+                precedenti.Add(precedente with { NotificaIds = perTurno.Select(n => n.Id).ToArray() });
             }
 
             var cambiaGestore = cmd.Azione == AzioneGestioneBarca.CambiaGestore;
