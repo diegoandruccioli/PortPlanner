@@ -8,7 +8,7 @@ using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Anagrafica
 {
-    public record TurniLavoratoreQuery(Guid DipendenteId, DateTimeOffset Istante);
+    public record TurniLavoratoreQuery(Guid DipendenteId, DateTimeOffset Istante, PerimetroTeamCapogruppo Perimetro = null);
     public record TurnoLavoratoreDTO(DateOnly Data, Slot Slot, Guid BarcaId, string Barca, string Sito, Ruolo Ruolo, string Anomalia);
     public record TurniLavoratoreDTO(IReadOnlyList<TurnoLavoratoreDTO> Futuri, IReadOnlyList<TurnoLavoratoreDTO> Passati);
 
@@ -16,7 +16,10 @@ namespace PortPlanner.Services.Anagrafica
     {
         public async Task<TurniLavoratoreDTO> Query(TurniLavoratoreQuery qry)
         {
-            var d = await CaricaLavoratore(qry.DipendenteId, false);
+            var d = qry.Perimetro == null
+                ? await CaricaLavoratore(qry.DipendenteId, false)
+                : await DipendentiDelTeam(qry.Perimetro).AsNoTracking()
+                    .Include(p => p.Ruoli).Include(p => p.Patenti).SingleOrDefaultAsync(p => p.Id == qry.DipendenteId);
             if (d == null)
                 return null;
 
@@ -32,9 +35,17 @@ namespace PortPlanner.Services.Anagrafica
             {
                 var futuro = RichiesteTempo.FineSlot(a.Data, a.Slot) > qry.Istante;
                 var anomalia = d.AnomaliaDiAssegnazione(a.Ruolo);
-                var patente = d.Patenti.FirstOrDefault(p => p.Tipo == a.Ruolo.PatenteRichiesta());
-                if (patente?.StatoAl(a.Data) == StatoPatente.Scaduta)
-                    anomalia = string.Join(" · ", new[] { anomalia, $"Patente {patente.Tipo} scaduta" }.Where(t => t != null));
+                if (qry.Perimetro != null)
+                {
+                    var anomalie = d.AnomalieDiTurno(a.Ruolo, a.Data);
+                    anomalia = anomalie.Count == 0 ? null : string.Join(" · ", anomalie);
+                }
+                else
+                {
+                    var patente = d.Patenti.FirstOrDefault(p => p.Tipo == a.Ruolo.PatenteRichiesta());
+                    if (patente?.StatoAl(a.Data) == StatoPatente.Scaduta)
+                        anomalia = string.Join(" · ", new[] { anomalia, $"Patente {patente.Tipo} scaduta" }.Where(t => t != null));
+                }
                 (futuro ? futuri : passati).Add(new(a.Data, a.Slot, a.BarcaId, a.Barca, a.Sito, a.Ruolo, anomalia));
             }
             passati.Reverse();

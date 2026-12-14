@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Anagrafica
@@ -26,6 +27,7 @@ namespace PortPlanner.Services.Anagrafica
 
     public class ElencoDipendentiQuery
     {
+        public PerimetroTeamCapogruppo Perimetro { get; init; }
         public string Ricerca { get; set; }
         public Guid? TeamId { get; set; }
         public bool SenzaTeam { get; set; }
@@ -84,6 +86,7 @@ namespace PortPlanner.Services.Anagrafica
         public TipoPatente Tipo { get; set; }
         public StatoPatente Stato { get; set; }
         public DateOnly Scadenza { get; set; }
+        public PatenteRuoloDTO Presentazione { get; init; }
     }
 
     public partial class AnagraficaService
@@ -93,7 +96,8 @@ namespace PortPlanner.Services.Anagrafica
         public async Task<ElencoDipendentiDTO> Query(ElencoDipendentiQuery qry)
         {
             var ricerca = NormalizzaRicerca(qry.Ricerca);
-            var dipendenti = await _dbContext.Dipendenti
+            var fonte = qry.Perimetro == null ? _dbContext.Dipendenti : DipendentiDelTeam(qry.Perimetro);
+            var dipendenti = await fonte
                 .AsNoTracking()
                 .Include(d => d.Utente)
                 .Include(d => d.Team)
@@ -101,7 +105,7 @@ namespace PortPlanner.Services.Anagrafica
                 .Include(d => d.Patenti)
                 .ToListAsync();
 
-            var idCapigruppo = await _dbContext.Team
+            var idCapigruppo = qry.Perimetro != null ? new List<Guid?> { qry.Perimetro.CapogruppoId } : await _dbContext.Team
                 .AsNoTracking()
                 .Where(t => t.DataArchiviazione == null)
                 .Select(t => t.CapogruppoId)
@@ -124,7 +128,11 @@ namespace PortPlanner.Services.Anagrafica
             foreach (var dipendente in candidati)
             {
                 var patenti = dipendente.Patenti
-                    .Select(p => new PatenteElencoDTO { Tipo = p.Tipo, Scadenza = p.Scadenza, Stato = p.StatoAl(qry.Oggi) })
+                    .Select(p =>
+                    {
+                        var patente = PianificazioneService.PatentePer(dipendente, p.Tipo, qry.Oggi);
+                        return new PatenteElencoDTO { Tipo = p.Tipo, Scadenza = p.Scadenza, Stato = patente.Stato.Value, Presentazione = patente };
+                    })
                     .OrderBy(p => p.Tipo)
                     .ToList();
 
@@ -169,7 +177,7 @@ namespace PortPlanner.Services.Anagrafica
             var ordinati = Ordina(righe, qry.Ordinamento, qry.Decrescente).ToList();
             var numeroPagine = Math.Max(1, (int)Math.Ceiling(ordinati.Count / (double)ElencoDipendentiDTO.ElementiPerPaginaFissi));
             var pagina = Math.Clamp(qry.Pagina, 1, numeroPagine);
-            var team = await _dbContext.Team.AsNoTracking()
+            var team = qry.Perimetro != null ? new List<FiltroTeamDTO>() : await _dbContext.Team.AsNoTracking()
                 .Where(t => t.DataArchiviazione == null)
                 .OrderBy(t => t.Nome)
                 .Select(t => new FiltroTeamDTO { Id = t.Id, Nome = t.Nome, NumeroLavoratori = t.Membri.Count })

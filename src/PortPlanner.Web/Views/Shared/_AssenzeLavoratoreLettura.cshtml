@@ -1,0 +1,39 @@
+@using PortPlanner.Domain
+@model PortPlanner.Services.Assenze.AssenzeDipendenteDTO
+@{
+    var righe = Model.Approvate.Concat(Model.InAttesa).Concat(Model.Rifiutate).OrderByDescending(a => a.Dal).ToArray();
+}
+<div class="modal fade" id="assenzeLavoratore" tabindex="-1" aria-labelledby="titoloAssenzeLavoratore" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="titoloAssenzeLavoratore">Assenze</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body">
+                @if (righe.Length == 0)
+                {
+                    <p class="mb-0 text-body-secondary">Nessuna assenza.</p>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var riga in righe)
+                        {
+                            var (stato, colore, icona) = riga.Stato switch
+                            {
+                                StatoAssenza.Approvata => ("Approvata", "success", "circle-check"),
+                                StatoAssenza.Rifiutata => ("Rifiutata", "danger", "circle-xmark"),
+                                _ => ("In attesa", "warning", "clock")
+                            };
+                            <li class="list-group-item px-0 d-flex justify-content-between gap-2">
+                                <span>@riga.Tipo · @riga.Dal.ToString("dd/MM/yyyy") – @riga.Al.ToString("dd/MM/yyyy")</span>
+                                <span class="badge text-bg-@colore align-self-start"><i class="fa-solid fa-@icona" aria-hidden="true"></i> @stato</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>

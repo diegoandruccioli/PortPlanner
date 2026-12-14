@@ -1,0 +1,7 @@
+@model PortPlanner.Services.Anagrafica.DettaglioDipendenteDTO
+@{
+    ViewData["Title"] = Model.NomeCompleto;
+    ViewData["SolaLettura"] = true;
+}
+
+<partial name="_DettaglioUtente" model="Model" />

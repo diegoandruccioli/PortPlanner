@@ -1,0 +1,46 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.Disponibilita
+@model Guid
+@{
+    var preferenze = (PreferenzeSlotDTO)ViewData["Preferenze"];
+    var disponibilita = ViewData["Disponibilita"] as DisponibilitaSettimanaDTO;
+}
+<section class="card card-body mt-3">
+    <h2 class="h5">Preferenze di slot</h2>
+    @if (preferenze.Slot.Count == 0)
+    {
+        <p class="mb-0 text-body-secondary">Nessuna preferenza di slot.</p>
+    }
+    else
+    {
+        <ul class="list-inline mb-0">
+            @foreach (var slot in preferenze.Slot)
+            {
+                <li class="list-inline-item badge text-bg-light border">@slot.OraInizio()–@slot.OraFine()</li>
+            }
+        </ul>
+    }
+</section>
+@if (disponibilita != null)
+{
+    <section class="card card-body mt-3">
+        <h2 class="h5">Disponibilità settimanale</h2>
+        <form method="get" asp-action="Dettaglio" class="d-flex gap-2 mb-3">
+            <input type="hidden" name="id" value="@Model" />
+            <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@disponibilita.InizioSettimana.ToString("yyyy-MM-dd")" />
+            <button type="submit" class="btn btn-outline-secondary">Mostra</button>
+        </form>
+        <ul class="list-unstyled mb-0">
+            @foreach (var giorno in disponibilita.Giorni)
+            {
+                <li>
+                    @giorno.Data.ToString("ddd dd/MM") · @(giorno.Disponibile ? "Disponibile" : "Non disponibile")
+                    @if (giorno.HaAssenzaApprovata || giorno.GiornoPassato || giorno.HaTurno)
+                    {
+                        <span class="badge text-bg-secondary"><i class="fa-solid fa-lock" aria-hidden="true"></i> @(giorno.HaAssenzaApprovata ? "Assenza approvata" : giorno.GiornoPassato ? "Giorno passato" : "Turno assegnato")</span>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}

@@ -435,6 +435,8 @@ namespace PortPlanner.Tests
                 dati.Add(Supervisore, pagina);
                 dati.Add(Dipendente, pagina);
             }
+            dati.Add(Supervisore, "/Capogruppo/Utenti/Dettaglio");
+            dati.Add(Dipendente, "/Capogruppo/Utenti/Dettaglio");
             return dati;
         }
 
@@ -462,6 +464,7 @@ namespace PortPlanner.Tests
 
         [Theory]
         [InlineData("/Supervisore/Utenti")]
+        [InlineData("/Capogruppo/Utenti/Dettaglio")]
         [InlineData("/Capogruppo/Avvisi")]
         [InlineData("/Dipendente/Turni")]
         [InlineData("/AccessoNegato/Index")]

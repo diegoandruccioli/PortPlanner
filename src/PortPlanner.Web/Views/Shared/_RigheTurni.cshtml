@@ -1,6 +1,6 @@
 @using PortPlanner.Domain
 @using PortPlanner.Services.Anagrafica
-@model (IEnumerable<TurnoLavoratoreDTO> Turni, bool Futuri)
+@model (IEnumerable<TurnoLavoratoreDTO> Turni, bool Collega)
 @if (!Model.Turni.Any())
 {
     <p class="text-body-secondary">Nessun turno assegnato</p>
@@ -15,7 +15,7 @@ else
             <tr>
                 <td>@turno.Data.ToString("ddd dd/MM/yyyy")</td>
                 <td>
-                    @if (Model.Futuri)
+                    @if (Model.Collega)
                     {
                         <a asp-controller="DettaglioGiorno" asp-action="Index" asp-route-barcaId="@turno.BarcaId" asp-route-data="@turno.Data.ToString("yyyy-MM-dd")">@turno.Barca · @turno.Sito</a>
                     }
