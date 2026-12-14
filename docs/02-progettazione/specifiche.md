@@ -344,7 +344,7 @@ Stessa grafica della Pianificazione del supervisore (3.3, bozze 61–62 e 64): s
 
 ### 4.8 Team e Utenti
 
-- **Team:** la pagina Gestione team del supervisore (3.8) limitata al proprio team e senza azioni: membri, composizione per ruolo, anomalie, ore e assenze dei membri.
+- **Team:** dalla pagina Gestione team del supervisore (3.8) riprende la composizione e il dettaglio per ruolo principale, limitati al proprio team e senza azioni. Ogni riga mostra ruoli abilitati, patenti pertinenti, ore svolte e assegnate nella settimana corrente e l'eventuale assenza approvata in corso oggi, con tipo e periodo. Le anomalie anagrafiche e quelle dei turni del proprio team del giorno sono riepilogate nel dettaglio.
 - **Utenti:** la tabella di Gestione utenti (3.9) con i soli membri del team, con ricerca e filtri (senza il filtro Team), senza "Nuovo lavoratore", matita e cestino.
 - **Dettaglio utente:** gli stessi dati che vede il supervisore (3.10): anagrafica e contatti, ruoli e patenti, contratto e ore, turni e assenze con il tipo. Tutto in sola lettura.
 
@@ -589,7 +589,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
 - **Badge «Preavviso breve» del dipendente:** deciso da Diego il 09/12/2026 per il gruppo, da realizzare (D37). Lo vedono tutti i dipendenti, anche a contratto, quindi il preavviso di 24 ore non è più solo dei chiamati. Compare in card «Oggi», «Prossimi turni» e nella notifica «Nuovo turno assegnato», e sparisce a turno finito. La data di assegnazione si registra sulla persona (aggiunta dal supervisore, team in uno slot, sostituzione); se il turno viene spostato il preavviso riparte; un turno già iniziato all'assegnazione ha preavviso breve. Le richieste accettate e la gestione barca del capogruppo la registreranno in una seconda fase (stessa D37). La notifica «Turno tolto» è decisa a parte (D38); «Turno modificato» non ha ancora un'azione che la generi, perché non esiste «Sposta turno».
 - **Fuori ambito:** mockup in Figma. Il docente ha stabilito che il prototipo cliccabile lo sostituisce.
 
-- **Pagine nuove del capogruppo (4.8–4.9):** da precisare quando si realizzano: come la pagina Team mostra ore e assenze (la bozza del supervisore non le ha), cosa apre un turno futuro nel Dettaglio utente (il capogruppo non ha la 2.0).
+- **Pagine nuove del capogruppo (4.8–4.9):** da precisare cosa apre un turno futuro nel Dettaglio utente (il capogruppo non ha la 2.0).
 
 ### 7.3 Glossario
 

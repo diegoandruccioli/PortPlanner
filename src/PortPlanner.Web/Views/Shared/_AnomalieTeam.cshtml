@@ -1,0 +1,14 @@
+@model (string Titolo, System.Collections.Generic.IReadOnlyList<string> Voci)
+
+@if (Model.Voci.Count > 0)
+{
+    <div class="alert alert-warning" role="status">
+        <strong><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>@Model.Titolo</strong>
+        <ul class="mb-0 mt-2">
+            @foreach (var anomalia in Model.Voci)
+            {
+                <li>@anomalia</li>
+            }
+        </ul>
+    </div>
+}

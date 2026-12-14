@@ -1,4 +1,115 @@
+@using PortPlanner.Domain
+@using PortPlanner.Services.GestioneTeam
+@using PortPlanner.Web.Areas
+@model TeamCapogruppoDTO
 @{
     ViewData["Title"] = "Il mio team";
 }
-<partial name="_InSviluppo" />
+
+<h1 class="h4 mb-4">Il mio team</h1>
+
+@if (Model == null)
+{
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="fa-solid fa-people-group fa-2x text-body-secondary mb-3" aria-hidden="true"></i>
+            <h2 class="h6 mb-0">Nessun team associato</h2>
+        </div>
+    </div>
+    return;
+}
+
+@{
+    var perRuolo = Model.Membri.ToLookup(m => m.RuoloPrincipale);
+    var capogruppo = Model.Membri.Single(m => m.IsCapogruppo);
+    IReadOnlyList<string> anomalie = Model.Membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({m.Nome})")).ToArray();
+    var riepilogoAnomalie = ("Anomalie", anomalie);
+}
+
+<div class="row g-4" id="consultazioneTeam">
+    <aside class="col-12 col-lg-4" aria-label="Riepilogo team">
+        <section class="card">
+            <div class="card-header bg-body"><h2 class="h6 mb-0">Composizione</h2></div>
+            <div class="card-body">
+                <p class="fw-semibold mb-1">@Model.Nome</p>
+                <p class="small mb-2">Capogruppo: @Model.Capogruppo</p>
+                <partial name="_ComposizioneTeam" model="(Model.Membri.Count, perRuolo[Ruolo.Gruista].Count(), perRuolo[Ruolo.Muletista].Count(), perRuolo[Ruolo.Operaio].Count())" />
+            </div>
+        </section>
+    </aside>
+
+    <section class="col-12 col-lg-8" aria-label="Dettaglio team">
+        <article class="card">
+            <div class="card-header bg-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">@Model.Nome</h2>
+                @if (anomalie.Count > 0)
+                {
+                    <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                }
+            </div>
+            <div class="card-body">
+                <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @Model.Capogruppo
+                    @if (capogruppo.Assenza is { } assenzaCapogruppo)
+                    {
+                        <partial name="_AssenzaTeam" model="assenzaCapogruppo" />
+                    }
+                </p>
+                <partial name="_AnomalieTeam" model="riepilogoAnomalie" />
+                <p class="small text-body-secondary">
+                    Ore della settimana (@Model.Oggi.InizioSettimana().GiornoMese() – @Model.Oggi.FineSettimana().GiornoMese())
+                    · Assenze di oggi (@Model.Oggi.GiornoMese())
+                </p>
+                @foreach (var ruolo in Enum.GetValues<Ruolo>())
+                {
+                    var membri = perRuolo[ruolo];
+                    <section class="mb-4" aria-label="@TeamPresentazione.NomeRuolo(ruolo)">
+                        <h3 class="h6 border-bottom pb-2 mb-2">@TeamPresentazione.NomeRuolo(ruolo) <span class="text-body-secondary fw-normal">(@membri.Count())</span></h3>
+                        @if (!membri.Any())
+                        {
+                            <p class="small text-body-secondary mb-0">Nessun membro in questa sezione.</p>
+                        }
+                        else
+                        {
+                            <ul class="list-group list-group-flush">
+                                @foreach (var membro in membri)
+                                {
+                                    <li class="list-group-item px-0">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                            <span>
+                                                <strong>@membro.Nome</strong>
+                                                @if (membro.IsCapogruppo)
+                                                {
+                                                    <span class="badge text-bg-primary ms-1">Capogruppo</span>
+                                                }
+                                                @if (membro.Anomalie.Count > 0)
+                                                {
+                                                    <span class="badge text-bg-warning ms-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
+                                                }
+                                            </span>
+                                            <span class="small text-body-secondary">@membro.OreSvolte h svolte · @membro.OreAssegnate h assegnate</span>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2 align-items-center small">
+                                            @foreach (var abilitazione in membro.Ruoli)
+                                            {
+                                                <span class="d-inline-flex flex-wrap gap-1 align-items-center">@abilitazione.Ruolo
+                                                    @if (abilitazione.Ruolo != Ruolo.Operaio)
+                                                    {
+                                                        <partial name="_Patente" model="abilitazione.Patente" />
+                                                    }
+                                                </span>
+                                            }
+                                            @if (membro.Assenza is { } assenza)
+                                            {
+                                                <partial name="_AssenzaTeam" model="assenza" />
+                                            }
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                }
+            </div>
+        </article>
+    </section>
+</div>

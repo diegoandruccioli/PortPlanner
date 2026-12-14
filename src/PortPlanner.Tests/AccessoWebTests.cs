@@ -43,6 +43,14 @@ namespace PortPlanner.Tests
         };
 
         [Fact]
+        public async Task La_pagina_team_del_capogruppo_richiede_il_login()
+        {
+            using var client = CreaClient();
+            using var risposta = await client.GetAsync("/Capogruppo/Team");
+            Assert.StartsWith("/Login/Login", Destinazione(risposta));
+        }
+
+        [Fact]
         public async Task Ore_filtra_la_lista_e_mantiene_la_settimana()
         {
             using var client = await CollegatoSenzaGettone(Supervisore);

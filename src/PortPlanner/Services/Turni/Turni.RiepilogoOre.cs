@@ -21,16 +21,23 @@ namespace PortPlanner.Services.Turni
     {
         public async Task<IReadOnlyList<TurnoRiepilogoOreDTO>> Query(TurniRiepilogoOreQuery qry)
         {
+            var turni = await RiepilogoOre(new[] { qry.DipendenteId }, qry.Dal, qry.Al, qry.Istante);
+            return turni[qry.DipendenteId].ToArray();
+        }
+
+        internal async Task<ILookup<Guid, TurnoRiepilogoOreDTO>> RiepilogoOre(
+            IReadOnlyCollection<Guid> dipendenti, DateOnly dal, DateOnly al, DateTimeOffset istante)
+        {
             var turni = await _dbContext.AssegnazioniPersone.AsNoTracking()
-                .Where(p => p.DipendenteId == qry.DipendenteId && p.AssegnazioneTeam.Data >= qry.Dal && p.AssegnazioneTeam.Data <= qry.Al)
+                .Where(p => dipendenti.Contains(p.DipendenteId) && p.AssegnazioneTeam.Data >= dal && p.AssegnazioneTeam.Data <= al)
                 .OrderBy(p => p.AssegnazioneTeam.Data).ThenBy(p => p.AssegnazioneTeam.Slot).ThenBy(p => p.Id)
                 .Select(p => new
                 {
-                    p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot, p.Ruolo, p.NonSvolto,
+                    p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot, p.Ruolo, p.NonSvolto,
                     Barca = p.AssegnazioneTeam.Barca.Nome, Sito = p.AssegnazioneTeam.Barca.Sito.Nome
                 }).ToListAsync();
-            return turni.Select(t => new TurnoRiepilogoOreDTO(t.Data, t.Slot, t.Barca, t.Sito, t.Ruolo,
-                StatoTurno(t.Data, t.Slot, t.NonSvolto, qry.Istante))).ToArray();
+            return turni.ToLookup(t => t.DipendenteId, t => new TurnoRiepilogoOreDTO(t.Data, t.Slot, t.Barca, t.Sito, t.Ruolo,
+                StatoTurno(t.Data, t.Slot, t.NonSvolto, istante)));
         }
 
         private static StatoTurnoRiepilogo StatoTurno(DateOnly data, Slot slot, bool nonSvolto, DateTimeOffset istante)

@@ -1,0 +1,6 @@
+@model PortPlanner.Services.Assenze.AssenzaDelGiornoDTO
+
+@if (Model != null)
+{
+    <span class="badge rounded-pill text-bg-danger"><i class="fa-solid fa-calendar-xmark me-1" aria-hidden="true"></i>Assente · @Model.Tipo · @Model.Periodo</span>
+}

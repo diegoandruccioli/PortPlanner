@@ -1,0 +1,8 @@
+@model (int Membri, int Gruisti, int Mulettisti, int Operai)
+
+<span class="d-block small opacity-75">
+    @Model.Membri @(Model.Membri == 1 ? "membro" : "membri") ·
+    @Model.Gruisti @(Model.Gruisti == 1 ? "gruista" : "gruisti") ·
+    @Model.Mulettisti @(Model.Mulettisti == 1 ? "muletista" : "mulettisti") ·
+    @Model.Operai @(Model.Operai == 1 ? "operaio" : "operai")
+</span>

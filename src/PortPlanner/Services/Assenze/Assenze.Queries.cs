@@ -64,6 +64,7 @@ namespace PortPlanner.Services.Assenze
     public class AssenzeDelGiornoQuery
     {
         public DateOnly Data { get; set; }
+        public IReadOnlyCollection<Guid> Dipendenti { get; set; }
     }
 
     // Come AssenzeDelGiornoQuery, per tutti i giorni di un periodo con una sola lettura.
@@ -175,9 +176,13 @@ namespace PortPlanner.Services.Assenze
         // Una sola assenza per persona. La malattia può stare sopra ferie o permesso, e in quel caso vale lei.
         public async Task<List<AssenzaDelGiornoDTO>> Query(AssenzeDelGiornoQuery qry)
         {
-            var assenze = await _dbContext.Assenze
+            var query = _dbContext.Assenze
                 .AsNoTracking()
-                .Where(a => a.Stato == StatoAssenza.Approvata && a.Dal <= qry.Data && a.Al >= qry.Data)
+                .Where(a => a.Stato == StatoAssenza.Approvata && a.Dal <= qry.Data && a.Al >= qry.Data);
+            if (qry.Dipendenti != null)
+                query = query.Where(a => qry.Dipendenti.Contains(a.DipendenteId));
+
+            var assenze = await query
                 .Select(a => new AssenzaDelGiornoDTO { DipendenteId = a.DipendenteId, Tipo = a.Tipo, Dal = a.Dal, Al = a.Al })
                 .ToListAsync();
 
