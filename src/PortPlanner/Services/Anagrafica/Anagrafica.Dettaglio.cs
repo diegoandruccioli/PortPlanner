@@ -4,12 +4,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Services.Anagrafica
 {
-    public record DettaglioDipendenteQuery(Guid DipendenteId, DateOnly Oggi);
+    public record DettaglioDipendenteQuery(Guid DipendenteId, DateOnly Oggi, PerimetroTeamCapogruppo Perimetro = null);
 
-    public record DettaglioPatenteDTO(TipoPatente Tipo, DateOnly? Scadenza, StatoPatente? Stato);
+    public record DettaglioPatenteDTO(TipoPatente Tipo, DateOnly? Scadenza, StatoPatente? Stato, PatenteRuoloDTO Presentazione);
 
     public record DettaglioDipendenteDTO(
         Guid Id, string Nome, string Cognome, string NomeCompleto, string Email, string Telefono,
@@ -23,7 +24,8 @@ namespace PortPlanner.Services.Anagrafica
     {
         public async Task<DettaglioDipendenteDTO> Query(DettaglioDipendenteQuery qry)
         {
-            var d = await _dbContext.Dipendenti.AsNoTracking()
+            var fonte = qry.Perimetro == null ? _dbContext.Dipendenti : DipendentiDelTeam(qry.Perimetro);
+            var d = await fonte.AsNoTracking()
                 .Include(x => x.Utente)
                 .Include(x => x.Ruoli)
                 .Include(x => x.Patenti)
@@ -35,7 +37,8 @@ namespace PortPlanner.Services.Anagrafica
             var patenti = Enum.GetValues<TipoPatente>().Select(tipo =>
             {
                 var patente = d.Patenti.SingleOrDefault(p => p.Tipo == tipo);
-                return new DettaglioPatenteDTO(tipo, patente?.Scadenza, patente?.StatoAl(qry.Oggi));
+                var presentazione = PianificazioneService.PatentePer(d, tipo, qry.Oggi);
+                return new DettaglioPatenteDTO(tipo, patente?.Scadenza, presentazione.Stato, presentazione);
             }).ToArray();
             var team = d.Team?.DataArchiviazione == null ? d.Team : null;
             var responsabile = team?.Capogruppo?.Utente;

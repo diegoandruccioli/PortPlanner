@@ -337,6 +337,11 @@ namespace PortPlanner.Services.Pianificazione
             if (tipo == null)
                 return new PatenteRuoloDTO { Posseduta = dipendente.Patenti.Count > 0 };
 
+            return PatentePer(dipendente, tipo.Value, data);
+        }
+
+        internal static PatenteRuoloDTO PatentePer(Dipendente dipendente, TipoPatente tipo, DateOnly data)
+        {
             var patente = dipendente.Patenti.SingleOrDefault(p => p.Tipo == tipo);
 
             return new PatenteRuoloDTO { Tipo = tipo, Posseduta = patente != null, Stato = patente?.StatoAl(data) };

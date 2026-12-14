@@ -346,7 +346,7 @@ Stessa grafica della Pianificazione del supervisore (3.3, bozze 61–62 e 64): s
 
 - **Team:** dalla pagina Gestione team del supervisore (3.8) riprende la composizione e il dettaglio per ruolo principale, limitati al proprio team e senza azioni. Ogni riga mostra ruoli abilitati, patenti pertinenti, ore svolte e assegnate nella settimana corrente e l'eventuale assenza approvata in corso oggi, con tipo e periodo. Le anomalie anagrafiche e quelle dei turni del proprio team del giorno sono riepilogate nel dettaglio.
 - **Utenti:** la tabella di Gestione utenti (3.9) con i soli membri del team, con ricerca e filtri (senza il filtro Team), senza "Nuovo lavoratore", matita e cestino.
-- **Dettaglio utente:** gli stessi dati che vede il supervisore (3.10): anagrafica e contatti, ruoli e patenti, contratto e ore, turni e assenze con il tipo. Tutto in sola lettura.
+- **Dettaglio utente:** gli stessi dati che vede il supervisore (3.10): anagrafica e contatti, ruoli e patenti, contratto e ore, turni, vincoli e assenze con tipo e periodo. Tutto in sola lettura. I turni futuri sono consultabili come testo finché la destinazione del collegamento resta tra i punti aperti. Il collegamento al team apre la pagina Team del capogruppo.
 
 ### 4.9 Per me (formato desktop)
 

@@ -7,6 +7,7 @@ namespace PortPlanner.Web.Areas.Supervisore
 {
     public class UtentiIndexViewModel
     {
+        public bool SolaLettura { get; private init; }
         public string Ricerca { get; set; }
         public string TeamFiltro { get; set; }
         public Ruolo? Ruolo { get; set; }
@@ -30,6 +31,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         {
             return new UtentiIndexViewModel
             {
+                SolaLettura = qry.Perimetro != null,
                 Ricerca = qry.Ricerca,
                 TeamFiltro = qry.SenzaTeam ? "senza" : qry.TeamId?.ToString(),
                 Ruolo = qry.Ruolo,
@@ -57,11 +59,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         public Dictionary<string, string> ParametriOrdinamento(OrdinamentoDipendenti ordinamento) =>
             Parametri(1, ordinamento, Ordinamento == ordinamento && !Decrescente);
 
-        private Dictionary<string, string> Parametri(int pagina, OrdinamentoDipendenti ordinamento, bool decrescente) =>
-            new()
+        private Dictionary<string, string> Parametri(int pagina, OrdinamentoDipendenti ordinamento, bool decrescente)
+        {
+            var parametri = new Dictionary<string, string>
             {
                 ["ricerca"] = Ricerca ?? string.Empty,
-                ["team"] = TeamFiltro ?? string.Empty,
                 ["ruolo"] = Ruolo?.ToString() ?? string.Empty,
                 ["tipoContratto"] = TipoContratto?.ToString() ?? string.Empty,
                 ["tipoPatente"] = TipoPatente?.ToString() ?? string.Empty,
@@ -73,6 +75,10 @@ namespace PortPlanner.Web.Areas.Supervisore
                 ["decrescente"] = decrescente.ToString().ToLowerInvariant(),
                 ["pagina"] = pagina.ToString()
             };
+            if (!SolaLettura)
+                parametri["team"] = TeamFiltro ?? string.Empty;
+            return parametri;
+        }
 
         public static (TipoPatente? Tipo, StatoFiltroPatente? Stato) DecodificaFiltroPatente(string filtro)
         {
