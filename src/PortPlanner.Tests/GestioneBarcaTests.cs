@@ -349,6 +349,206 @@ namespace PortPlanner.Tests
             });
         }
 
+        // Il supervisore aggiunge al turno scelto dal capogruppo una persona del secondo team (come fa una richiesta accettata).
+        private async Task<Guid> AggiungiDaAltroTeam(bool senzaTeam = false)
+        {
+            Guid altro;
+            using (var db = new PortPlannerDbContext(_db))
+            {
+                altro = db.Dipendenti.Where(d => d.TeamId == _secondo && d.Id != _altroCapo).Select(d => d.Id).First();
+                if (senzaTeam)
+                {
+                    db.Dipendenti.Single(d => d.Id == altro).TeamId = null;
+                    db.SaveChanges();
+                }
+            }
+
+            await Esegui(s => s.Handle(new AggiungiPersonaCommand
+            {
+                BarcaId = _barca, Data = Giorno, Slot = Fascia, TeamAttualeId = _primo, Oggi = Oggi, Istante = Ora,
+                DipendenteId = altro, Ruolo = Ruolo.Operaio
+            }));
+            return altro;
+        }
+
+        private bool NelTurno(Guid dipendenteId)
+        {
+            using var db = new PortPlannerDbContext(_db);
+            return db.AssegnazioniPersone.AsNoTracking().Any(p => p.DipendenteId == dipendenteId
+                && p.AssegnazioneTeam.BarcaId == _barca && p.AssegnazioneTeam.Slot == Fascia);
+        }
+
+        private async Task<EsitoGestioneBarcaDTO> BloccaFascia() =>
+            await Esegui(async s => await s.Handle((await Modifica(AzioneGestioneBarca.Blocca, Fascia)) with { Confermato = true }));
+
+        [Fact]
+        public async Task Annullando_il_blocco_torna_anche_chi_e_di_un_altro_team()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var altro = await AggiungiDaAltroTeam();
+
+            var esito = await BloccaFascia();
+            Assert.False(NelTurno(altro));
+            Assert.Contains(altro, esito.Annulla.Slot.Single().PersoneDaFuori);
+            await Annulla(esito);
+
+            Assert.True(NelTurno(altro));
+        }
+
+        [Fact]
+        public async Task Annullando_il_cambio_gestore_torna_anche_chi_e_di_un_altro_team()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var altro = await AggiungiDaAltroTeam();
+
+            var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
+            var esito = await Esegui(s => s.Handle(cambio with { Confermato = true }));
+            Assert.False(NelTurno(altro));
+            await Annulla(esito);
+
+            Assert.True(NelTurno(altro));
+            Assert.Equal(_primo, (await Scheda()).Gestore.Id);
+        }
+
+        [Fact]
+        public async Task Annullando_la_deselezione_torna_anche_chi_e_di_un_altro_team()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var altro = await AggiungiDaAltroTeam();
+
+            var esito = await Esegui(async s => await s.Handle(await Scelta()));
+            Assert.False(NelTurno(altro));
+            await Annulla(esito);
+
+            Assert.True(NelTurno(altro));
+        }
+
+        [Fact]
+        public async Task Annullando_il_blocco_torna_anche_chi_non_ha_un_team()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var senzaTeam = await AggiungiDaAltroTeam(senzaTeam: true);
+
+            var esito = await BloccaFascia();
+            Assert.Contains(senzaTeam, esito.Annulla.Slot.Single().PersoneDaFuori);
+            await Annulla(esito);
+
+            Assert.True(NelTurno(senzaTeam));
+        }
+
+        [Fact]
+        public async Task Annullando_il_blocco_la_richiesta_accettata_di_chi_e_di_un_altro_team_torna_collegata()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var altro = await AggiungiDaAltroTeam();
+            using var db = new PortPlannerDbContext(_db);
+            var persona = db.AssegnazioniPersone.First(p => p.DipendenteId == altro && p.AssegnazioneTeam.BarcaId == _barca);
+            var utente = db.Utenti.First().Id;
+            var accettata = new Richiesta
+            {
+                BarcaId = _barca, Data = Giorno, Slot = Fascia, TeamRichiedenteId = _primo, TeamRichiedenteNomeStorico = "Team 1",
+                DipendenteId = altro, RichiedenteId = utente, DestinatarioId = utente, Stato = StatoRichiesta.Accettata,
+                AssegnazionePersonaId = persona.Id
+            };
+            db.Richieste.Add(accettata);
+            db.SaveChanges();
+
+            var esito = await BloccaFascia();
+            var scollegata = db.Richieste.AsNoTracking().Single(r => r.Id == accettata.Id);
+            Assert.Equal(StatoRichiesta.Accettata, scollegata.Stato);
+            Assert.Null(scollegata.AssegnazionePersonaId);
+            Assert.Contains(accettata.Id, esito.Annulla.Slot.Single().Richieste);
+            await Annulla(esito);
+
+            var ripristinata = db.Richieste.AsNoTracking().Single(r => r.Id == accettata.Id);
+            var nuova = db.AssegnazioniPersone.AsNoTracking().Single(p => p.DipendenteId == altro && p.AssegnazioneTeam.BarcaId == _barca);
+            Assert.Equal(StatoRichiesta.Accettata, ripristinata.Stato);
+            Assert.Equal(nuova.Id, ripristinata.AssegnazionePersonaId);
+        }
+
+        [Fact]
+        public async Task Undo_del_blocco_rifiutato_se_chi_era_del_team_e_stato_spostato_dopo()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            await AggiungiDaAltroTeam();
+
+            var esito = await BloccaFascia();
+            var membro = esito.Annulla.Slot.Single().Turno.Persone.First(p => p.DipendenteId != _capo && !esito.Annulla.Slot.Single().PersoneDaFuori.Contains(p.DipendenteId));
+            await TrasferisciMembro(membro.DipendenteId);
+
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Annulla(esito));
+            Assert.Contains("non è più nel team", errore.Message);
+            Assert.True((await Scheda()).Gestore.Id == _primo);
+        }
+
+        [Fact]
+        public async Task Undo_del_blocco_rifiutato_se_chi_e_da_fuori_lavora_su_un_altro_sito()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var altro = await AggiungiDaAltroTeam();
+            var esito = await BloccaFascia();
+
+            using (var db = new PortPlannerDbContext(_db))
+            {
+                var altraBarca = new Barca { Nome = "Altra barca", SitoId = db.Siti.First().Id, Arrivo = Giorno, Partenza = Giorno.AddDays(1) };
+                db.Barche.Add(altraBarca);
+                db.SaveChanges();
+                await Esegui(s => s.Handle(new AssegnaTeamCommand
+                {
+                    BarcaId = altraBarca.Id, TeamId = _secondo, Data = Giorno, Slot = Fascia, Oggi = Oggi, Istante = Ora
+                }));
+                Assert.True(db.AssegnazioniPersone.Any(p => p.DipendenteId == altro && p.AssegnazioneTeam.BarcaId == altraBarca.Id));
+            }
+
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Annulla(esito));
+            Assert.Contains("lavora su", errore.Message);
+            Assert.False(NelTurno(altro));
+        }
+
+        [Fact]
+        public async Task Undo_del_blocco_rifiutato_se_la_persona_non_esiste_piu()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var altro = await AggiungiDaAltroTeam();
+            var esito = await BloccaFascia();
+
+            using (var db = new PortPlannerDbContext(_db))
+            {
+                db.Dipendenti.Remove(db.Dipendenti.Single(d => d.Id == altro));
+                db.SaveChanges();
+            }
+
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Annulla(esito));
+            Assert.Contains("non esiste più", errore.Message);
+        }
+
+        [Fact]
+        public async Task Undo_del_blocco_rifiutato_se_il_team_e_stato_archiviato()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            var altroDalBlocco = await AggiungiDaAltroTeam();
+            var esito = await BloccaFascia();
+
+            using (var db = new PortPlannerDbContext(_db))
+            {
+                db.Team.Single(t => t.Id == _primo).DataArchiviazione = Ora;
+                db.SaveChanges();
+            }
+
+            // Archiviare il team cambia la versione della barca: ferma l'annullamento prima del controllo sul turno.
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Annulla(esito));
+            Assert.False(NelTurno(altroDalBlocco));
+        }
+
         [Fact]
         public async Task La_scelta_esclude_membri_assenti_con_contratto_scaduto_o_occupati_altrove()
         {

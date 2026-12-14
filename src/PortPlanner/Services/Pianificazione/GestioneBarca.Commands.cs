@@ -25,7 +25,8 @@ namespace PortPlanner.Services.Pianificazione
     public record AnnullaGestioneBarcaDTO(Guid BarcaId, string Versione, bool RipristinaGestore, Guid? GestorePrecedente,
         IReadOnlyList<SlotBarcaPrecedenteDTO> Slot, IReadOnlyList<Guid> Avvisi, Guid? TeamId = null, Guid? CapogruppoId = null);
     public record SlotBarcaPrecedenteDTO(DateOnly Data, Slot Slot, bool? Bloccato, bool RipristinaTurno,
-        TurnoSalvatoDTO Turno, IReadOnlyList<Guid> Richieste, IReadOnlyList<Guid> NotificaIds = null);
+        TurnoSalvatoDTO Turno, IReadOnlyList<Guid> Richieste, IReadOnlyList<Guid> NotificaIds = null,
+        IReadOnlyList<Guid> PersoneDaFuori = null);
 
     public partial class PianificazioneService
     {
@@ -270,20 +271,46 @@ namespace PortPlanner.Services.Pianificazione
         private async Task<SlotBarcaPrecedenteDTO> TogliScelta(ComandoSlot slot, AssegnazioneTeam turno)
         {
             var fotografia = Fotografia(turno);
+            // Chi non è del team del turno (richiesta accettata o aggiunta del supervisore): all'annullamento
+            // non si pretende che lo sia, altrimenti il turno non tornerebbe mai.
+            var ids = fotografia.Persone.Select(p => p.DipendenteId).ToArray();
+            var daFuori = await _dbContext.Dipendenti
+                .Where(d => ids.Contains(d.Id) && d.TeamId != turno.TeamId)
+                .Select(d => d.Id)
+                .ToArrayAsync();
             var richieste = await AnnullaRichieste(slot, turno.TeamId, salva: false);
             await Sostituisci(slot, turno, null);
-            return new(slot.Data, slot.Slot, null, true, fotografia, richieste);
+            return new(slot.Data, slot.Slot, null, true, fotografia, richieste, PersoneDaFuori: daFuori);
         }
 
         private async Task VerificaRipristinoTurno(Guid barcaId, SlotBarcaPrecedenteDTO prima)
         {
             var foto = prima.Turno;
-            var ids = foto.Persone.Select(p => p.DipendenteId).ToArray();
+            var ids = foto.Persone.Select(p => p.DipendenteId).Distinct().ToArray();
+            if (!await _dbContext.Team.AnyAsync(t => t.Id == foto.TeamId && t.DataArchiviazione == null))
+                throw new OperazioneNonConsentitaException("Il team del turno è stato archiviato: impossibile annullare.");
+
+            var persone = await _dbContext.Dipendenti
+                .Where(d => ids.Contains(d.Id))
+                .Select(d => new { d.Id, d.TeamId, Nome = d.Utente.NomeCompleto })
+                .ToListAsync();
+            if (persone.Count != ids.Length)
+                throw new OperazioneNonConsentitaException("Una persona del turno non esiste più: impossibile annullare.");
+
             var occupati = await OccupatiAltrove(barcaId, prima.Data, prima.Slot);
-            Guid? soloDelTeam = foto.Origine == OrigineAssegnazione.Capogruppo ? foto.TeamId : null;
-            if (ids.Any(occupati.ContainsKey) || await DipendentiDelTeam(soloDelTeam).CountAsync(d => ids.Contains(d.Id)) != ids.Length ||
-                !await _dbContext.Team.AnyAsync(t => t.Id == foto.TeamId && t.DataArchiviazione == null))
-                throw new OperazioneNonConsentitaException("Le persone o il team del turno sono cambiati: impossibile annullare.");
+            var occupata = persone.FirstOrDefault(p => occupati.ContainsKey(p.Id));
+            if (occupata != null)
+                throw new OperazioneNonConsentitaException(
+                    $"{occupata.Nome} in questo slot lavora su {occupati[occupata.Id]}: impossibile annullare.");
+
+            // Chi era del team quando il turno è stato tolto deve esserlo ancora. Chi era entrato da fuori
+            // (richiesta accettata o aggiunta del supervisore) non è mai stato del team: non si controlla.
+            if (foto.Origine != OrigineAssegnazione.Capogruppo)
+                return;
+            var daFuori = prima.PersoneDaFuori ?? Array.Empty<Guid>();
+            var spostata = persone.FirstOrDefault(p => p.TeamId != foto.TeamId && !daFuori.Contains(p.Id));
+            if (spostata != null)
+                throw new OperazioneNonConsentitaException($"{spostata.Nome} non è più nel team: impossibile annullare.");
         }
 
         private async Task<string> SalvaBarca(Guid id, IEnumerable<SlotBarcaPrecedenteDTO> slot, bool cambiaGestore)
