@@ -73,11 +73,20 @@ namespace PortPlanner.Web.Areas
                 await PubblicaNotificheCambiate(dipendenteId, notificaIds);
         }
 
+        // Il comando è già salvato: se il tempo reale fallisce, anche il conteggio, non si fa fallire la risposta.
         protected async Task PubblicaNotificheCambiate(Guid dipendenteId, IReadOnlyCollection<Guid> notificaIds)
         {
-            var notifiche = HttpContext.RequestServices.GetRequiredService<NotificheService>();
-            var nonLette = await notifiche.ContaNonLetti(dipendenteId);
-            await Pubblica(new NotificheCambiateEvent(dipendenteId, notificaIds, nonLette));
+            try
+            {
+                var notifiche = HttpContext.RequestServices.GetRequiredService<NotificheService>();
+                var nonLette = await notifiche.ContaNonLetti(dipendenteId);
+                await Pubblica(new NotificheCambiateEvent(dipendenteId, notificaIds, nonLette));
+            }
+            catch (Exception ex)
+            {
+                HttpContext.RequestServices.GetRequiredService<ILogger<AuthenticatedBaseController>>()
+                    .LogWarning(ex, "Notifiche non pubblicate per il dipendente {DipendenteId}.", dipendenteId);
+            }
         }
     }
 }

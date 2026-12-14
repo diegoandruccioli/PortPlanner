@@ -192,7 +192,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return await Esegui(cmd, async () =>
             {
                 var esito = await comando();
-                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 var gettone = _annulla.Registra(UtenteId, new AnnullaPersonaCommand
                 {
                     BarcaId = cmd.BarcaId,
@@ -205,6 +204,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                     AvvisiIds = esito.AvvisiIds,
                     NotificaIds = esito.NotificaIds
                 });
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
 
                 // Al browser vanno solo i testi per il messaggio e il gettone.
                 return new

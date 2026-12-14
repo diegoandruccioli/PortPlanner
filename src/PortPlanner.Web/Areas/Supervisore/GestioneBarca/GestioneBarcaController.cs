@@ -43,8 +43,8 @@ namespace PortPlanner.Web.Areas.Supervisore
             dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest()) : Esegui(async () =>
             {
                 var esito = await _pianificazione.Handle(Comando(dati));
-                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return new { esito.Barca, esito.Team, esito.Avvisati, gettone };
             });
 
