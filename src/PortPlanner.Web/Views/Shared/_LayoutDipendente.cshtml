@@ -84,6 +84,7 @@
             <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
             <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
             <script>
+                let richiestaElenco = null;
                 PortPlanner.tempoReale({
                     NotificheCambiate: async () => {
                         const badge = document.getElementById("badgeNotifiche");
@@ -104,11 +105,24 @@
                             const filtro = new URLSearchParams(location.search).get("filtro") || "tutte";
                             const elenco = document.getElementById("elencoNotifiche");
                             if (elenco) {
-                                const rispostaElenco = await fetch(`/Dipendente/Notifiche/Elenco?filtro=${encodeURIComponent(filtro)}`, {
-                                    credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }
-                                });
-                                if (rispostaElenco.ok)
-                                    elenco.innerHTML = await rispostaElenco.text();
+                                // Conta solo l'ultima richiesta: una risposta più lenta non deve sostituire una più recente.
+                                if (richiestaElenco) richiestaElenco.abort();
+                                const richiesta = new AbortController();
+                                richiestaElenco = richiesta;
+                                try {
+                                    const rispostaElenco = await fetch(`/Dipendente/Notifiche/Elenco?filtro=${encodeURIComponent(filtro)}`, {
+                                        credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" },
+                                        signal: richiesta.signal
+                                    });
+                                    if (rispostaElenco.ok) {
+                                        const html = await rispostaElenco.text();
+                                        // Con il focus dentro la lista si lascia stare: il prossimo evento la aggiorna.
+                                        if (!richiesta.signal.aborted && !elenco.contains(document.activeElement))
+                                            elenco.innerHTML = html;
+                                    }
+                                } catch (errore) {
+                                    if (errore.name !== "AbortError") throw errore;
+                                }
                             }
                             </text>
                         }
