@@ -23,12 +23,10 @@ namespace PortPlanner.Services.Validazione
             if (ContrattoDiLavoro.NonIniziatoAl(validita.Inizio, data))
                 avvisi.Add(NuovoAvvisoForte(TipoAvviso.ContrattoNonValido, ContrattoDiLavoro.TestoNonIniziato(validita.Inizio)));
 
-            // Una sola assenza per giorno, come nelle altre schermate: prima la malattia, poi la più lunga.
+            // Una sola assenza per giorno, come nelle altre schermate: la prevalente.
             var assenza = validita.Assenze
                 .Where(a => a.Dal <= data && a.Al >= data)
-                .OrderByDescending(a => a.Tipo == TipoAssenza.Malattia)
-                .ThenByDescending(a => a.Al)
-                .FirstOrDefault();
+                .Prevalente();
             if (assenza != null)
             {
                 var testo = $"In {assenza.Tipo.ToString().ToLowerInvariant()} {assenza.Periodo}";
