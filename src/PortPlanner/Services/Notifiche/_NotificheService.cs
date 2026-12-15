@@ -31,6 +31,7 @@ namespace PortPlanner.Services.Notifiche
         public string Dettaglio { get; set; }
         public string Link { get; set; }
         public bool Letto { get; set; }
+        public DateTimeOffset? PreavvisoFinoAl { get; set; }
         public DateTimeOffset Data { get; set; }
     }
 
@@ -113,7 +114,7 @@ namespace PortPlanner.Services.Notifiche
             PreparaDiTurno(dipendenteId, TipoNotifica.TurnoRimosso, "Turno tolto",
                 TestoTurnoRimosso(data, slot, barca, sito), istante);
 
-        internal static Notifica PreparaNuovoTurno(Guid dipendenteId, DateOnly data, Slot slot, string barca,
+        internal static Notifica PreparaNuovoTurno(Guid dipendenteId, Guid barcaId, DateOnly data, Slot slot, string barca,
             string sito, DateTimeOffset istante, string altroTeam = null)
         {
             var tipo = altroTeam == null ? TipoNotifica.NuovoTurno : TipoNotifica.AggiuntaAdAltroTeamPerSlot;
@@ -122,7 +123,11 @@ namespace PortPlanner.Services.Notifiche
             if (RegoleContrattuali.ValutaPreavviso(data, slot, istante) != null)
                 dettaglio += " · Preavviso breve";
 
-            return PreparaDiTurno(dipendenteId, tipo, titolo, dettaglio, istante);
+            var notifica = PreparaDiTurno(dipendenteId, tipo, titolo, dettaglio, istante);
+            notifica.BarcaTurnoId = barcaId;
+            notifica.GiornoTurno = data;
+            notifica.SlotTurno = slot;
+            return notifica;
         }
 
         internal static Notifica PreparaTurnoRipristinato(Guid dipendenteId, DateOnly data, Slot slot, string barca,

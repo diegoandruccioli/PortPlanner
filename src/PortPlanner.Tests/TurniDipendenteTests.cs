@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
+using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Turni;
 
@@ -25,6 +26,32 @@ namespace PortPlanner.Tests
                 Istante = istante ?? Istante,
                 Oggi = Oggi
             });
+
+        [Fact]
+        public async Task Assegnazione_a_turno_iniziato_e_notifica_scadono_insieme()
+        {
+            using var db = ContestoDiTest.ConSeed();
+            var id = Persona(db, "Sara").Id;
+            var persona = await db.AssegnazioniPersone.Include(p => p.AssegnazioneTeam)
+                .SingleAsync(p => p.DipendenteId == id && p.AssegnazioneTeam.Data == Oggi);
+            var turno = persona.AssegnazioneTeam;
+            var istante = RichiesteTempo.InizioSlot(Oggi, turno.Slot).AddMinutes(1);
+            var fine = RichiesteTempo.FineSlot(Oggi, turno.Slot);
+            persona.AssegnatoIl = istante;
+            var notifica = NotificheService.PreparaNuovoTurno(id, turno.BarcaId, Oggi, turno.Slot, "Barca A", "Sito 1", istante);
+            db.Notifiche.Add(notifica);
+            await db.SaveChangesAsync();
+
+            var servizio = new NotificheService(db);
+            var query = new NotificheQuery { DipendenteId = id, Turni = await Query(db, id, istante) };
+            var oggi = query.Turni.Giorni.Single(g => g.Data == Oggi);
+            Assert.Equal(fine, Assert.Single(oggi.Turni).PreavvisoFinoAl);
+            Assert.Equal(fine, (await servizio.Query(query)).Single(n => n.Id == notifica.Id).PreavvisoFinoAl);
+
+            query.Turni = await Query(db, id, fine);
+            Assert.DoesNotContain(query.Turni.Giorni, g => g.Data == Oggi);
+            Assert.Null((await servizio.Query(query)).Single(n => n.Id == notifica.Id).PreavvisoFinoAl);
+        }
 
         [Fact]
         public async Task I_turni_sono_isolati_per_dipendente()

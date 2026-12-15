@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Turni
 {
@@ -17,6 +18,7 @@ namespace PortPlanner.Services.Turni
 
     public class TurniDipendenteDTO
     {
+        internal Guid DipendenteId { get; set; }
         public TipoContratto TipoContratto { get; set; }
         public List<TurniDipendenteGiornoDTO> Giorni { get; set; } = new();
     }
@@ -36,6 +38,11 @@ namespace PortPlanner.Services.Turni
         public string CapogruppoNome { get; set; }
         public Ruolo Ruolo { get; set; }
         public bool InCorso { get; set; }
+        public DateTimeOffset? PreavvisoFinoAl { get; set; }
+
+        // La notifica resta associata all'ingresso originale anche quando Annulla ricrea la riga.
+        internal Guid BarcaId { get; set; }
+        internal DateTimeOffset? AssegnatoIl { get; set; }
     }
 
     public partial class TurniService
@@ -59,6 +66,8 @@ namespace PortPlanner.Services.Turni
                     && p.AssegnazioneTeam.Data >= qry.Oggi)
                 .Select(p => new
                 {
+                    p.AssegnatoIl,
+                    p.AssegnazioneTeam.BarcaId,
                     p.AssegnazioneTeam.Data,
                     p.AssegnazioneTeam.Slot,
                     BarcaNome = p.AssegnazioneTeam.Barca.Nome,
@@ -82,6 +91,10 @@ namespace PortPlanner.Services.Turni
                 // Dopo l'esclusione dei terminati, gli altri turni sono in corso se iniziati, altrimenti futuri.
                 turni.Add((assegnazione.Data, new TurnoDipendenteDTO
                 {
+                    BarcaId = assegnazione.BarcaId,
+                    AssegnatoIl = assegnazione.AssegnatoIl,
+                    PreavvisoFinoAl = RegoleContrattuali.MostraPreavvisoBreve(
+                        assegnazione.Data, assegnazione.Slot, assegnazione.AssegnatoIl, qry.Istante) ? fineSlot : null,
                     Slot = assegnazione.Slot,
                     BarcaNome = assegnazione.BarcaNome,
                     SitoNome = assegnazione.SitoNome,
@@ -95,6 +108,7 @@ namespace PortPlanner.Services.Turni
 
             return new TurniDipendenteDTO
             {
+                DipendenteId = qry.DipendenteId,
                 TipoContratto = tipoContratto.Value,
                 // I turni sono raggruppati per data dopo essere stati ordinati per giorno e slot.
                 Giorni = turni
