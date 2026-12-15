@@ -114,6 +114,9 @@ namespace PortPlanner.Services.Notifiche
             PreparaDiTurno(dipendenteId, TipoNotifica.TurnoRimosso, "Turno tolto",
                 TestoTurnoRimosso(data, slot, barca, sito), istante);
 
+        internal static string AltroTeam(Guid? teamPersonaId, Team teamSlot) =>
+            teamPersonaId == teamSlot.Id ? null : teamSlot.Nome;
+
         internal static Notifica PreparaNuovoTurno(Guid dipendenteId, Guid barcaId, DateOnly data, Slot slot, string barca,
             string sito, DateTimeOffset istante, string altroTeam = null)
         {
@@ -134,6 +137,15 @@ namespace PortPlanner.Services.Notifiche
             string sito, DateTimeOffset istante) =>
             PreparaDiTurno(dipendenteId, TipoNotifica.NuovoTurno, "Nuovo turno assegnato",
                 TestoTurnoRipristinato(data, slot, barca, sito), istante);
+
+        internal static Dictionary<Guid, List<Guid>> RegistraNotifiche(IEnumerable<Notifica> notifiche, out List<Guid> ids)
+        {
+            ids = new List<Guid>();
+            var perDipendente = new Dictionary<Guid, List<Guid>>();
+            foreach (var notifica in notifiche)
+                RegistraNotifica(ids, perDipendente, notifica.DipendenteId, notifica.Id);
+            return perDipendente;
+        }
 
         internal static void RegistraNotifica(List<Guid> notificaIds,
             Dictionary<Guid, List<Guid>> notifichePerDipendente, Guid dipendenteId, Guid notificaId)

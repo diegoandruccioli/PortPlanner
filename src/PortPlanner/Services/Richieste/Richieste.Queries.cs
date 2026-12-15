@@ -28,6 +28,8 @@ namespace PortPlanner.Services.Richieste
         public StatoRichiesta Stato { get; set; }
         public Guid? DecisoreId { get; set; }
         public DateTimeOffset? DecisaIl { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public Dictionary<Guid, List<Guid>> NotifichePerDipendente { get; set; } = new();
         public Guid? DecisioneId { get; set; }
         public Guid? AssegnazionePersonaId { get; set; }
         public Guid? AssegnazionePersonaIdStorico { get; set; }

@@ -16,6 +16,7 @@ namespace PortPlanner.Domain
         public DateTimeOffset Data { get; set; }
 
         // Solo per le notifiche di ingresso. Data coincide con l'istante di assegnazione.
+        public Guid? DecisioneRichiestaId { get; set; }
         public Guid? BarcaTurnoId { get; set; }
         public DateOnly? GiornoTurno { get; set; }
         public Slot? SlotTurno { get; set; }
