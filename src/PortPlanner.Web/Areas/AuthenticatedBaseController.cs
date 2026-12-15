@@ -27,6 +27,11 @@ namespace PortPlanner.Web.Areas
             }
         }
 
+        // Id dell'utente che ha effettuato l'accesso, dal claim del cookie.
+        protected Guid UtenteId =>
+            Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                ? id : throw new InvalidOperationException("Utente non riconosciuto.");
+
         public override void OnActionExecuting(ActionExecutingContext context)
         {
             var identita = LeggiIdentita(context);

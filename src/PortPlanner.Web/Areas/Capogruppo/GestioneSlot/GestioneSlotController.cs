@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
@@ -23,8 +22,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
             _annulla = annulla;
             _richieste = richieste;
         }
-
-        private Guid UtenteId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
 
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot? slot, string da)

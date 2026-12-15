@@ -118,7 +118,7 @@ namespace PortPlanner.Tests
             Assert.Null(store.Prendi(gettone, utente));
         }
 
-        // ---------- Claim mancante o non Guid: oggi il parsing fallisce con un'eccezione ----------
+        // ---------- Claim mancante o non Guid: InvalidOperationException «Utente non riconosciuto.» ----------
 
         [Theory]
         [MemberData(nameof(ClaimNonValidi))]
@@ -128,8 +128,8 @@ namespace PortPlanner.Tests
 
             var eccezione = await Record.ExceptionAsync(() => controller.Annulla("gettone"));
 
-            Assert.NotNull(eccezione);
-            Assert.IsNotType<InvalidOperationException>(eccezione);
+            var errore = Assert.IsType<InvalidOperationException>(eccezione);
+            Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
 
         [Theory]
@@ -141,8 +141,8 @@ namespace PortPlanner.Tests
 
             var eccezione = await Record.ExceptionAsync(() => controller.Annulla("gettone"));
 
-            Assert.NotNull(eccezione);
-            Assert.IsNotType<InvalidOperationException>(eccezione);
+            var errore = Assert.IsType<InvalidOperationException>(eccezione);
+            Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
 
         [Theory]
@@ -154,49 +154,53 @@ namespace PortPlanner.Tests
 
             var eccezione = await Record.ExceptionAsync(() => controller.Annulla(new Capogruppo.RichiestaDiAnnullamento { Gettone = "x" }));
 
-            Assert.NotNull(eccezione);
-            Assert.IsNotType<InvalidOperationException>(eccezione);
+            var errore = Assert.IsType<InvalidOperationException>(eccezione);
+            Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
 
+        // Il catch di InvalidOperationException in EseguiAssenza trasforma l'errore in 400.
         [Theory]
         [MemberData(nameof(ClaimNonValidi))]
-        public async Task Assenze_supervisore_approva_senza_utente_valido_lancia(string claim)
+        public async Task Assenze_supervisore_approva_senza_utente_valido_risponde_400(string claim)
         {
             var controller = Con(new Supervisore.AssenzeController(null), claim);
 
-            var eccezione = await Record.ExceptionAsync(() => controller.Approva(new ApprovaRichiesta { AssenzaId = Guid.NewGuid() }));
+            var risposta = Assert.IsType<BadRequestObjectResult>(
+                await controller.Approva(new ApprovaRichiesta { AssenzaId = Guid.NewGuid() }));
 
-            Assert.NotNull(eccezione);
-            Assert.IsNotType<InvalidOperationException>(eccezione);
+            Assert.Contains(UtenteNonRiconosciuto, JsonSerializer.Serialize(risposta.Value));
         }
 
+        // Il catch di InvalidOperationException attorno all'invio ora intercetta l'errore: avviso e redirect al form.
         [Theory]
         [MemberData(nameof(ClaimNonValidi))]
-        public async Task Assenze_dipendente_richiedi_senza_utente_valido_lancia(string claim)
+        public async Task Assenze_dipendente_richiedi_senza_utente_valido_torna_al_form(string claim)
         {
             var identita = new IdentitaViewModel { NomeCompleto = "Mario Rossi", DipendenteId = Guid.NewGuid() };
             var controller = Con(new Dipendente.AssenzeController(null, null), claim, identita);
+            controller.TempData = new TempDataDictionary(controller.HttpContext, new TempDataVuoti());
             var oggi = new DateOnly(2030, 1, 10);
             var model = new Dipendente.Assenze.RichiediAssenzaViewModel { Tipo = TipoAssenza.Ferie, Dal = oggi, Al = oggi };
 
-            var eccezione = await Record.ExceptionAsync(() => controller.Richiedi(model));
+            var redirect = Assert.IsType<RedirectToActionResult>(await controller.Richiedi(model));
 
-            Assert.NotNull(eccezione);
-            Assert.IsNotType<InvalidOperationException>(eccezione);
+            Assert.Equal(nameof(Dipendente.AssenzeController.Richiedi), redirect.ActionName);
         }
 
-        // ---------- TeamController: oggi senza claim valido usa Guid.Empty e non fallisce ----------
+        // ---------- TeamController: niente più Guid.Empty, errore come negli altri controller ----------
 
         [Theory]
         [MemberData(nameof(ClaimNonValidi))]
-        public async Task Team_index_senza_utente_valido_oggi_non_fallisce(string claim)
+        public async Task Team_index_senza_utente_valido_lancia(string claim)
         {
             using var db = new PortPlannerDbContext(ContestoDiTest.Opzioni());
             var controller = Con(new Supervisore.TeamController(new TeamService(db), new TeamUndoStore(),
                 NullLogger<Supervisore.TeamController>.Instance), claim);
             controller.TempData = new TempDataDictionary(controller.HttpContext, new TempDataVuoti());
 
-            Assert.IsType<ViewResult>(await controller.Index((Guid?)null));
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => controller.Index((Guid?)null));
+
+            Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
 
         private sealed class TempDataVuoti : ITempDataProvider

@@ -3,7 +3,6 @@ using PortPlanner.Domain;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Security.Claims;
 using Microsoft.Extensions.Logging;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Infrastructure;
@@ -40,7 +39,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 ToastAnnullabile = TempData["TeamUndoToastMessage"] as string,
                 TokenAnnullamento = TempData["TeamUndoToken"] as string
             };
-            model.DurataResiduaToken = _undoStore.MillisecondiRimanenti(model.TokenAnnullamento, IdSupervisoreCorrente());
+            model.DurataResiduaToken = _undoStore.MillisecondiRimanenti(model.TokenAnnullamento, UtenteId);
             return View(model);
         }
 
@@ -118,7 +117,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Annulla(string token)
         {
-            var supervisoreId = IdSupervisoreCorrente();
+            var supervisoreId = UtenteId;
             TeamUndoLease lease = null;
             try
             {
@@ -205,7 +204,7 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         private Action<TeamUndoSnapshot> RegistrazioneUndo(out Func<string> leggiToken)
         {
-            var supervisoreId = IdSupervisoreCorrente();
+            var supervisoreId = UtenteId;
             string token = null;
             leggiToken = () => token;
             return snapshot => _undoStore.ProvaRegistra(supervisoreId, snapshot, out token);
@@ -228,8 +227,5 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return false;
             }
         }
-
-        private Guid IdSupervisoreCorrente() =>
-            Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : Guid.Empty;
     }
 }

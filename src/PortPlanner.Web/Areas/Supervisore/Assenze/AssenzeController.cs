@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -61,7 +60,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var esito = await _assenzeService.Handle(new ApprovaAssenzaCommand
                 {
                     AssenzaId = richiesta.AssenzaId,
-                    DecisoreId = UtenteCorrenteId(),
+                    DecisoreId = UtenteId,
                     Istante = Orologio.Adesso
                 });
                 await PubblicaNotificheCambiate(esito.Assenza.DipendenteId, Array.Empty<Guid>());
@@ -85,7 +84,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var esito = await _assenzeService.Handle(new RifiutaAssenzaCommand
                 {
                     AssenzaId = richiesta.AssenzaId,
-                    DecisoreId = UtenteCorrenteId(),
+                    DecisoreId = UtenteId,
                     MotivoRifiuto = richiesta.Motivo,
                     Istante = Orologio.Adesso
                 });
@@ -110,7 +109,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var esito = await _assenzeService.Handle(new AnnullaDecisioneAssenzaCommand
                 {
                     AssenzaId = richiesta.AssenzaId,
-                    DecisoreId = UtenteCorrenteId(),
+                    DecisoreId = UtenteId,
                     StatoPrima = richiesta.StatoPrima,
                     StatoDopo = richiesta.StatoDopo,
                     Istante = Orologio.Adesso
@@ -143,7 +142,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     Dal = richiesta.Dal,
                     Al = richiesta.Al,
                     Motivo = richiesta.Motivo,
-                    DecisoreId = UtenteCorrenteId(),
+                    DecisoreId = UtenteId,
                     Istante = Orologio.Adesso
                 });
                 await PubblicaNotificheCambiate(esito.DipendenteId, Array.Empty<Guid>());
@@ -197,8 +196,5 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return BadRequest(new { errore = ex.Message });
             }
         }
-
-        private Guid UtenteCorrenteId() =>
-            Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     }
 }

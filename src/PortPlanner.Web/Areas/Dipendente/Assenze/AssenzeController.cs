@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
@@ -101,7 +100,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                     Dal = model.Dal.Value,
                     Al = model.Al.Value,
                     Motivo = model.Motivo,
-                    RichiedenteId = UtenteCorrenteId(),
+                    RichiedenteId = UtenteId,
                     Istante = Orologio.Adesso
                 });
             }
@@ -124,9 +123,5 @@ namespace PortPlanner.Web.Areas.Dipendente
             ViewData["InizialiDipendente"] = Identita.Iniziali;
             ViewData["DipendenteAChiamata"] = aChiamata;
         }
-
-        // Recupera dal cookie l'identificativo dell'utente che ha effettuato l'accesso.
-        private Guid UtenteCorrenteId() =>
-            Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     }
 }

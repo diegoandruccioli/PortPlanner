@@ -36,7 +36,7 @@ namespace PortPlanner.Web.Areas
 
         protected Task<IActionResult> DecidiRichiesta(Guid id, bool accetta) => EseguiDecisione(async () =>
         {
-            var utente = UtenteRichieste();
+            var utente = UtenteId;
             var istante = Orologio.Adesso;
             var esito = accetta
                 ? await Richieste.Handle(new AccettaRichiestaCommand { RichiestaId = id, DecisoreId = utente, Istante = istante })
@@ -49,7 +49,7 @@ namespace PortPlanner.Web.Areas
 
         protected Task<IActionResult> AnnullaRichiestaDecisa(string gettone) => EseguiDecisione(async () =>
         {
-            var utente = UtenteRichieste();
+            var utente = UtenteId;
             var store = HttpContext.RequestServices.GetRequiredService<AnnullaSlotStore>();
             if (store.Prendi(gettone, utente) is not AnnullaDecisioneRichiesta decisione)
                 throw new InvalidOperationException("L'annullamento non è più disponibile.");
@@ -81,9 +81,6 @@ namespace PortPlanner.Web.Areas
                 return BadRequest(new { errore = ex.Message });
             }
         }
-
-        private Guid UtenteRichieste() => Guid.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id)
-            ? id : throw new InvalidOperationException("Utente non riconosciuto.");
 
         private sealed record AnnullaDecisioneRichiesta(Guid RichiestaId, Guid DecisioneId, bool Accettata);
     }
