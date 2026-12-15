@@ -1,0 +1,6 @@
+@model DateTimeOffset?
+@if (Model is { } fine)
+{
+    <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis text-wrap py-1 px-2"
+          data-preavviso-fino="@fine.ToUnixTimeMilliseconds()"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Preavviso breve</span>
+}

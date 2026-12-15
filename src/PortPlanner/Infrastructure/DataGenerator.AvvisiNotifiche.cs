@@ -37,7 +37,7 @@ namespace PortPlanner.Infrastructure
                 && p.AssegnazioneTeam.Data == oggi.AddDays(1) && p.AssegnazioneTeam.Slot == Slot.Dalle6Alle12);
             var turno = persona.AssegnazioneTeam;
             context.Notifiche.AddRange(
-                NotificheService.PreparaNuovoTurno(persona.DipendenteId, turno.Data, turno.Slot,
+                NotificheService.PreparaNuovoTurno(persona.DipendenteId, turno.BarcaId, turno.Data, turno.Slot,
                     turno.Barca.Nome, turno.Barca.Sito.Nome, persona.AssegnatoIl.Value),
                 new Notifica
                 {

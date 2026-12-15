@@ -373,7 +373,7 @@ Bozze: 82 (con turni), 83 (nessun turno).
 - **Stato vuoto:** icona, "Nessun turno in programma" e "Quando il supervisore ti assegna un turno lo vedrai qui".
 - **Collegamenti:** barra inferiore → Profilo.
 
-* **Contatore ore e notifiche:** sotto la card Oggi c'è "Questa settimana · 24 di 36 h" con barra e link **Le mie ore** (5.6); per i chiamati "Questo mese · 48 h · 8 giornate pianificate". La PR 2 della #156 mostrerà **Preavviso breve** in Oggi e Prossimi turni fino alla fine del turno, solo se la data di assegnazione è nota e l’anticipo è inferiore a 24 ore. Nella barra superiore la **campanella** con il numero di notifiche non lette apre 5.7.
+* **Contatore ore e notifiche:** sotto la card Oggi c'è "Questa settimana · 24 di 36 h" con barra e link **Le mie ore** (5.6); per i chiamati "Questo mese · 48 h · 8 giornate pianificate". L’app mostra **Preavviso breve** in Oggi e Prossimi turni fino alla fine del turno, solo se la data di assegnazione è nota e l’anticipo è inferiore a 24 ore. Nella barra superiore la **campanella** con il numero di notifiche non lette apre 5.7.
 
 ### 5.2 Profilo
 
@@ -416,7 +416,7 @@ Bozze: 109 (con contratto), 110 (a chiamata). Si apre dal link nei Turni o dalla
 
 Bozze: 111 (con contratto), 112 (a chiamata), 113 e 114 (tutte lette, con toast e Annulla). Elenco cronologico con pallino azzurro sui non letti, schede Non letti e Tutte, azione "Segna tutte come lette".
 
-- **Eventi sui turni:** chi appartiene al team dello slot riceve «Nuovo turno assegnato». Chi è di un altro team o senza team riceve «Aggiunta al Team X per uno slot». Entrambe arrivano in tempo reale con «Preavviso breve» nel dettaglio se dovuto. Chi resta non riceve duplicati. «Annulla» elimina la notifica non letta o, se letta, la conserva e invia una sola volta «Turno tolto» (D38). Restano «Turno tolto», correzione delle ore e «Turno modificato» (in attesa di «Sposta turno»).
+- **Eventi sui turni:** chi appartiene al team dello slot riceve «Nuovo turno assegnato». Chi è di un altro team o senza team riceve «Aggiunta al Team X per uno slot». Entrambe arrivano in tempo reale. Per l’assegnazione ancora valida, la pillola «Preavviso breve» sostituisce la stessa dicitura nel dettaglio fino alla fine del turno. Lo storico conserva il messaggio originale. Chi resta non riceve duplicati. «Annulla» elimina la notifica non letta o, se letta, la conserva e invia una sola volta «Turno tolto» (D38). Restano «Turno tolto», correzione delle ore e «Turno modificato» (in attesa di «Sposta turno»).
 - **Eventi sul team:** cambio di team.
 - **Promemoria:** disponibilità non inviata (chiamati), patente in scadenza (esempio: patente muletto scade il 12/12/2026), correzione delle ore.
 - Il click su una notifica apre la pagina collegata (turni, Le mie ore).
@@ -586,7 +586,7 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
   - **V2:** non si può richiedere una persona senza il ruolo tra le competenze. `GestioneSlot.Richieste.cs:132` e `:154-155`, controllo ripetuto in `Richieste/_RichiesteService.cs:122-124`. Nella 2.1 la stessa condizione è solo un avviso.
   - **V3:** "Assegna team" non inserisce chi è assente o ha il contratto scaduto o non iniziato; la persona resta fuori e il toast la elenca (vedi 3.4, «Chi entra nello slot»; chi è escluso si aggiunge a mano dalla 2.1). `DettaglioGiorno.Commands.cs:143-150`.
   - **D2:** un lavoratore a chiamata non può essere capogruppo (blocco, vedi 4.6). `Team.Membri.cs:144-148`, chiamato da `Team.Membri.cs:55` e `Team.Commands.cs:43,74`.
-- **Preavviso breve (D37, #156):** la PR 1 registra l’istante per aggiunta, sostituzione e assegnazione team, lo conserva con «Annulla» e applica la regola a tutti, anche a turno iniziato. La PR 2 riguarda il badge nelle card e nelle notifiche. La #159 aggiungerà la data per le richieste accettate e la scelta dello slot del capogruppo. Se verrà introdotto «Sposta turno», si ripartirà dallo spostamento. Resta da decidere la presentazione del badge sulla notifica di ripristino.
+- **Preavviso breve (D37, #156):** il sistema registra l’istante per aggiunta, sostituzione e assegnazione team, lo conserva con «Annulla» e applica la regola a tutti, anche a turno iniziato. Il badge è visibile in «Oggi», «Prossimi turni» e nelle notifiche di assegnazione. La #159 aggiungerà la data per le richieste accettate e la scelta dello slot del capogruppo. Se verrà introdotto «Sposta turno», si ripartirà dallo spostamento. Resta da decidere la presentazione del badge sulla notifica di ripristino.
 - **Pagina 109 «Le mie ore» del dipendente:** non esiste ancora (oggi solo la card «Ore e straordinari» del profilo). La notifica «Correzione delle tue ore» (D40) porta al profilo finché la pagina non c'è. Da decidere se farla.
 - **Fuori ambito:** mockup in Figma. Il docente ha stabilito che il prototipo cliccabile lo sostituisce.
 

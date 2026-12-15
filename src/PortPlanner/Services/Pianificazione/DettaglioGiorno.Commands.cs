@@ -415,7 +415,7 @@ namespace PortPlanner.Services.Pianificazione
         private async Task<Notifica> NotificaNuovoTurno(ComandoSlot cmd, Guid dipendenteId, Guid? teamPersonaId, Team teamSlot)
         {
             var info = await InfoBarca(cmd.BarcaId);
-            var notifica = NotificheService.PreparaNuovoTurno(dipendenteId, cmd.Data, cmd.Slot,
+            var notifica = NotificheService.PreparaNuovoTurno(dipendenteId, cmd.BarcaId, cmd.Data, cmd.Slot,
                 info.Nome, info.Sito, cmd.Istante, teamPersonaId == teamSlot.Id ? null : teamSlot.Nome);
             _dbContext.Notifiche.Add(notifica);
             return notifica;

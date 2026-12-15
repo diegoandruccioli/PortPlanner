@@ -84,6 +84,48 @@
             <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
             <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
             <script>
+                // Il Core decide quali badge mostrare e quando scadono, anche senza nuovi eventi.
+                let timerPreavviso;
+                function aggiornaScadenze() {
+                    clearTimeout(timerPreavviso);
+                    const adesso = Date.now();
+                    let prossima = Infinity;
+                    for (const badge of document.querySelectorAll("[data-preavviso-fino]")) {
+                        const fine = Number(badge.dataset.preavvisoFino);
+                        if (fine <= adesso) badge.remove();
+                        else prossima = Math.min(prossima, fine);
+                    }
+                    if (Number.isFinite(prossima)) {
+                        // Per scadenze oltre il limite di setTimeout si ricontrolla il tempo residuo a intervalli.
+                        const massimoRitardo = 2_147_483_647;
+                        timerPreavviso = setTimeout(aggiornaScadenze, Math.min(prossima - adesso, massimoRitardo));
+                    }
+                }
+                aggiornaScadenze();
+                window.addEventListener("pageshow", aggiornaScadenze);
+                document.addEventListener("visibilitychange", aggiornaScadenze);
+
+                function sostituisciElenco(elenco, html) {
+                    // Aggiorna anche la riga attiva e riporta il focus sullo stesso controllo, se esiste ancora.
+                    const attivo = document.activeElement;
+                    const dentro = elenco.contains(attivo);
+                    const id = attivo?.form?.elements.namedItem("id")?.value;
+                    elenco.innerHTML = html;
+                    aggiornaScadenze();
+                    if (!dentro) return;
+
+                    let destinazione;
+                    if (id)
+                        destinazione = elenco.querySelector(`input[name="id"][value="${CSS.escape(id)}"]`)?.form.querySelector("button");
+                    else if (attivo.matches("a"))
+                        destinazione = Array.from(elenco.querySelectorAll("a")).find(a => a.href === attivo.href);
+                    else if (attivo.matches(".pp-notifiche-segna-tutte"))
+                        destinazione = elenco.querySelector(".pp-notifiche-segna-tutte");
+
+                    // Se Annulla ha eliminato la notifica, resta sul filtro corrente.
+                    (destinazione ?? elenco.querySelector('[aria-current="page"]'))?.focus({ preventScroll: true });
+                }
+
                 let richiestaElenco = null;
                 PortPlanner.tempoReale({
                     NotificheCambiate: async () => {
@@ -99,32 +141,30 @@
                                 document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
                             }
                         }
-                        @if (notificheAttive)
-                        {
-                            <text>
-                            const filtro = new URLSearchParams(location.search).get("filtro") || "tutte";
-                            const elenco = document.getElementById("elencoNotifiche");
-                            if (elenco) {
-                                // Conta solo l'ultima richiesta: una risposta più lenta non deve sostituire una più recente.
-                                if (richiestaElenco) richiestaElenco.abort();
-                                const richiesta = new AbortController();
-                                richiestaElenco = richiesta;
-                                try {
-                                    const rispostaElenco = await fetch(`/Dipendente/Notifiche/Elenco?filtro=${encodeURIComponent(filtro)}`, {
-                                        credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" },
-                                        signal: richiesta.signal
-                                    });
-                                    if (rispostaElenco.ok) {
-                                        const html = await rispostaElenco.text();
-                                        // Con il focus dentro la lista si lascia stare: il prossimo evento la aggiorna.
-                                        if (!richiesta.signal.aborted && !elenco.contains(document.activeElement))
-                                            elenco.innerHTML = html;
-                                    }
-                                } catch (errore) {
-                                    if (errore.name !== "AbortError") throw errore;
-                                }
+                        const filtro = new URLSearchParams(location.search).get("filtro") || "tutte";
+                        const notifiche = document.getElementById("elencoNotifiche");
+                        const elenco = notifiche || document.getElementById("elencoTurni");
+                        if (!elenco) return;
+                        const url = notifiche
+                            ? `/Dipendente/Notifiche/Elenco?filtro=${encodeURIComponent(filtro)}`
+                            : "/Dipendente/Turni";
+
+                        // Conta solo l'ultima richiesta, anche dopo una riconnessione.
+                        richiestaElenco?.abort();
+                        const richiesta = new AbortController();
+                        richiestaElenco = richiesta;
+                        try {
+                            const rispostaElenco = await fetch(url, {
+                                credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" },
+                                signal: richiesta.signal
+                            });
+                            if (rispostaElenco.ok && !rispostaElenco.redirected) {
+                                const html = await rispostaElenco.text();
+                                if (!richiesta.signal.aborted)
+                                    sostituisciElenco(elenco, html);
                             }
-                            </text>
+                        } catch (errore) {
+                            if (errore.name !== "AbortError") throw errore;
                         }
                     }
                 });
