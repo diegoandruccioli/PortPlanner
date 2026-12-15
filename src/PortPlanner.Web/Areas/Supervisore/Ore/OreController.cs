@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
@@ -18,16 +20,18 @@ namespace PortPlanner.Web.Areas.Supervisore
         private readonly ValidazioneService _validazione;
         private readonly AssenzeService _assenze;
         private readonly TurniService _turni;
+        private readonly PianificazioneService _pianificazione;
 
         private readonly TimeProvider _orologio;
 
         public OreController(AnagraficaService anagrafica, ValidazioneService validazione, AssenzeService assenze,
-            TurniService turni, TimeProvider orologio)
+            TurniService turni, PianificazioneService pianificazione, TimeProvider orologio)
         {
             _anagrafica = anagrafica;
             _validazione = validazione;
             _assenze = assenze;
             _turni = turni;
+            _pianificazione = pianificazione;
             _orologio = orologio;
         }
 
@@ -83,5 +87,63 @@ namespace PortPlanner.Web.Areas.Supervisore
                     lunedi, domenica, dataRiferimento, riepilogo, turni)
             });
         }
+
+        // Conferma 106: l'effetto sulle ore, calcolato dal server, prima di segnare il turno.
+        [HttpGet]
+        public virtual async Task<IActionResult> AnteprimaNonSvolto(Guid id)
+        {
+            try
+            {
+                var a = await _pianificazione.Query(new NonSvoltoAnteprimaQuery(id, _orologio.GetUtcNow()));
+                var giorno = a.Data.ToString("ddd d MMM", Italiano);
+                return Json(new
+                {
+                    nomeDipendente = a.NomeDipendente,
+                    turno = $"{char.ToUpper(giorno[0], Italiano)}{giorno[1..]} · Slot {a.Slot.OraInizio()} – {a.Slot.OraFine()} · {a.Barca} · {a.Sito}",
+                    oreSettimanaPrima = a.OreSettimanaPrima, oreSettimanaDopo = a.OreSettimanaDopo,
+                    oreMesePrima = a.OreMesePrima, oreMeseDopo = a.OreMeseDopo
+                });
+            }
+            catch (OperazioneNonConsentitaException ex)
+            {
+                return BadRequest(new { errore = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> SegnaNonSvolto([FromBody] NonSvoltoRichiesta richiesta) =>
+            Esegui(async () =>
+            {
+                var esito = await _pianificazione.Handle(new SegnaNonSvoltoCommand
+                {
+                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = _orologio.GetUtcNow()
+                });
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
+                return esito;
+            });
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual Task<IActionResult> AnnullaNonSvolto([FromBody] NonSvoltoRichiesta richiesta) =>
+            Esegui(async () =>
+            {
+                var esito = await _pianificazione.Handle(new AnnullaNonSvoltoCommand
+                {
+                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = _orologio.GetUtcNow(),
+                    NotificaIds = richiesta.NotificaIds ?? new List<Guid>()
+                });
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
+                return esito;
+            });
+
+        private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
+    }
+
+    // Quello che il browser manda per segnare un turno come non svolto o per annullare: l'ora la decide il server.
+    public class NonSvoltoRichiesta
+    {
+        public Guid AssegnazionePersonaId { get; set; }
+        public List<Guid> NotificaIds { get; set; }
     }
 }
