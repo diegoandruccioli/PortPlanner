@@ -50,6 +50,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 var esito = await _pianificazione.Handle(new ScegliSlotBarcaCommand(dati.BarcaId, dati.Versione, dati.Data,
                     dati.Slot.Value, team, capogruppo, Orologio.OggiAl(istante), istante));
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return new { esito.Team, esito.Aggiunto, gettone };
             });
         }

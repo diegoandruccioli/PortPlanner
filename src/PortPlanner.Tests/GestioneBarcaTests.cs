@@ -276,6 +276,46 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task La_scelta_notifica_ogni_ingresso_e_annulla_solo_le_notifiche_di_quello_slot()
+        {
+            await Gestore(_primo);
+            var istante = RichiesteTempo.InizioSlot(Giorno, Fascia).AddMinutes(-20);
+            var cmd = (await Scelta()) with { Istante = istante };
+            var esito = await Esegui(s => s.Handle(cmd));
+            using var db = new PortPlannerDbContext(_db);
+            var persone = db.AssegnazioniPersone.Where(p => p.AssegnazioneTeam.BarcaId == _barca).ToList();
+            var ingressi = db.Notifiche.Where(n => n.BarcaTurnoId == _barca).ToList();
+            Assert.True(persone.Count > 1);
+            Assert.Equal(persone.Count, ingressi.Count);
+            var prima = Assert.Single(esito.Annulla.Slot);
+            Assert.Null(prima.Turno);
+            foreach (var persona in persone)
+            {
+                Assert.Equal(istante, persona.AssegnatoIl);
+                var ingresso = Assert.Single(ingressi, n => n.DipendenteId == persona.DipendenteId);
+                Assert.Contains(ingresso.Id, prima.NotificaIds);
+                Assert.Equal(ingresso.Id, Assert.Single(esito.NotifichePerDipendente[persona.DipendenteId]));
+                Assert.Equal(TipoNotifica.NuovoTurno, ingresso.Tipo);
+                Assert.Equal(istante, ingresso.Data);
+                Assert.Equal(Giorno, ingresso.GiornoTurno);
+                Assert.Equal(Fascia, ingresso.SlotTurno);
+                Assert.EndsWith("Preavviso breve", ingresso.Dettaglio);
+            }
+
+            var letta = ingressi.First();
+            letta.Letto = true;
+            await db.SaveChangesAsync();
+            var eventi = await Esegui(s => s.Handle(esito.Annulla, Oggi, istante.AddMinutes(1)));
+            Assert.Equal(persone.Count, eventi.Count);
+            Assert.Equal(letta.Id, Assert.Single(db.Notifiche.Where(n => n.BarcaTurnoId == _barca)).Id);
+            var correzione = Assert.Single(db.Notifiche.Where(n => n.Tipo == TipoNotifica.TurnoRimosso));
+            Assert.Equal(letta.DipendenteId, correzione.DipendenteId);
+            Assert.Contains(correzione.Id, eventi[letta.DipendenteId]);
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Annulla(esito, istante.AddMinutes(2)));
+            Assert.Single(db.Notifiche.Where(n => n.Tipo == TipoNotifica.TurnoRimosso));
+        }
+
+        [Fact]
         public async Task Seleziona_e_deseleziona_con_undo_e_regole_della_home()
         {
             await Gestore(_primo);
@@ -298,7 +338,13 @@ namespace PortPlanner.Tests
             var rimosso = await Esegui(s => s.Handle(cmd));
             Assert.False(rimosso.Aggiunto);
             Assert.False(db.AssegnazioniTeam.Any(t => t.BarcaId == _barca));
-            await Annulla(rimosso);
+            var ids = Assert.Single(rimosso.Annulla.Slot).NotificaIds;
+            Assert.Equal(turno.Persone.Count, ids.Count);
+            Assert.Equal(ids.Count, db.Notifiche.Count(n => ids.Contains(n.Id) && n.Tipo == TipoNotifica.TurnoRimosso));
+            await Annulla(rimosso, Ora.AddMinutes(5));
+            Assert.False(db.Notifiche.Any(n => ids.Contains(n.Id)));
+            Assert.All(db.AssegnazioniPersone.AsNoTracking().Where(p => p.AssegnazioneTeam.BarcaId == _barca),
+                p => Assert.Equal(Ora, p.AssegnatoIl));
             Assert.True(db.AssegnazioniTeam.Any(t => t.BarcaId == _barca));
         }
 
@@ -389,6 +435,23 @@ namespace PortPlanner.Tests
             await Esegui(async s => await s.Handle((await Modifica(AzioneGestioneBarca.Blocca, Fascia)) with { Confermato = true }));
 
         [Fact]
+        public async Task Annullando_il_blocco_una_persona_storica_resta_senza_data()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+            using var db = new PortPlannerDbContext(_db);
+            var persona = db.AssegnazioniPersone.First(p => p.AssegnazioneTeam.BarcaId == _barca);
+            persona.AssegnatoIl = null;
+            await db.SaveChangesAsync();
+
+            var esito = await BloccaFascia();
+            await Annulla(esito, Ora.AddHours(1));
+
+            Assert.True(NelTurno(persona.DipendenteId));
+            Assert.Null(DataAssegnazione(persona.DipendenteId));
+        }
+
+        [Fact]
         public async Task Annullando_il_blocco_torna_anche_chi_e_di_un_altro_team()
         {
             await Gestore(_primo);
@@ -398,14 +461,14 @@ namespace PortPlanner.Tests
                 var scelti = db.AssegnazioniPersone.Where(p => p.AssegnazioneTeam.BarcaId == _barca
                     && p.AssegnazioneTeam.Data == Giorno && p.AssegnazioneTeam.Slot == Fascia).ToList();
                 Assert.NotEmpty(scelti);
-                Assert.All(scelti, p => Assert.Null(p.AssegnatoIl));
+                Assert.All(scelti, p => Assert.Equal(Ora, p.AssegnatoIl));
             }
             var altro = await AggiungiDaAltroTeam();
 
             var esito = await BloccaFascia();
             Assert.False(NelTurno(altro));
             Assert.Contains(altro, esito.Annulla.Slot.Single().PersoneDaFuori);
-            await Annulla(esito);
+            await Annulla(esito, Ora.AddHours(1));
 
             Assert.True(NelTurno(altro));
             Assert.Equal(Ora, DataAssegnazione(altro));
@@ -421,7 +484,7 @@ namespace PortPlanner.Tests
             var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
             var esito = await Esegui(s => s.Handle(cambio with { Confermato = true }));
             Assert.False(NelTurno(altro));
-            await Annulla(esito);
+            await Annulla(esito, Ora.AddHours(1));
 
             Assert.True(NelTurno(altro));
             Assert.Equal(Ora, DataAssegnazione(altro));
@@ -437,7 +500,7 @@ namespace PortPlanner.Tests
 
             var esito = await Esegui(async s => await s.Handle(await Scelta()));
             Assert.False(NelTurno(altro));
-            await Annulla(esito);
+            await Annulla(esito, Ora.AddHours(1));
 
             Assert.True(NelTurno(altro));
             Assert.Equal(Ora, DataAssegnazione(altro));
@@ -452,7 +515,7 @@ namespace PortPlanner.Tests
 
             var esito = await BloccaFascia();
             Assert.Contains(senzaTeam, esito.Annulla.Slot.Single().PersoneDaFuori);
-            await Annulla(esito);
+            await Annulla(esito, Ora.AddHours(1));
 
             Assert.True(NelTurno(senzaTeam));
         }
@@ -480,11 +543,13 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.Accettata, scollegata.Stato);
             Assert.Null(scollegata.AssegnazionePersonaId);
             Assert.Contains(accettata.Id, esito.Annulla.Slot.Single().Richieste);
-            await Annulla(esito);
+            await Annulla(esito, Ora.AddHours(1));
 
             var ripristinata = db.Richieste.AsNoTracking().Single(r => r.Id == accettata.Id);
             var nuova = db.AssegnazioniPersone.AsNoTracking().Single(p => p.DipendenteId == altro && p.AssegnazioneTeam.BarcaId == _barca);
             Assert.Equal(StatoRichiesta.Accettata, ripristinata.Stato);
+            Assert.NotEqual(persona.Id, nuova.Id);
+            Assert.Equal(Ora, nuova.AssegnatoIl);
             Assert.Equal(nuova.Id, ripristinata.AssegnazionePersonaId);
         }
 
@@ -591,6 +656,8 @@ namespace PortPlanner.Tests
             await Esegui(s => s.Handle(cmd));
             var assegnati = db.AssegnazioniPersone.Where(p => p.AssegnazioneTeam.BarcaId == _barca)
                 .Select(p => new { p.DipendenteId, p.Ruolo }).OrderBy(p => p.DipendenteId).ToArray();
+            Assert.Equal(assegnati.Select(p => p.DipendenteId), db.Notifiche.Where(n => n.BarcaTurnoId == _barca)
+                .Select(n => n.DipendenteId).OrderBy(id => id).ToArray());
             Assert.Equal(membri.Skip(3).Select(d => new { DipendenteId = d.Id, Ruolo = d.RuoloPrincipale }), assegnati);
         }
 
