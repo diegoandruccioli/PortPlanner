@@ -57,12 +57,13 @@ Un errore nella pubblicazione viene registrato e non fa fallire un comando già 
 
 #### Cosa non si aggiorna e limiti
 
-- Non si aggiornano automaticamente le liste Avvisi e Notifiche, la Pianificazione del supervisore, le pagine Richieste, le richieste di assenza in arrivo al supervisore e Live sito. `Richiedi` del capogruppo pubblica i segnali di `Esegui`, ma non aggiorna la lista Richieste del supervisore; il suo Annulla ritira la richiesta senza pubblicare segnali.
+- Non si aggiornano automaticamente la lista Avvisi, la Pianificazione del supervisore, le pagine Richieste, le richieste di assenza in arrivo al supervisore e Live sito. `Richiedi` del capogruppo pubblica i segnali di `Esegui`, ma non aggiorna la lista Richieste del supervisore; il suo Annulla ritira la richiesta senza pubblicare segnali.
 - La schermata 3.0 Gestione barca (#46), quando sarà realizzata, dovrà pubblicare `HomeAggiornata` e `AvvisiCambiati`.
 - La connessione riguarda la pagina aperta, non è una notifica push. Una scheda nascosta può restare connessa, ma il browser o il telefono possono sospenderla: tornando visibile la pagina rilegge tutti i dati registrati. I gruppi sono scelti dai claim alla connessione e restano invariati fino alla riconnessione; i claim del profilo sono quelli della sessione.
 - Se la connessione non parte o cade, la pagina rilegge i dati ogni 30 secondi e tenta di ripristinarla; rilegge anche alla riconnessione. Le raffiche dello stesso segnale sono accorpate in 300 ms.
 - L'hub opera in un solo processo e il database è InMemory; con più istanze servirebbe un backplane, oltre a una soluzione per condividere i dati.
 - Il Core fornisce `PreavvisoFinoAl` solo se il badge è attivo (D37). La partial condivisa espone la scadenza in millisecondi Unix. Il layout del dipendente programma un timer per la scadenza più vicina e ricontrolla le scadenze dopo ogni aggiornamento, al ritorno sulla pagina e al cambio di visibilità, anche senza eventi sullo slot.
+- Accettazione delle richieste, scelta e ritiro dello slot in 3.0 pubblicano `NotificheCambiate` per ciascun destinatario dopo il salvataggio e la registrazione del gettone. Anche «Annulla» pubblica le variazioni. Un errore di pubblicazione viene registrato e lascia valido il comando.
 - Le azioni sulle assenze e il cambio contratto generano notifiche e pubblicano `NotificheCambiate`; le azioni del supervisore e del capogruppo sui turni (persona, team, slot, blocco e gestore della barca) generano «Nuovo turno assegnato», «Aggiunta al Team X per uno slot» e «Turno tolto», con la correzione dopo «Annulla» (D38) e `PubblicaNotificheCambiate` nel controller; la lista della pagina Notifiche si aggiorna con la richiesta parziale `/Dipendente/Notifiche/Elenco`. Gli altri tipi non sono ancora generati dalle rispettive azioni, anche se alcuni compaiono nel seed. I futuri collegamenti possono riusare `Pubblica(new NotificheCambiateEvent(id))`.
 
 ### Componenti Vue condivisi
