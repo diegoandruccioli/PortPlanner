@@ -184,6 +184,59 @@ namespace PortPlanner.Tests
             }
         }
 
+        [Theory]
+        [InlineData("Dettaglio")]
+        [InlineData("Modifica")]
+        public async Task Mostra_disponibilita_mantiene_lavoratore_e_settimana(string azione)
+        {
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            var id = await Db.Dipendenti.Where(d => d.Utente.Email == DipendenteAChiamata).Select(d => d.Id).SingleAsync();
+            var percorso = $"/Supervisore/Utenti/{azione}";
+            var html = await client.GetStringAsync($"{percorso}?id={id}");
+            var mostra = Assert.Single(Regex.Matches(html, "<form[^>]*>.*?</form>", RegexOptions.Singleline)
+                .Select(m => m.Value).Where(f => f.Contains(">Mostra</button>")));
+            Assert.Contains("method=\"get\"", mostra);
+            Assert.Contains($"action=\"{percorso}\"", mostra);
+            Assert.Contains($"type=\"hidden\" name=\"id\" value=\"{id}\"", mostra);
+
+            var data = Regex.Match(mostra, "name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
+            var lunedi = DateOnly.ParseExact(data, "yyyy-MM-dd").AddDays(7);
+            var pagina = await client.GetStringAsync($"{percorso}?id={id}&settimana={lunedi:yyyy-MM-dd}");
+            Assert.Contains($"name=\"settimana\" value=\"{lunedi:yyyy-MM-dd}\"", pagina);
+            Assert.Contains($"action=\"/Supervisore/Utenti/SalvaDisponibilita?id={id}\"", pagina);
+            for (var i = 0; i < 7; i++)
+                Assert.Contains($"name=\"disponibili\" value=\"{lunedi.AddDays(i):yyyy-MM-dd}\"", pagina);
+        }
+
+        [Fact]
+        public async Task Salva_disponibilita_dopo_il_cambio_settimana_aggiorna_il_giorno_scelto()
+        {
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            var id = await Db.Dipendenti.Where(d => d.Utente.Email == DipendenteAChiamata).Select(d => d.Id).SingleAsync();
+            const string percorso = "/Supervisore/Utenti";
+            var html = await client.GetStringAsync($"{percorso}/Modifica?id={id}");
+            var data = Regex.Match(html, "type=\"date\" name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
+            var lunedi = DateOnly.ParseExact(data, "yyyy-MM-dd").AddDays(14);
+            var pagina = await client.GetStringAsync($"{percorso}/Modifica?id={id}&settimana={lunedi:yyyy-MM-dd}");
+            var modulo = Assert.Single(Regex.Matches(pagina, "<form[^>]*>.*?</form>", RegexOptions.Singleline)
+                .Select(m => m.Value).Where(f => f.Contains("SalvaDisponibilita")));
+            Assert.Contains("method=\"post\"", modulo);
+            var azione = Regex.Match(modulo, "action=\"([^\"]+)\"").Groups[1].Value;
+            Assert.Equal($"{percorso}/SalvaDisponibilita?id={id}", azione);
+            var settimana = Regex.Match(modulo, "name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
+            Assert.Equal($"{lunedi:yyyy-MM-dd}", settimana);
+            var campi = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = TokenAntiforgery(modulo),
+                ["settimana"] = settimana,
+                ["disponibili"] = settimana
+            };
+            var risposta = await client.PostAsync(azione, new FormUrlEncodedContent(campi));
+            var dettaglio = await client.GetStringAsync(Destinazione(risposta));
+            Assert.Contains("Disponibilità aggiornata.", WebUtility.HtmlDecode(dettaglio));
+            Assert.Matches($"name=\"disponibili\" value=\"{settimana}\"[^>]*checked", dettaglio);
+        }
+
         [Fact]
         public async Task Modifica_lavoratore_rende_un_primario_e_tre_form_post_separati()
         {
