@@ -18,12 +18,10 @@ namespace PortPlanner.Services.Validazione
         {
             var avvisi = new List<AvvisoContrattualeDTO>();
 
-            if (validita.Fine < data)
-                avvisi.Add(NuovoAvvisoForte(TipoAvviso.ContrattoNonValido,
-                    $"Contratto scaduto il {validita.Fine.Value.GiornoMese()}"));
-            if (validita.Inizio > data)
-                avvisi.Add(NuovoAvvisoForte(TipoAvviso.ContrattoNonValido,
-                    $"Contratto non ancora iniziato: parte il {validita.Inizio.GiornoMese()}"));
+            if (ContrattoDiLavoro.ScadutoAl(validita.Fine, data))
+                avvisi.Add(NuovoAvvisoForte(TipoAvviso.ContrattoNonValido, ContrattoDiLavoro.TestoScaduto(validita.Fine.Value)));
+            if (ContrattoDiLavoro.NonIniziatoAl(validita.Inizio, data))
+                avvisi.Add(NuovoAvvisoForte(TipoAvviso.ContrattoNonValido, ContrattoDiLavoro.TestoNonIniziato(validita.Inizio)));
 
             // Una sola assenza per giorno, come nelle altre schermate: prima la malattia, poi la più lunga.
             var assenza = validita.Assenze
