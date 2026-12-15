@@ -154,7 +154,7 @@ namespace PortPlanner.Services.Pianificazione
                 }
 
                 persona.AssegnatoIl = cmd.Istante;
-                notifiche.Add(await NotificaNuovoTurno(cmd, persona.DipendenteId));
+                notifiche.Add(await NotificaNuovoTurno(cmd, persona.DipendenteId, cmd.TeamId, team));
             }
             await Sostituisci(cmd, attuale, new TurnoSalvatoDTO
             {
@@ -412,11 +412,11 @@ namespace PortPlanner.Services.Pianificazione
         }
 
         // «Nuovo turno assegnato» a chi entra in uno slot: si salva con l'assegnazione; chi chiama la registra per l'annullamento.
-        private async Task<Notifica> NotificaNuovoTurno(ComandoSlot cmd, Guid dipendenteId)
+        private async Task<Notifica> NotificaNuovoTurno(ComandoSlot cmd, Guid dipendenteId, Guid? teamPersonaId, Team teamSlot)
         {
             var info = await InfoBarca(cmd.BarcaId);
             var notifica = NotificheService.PreparaNuovoTurno(dipendenteId, cmd.Data, cmd.Slot,
-                info.Nome, info.Sito, cmd.Istante);
+                info.Nome, info.Sito, cmd.Istante, teamPersonaId == teamSlot.Id ? null : teamSlot.Nome);
             _dbContext.Notifiche.Add(notifica);
             return notifica;
         }

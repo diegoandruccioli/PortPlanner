@@ -228,9 +228,10 @@ namespace PortPlanner.Tests
             await Esegui(s => s.Handle(cmd));
 
             var uscente = Assert.Single(Notifiche(cmd.EsceId, TipoNotifica.TurnoRimosso, cmd.Istante));
-            var entrante = Assert.Single(Notifiche(cmd.EntraId, TipoNotifica.NuovoTurno, cmd.Istante));
+            var entrante = Assert.Single(Notifiche(cmd.EntraId, TipoNotifica.AggiuntaAdAltroTeamPerSlot, cmd.Istante));
             Assert.Equal("Turno tolto", uscente.Titolo);
-            Assert.Equal("Nuovo turno assegnato", entrante.Titolo);
+            Assert.Equal("Aggiunta al Team 2 per uno slot", entrante.Titolo);
+            Assert.DoesNotContain("Preavviso breve", entrante.Dettaglio);
         }
 
         [Fact]
@@ -278,13 +279,16 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Aggiungendo_una_persona_crea_la_notifica_NuovoTurno_con_lo_slot()
         {
-            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Operaio });
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Moro"), Ruolo = Ruolo.Operaio });
 
+            cmd.Istante = RichiesteTempo.InizioSlot(cmd.Data, cmd.Slot).AddMinutes(-1);
             var esito = await Esegui(s => s.Handle(cmd));
 
             var notifica = Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.NuovoTurno, cmd.Istante));
             Assert.Equal("Nuovo turno assegnato", notifica.Titolo);
-            Assert.Contains("Mar 17 nov · 6 – 12 · Barca A · Sito 1", notifica.Dettaglio);
+            Assert.Equal(cmd.Istante, DataAssegnazione(cmd, cmd.DipendenteId));
+            Assert.EndsWith("è stato assegnato · Preavviso breve", notifica.Dettaglio);
+            Assert.StartsWith("Mar 17 nov · 6 – 12 · Barca A · Sito 1", notifica.Dettaglio);
             Assert.Equal(new[] { notifica.Id }, esito.NotificaIds);
             Assert.Equal(new[] { notifica.Id }, esito.NotifichePerDipendente[cmd.DipendenteId]);
         }
@@ -293,10 +297,55 @@ namespace PortPlanner.Tests
             .Single(p => p.DipendenteId == id && p.AssegnazioneTeam.BarcaId == cmd.BarcaId
                 && p.AssegnazioneTeam.Data == cmd.Data && p.AssegnazioneTeam.Slot == cmd.Slot).AssegnatoIl);
 
+        [Theory]
+        [InlineData("Villa", true)]
+        [InlineData("Villa", false)]
+        [InlineData("Pini", true)]
+        [InlineData("Pini", false)]
+        public async Task Annullando_un_aggiunta_esterna_solo_se_letta_arriva_Turno_tolto(string cognome, bool letta)
+        {
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona(cognome), Ruolo = Ruolo.Operaio });
+            cmd.Istante = RichiesteTempo.InizioSlot(cmd.Data, cmd.Slot).AddMinutes(1);
+            var esito = await Esegui(s => s.Handle(cmd));
+            var id = Assert.Single(esito.NotificaIds);
+            Assert.Equal(id, Assert.Single(esito.NotifichePerDipendente[cmd.DipendenteId]));
+            const TipoNotifica tipo = TipoNotifica.AggiuntaAdAltroTeamPerSlot;
+            var notifica = Assert.Single(Notifiche(cmd.DipendenteId, tipo, cmd.Istante));
+            Assert.Equal("Aggiunta al Team 2 per uno slot", notifica.Titolo);
+            Assert.StartsWith("Mar 17 nov · 6 – 12 · Barca A · Sito 1", notifica.Dettaglio);
+            Assert.EndsWith("è stato assegnato · Preavviso breve", notifica.Dettaglio);
+            Assert.True(notifica.Dettaglio.Length <= 500);
+            if (letta)
+            {
+                using var db = ContestoDiTest.Apri(_opzioni);
+                db.Notifiche.Single(n => n.Id == id).Letto = true;
+                await db.SaveChangesAsync();
+            }
+
+            var annulla = Comando(new AnnullaPersonaCommand { Entrato = esito.Entrato, NotificaIds = esito.NotificaIds });
+            annulla.Istante = cmd.Istante;
+            await Esegui(s => s.Handle(annulla));
+            Assert.DoesNotContain(NelloSlot(cmd), p => p.Id == cmd.DipendenteId);
+            if (letta)
+            {
+                using var db = ContestoDiTest.Apri(_opzioni);
+                var ripetute = await NotificheService.PreparaAnnullamentoTurni(db, esito.NotificaIds,
+                    new List<Guid> { cmd.DipendenteId }, cmd.Data, cmd.Slot, "Barca A", "Sito 1", cmd.Istante);
+                Assert.Empty(ripetute);
+                Assert.True(Assert.Single(Notifiche(cmd.DipendenteId, tipo, cmd.Istante)).Letto);
+                Assert.Equal("Turno tolto", Assert.Single(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante)).Titolo);
+            }
+            else
+            {
+                Assert.Empty(Notifiche(cmd.DipendenteId, tipo, cmd.Istante));
+                Assert.Empty(Notifiche(cmd.DipendenteId, TipoNotifica.TurnoRimosso, cmd.Istante));
+            }
+        }
+
         [Fact]
         public async Task Annullando_un_inserimento_letto_la_correzione_e_Turno_tolto()
         {
-            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Pini"), Ruolo = Ruolo.Operaio });
+            var cmd = Comando(new AggiungiPersonaCommand { DipendenteId = Persona("Moro"), Ruolo = Ruolo.Operaio });
             var esito = await Esegui(s => s.Handle(cmd));
             Leggi(c =>
             {

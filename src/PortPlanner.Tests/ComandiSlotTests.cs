@@ -312,7 +312,11 @@ namespace PortPlanner.Tests
             using var contesto = new PortPlannerDbContext(_options);
             var create = contesto.Notifiche.Where(n => esito.NotificaIds.Contains(n.Id)).ToList();
             Assert.Equal(entrati.Count, create.Count);
-            Assert.All(create, n => Assert.Equal(TipoNotifica.NuovoTurno, n.Tipo));
+            Assert.All(create, n =>
+            {
+                Assert.Equal(TipoNotifica.NuovoTurno, n.Tipo);
+                Assert.EndsWith("Preavviso breve", n.Dettaglio);
+            });
             Assert.Equal(entrati, create.Select(n => n.DipendenteId).ToHashSet());
         }
 

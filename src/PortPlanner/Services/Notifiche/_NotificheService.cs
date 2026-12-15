@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Shared;
+using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Notifiche
 {
@@ -113,9 +114,16 @@ namespace PortPlanner.Services.Notifiche
                 TestoTurnoRimosso(data, slot, barca, sito), istante);
 
         internal static Notifica PreparaNuovoTurno(Guid dipendenteId, DateOnly data, Slot slot, string barca,
-            string sito, DateTimeOffset istante) =>
-            PreparaDiTurno(dipendenteId, TipoNotifica.NuovoTurno, "Nuovo turno assegnato",
-                $"{DescrizioneTurno(data, slot, barca, sito)} · è stato assegnato", istante);
+            string sito, DateTimeOffset istante, string altroTeam = null)
+        {
+            var tipo = altroTeam == null ? TipoNotifica.NuovoTurno : TipoNotifica.AggiuntaAdAltroTeamPerSlot;
+            var titolo = altroTeam == null ? "Nuovo turno assegnato" : $"Aggiunta al {altroTeam} per uno slot";
+            var dettaglio = $"{DescrizioneTurno(data, slot, barca, sito)} · è stato assegnato";
+            if (RegoleContrattuali.ValutaPreavviso(data, slot, istante) != null)
+                dettaglio += " · Preavviso breve";
+
+            return PreparaDiTurno(dipendenteId, tipo, titolo, dettaglio, istante);
+        }
 
         internal static Notifica PreparaTurnoRipristinato(Guid dipendenteId, DateOnly data, Slot slot, string barca,
             string sito, DateTimeOffset istante) =>
@@ -147,7 +155,8 @@ namespace PortPlanner.Services.Notifiche
             var notifiche = await dbContext.Notifiche
                 .Where(n => notificaIds.Contains(n.Id)
                     && dipendenteIds.Contains(n.DipendenteId)
-                    && (n.Tipo == TipoNotifica.TurnoRimosso || n.Tipo == TipoNotifica.NuovoTurno)
+                    && (n.Tipo == TipoNotifica.TurnoRimosso || n.Tipo == TipoNotifica.NuovoTurno
+                        || n.Tipo == TipoNotifica.AggiuntaAdAltroTeamPerSlot)
                     && n.Dettaglio.StartsWith(descrizione))
                 .ToListAsync();
             var modificate = new List<Notifica>();
@@ -160,7 +169,7 @@ namespace PortPlanner.Services.Notifiche
                     continue;
                 }
 
-                var daTogliere = notifica.Tipo == TipoNotifica.NuovoTurno;
+                var daTogliere = notifica.Tipo is TipoNotifica.NuovoTurno or TipoNotifica.AggiuntaAdAltroTeamPerSlot;
                 var testo = daTogliere
                     ? TestoTurnoRimosso(data, slot, barca, sito)
                     : TestoTurnoRipristinato(data, slot, barca, sito);
