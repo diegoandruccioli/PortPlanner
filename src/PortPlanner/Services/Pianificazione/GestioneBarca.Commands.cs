@@ -125,6 +125,7 @@ namespace PortPlanner.Services.Pianificazione
             if (turno == null)
             {
                 var team = await _dbContext.Team.Include(t => t.Membri).ThenInclude(m => m.Utente).SingleAsync(t => t.Id == cmd.TeamId);
+                // La registrazione di AssegnatoIl in questo percorso è prevista nella #159.
                 var (persone, _) = await MembriPerSlot(slot, team);
                 await Sostituisci(slot, null, new TurnoSalvatoDTO
                 {

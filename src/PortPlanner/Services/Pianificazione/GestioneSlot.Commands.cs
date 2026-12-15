@@ -92,6 +92,7 @@ namespace PortPlanner.Services.Pianificazione
             {
                 AssegnazioneTeamId = turno.Id,
                 DipendenteId = entra.Id,
+                AssegnatoIl = cmd.Istante,
                 Ruolo = cmd.Ruolo
             });
             await AvvisaCapigruppi(esito, cmd, turno, entra);
@@ -134,6 +135,7 @@ namespace PortPlanner.Services.Pianificazione
             {
                 AssegnazioneTeamId = turno.Id,
                 DipendenteId = entra.Id,
+                AssegnatoIl = cmd.Istante,
                 Ruolo = esce.Ruolo
             });
             await AvvisaCapigruppi(esito, cmd, turno, entra);
@@ -174,7 +176,8 @@ namespace PortPlanner.Services.Pianificazione
                     AssegnazioneTeamId = turno.Id,
                     DipendenteId = daRimettere.Id,
                     Ruolo = cmd.Uscito.Ruolo,
-                    NonSvolto = cmd.Uscito.NonSvolto
+                    NonSvolto = cmd.Uscito.NonSvolto,
+                    AssegnatoIl = cmd.Uscito.AssegnatoIl
                 });
             var notificheModificate = await NotificheService.PreparaAnnullamentoTurni(
                 _dbContext, cmd.NotificaIds, new[] { cmd.Entrato, cmd.Uscito?.DipendenteId }
@@ -270,7 +273,8 @@ namespace PortPlanner.Services.Pianificazione
             {
                 DipendenteId = persona.DipendenteId,
                 Ruolo = persona.Ruolo,
-                NonSvolto = persona.NonSvolto
+                NonSvolto = persona.NonSvolto,
+                AssegnatoIl = persona.AssegnatoIl
             };
             esito.NomeUscito = await _dbContext.Dipendenti
                 .Where(d => d.Id == persona.DipendenteId)

@@ -171,6 +171,8 @@ namespace PortPlanner.Tests
         public async Task Rimuovendo_e_annullando_torna_con_lo_stesso_ruolo()
         {
             var cmd = Comando(new RimuoviPersonaCommand { DipendenteId = Persona("Neri") });
+            var originale = DataAssegnazione(cmd, cmd.DipendenteId);
+            Assert.NotNull(originale);
             var prima = NelloSlot(cmd);
 
             var esito = await Esegui(s => s.Handle(cmd));
@@ -179,6 +181,7 @@ namespace PortPlanner.Tests
 
             await Esegui(s => s.Handle(Comando(new AnnullaPersonaCommand { Uscito = esito.Uscito, RichiestaIds = esito.RichiestaIds })));
 
+            Assert.Equal(originale, DataAssegnazione(cmd, cmd.DipendenteId));
             Assert.Equal(prima.OrderBy(p => p.Id), NelloSlot(cmd).OrderBy(p => p.Id));
         }
 
@@ -199,9 +202,12 @@ namespace PortPlanner.Tests
         public async Task Sostituendo_chi_entra_prende_il_ruolo_e_annullando_torna_tutto()
         {
             var cmd = Comando(new SostituisciPersonaCommand { EsceId = Persona("Fontana"), EntraId = Persona("Pini") });
+            var originale = DataAssegnazione(cmd, cmd.EsceId);
+            Assert.NotNull(originale);
             var prima = NelloSlot(cmd);
 
             var esito = await Esegui(s => s.Handle(cmd));
+            Assert.Equal(cmd.Istante, DataAssegnazione(cmd, cmd.EntraId));
             Assert.Contains((cmd.EntraId, Ruolo.Operaio), NelloSlot(cmd));
             Assert.DoesNotContain(NelloSlot(cmd), p => p.Id == cmd.EsceId);
 
@@ -210,6 +216,7 @@ namespace PortPlanner.Tests
                 Entrato = esito.Entrato, Uscito = esito.Uscito, RichiestaIds = esito.RichiestaIds
             })));
 
+            Assert.Equal(originale, DataAssegnazione(cmd, cmd.EsceId));
             Assert.Equal(prima.OrderBy(p => p.Id), NelloSlot(cmd).OrderBy(p => p.Id));
         }
 
@@ -281,6 +288,10 @@ namespace PortPlanner.Tests
             Assert.Equal(new[] { notifica.Id }, esito.NotificaIds);
             Assert.Equal(new[] { notifica.Id }, esito.NotifichePerDipendente[cmd.DipendenteId]);
         }
+
+        private DateTimeOffset? DataAssegnazione(ComandoSlot cmd, Guid id) => Leggi(c => c.AssegnazioniPersone
+            .Single(p => p.DipendenteId == id && p.AssegnazioneTeam.BarcaId == cmd.BarcaId
+                && p.AssegnazioneTeam.Data == cmd.Data && p.AssegnazioneTeam.Slot == cmd.Slot).AssegnatoIl);
 
         [Fact]
         public async Task Annullando_un_inserimento_letto_la_correzione_e_Turno_tolto()

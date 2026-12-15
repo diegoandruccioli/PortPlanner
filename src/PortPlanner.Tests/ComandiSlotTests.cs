@@ -302,7 +302,11 @@ namespace PortPlanner.Tests
         [Fact]
         public async Task Assegnando_un_team_a_uno_slot_libero_avvisa_i_membri_che_entrano()
         {
-            var esito = await Assegna("Team 3", null, Slot.Dalle12Alle18);
+            var cmd = Comando<AssegnaTeamCommand>(Slot.Dalle12Alle18, null);
+            cmd.TeamId = Team("Team 3");
+            cmd.Istante = RichiesteTempo.InizioSlot(Oggi, cmd.Slot).AddHours(-1);
+            var esito = await Esegui(s => s.Handle(cmd));
+            Assert.All(Turno(cmd.Slot).Persone, p => Assert.Equal(cmd.Istante, p.AssegnatoIl));
 
             var entrati = Turno(Slot.Dalle12Alle18).Persone.Select(p => p.DipendenteId).ToHashSet();
             using var contesto = new PortPlannerDbContext(_options);
@@ -310,6 +314,28 @@ namespace PortPlanner.Tests
             Assert.Equal(entrati.Count, create.Count);
             Assert.All(create, n => Assert.Equal(TipoNotifica.NuovoTurno, n.Tipo));
             Assert.Equal(entrati, create.Select(n => n.DipendenteId).ToHashSet());
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Chi_resta_nello_slot_conserva_la_data_anche_se_null_e_non_riceve_notifiche(bool conData)
+        {
+            const Slot slot = Slot.Dalle6Alle12;
+            var turno = Turno(slot);
+            var membro = _contesto.Dipendenti.Single(d => d.Utente.Cognome == "Marini");
+            DateTimeOffset? originale = conData ? RichiesteTempo.InizioSlot(Oggi, slot).AddDays(-3) : null;
+            _contesto.AssegnazioniPersone.Add(new AssegnazionePersona
+            {
+                AssegnazioneTeamId = turno.Id, DipendenteId = membro.Id, Ruolo = membro.RuoloPrincipale,
+                AssegnatoIl = originale
+            });
+            await _contesto.SaveChangesAsync();
+
+            var esito = await Assegna("Team 3", "Team 2", slot);
+            Assert.Equal(originale, Turno(slot).Persone.Single(p => p.DipendenteId == membro.Id).AssegnatoIl);
+            Assert.DoesNotContain(membro.Id, esito.NotifichePerDipendente.Keys);
+            Assert.False(await _contesto.Notifiche.AnyAsync(n => esito.NotificaIds.Contains(n.Id) && n.DipendenteId == membro.Id));
         }
 
         [Fact]
@@ -321,6 +347,7 @@ namespace PortPlanner.Tests
             await Ripristina(esito.Precedente, "Team 3", Slot.Dalle6Alle12);
 
             var dopo = Turno(Slot.Dalle6Alle12);
+            Assert.All(dopo.Persone, p => Assert.Equal(prima.Persone.Single(x => x.DipendenteId == p.DipendenteId).AssegnatoIl, p.AssegnatoIl));
             Assert.Equal("Team 2", dopo.Team.Nome);
             Assert.Equal(OrigineAssegnazione.Capogruppo, dopo.Origine);
             Assert.Equal(Cognomi(prima), Cognomi(dopo));

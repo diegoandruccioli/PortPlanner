@@ -81,6 +81,7 @@ namespace PortPlanner.Services.Pianificazione
         public Guid DipendenteId { get; set; }
         public Ruolo Ruolo { get; set; }
         public bool NonSvolto { get; set; }
+        public DateTimeOffset? AssegnatoIl { get; set; }
     }
 
     public class EsitoSlotDTO
@@ -142,10 +143,19 @@ namespace PortPlanner.Services.Pianificazione
             var precedente = Fotografia(attuale);
             var richieste = await AnnullaRichieste(cmd, attuale);
             var entrati = persone.Select(p => p.DipendenteId).ToHashSet();
-            var giaNelloSlot = attuale?.Persone.Select(p => p.DipendenteId).ToHashSet() ?? new HashSet<Guid>();
+            var giaNelloSlot = attuale?.Persone.ToDictionary(p => p.DipendenteId);
             var notifiche = await PreparaNotificheTurnoRimosso(cmd, attuale, entrati);
-            foreach (var dipendenteId in persone.Select(p => p.DipendenteId).Where(id => !giaNelloSlot.Contains(id)))
-                notifiche.Add(await NotificaNuovoTurno(cmd, dipendenteId));
+            foreach (var persona in persone)
+            {
+                if (giaNelloSlot != null && giaNelloSlot.TryGetValue(persona.DipendenteId, out var presente))
+                {
+                    persona.AssegnatoIl = presente.AssegnatoIl;
+                    continue;
+                }
+
+                persona.AssegnatoIl = cmd.Istante;
+                notifiche.Add(await NotificaNuovoTurno(cmd, persona.DipendenteId));
+            }
             await Sostituisci(cmd, attuale, new TurnoSalvatoDTO
             {
                 TeamId = team.Id,
@@ -545,7 +555,11 @@ namespace PortPlanner.Services.Pianificazione
                 TeamId = nuovo.TeamId,
                 Origine = nuovo.Origine,
                 Persone = nuovo.Persone
-                    .Select(p => new AssegnazionePersona { DipendenteId = p.DipendenteId, Ruolo = p.Ruolo, NonSvolto = p.NonSvolto })
+                    .Select(p => new AssegnazionePersona
+                    {
+                        DipendenteId = p.DipendenteId, Ruolo = p.Ruolo,
+                        NonSvolto = p.NonSvolto, AssegnatoIl = p.AssegnatoIl
+                    })
                     .ToList()
             };
             _dbContext.AssegnazioniTeam.Add(turno);
@@ -557,7 +571,11 @@ namespace PortPlanner.Services.Pianificazione
             TeamId = turno.TeamId,
             Origine = turno.Origine,
             Persone = turno.Persone
-                .Select(p => new PersonaSalvataDTO { DipendenteId = p.DipendenteId, Ruolo = p.Ruolo, NonSvolto = p.NonSvolto })
+                .Select(p => new PersonaSalvataDTO
+                {
+                    DipendenteId = p.DipendenteId, Ruolo = p.Ruolo,
+                    NonSvolto = p.NonSvolto, AssegnatoIl = p.AssegnatoIl
+                })
                 .ToList()
         };
     }

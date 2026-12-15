@@ -391,6 +391,7 @@ namespace PortPlanner.Tests
             Assert.Equal(ambiente.Supervisore.Id, accettata.DecisoreId);
             Assert.Equal(PrimaDelloSlot, accettata.DecisaIl);
             var assegnazione = Assert.Single(ambiente.Db.AssegnazioniPersone);
+            Assert.Null(assegnazione.AssegnatoIl);
             Assert.Equal(ambiente.Persona.Id, assegnazione.DipendenteId);
             Assert.Equal(Ruolo.Operaio, assegnazione.Ruolo);
             Assert.Equal(ambiente.TeamRichiedente.Id, assegnazione.AssegnazioneTeam.TeamId);

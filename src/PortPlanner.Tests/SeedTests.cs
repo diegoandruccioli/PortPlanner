@@ -14,6 +14,30 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public void Le_assegnazioni_hanno_date_relative_e_la_notifica_descrive_un_turno_reale(DateOnly oggi)
+        {
+            using var db = ContestoDiTest.ConSeed(oggi);
+            var persone = db.AssegnazioniPersone.Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca)
+                .ThenInclude(b => b.Sito).Include(p => p.Dipendente).ThenInclude(d => d.Utente).ToList();
+            Assert.All(persone, p =>
+            {
+                Assert.NotNull(p.AssegnatoIl);
+                Assert.True(p.AssegnatoIl < RichiesteTempo.InizioSlot(p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot));
+            });
+            Assert.Contains(persone, p => p.Dipendente.Utente.Cognome == "Marini");
+            Assert.Contains(persone, p => p.Dipendente.Utente.Cognome == "Fontana"
+                && RegoleContrattuali.ValutaPreavviso(p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot, p.AssegnatoIl.Value) != null);
+            var notifica = db.Notifiche.Single(n => n.Tipo == TipoNotifica.NuovoTurno);
+            var turno = persone.Single(p => p.DipendenteId == notifica.DipendenteId && p.AssegnazioneTeam.Data == oggi.AddDays(1)
+                && p.AssegnazioneTeam.Slot == Slot.Dalle6Alle12);
+            Assert.Equal(turno.AssegnatoIl, notifica.Data);
+            Assert.True(RichiesteTempo.InizioSlot(turno.AssegnazioneTeam.Data, turno.AssegnazioneTeam.Slot) - notifica.Data > TimeSpan.FromHours(24));
+            Assert.DoesNotContain("Preavviso breve", notifica.Dettaglio);
+            Assert.Contains("Barca A · Sito 1", notifica.Dettaglio);
+        }
+
         // Date diverse per verificare che il seed sia coerente in qualsiasi giorno, anche a cavallo di un anno bisestile.
         public static IEnumerable<object[]> DateDiOggi => new[]
         {
@@ -375,7 +399,7 @@ namespace PortPlanner.Tests
                     DipendenteId = p.DipendenteId,
                     Data = data,
                     Slot = p.AssegnazioneTeam.Slot,
-                    Istante = RichiesteTempo.InizioSlot(data, p.AssegnazioneTeam.Slot).AddHours(-1)
+                    Istante = p.AssegnatoIl.Value
                 });
                 Assert.True(esito.Avvisi.Count == 0, $"{chi}: {string.Join("; ", esito.Avvisi.Select(a => a.Testo))}");
 

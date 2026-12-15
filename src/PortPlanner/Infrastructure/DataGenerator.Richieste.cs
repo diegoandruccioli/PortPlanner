@@ -19,6 +19,7 @@ namespace PortPlanner.Infrastructure
                 && a.Data == oggi.AddDays(3)
                 && a.Slot == Slot.Dalle6Alle12);
             var dataAccettata = oggi.AddDays(3);
+            var accettataIl = RichiesteTempo.InizioSlot(dataAccettata, Slot.Dalle6Alle12).AddHours(-1);
             var dataScaduta = oggi;
             var dataAnnullata = oggi.AddDays(4);
 
@@ -47,11 +48,12 @@ namespace PortPlanner.Infrastructure
                     Richiedente = organico.Persone["Anna Conti"].Utente,
                     Destinatario = team1.Capogruppo.Utente,
                     Decisore = team1.Capogruppo.Utente,
-                    DecisaIl = RichiesteTempo.InizioSlot(dataAccettata, Slot.Dalle6Alle12).AddHours(-1),
+                    DecisaIl = accettataIl,
                     Stato = StatoRichiesta.Accettata,
                     AssegnazionePersona = new AssegnazionePersona
                     {
                         AssegnazioneTeam = assegnazioneAccettata,
+                        AssegnatoIl = accettataIl,
                         Dipendente = organico.Persone["Davide Longo"],
                         Ruolo = Ruolo.Operaio
                     }
