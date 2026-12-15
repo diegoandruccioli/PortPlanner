@@ -34,7 +34,7 @@ namespace PortPlanner.Tests
             "/Capogruppo/Home", "/Capogruppo/Pianificazione", "/Capogruppo/Team", "/Capogruppo/Richieste",
             "/Capogruppo/Utenti", "/Capogruppo/Avvisi",
             // Gruppo «Per me».
-            "/Capogruppo/Turni", "/Capogruppo/Ore", "/Capogruppo/Assenze", "/Capogruppo/Profilo",
+            "/Capogruppo/PerMe#turni", "/Capogruppo/Ore", "/Capogruppo/Assenze", "/Capogruppo/PerMe#profilo",
         };
 
         private static readonly string[] PagineDipendente =
@@ -566,8 +566,20 @@ namespace PortPlanner.Tests
             Assert.Equal(IndirizziAttesi(PagineCapogruppo), VociDelMenu(html));
             Assert.Contains("Anna Conti", html);
             // L'intestazione del secondo gruppo sta tra Avvisi e I miei turni.
-            Assert.Matches("(?s)href=\"/Capogruppo/Avvisi\".*>Per me<.*href=\"/Capogruppo/Turni\"", html);
+            Assert.Matches("(?s)href=\"/Capogruppo/Avvisi\".*>Per me<.*href=\"/Capogruppo/PerMe#turni\"", html);
             Assert.Single(Regex.Matches(html, ">Per me<"));
+        }
+
+        [Fact]
+        public async Task MenuCapogruppo_CollegaPerMe()
+        {
+            var client = await CollegatoSenzaGettone(Capogruppo);
+
+            var html = await client.GetStringAsync("/Capogruppo/Home");
+
+            Assert.Contains("href=\"/Capogruppo/PerMe#turni\"", html);
+            Assert.Contains("href=\"/Capogruppo/PerMe#profilo\"", html);
+            Assert.DoesNotContain("href=\"/Capogruppo/Profilo\"", html);
         }
 
         [Fact]

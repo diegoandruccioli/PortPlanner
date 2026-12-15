@@ -26,10 +26,10 @@
                     <hr class="my-2 opacity-25" />
                     <div class="small text-uppercase fw-bold opacity-75 px-3 pb-1">@gruppo</div>
                 }
-                var attiva = area == Model.Profilo.ToString() && controller == voce.Controller;
+                var attiva = area == Model.Profilo.ToString() && controller == voce.Controller && voce.Ancora == null;
                 <a class="nav-link text-white d-flex align-items-center gap-3 @(attiva ? "active fw-bold" : "")"
                    aria-current="@(attiva ? "page" : null)"
-                   href="@Url.Action("Index", voce.Controller, new { area = Model.Profilo.ToString() })">
+                   href="@Url.Action("Index", voce.Controller, new { area = Model.Profilo.ToString() }, protocol: null, host: null, fragment: voce.Ancora)">
                     <i class="fa-solid @voce.Icona fa-fw" aria-hidden="true"></i>@voce.Testo
                     @if (voce.Controller == "Richieste" && richiesteInAttesa > 0)
                     {

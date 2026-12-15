@@ -6,7 +6,7 @@ namespace PortPlanner.Web.Infrastructure
 {
     // Una voce della barra laterale: porta al controller indicato, nell'area del profilo.
     // Le voci con lo stesso Gruppo stanno di seguito, sotto un'intestazione; senza gruppo non c'è intestazione.
-    public record VoceMenu(string Testo, string Controller, string Icona, string Gruppo = null);
+    public record VoceMenu(string Testo, string Controller, string Icona, string Gruppo = null, string Ancora = null);
 
     // Il menu di ogni profilo, nell'ordine delle specifiche.
     public static class VociMenu
@@ -33,10 +33,10 @@ namespace PortPlanner.Web.Infrastructure
             new("Richieste", "Richieste", "fa-envelope"),
             new("Utenti", "Utenti", "fa-user"),
             new("Avvisi", "Avvisi", "fa-bell"),
-            new("I miei turni", "Turni", "fa-calendar-check", PerMe),
+            new("I miei turni", "PerMe", "fa-calendar-check", PerMe, "turni"),
             new("Le mie ore", "Ore", "fa-clock", PerMe),
             new("Le mie assenze", "Assenze", "fa-calendar-xmark", PerMe),
-            new("Profilo", "Profilo", "fa-id-card", PerMe),
+            new("Profilo", "PerMe", "fa-id-card", PerMe, "profilo"),
         };
 
         // Il Dipendente non ha la barra laterale: il suo menu è quello dell'app mobile.
