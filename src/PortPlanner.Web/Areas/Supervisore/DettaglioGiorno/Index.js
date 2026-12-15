@@ -154,10 +154,10 @@ var Supervisore;
                 sblocca(slot);
         });
         pagina.addEventListener("dragstart", evento => {
-            var _a, _b;
+            var _a, _b, _c;
             const card = (_b = (_a = evento.target).closest) === null || _b === void 0 ? void 0 : _b.call(_a, "[data-team-card]");
             if (card)
-                evento.dataTransfer.setData("text/plain", card.dataset.teamCard);
+                (_c = evento.dataTransfer) === null || _c === void 0 ? void 0 : _c.setData("text/plain", card.dataset.teamCard);
         });
         // Solo gli slot modificabili accettano il rilascio.
         function destinazione(evento) {
@@ -177,11 +177,12 @@ var Supervisore;
                 slot.classList.remove("bg-primary-subtle");
         });
         pagina.addEventListener("drop", evento => {
+            var _a, _b;
             const slot = destinazione(evento);
             if (slot) {
                 evento.preventDefault();
                 slot.classList.remove("bg-primary-subtle");
-                assegna(slot, evento.dataTransfer.getData("text/plain"));
+                assegna(slot, (_b = (_a = evento.dataTransfer) === null || _a === void 0 ? void 0 : _a.getData("text/plain")) !== null && _b !== void 0 ? _b : "");
             }
         });
         // Le icone con nota (anomalia, scudo, altro sito, barca gestita).
