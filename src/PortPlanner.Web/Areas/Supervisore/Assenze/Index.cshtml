@@ -1,5 +1,6 @@
 @model PortPlanner.Web.Areas.Supervisore.Assenze.IndexViewModel
 @using PortPlanner.Domain
+@using PortPlanner.Services.Assenze
 @{
     ViewData["Title"] = "Assenze";
     var cal = Model.Calendario;
@@ -54,7 +55,7 @@
                             @for (var g = 1; g <= cal.NumeroGiorni; g++)
                             {
                                 var data = new DateOnly(cal.Anno, cal.Mese, g);
-                                var assenza = persona.Assenze.FirstOrDefault(a => a.Dal <= data && a.Al >= data);
+                                var assenza = persona.Assenze.Where(a => a.Dal <= data && a.Al >= data).Prevalente();
                                 <td>
                                     @if (assenza != null)
                                     {
