@@ -57,7 +57,7 @@ namespace PortPlanner.Tests
                 .Select(a => (Guid?)a.TeamId)
                 .SingleOrDefault());
             cmd.Oggi = Oggi;
-            cmd.Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1);
+            cmd.Istante = RichiesteTempo.InizioSlot(Oggi, slot).AddHours(-24);
             return cmd;
         }
 

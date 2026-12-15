@@ -264,7 +264,8 @@ namespace PortPlanner.Tests
                     Slot = turno.Slot,
                     Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1)
                 });
-                foreach (var avviso in esito.Avvisi)
+                // Il riepilogo dei turni già assegnati esclude il preavviso delle nuove assegnazioni.
+                foreach (var avviso in esito.Avvisi.Where(a => a.Tipo != TipoAvviso.PreavvisoBreve))
                     attesi.Add(avviso.Tipo);
             }
             if (assegnazioni.Count > 0)

@@ -515,7 +515,7 @@ namespace PortPlanner.Tests
                 Istante = PrimaDelloSlot
             });
 
-            Assert.Equal(TipoAvviso.RiposoGiornaliero, Assert.Single(esito.Avvisi).Tipo);
+            Assert.Equal(new[] { TipoAvviso.RiposoGiornaliero, TipoAvviso.PreavvisoBreve }, esito.Avvisi.Select(a => a.Tipo));
             Assert.Contains(esito.AvvisiConRichieste, avviso => avviso.Tipo == TipoAvviso.TurniConsecutivi);
             Assert.NotEmpty(esito.AvvisiConRichieste);
             Assert.All(esito.AvvisiConRichieste, avviso =>
@@ -537,7 +537,7 @@ namespace PortPlanner.Tests
                 Istante = PrimaDelloSlot
             });
 
-            Assert.Single(esito.Avvisi);
+            Assert.Equal(new[] { TipoAvviso.TurniConsecutivi, TipoAvviso.PreavvisoBreve }, esito.Avvisi.Select(a => a.Tipo));
             Assert.Empty(esito.AvvisiConRichieste);
         }
 

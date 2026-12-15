@@ -6,7 +6,7 @@ using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.Validazione
 {
-    // Le regole di chi è a chiamata: un turno al giorno, disponibilità dichiarata e preavviso di 24 ore.
+    // Le regole di chi è a chiamata: un turno al giorno e disponibilità dichiarata. Il preavviso vale per tutti.
     // Sono regole del cliente, non di legge: producono avvisi, mai blocchi.
     public static partial class RegoleContrattuali
     {
@@ -40,8 +40,11 @@ namespace PortPlanner.Services.Validazione
             return avvisi;
         }
 
-        // Il preavviso conta da quando il turno viene assegnato, quindi si valuta solo per un'assegnazione
-        // nuova all'istante indicato. Un turno già assegnato non ha una data di assegnazione da confrontare.
+        // Per il dipendente conta l'istante storico, anche se il turno è già iniziato.
+        public static bool MostraPreavvisoBreve(DateOnly data, Slot slot, DateTimeOffset? assegnatoIl, DateTimeOffset adesso) =>
+            assegnatoIl is { } istante && adesso < RichiesteTempo.FineSlot(data, slot)
+            && ValutaPreavviso(data, slot, istante) != null;
+
         public static AvvisoContrattualeDTO ValutaPreavviso(DateOnly data, Slot slot, DateTimeOffset istante)
         {
             if (RichiesteTempo.InizioSlot(data, slot) - istante >= TimeSpan.FromHours(OreDiPreavviso))

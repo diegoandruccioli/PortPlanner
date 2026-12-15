@@ -24,14 +24,14 @@ namespace PortPlanner.Tests
         private static Task<GestioneSlotDTO> Pagina(PortPlannerDbContext contesto, Slot slot, int daOggi = 0, string barca = "Barca A") =>
             Servizio(contesto).Query(new GestioneSlotQuery { BarcaId = Barca(contesto, barca), Data = Oggi.AddDays(daOggi), Slot = slot });
 
-        private static Task<CandidatiSlotDTO> Candidati(PortPlannerDbContext contesto, Ruolo ruolo, Slot slot = Slot.Dalle6Alle12) =>
+        private static Task<CandidatiSlotDTO> Candidati(PortPlannerDbContext contesto, Ruolo ruolo, Slot slot = Slot.Dalle6Alle12, int anticipo = 24) =>
             Servizio(contesto).Query(new CandidatiSlotQuery
             {
                 BarcaId = Barca(contesto, "Barca A"),
                 Data = Oggi,
                 Slot = slot,
                 Ruolo = ruolo,
-                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(-1)
+                Istante = RichiesteTempo.InizioSlot(Oggi, slot).AddHours(-anticipo)
             });
 
         private static IEnumerable<CandidatoDTO> Tutti(CandidatiSlotDTO candidati) => candidati.Membri.Concat(candidati.AltriTeam);
@@ -113,6 +113,21 @@ namespace PortPlanner.Tests
             });
             Assert.Contains(candidati, c => c.FuoriCompetenza != null && c.Gruppo == GruppoCandidato.MenoAdatto);
             Assert.Contains(candidati, c => c.Gruppo == GruppoCandidato.Adatto);
+        }
+
+        [Fact]
+        public async Task Il_preavviso_sposta_i_candidati_a_contratto_tra_i_meno_adatti()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var prima = await Candidati(contesto, Ruolo.Operaio);
+            var id = prima.AltriTeam.First(c => c.Gruppo == GruppoCandidato.Adatto && c.OreMancanti.HasValue).Id;
+            var dopo = await Candidati(contesto, Ruolo.Operaio, anticipo: 23);
+            var candidato = dopo.AltriTeam.Single(c => c.Id == id);
+            Assert.True(candidato.Disponibile);
+            Assert.StartsWith("Preavviso breve", Assert.Single(candidato.Avvisi));
+            Assert.Empty(candidato.AvvisiForti);
+            Assert.Equal(GruppoCandidato.MenoAdatto, candidato.Gruppo);
+            Assert.Equal(dopo.AltriTeam.OrderBy(c => c.Gruppo), dopo.AltriTeam);
         }
 
         [Fact]

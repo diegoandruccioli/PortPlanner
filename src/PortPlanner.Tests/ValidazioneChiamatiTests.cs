@@ -6,7 +6,7 @@ using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Tests
 {
-    // Le regole dei chiamati (un turno al giorno, disponibilità, preavviso) e gli avvisi forti (assenze e contratto).
+    // Le regole dei chiamati (un turno al giorno, disponibilità), il preavviso per tutti e gli avvisi forti (assenze e contratto).
     // Gli avvisi non bloccano mai: qui si controlla solo cosa viene segnalato e con quale gravità.
     public class ValidazioneChiamatiTests
     {
@@ -302,7 +302,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var data = Oggi.AddDays(40);
 
-            // Nessuna disponibilità dichiarata e preavviso di 10 ore: per Marco Bruno non conta.
+            // A Marco Bruno si applica il preavviso, anche senza una dichiarazione di disponibilità.
             var risposta = await new ValidazioneService(contesto).Query(new ValutaTurnoQuery
             {
                 DipendenteId = IdDi(contesto, "Bruno"),
@@ -312,7 +312,25 @@ namespace PortPlanner.Tests
             });
 
             Assert.DoesNotContain(risposta.Avvisi, a => a.Tipo is TipoAvviso.DisponibilitaNonDichiarata
-                or TipoAvviso.UnTurnoAlGiorno or TipoAvviso.PreavvisoBreve);
+                or TipoAvviso.UnTurnoAlGiorno);
+            var avviso = Assert.Single(risposta.Avvisi);
+            Assert.Equal(TipoAvviso.PreavvisoBreve, avviso.Tipo);
+            Assert.Equal(GravitaAvviso.Normale, avviso.Gravita);
+        }
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData(25, false)]
+        [InlineData(24, false)]
+        [InlineData(23, true)]
+        [InlineData(-1, true)]
+        public void Il_badge_dipende_dalla_data_originale_e_scade_a_fine_turno(int? anticipo, bool breve)
+        {
+            const Slot slot = Slot.Dalle12Alle18;
+            DateTimeOffset? assegnato = anticipo.HasValue ? Istante(Giorno, slot, anticipo.Value) : null;
+            var fine = RichiesteTempo.FineSlot(Giorno, slot);
+            Assert.Equal(breve, RegoleContrattuali.MostraPreavvisoBreve(Giorno, slot, assegnato, fine.AddTicks(-1)));
+            Assert.False(RegoleContrattuali.MostraPreavvisoBreve(Giorno, slot, assegnato, fine));
         }
 
         [Theory]
