@@ -611,6 +611,7 @@ namespace PortPlanner.Tests
                 .Where(a => a.TeamId == team.Id && a.Data > assegnazionePassata.Data && a.Persone.Any())
                 .OrderBy(a => a.Data).ThenBy(a => a.Slot)
                 .FirstAsync();
+            var dateOriginali = assegnazioneFutura.Persone.ToDictionary(p => p.Id, p => p.AssegnatoIl);
             var personaPassata = assegnazionePassata.Persone.First();
             var richiestaStorica = NuovaRichiesta(context, team, StatoRichiesta.Accettata, assegnazionePassata.Data,
                 assegnazionePassata.Slot, personaPassata);
@@ -641,6 +642,7 @@ namespace PortPlanner.Tests
             var futuraRipristinata = await context.AssegnazioniTeam.Include(a => a.Persone)
                 .SingleAsync(a => a.Id == assegnazioneFutura.Id);
             Assert.Equal(assegnazioneFutura.Persone.Count, futuraRipristinata.Persone.Count);
+            Assert.All(futuraRipristinata.Persone, p => Assert.Equal(dateOriginali[p.Id], p.AssegnatoIl));
             Assert.Equal(team.Id, richiestaStorica.TeamRichiedenteId);
             Assert.Equal(personaPassata.Id, richiestaStorica.AssegnazionePersonaId);
             Assert.Equal(team.Id, richiestaAnnullata.TeamRichiedenteId);
@@ -1279,7 +1281,7 @@ namespace PortPlanner.Tests
             var turni = await db.AssegnazioniTeam.AsNoTracking().OrderBy(a => a.Id)
                 .Select(a => new { a.Id, a.TeamId, a.BarcaId, a.Data, a.Slot, a.Origine }).ToArrayAsync();
             var persone = await db.AssegnazioniPersone.AsNoTracking().OrderBy(p => p.Id)
-                .Select(p => new { p.Id, p.AssegnazioneTeamId, p.DipendenteId, p.Ruolo, p.NonSvolto }).ToArrayAsync();
+                .Select(p => new { p.Id, p.AssegnazioneTeamId, p.DipendenteId, p.Ruolo, p.NonSvolto, p.AssegnatoIl }).ToArrayAsync();
             var blocchi = await db.SlotNonLavorativi.AsNoTracking().OrderBy(s => s.BarcaId).ThenBy(s => s.Data).ThenBy(s => s.Slot)
                 .Select(s => new { s.BarcaId, s.Data, s.Slot }).ToArrayAsync();
             var membri = await db.Dipendenti.AsNoTracking().OrderBy(d => d.Id).Select(d => new { d.Id, d.TeamId }).ToArrayAsync();

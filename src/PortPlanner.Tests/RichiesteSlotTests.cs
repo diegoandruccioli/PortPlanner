@@ -100,6 +100,8 @@ namespace PortPlanner.Tests
         public async Task Rimuovendo_il_team_l_accettata_si_scollega_e_dopo_annulla_si_puo_ancora_annullare_l_accettazione()
         {
             var richiesta = Di("Longo", StatoRichiesta.Accettata);
+            var originale = Leggi(c => c.AssegnazioniPersone.Single(p => p.Id == richiesta.AssegnazionePersonaId).AssegnatoIl);
+            Assert.NotNull(originale);
             var cmd = Accettata(new RimuoviTeamCommand());
             Scrivi(c =>
             {
@@ -118,6 +120,7 @@ namespace PortPlanner.Tests
             await Esegui(s => s.Handle(Annulla(cmd, esito, 3, Slot.Dalle6Alle12)));
             var ricollegata = Ricarica(richiesta.Id);
             Assert.NotNull(ricollegata.AssegnazionePersonaId);
+            Assert.Equal(originale, Leggi(c => c.AssegnazioniPersone.Single(p => p.Id == ricollegata.AssegnazionePersonaId).AssegnatoIl));
             Assert.NotEqual(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaId);
             Assert.Equal(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaIdStorico);
 
@@ -170,6 +173,9 @@ namespace PortPlanner.Tests
 
             var esito = await Esegui(s => s.Handle(cmd));
             Assert.Empty(esito.RichiestaIds);
+            // Una differenza di data nello snapshot non deve scollegare la richiesta.
+            esito.Precedente.Persone.Single(p => p.DipendenteId == Di("Longo", StatoRichiesta.Accettata).DipendenteId)
+                .AssegnatoIl = cmd.Istante.AddMilliseconds(1);
 
             await Esegui(s => s.Handle(Annulla(cmd, esito, 3, Slot.Dalle6Alle12)));
             await Esegui(s => s.Handle(Accettata(new BloccaSlotCommand())));

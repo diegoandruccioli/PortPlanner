@@ -371,6 +371,13 @@ namespace PortPlanner.Tests
             return altro;
         }
 
+        private DateTimeOffset? DataAssegnazione(Guid id)
+        {
+            using var db = new PortPlannerDbContext(_db);
+            return db.AssegnazioniPersone.Single(p => p.DipendenteId == id && p.AssegnazioneTeam.BarcaId == _barca
+                && p.AssegnazioneTeam.Data == Giorno && p.AssegnazioneTeam.Slot == Fascia).AssegnatoIl;
+        }
+
         private bool NelTurno(Guid dipendenteId)
         {
             using var db = new PortPlannerDbContext(_db);
@@ -386,6 +393,13 @@ namespace PortPlanner.Tests
         {
             await Gestore(_primo);
             await Esegui(async s => await s.Handle(await Scelta()));
+            using (var db = new PortPlannerDbContext(_db))
+            {
+                var scelti = db.AssegnazioniPersone.Where(p => p.AssegnazioneTeam.BarcaId == _barca
+                    && p.AssegnazioneTeam.Data == Giorno && p.AssegnazioneTeam.Slot == Fascia).ToList();
+                Assert.NotEmpty(scelti);
+                Assert.All(scelti, p => Assert.Null(p.AssegnatoIl));
+            }
             var altro = await AggiungiDaAltroTeam();
 
             var esito = await BloccaFascia();
@@ -394,6 +408,7 @@ namespace PortPlanner.Tests
             await Annulla(esito);
 
             Assert.True(NelTurno(altro));
+            Assert.Equal(Ora, DataAssegnazione(altro));
         }
 
         [Fact]
@@ -409,6 +424,7 @@ namespace PortPlanner.Tests
             await Annulla(esito);
 
             Assert.True(NelTurno(altro));
+            Assert.Equal(Ora, DataAssegnazione(altro));
             Assert.Equal(_primo, (await Scheda()).Gestore.Id);
         }
 
@@ -424,6 +440,7 @@ namespace PortPlanner.Tests
             await Annulla(esito);
 
             Assert.True(NelTurno(altro));
+            Assert.Equal(Ora, DataAssegnazione(altro));
         }
 
         [Fact]

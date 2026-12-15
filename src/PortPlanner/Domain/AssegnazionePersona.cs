@@ -24,5 +24,8 @@ namespace PortPlanner.Domain
 
         // Il supervisore lo segna su un turno passato che la persona non ha svolto.
         public bool NonSvolto { get; set; }
+
+        // Null se non si conosce l’istante originale. Annulla non lo ricalcola.
+        public DateTimeOffset? AssegnatoIl { get; set; }
     }
 }

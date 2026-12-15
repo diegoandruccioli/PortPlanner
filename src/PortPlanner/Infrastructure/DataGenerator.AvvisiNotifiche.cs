@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using PortPlanner.Domain;
 using PortPlanner.Services;
+using PortPlanner.Services.Notifiche;
 
 namespace PortPlanner.Infrastructure
 {
@@ -12,7 +13,7 @@ namespace PortPlanner.Infrastructure
         {
             // Usa due destinatari e stati diversi per mostrare messaggi letti e non letti.
             var team = organico.Team.Values.Take(2).ToArray();
-            var persone = organico.Persone.Values.Take(2).ToArray();
+            var luisa = organico.Persone["Luisa Bianchi"];
 
             context.Avvisi.AddRange(
                 new Avviso
@@ -32,18 +33,15 @@ namespace PortPlanner.Infrastructure
                     Letto = true
                 });
 
+            var persona = context.AssegnazioniPersone.Local.Single(p => p.Dipendente == luisa
+                && p.AssegnazioneTeam.Data == oggi.AddDays(1) && p.AssegnazioneTeam.Slot == Slot.Dalle6Alle12);
+            var turno = persona.AssegnazioneTeam;
             context.Notifiche.AddRange(
+                NotificheService.PreparaNuovoTurno(persona.DipendenteId, turno.Data, turno.Slot,
+                    turno.Barca.Nome, turno.Barca.Sito.Nome, persona.AssegnatoIl.Value),
                 new Notifica
                 {
-                    DipendenteId = persone[0].Id,
-                    Tipo = TipoNotifica.NuovoTurno,
-                    Titolo = "Nuovo turno assegnato",
-                    Dettaglio = "È stato assegnato un nuovo turno.",
-                    Data = IstanteSeed(oggi, -1)
-                },
-                new Notifica
-                {
-                    DipendenteId = persone[1].Id,
+                    DipendenteId = organico.Persone["Elena Ricci"].Id,
                     Tipo = TipoNotifica.CambioTeam,
                     Titolo = "Cambio team",
                     Data = IstanteSeed(oggi, -2),

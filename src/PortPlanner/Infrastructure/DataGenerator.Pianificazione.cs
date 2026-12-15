@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PortPlanner.Domain;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Infrastructure
 {
@@ -162,8 +163,12 @@ namespace PortPlanner.Infrastructure
                 Origine = origine,
             };
 
+            // Nella demo anche i turni già presenti hanno uno storico, compresi quelli del capogruppo.
+            var assegnatoIl = giorno == 0
+                ? RichiesteTempo.InizioSlot(oggi, slot).AddHours(-12)
+                : IstanteSeed(oggi, -1);
             foreach (var (persona, ruolo) in persone)
-                assegnazione.Persone.Add(new AssegnazionePersona { Dipendente = persona, Ruolo = ruolo });
+                assegnazione.Persone.Add(new AssegnazionePersona { Dipendente = persona, Ruolo = ruolo, AssegnatoIl = assegnatoIl });
 
             barca.AssegnazioniTeam.Add(assegnazione);
         }

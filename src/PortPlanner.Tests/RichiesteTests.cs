@@ -391,6 +391,7 @@ namespace PortPlanner.Tests
             Assert.Equal(ambiente.Supervisore.Id, accettata.DecisoreId);
             Assert.Equal(PrimaDelloSlot, accettata.DecisaIl);
             var assegnazione = Assert.Single(ambiente.Db.AssegnazioniPersone);
+            Assert.Null(assegnazione.AssegnatoIl);
             Assert.Equal(ambiente.Persona.Id, assegnazione.DipendenteId);
             Assert.Equal(Ruolo.Operaio, assegnazione.Ruolo);
             Assert.Equal(ambiente.TeamRichiedente.Id, assegnazione.AssegnazioneTeam.TeamId);
@@ -514,7 +515,7 @@ namespace PortPlanner.Tests
                 Istante = PrimaDelloSlot
             });
 
-            Assert.Equal(TipoAvviso.RiposoGiornaliero, Assert.Single(esito.Avvisi).Tipo);
+            Assert.Equal(new[] { TipoAvviso.RiposoGiornaliero, TipoAvviso.PreavvisoBreve }, esito.Avvisi.Select(a => a.Tipo));
             Assert.Contains(esito.AvvisiConRichieste, avviso => avviso.Tipo == TipoAvviso.TurniConsecutivi);
             Assert.NotEmpty(esito.AvvisiConRichieste);
             Assert.All(esito.AvvisiConRichieste, avviso =>
@@ -536,7 +537,7 @@ namespace PortPlanner.Tests
                 Istante = PrimaDelloSlot
             });
 
-            Assert.Single(esito.Avvisi);
+            Assert.Equal(new[] { TipoAvviso.TurniConsecutivi, TipoAvviso.PreavvisoBreve }, esito.Avvisi.Select(a => a.Tipo));
             Assert.Empty(esito.AvvisiConRichieste);
         }
 

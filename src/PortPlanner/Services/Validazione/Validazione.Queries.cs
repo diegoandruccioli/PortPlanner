@@ -198,8 +198,7 @@ namespace PortPlanner.Services.Validazione
                 .ToList();
 
             // Il preavviso conta da adesso: vale solo per l'assegnazione che si sta valutando, e non per le richieste.
-            if (contratto.Tipo == TipoContratto.AChiamata
-                && RegoleContrattuali.ValutaPreavviso(qry.Data, qry.Slot, qry.Istante) is { } preavviso)
+            if (RegoleContrattuali.ValutaPreavviso(qry.Data, qry.Slot, qry.Istante) is { } preavviso)
                 avvisi.Add(preavviso);
 
             return new ValutaTurnoDTO

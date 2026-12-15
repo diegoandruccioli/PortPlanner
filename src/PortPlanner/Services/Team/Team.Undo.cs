@@ -71,6 +71,7 @@ namespace PortPlanner.Services.GestioneTeam
         public Guid? TeamDipendenteDopoId { get; set; }
         public Ruolo Ruolo { get; set; }
         public bool NonSvolto { get; set; }
+        public DateTimeOffset? AssegnatoIl { get; set; }
     }
 
     public class TeamRichiestaSnapshot
@@ -338,7 +339,8 @@ namespace PortPlanner.Services.GestioneTeam
                         AssegnazioneTeamId = entita.Id,
                         DipendenteId = persona.DipendenteId,
                         Ruolo = persona.Ruolo,
-                        NonSvolto = persona.NonSvolto
+                        NonSvolto = persona.NonSvolto,
+                        AssegnatoIl = persona.AssegnatoIl
                     });
                 }
             }

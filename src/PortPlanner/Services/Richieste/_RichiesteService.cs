@@ -221,6 +221,7 @@ namespace PortPlanner.Services.Richieste
                 throw new InvalidOperationException("Il lavoratore non è più disponibile per il turno richiesto. La richiesta resta in attesa.");
 
             var avvisi = PreparaAvvisiAccettazione(richiesta, decisore, cmd.Istante, valutazione.Avvisi.Select(a => a.Testo).ToList());
+            // La registrazione di AssegnatoIl in questo percorso è prevista nella #159.
             var assegnazionePersona = new AssegnazionePersona
             {
                 AssegnazioneTeam = assegnazione,

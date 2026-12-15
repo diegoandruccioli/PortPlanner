@@ -172,7 +172,8 @@ namespace PortPlanner.Services.GestioneTeam
                         DipendenteId = p.DipendenteId,
                         TeamDipendenteDopoId = appartenenze.TryGetValue(p.DipendenteId, out var teamDopoId) ? teamDopoId : null,
                         Ruolo = p.Ruolo,
-                        NonSvolto = p.NonSvolto
+                        NonSvolto = p.NonSvolto,
+                        AssegnatoIl = p.AssegnatoIl
                     }).ToList()
                 }).ToList(),
                 Richieste = richiesteCollegate.Select(r =>
