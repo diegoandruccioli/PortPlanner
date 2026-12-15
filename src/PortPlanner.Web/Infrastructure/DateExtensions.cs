@@ -18,5 +18,17 @@ namespace PortPlanner.Web.Infrastructure
 
             return char.ToUpper(testo[0], Italiano) + testo[1..];
         }
+
+        // Di un avviso o di una notifica: "Oggi 09:05", "Ieri 23:40", altrimenti "mar 17 nov 14:30".
+        public static string FormattaIstante(this DateTimeOffset istante, DateOnly oggi)
+        {
+            var locale = istante.ToLocalTime();
+            var data = DateOnly.FromDateTime(locale.Date);
+            if (data == oggi)
+                return $"Oggi {locale:HH:mm}";
+            if (data == oggi.AddDays(-1))
+                return $"Ieri {locale:HH:mm}";
+            return locale.ToString("ddd d MMM HH:mm", Italiano);
+        }
     }
 }

@@ -1,16 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Dipendente.Notifiche
 {
     // Dati necessari alla vista delle notifiche del dipendente.
     public class IndexViewModel
     {
-        private static readonly CultureInfo CulturaItaliana = CultureInfo.GetCultureInfo("it-IT");
-
         public string NomeCompleto { get; set; }
         public string Iniziali { get; set; }
         public bool AChiamata { get; set; }
@@ -20,16 +18,7 @@ namespace PortPlanner.Web.Areas.Dipendente.Notifiche
         public int TotaleTutte { get; set; }
         public List<NotificaDTO> Notifiche { get; set; } = new();
 
-        public string FormattaIstante(DateTimeOffset istante)
-        {
-            var locale = istante.ToLocalTime();
-            var data = DateOnly.FromDateTime(locale.Date);
-            if (data == Oggi)
-                return $"Oggi {locale:HH:mm}";
-            if (data == Oggi.AddDays(-1))
-                return $"Ieri {locale:HH:mm}";
-            return locale.ToString("ddd d MMM HH:mm", CulturaItaliana);
-        }
+        public string FormattaIstante(DateTimeOffset istante) => istante.FormattaIstante(Oggi);
 
         public static string IconaPerTipo(TipoNotifica tipo) => tipo switch
         {

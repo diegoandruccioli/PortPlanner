@@ -1,31 +1,20 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using PortPlanner.Domain;
 using PortPlanner.Services.Avvisi;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Capogruppo.Avvisi
 {
     public class IndexViewModel
     {
-        private static readonly CultureInfo CulturaItaliana = CultureInfo.GetCultureInfo("it-IT");
-
         public DateOnly Oggi { get; set; }
         public bool SoloNonLetti { get; set; }
         public int TotaleNonLetti { get; set; }
         public int TotaleTutti { get; set; }
         public List<AvvisoCardViewModel> Avvisi { get; set; } = new();
 
-        public string FormattaIstante(DateTimeOffset istante)
-        {
-            var locale = istante.ToLocalTime();
-            var data = DateOnly.FromDateTime(locale.Date);
-            if (data == Oggi)
-                return $"Oggi {locale:HH:mm}";
-            if (data == Oggi.AddDays(-1))
-                return $"Ieri {locale:HH:mm}";
-            return locale.ToString("ddd d MMM HH:mm", CulturaItaliana);
-        }
+        public string FormattaIstante(DateTimeOffset istante) => istante.FormattaIstante(Oggi);
 
         public static string IconaPerTipo(TipoAvvisoInformativo tipo) => tipo switch
         {
