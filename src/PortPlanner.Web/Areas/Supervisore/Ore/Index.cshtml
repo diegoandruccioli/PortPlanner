@@ -171,11 +171,14 @@
 @if (Model.Riepilogo != null)
 {
     <partial name="_RiepilogoOre" model="Model.Riepilogo" />
+    <partial name="_ConfermaEAvviso" />
 }
 
 @section scripts {
     @if (Model.Riepilogo != null)
     {
+        <script src="~/js/componenti/pp-azioni.js" asp-append-version="true"></script>
+        <script src="~/Areas/Supervisore/Ore/Index.js" asp-append-version="true"></script>
         <script>
             window.addEventListener("load", () => {
                 const finestra = document.getElementById("riepilogoIndividualeOre");
@@ -183,11 +186,14 @@
                 const lavoratore = url.searchParams.get("lavoratore");
                 url.searchParams.delete("lavoratore");
                 finestra.addEventListener("hidden.bs.modal", () => {
+                    // Mentre si chiede conferma di un'azione la finestra si nasconde, ma il lavoratore resta nell'indirizzo.
+                    if (finestra.dataset.inConferma)
+                        return;
                     history.replaceState(null, "", url);
                     const riga = Array.from(document.querySelectorAll("a.stretched-link"))
                         .find(link => new URL(link.href).searchParams.get("lavoratore") === lavoratore);
                     riga?.focus();
-                }, { once: true });
+                });
                 bootstrap.Modal.getOrCreateInstance(finestra).show();
             }, { once: true });
         </script>

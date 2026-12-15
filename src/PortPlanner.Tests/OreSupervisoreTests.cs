@@ -5,6 +5,8 @@ using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
+using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
@@ -27,7 +29,8 @@ namespace PortPlanner.Tests
         {
             var validazione = new ValidazioneService(db);
             return new(new AnagraficaService(db, validazione), validazione, new AssenzeService(db),
-                new TurniService(db), new OrologioFisso(oggi));
+                new TurniService(db), new PianificazioneService(db, validazione, new RichiesteService(db), new AssenzeService(db), new AvvisiService(db)),
+                new OrologioFisso(oggi));
         }
 
         [Theory]

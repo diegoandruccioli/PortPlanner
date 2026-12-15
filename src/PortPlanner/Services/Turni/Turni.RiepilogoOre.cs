@@ -12,7 +12,8 @@ namespace PortPlanner.Services.Turni
 
     public record TurniRiepilogoOreQuery(Guid DipendenteId, DateOnly Dal, DateOnly Al, DateTimeOffset Istante);
 
-    public record TurnoRiepilogoOreDTO(DateOnly Data, Slot Slot, string Barca, string Sito, Ruolo Ruolo, StatoTurnoRiepilogo Stato)
+    public record TurnoRiepilogoOreDTO(DateOnly Data, Slot Slot, string Barca, string Sito, Ruolo Ruolo, StatoTurnoRiepilogo Stato,
+        Guid AssegnazionePersonaId = default, bool Segnabile = false)
     {
         public int Ore => Stato == StatoTurnoRiepilogo.NonSvolto ? 0 : SlotExtensions.OreDiUnoSlot;
     }
@@ -33,12 +34,16 @@ namespace PortPlanner.Services.Turni
                 .OrderBy(p => p.AssegnazioneTeam.Data).ThenBy(p => p.AssegnazioneTeam.Slot).ThenBy(p => p.Id)
                 .Select(p => new
                 {
-                    p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot, p.Ruolo, p.NonSvolto,
+                    p.Id, p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot, p.Ruolo, p.NonSvolto,
                     Barca = p.AssegnazioneTeam.Barca.Nome, Sito = p.AssegnazioneTeam.Barca.Sito.Nome
                 }).ToListAsync();
             return turni.ToLookup(t => t.DipendenteId, t => new TurnoRiepilogoOreDTO(t.Data, t.Slot, t.Barca, t.Sito, t.Ruolo,
-                StatoTurno(t.Data, t.Slot, t.NonSvolto, istante)));
+                StatoTurno(t.Data, t.Slot, t.NonSvolto, istante), t.Id, Segnabile(t.Data, t.Slot, t.NonSvolto, istante)));
         }
+
+        // Il supervisore può segnare non svolto un turno già iniziato, non uno ancora previsto.
+        private static bool Segnabile(DateOnly data, Slot slot, bool nonSvolto, DateTimeOffset istante) =>
+            !nonSvolto && RichiesteTempo.InizioSlot(data, slot) <= istante;
 
         private static StatoTurnoRiepilogo StatoTurno(DateOnly data, Slot slot, bool nonSvolto, DateTimeOffset istante)
         {
