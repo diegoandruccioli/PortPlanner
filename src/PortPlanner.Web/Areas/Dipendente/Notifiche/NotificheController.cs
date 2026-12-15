@@ -60,16 +60,17 @@ namespace PortPlanner.Web.Areas.Dipendente
             var soloNonLetti = filtro == "non-letti";
             ViewData["FiltroNotifiche"] = filtro;
 
-            var tutte = await _notifiche.Query(new NotificheQuery
-            {
-                DipendenteId = dipendenteId,
-                SoloNonLetti = false
-            });
             var turni = await _turni.Query(new TurniDipendenteQuery
             {
                 DipendenteId = dipendenteId,
                 Oggi = oggi,
                 Istante = Orologio.Adesso
+            });
+
+            var tutte = await _notifiche.Query(new NotificheQuery
+            {
+                DipendenteId = dipendenteId,
+                Turni = turni
             });
 
             var nonLette = tutte.Where(n => !n.Letto).ToList();

@@ -33,7 +33,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             });
             var turniOggi = dati.Giorni.SingleOrDefault(g => g.Data == oggi)?.Turni ?? new();
 
-            return View(new IndexViewModel
+            var modello = new IndexViewModel
             {
                 NomeCompleto = Identita.NomeCompleto,
                 Iniziali = Identita.Iniziali,
@@ -41,7 +41,11 @@ namespace PortPlanner.Web.Areas.Dipendente
                 AChiamata = dati.TipoContratto == TipoContratto.AChiamata,
                 TurniOggi = turniOggi,
                 ProssimiTurni = dati.Giorni.Where(g => g.Data > oggi).ToList()
-            });
+            };
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return PartialView("_ElencoTurni", modello);
+
+            return View(modello);
         }
     }
 }
