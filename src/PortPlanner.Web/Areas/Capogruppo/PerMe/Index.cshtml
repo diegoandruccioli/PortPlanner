@@ -1,0 +1,97 @@
+@using System.Globalization
+@using PortPlanner.Domain
+@model PortPlanner.Web.Areas.Capogruppo.PerMeIndexViewModel
+@{
+    ViewData["Title"] = "Per me";
+    var cultura = CultureInfo.GetCultureInfo("it-IT");
+    var profilo = Model.Profilo.Dati;
+}
+
+<div class="d-flex flex-column gap-4">
+    <section id="turni" aria-labelledby="titoloTurni">
+        <h1 class="h2" id="titoloTurni">I miei turni</h1>
+        @if (Model.Turni.Giorni.Count == 0)
+        {
+            <p class="text-body-secondary">Nessun turno in programma.</p>
+        }
+        else
+        {
+            @foreach (var giorno in Model.Turni.Giorni)
+            {
+                <section class="card mb-3" data-giorno="@giorno.Data.ToString("yyyy-MM-dd")">
+                    <h2 class="card-header h5">@giorno.Data.ToString("dddd d MMMM", cultura)</h2>
+                    <div class="list-group list-group-flush">
+                        @foreach (var turno in giorno.Turni)
+                        {
+                            <div class="list-group-item d-flex flex-wrap align-items-center gap-3">
+                                <span class="badge text-bg-primary">@turno.Slot.OraInizio() – @turno.Slot.OraFine()</span>
+                                <span><strong>@turno.BarcaNome</strong> · @turno.SitoNome</span>
+                                <span class="text-body-secondary">@turno.Ruolo</span>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        }
+    </section>
+
+    <section id="profilo" aria-labelledby="titoloProfilo">
+        <h2 class="h2" id="titoloProfilo">Profilo</h2>
+        <div class="card">
+            <div class="card-body">
+                <h3 class="h4">@profilo.NomeCompleto</h3>
+                <p>@Model.Profilo.EtichettaRuoli · @Model.Profilo.EtichettaContratto</p>
+                <dl class="row">
+                    <dt class="col-sm-3">Team</dt>
+                    <dd class="col-sm-9">@(string.IsNullOrEmpty(profilo.TeamNome) ? "Nessun team" : profilo.TeamNome)</dd>
+                    <dt class="col-sm-3">Email</dt>
+                    <dd class="col-sm-9">@profilo.Email</dd>
+                    <dt class="col-sm-3">Telefono</dt>
+                    <dd class="col-sm-9">@(string.IsNullOrEmpty(profilo.Telefono) ? "Non indicato" : profilo.Telefono)</dd>
+                </dl>
+                <h3 class="h5">Patenti</h3>
+                @if (profilo.Patenti.Count == 0)
+                {
+                    <p>Nessuna patente</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled">
+                        @foreach (var patente in profilo.Patenti)
+                        {
+                            <li>
+                                <span class="badge @Model.Profilo.ClasseStatoPatente(patente.Stato)">
+                                    <i class="@Model.Profilo.IconaStatoPatente(patente.Stato)" aria-hidden="true"></i>
+                                    @Model.Profilo.EtichettaTipoPatente(patente.Tipo) @Model.Profilo.EtichettaStatoPatente(patente.Stato)
+                                </span>
+                                <small>Scade il @Model.Profilo.ScadenzaPatente(patente.Scadenza)</small>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-body">
+                <h3 class="h5">Preferenze di slot</h3>
+                <form asp-action="SalvaPreferenze" method="post">
+                    @Html.AntiForgeryToken()
+                    <fieldset>
+                        <legend class="fs-6">Slot preferiti</legend>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var slot in Model.SlotDisponibili)
+                            {
+                                var id = $"preferenza-{slot}";
+                                <input class="btn-check" type="checkbox" id="@id" name="Slot" value="@slot"
+                                       checked="@Model.Slot.Contains(slot)" autocomplete="off" />
+                                <label class="btn btn-outline-primary" for="@id">@Model.EtichettaSlot(slot)</label>
+                            }
+                        </div>
+                    </fieldset>
+                    <button class="btn btn-primary mt-3" type="submit">Salva preferenze</button>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>
