@@ -222,6 +222,41 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Calendario_MostraLaMalattiaQuandoCiSonoDueAssenzeNelloStessoGiorno()
+        {
+            var primo = new DateOnly(Oggi.Year + 1, Oggi.Month, 1).AddMonths(1);
+            string nome;
+            using (var scope = App.Services.CreateScope())
+            {
+                var contesto = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+                var dipendente = await contesto.Dipendenti.Include(d => d.Utente).FirstAsync();
+                nome = dipendente.Utente.Nome;
+                contesto.Assenze.Add(new Assenza
+                {
+                    DipendenteId = dipendente.Id, Tipo = TipoAssenza.Ferie, Stato = StatoAssenza.Approvata,
+                    Dal = primo.AddDays(9), Al = primo.AddDays(11)
+                });
+                contesto.Assenze.Add(new Assenza
+                {
+                    DipendenteId = dipendente.Id, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata,
+                    Dal = primo.AddDays(10), Al = primo.AddDays(10)
+                });
+                await contesto.SaveChangesAsync();
+            }
+
+            using var client = await AccediComeSupervisoreAsync();
+            var html = await client.GetStringAsync($"/Supervisore/Assenze?anno={primo.Year}&mese={primo.Month}");
+
+            var riga = Regex.Match(html, @"<tr>\s*<td class=""nome-persona"">" + Regex.Escape(nome) + @"</td>(.*?)</tr>", RegexOptions.Singleline).Groups[1].Value;
+            var celle = Regex.Matches(riga, @"<td>(.*?)</td>", RegexOptions.Singleline).Select(m => m.Groups[1].Value).ToList();
+
+            Assert.Contains("barra-ferie", celle[9]);
+            Assert.Contains("barra-malattia", celle[10]);
+            Assert.DoesNotContain("barra-ferie", celle[10]);
+            Assert.Contains("barra-ferie", celle[11]);
+        }
+
+        [Fact]
         public async Task PaginaAssenze_contiene_token_modali_url_e_script()
         {
             using var client = await AccediComeSupervisoreAsync();
