@@ -416,7 +416,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             var info = await InfoBarca(cmd.BarcaId);
             var notifica = NotificheService.PreparaNuovoTurno(dipendenteId, cmd.BarcaId, cmd.Data, cmd.Slot,
-                info.Nome, info.Sito, cmd.Istante, teamPersonaId == teamSlot.Id ? null : teamSlot.Nome);
+                info.Nome, info.Sito, cmd.Istante, NotificheService.AltroTeam(teamPersonaId, teamSlot));
             _dbContext.Notifiche.Add(notifica);
             return notifica;
         }

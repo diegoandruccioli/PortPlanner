@@ -90,10 +90,7 @@ namespace PortPlanner.Services.Pianificazione
             }
 
             var versione = await SalvaBarca(barca.Id, precedenti, cambiaGestore);
-            var notifichePerDipendente = new Dictionary<Guid, List<Guid>>();
-            var notificaIds = new List<Guid>();
-            foreach (var notifica in notifiche)
-                NotificheService.RegistraNotifica(notificaIds, notifichePerDipendente, notifica.DipendenteId, notifica.Id);
+            var notifichePerDipendente = NotificheService.RegistraNotifiche(notifiche, out _);
             return new EsitoGestioneBarcaDTO(barca.Nome, piano.NuovoTeam?.Nome ?? piano.Anteprima.Team, avvisi.Count, false,
                 new(barca.Id, versione, cambiaGestore, gestorePrecedente, precedenti, avvisi))
             {
@@ -121,12 +118,19 @@ namespace PortPlanner.Services.Pianificazione
             if (turno != null && (turno.TeamId != cmd.TeamId || turno.Origine != OrigineAssegnazione.Capogruppo))
                 throw new OperazioneNonConsentitaException("Lo slot è occupato da un'assegnazione protetta.");
 
+            var notifiche = new List<Notifica>();
             SlotBarcaPrecedenteDTO precedente;
             if (turno == null)
             {
                 var team = await _dbContext.Team.Include(t => t.Membri).ThenInclude(m => m.Utente).SingleAsync(t => t.Id == cmd.TeamId);
-                // La registrazione di AssegnatoIl in questo percorso è prevista nella #159.
                 var (persone, _) = await MembriPerSlot(slot, team);
+                foreach (var persona in persone)
+                {
+                    persona.AssegnatoIl = cmd.Istante;
+                    notifiche.Add(NotificheService.PreparaNuovoTurno(persona.DipendenteId, barca.Id, cmd.Data,
+                        cmd.Slot, barca.Nome, barca.Sito.Nome, cmd.Istante));
+                }
+                _dbContext.Notifiche.AddRange(notifiche);
                 await Sostituisci(slot, null, new TurnoSalvatoDTO
                 {
                     TeamId = team.Id, Origine = OrigineAssegnazione.Capogruppo, Persone = persone
@@ -134,12 +138,19 @@ namespace PortPlanner.Services.Pianificazione
                 precedente = new(cmd.Data, cmd.Slot, null, true, null, Array.Empty<Guid>());
             }
             else
+            {
+                notifiche = await PreparaNotificheTurnoRimosso(slot, turno);
                 precedente = await TogliScelta(slot, turno);
+            }
 
-            var precedenti = new[] { precedente };
+            var perDipendente = NotificheService.RegistraNotifiche(notifiche, out var ids);
+            var precedenti = new[] { precedente with { NotificaIds = ids } };
             var versione = await SalvaBarca(barca.Id, precedenti, false);
             return new(barca.Nome, barca.Gestione.TeamGestore.Nome, 0, turno == null,
-                new(barca.Id, versione, false, null, precedenti, Array.Empty<Guid>(), cmd.TeamId, cmd.CapogruppoId));
+                new(barca.Id, versione, false, null, precedenti, Array.Empty<Guid>(), cmd.TeamId, cmd.CapogruppoId))
+            {
+                NotifichePerDipendente = perDipendente
+            };
         }
 
         public async Task<Dictionary<Guid, List<Guid>>> Handle(AnnullaGestioneBarcaDTO cmd, DateOnly oggi, DateTimeOffset istante)
@@ -172,15 +183,15 @@ namespace PortPlanner.Services.Pianificazione
                     ImpostaBlocco(barca.Id, slot.Data, slot.Slot,
                         barca.SlotNonLavorativi.SingleOrDefault(b => b.Data == slot.Data && b.Slot == slot.Slot), prima);
 
-                if (!precedente.RipristinaTurno)
-                {
-                    notificheModificate.AddRange(await NotificheService.PreparaAnnullamentoTurni(
-                        _dbContext, precedente.NotificaIds?.ToList(), precedente.Turno?.Persone
-                            .Select(p => p.DipendenteId).ToList() ?? new List<Guid>(),
-                        precedente.Data, precedente.Slot, barca.Nome, barca.Sito.Nome, istante));
-                    continue;
-                }
                 var attuale = barca.AssegnazioniTeam.SingleOrDefault(t => t.Data == slot.Data && t.Slot == slot.Slot);
+                // Per una nuova scelta il turno precedente è vuoto. La versione protegge il turno attuale.
+                var destinatari = precedente.Turno?.Persone.Select(p => p.DipendenteId).ToList()
+                    ?? attuale?.Persone.Select(p => p.DipendenteId).ToList() ?? new List<Guid>();
+                notificheModificate.AddRange(await NotificheService.PreparaAnnullamentoTurni(
+                    _dbContext, precedente.NotificaIds?.ToList(), destinatari,
+                    precedente.Data, precedente.Slot, barca.Nome, barca.Sito.Nome, istante));
+                if (!precedente.RipristinaTurno)
+                    continue;
                 if (!StessoTurno(attuale, precedente.Turno))
                 {
                     if (attuale != null)
@@ -192,11 +203,6 @@ namespace PortPlanner.Services.Pianificazione
                             RichiestaIds = precedente.Richieste.ToList(), Istante = istante
                         }, turno);
                 }
-
-                notificheModificate.AddRange(await NotificheService.PreparaAnnullamentoTurni(
-                    _dbContext, precedente.NotificaIds?.ToList(), precedente.Turno?.Persone
-                        .Select(p => p.DipendenteId).ToList() ?? new List<Guid>(),
-                    precedente.Data, precedente.Slot, barca.Nome, barca.Sito.Nome, istante));
             }
 
             if (cmd.RipristinaGestore)
@@ -204,10 +210,7 @@ namespace PortPlanner.Services.Pianificazione
             if (cmd.Avvisi.Count > 0)
                 _dbContext.Avvisi.RemoveRange(await _dbContext.Avvisi.Where(a => cmd.Avvisi.Contains(a.Id)).ToListAsync());
             await SalvaBarca(barca.Id, cmd.Slot, cmd.RipristinaGestore);
-            var notifichePerDipendente = new Dictionary<Guid, List<Guid>>();
-            var notificaIds = new List<Guid>();
-            foreach (var notifica in notificheModificate)
-                NotificheService.RegistraNotifica(notificaIds, notifichePerDipendente, notifica.DipendenteId, notifica.Id);
+            var notifichePerDipendente = NotificheService.RegistraNotifiche(notificheModificate, out _);
             return notifichePerDipendente;
         }
 

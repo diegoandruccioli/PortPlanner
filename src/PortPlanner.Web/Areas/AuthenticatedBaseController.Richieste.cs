@@ -42,10 +42,9 @@ namespace PortPlanner.Web.Areas
                 ? await Richieste.Handle(new AccettaRichiestaCommand { RichiestaId = id, DecisoreId = utente, Istante = istante })
                 : await Richieste.Handle(new RifiutaRichiestaCommand { RichiestaId = id, DecisoreId = utente, Istante = istante });
             var store = HttpContext.RequestServices.GetRequiredService<AnnullaSlotStore>();
-            return new
-            {
-                gettone = store.Registra(utente, new AnnullaDecisioneRichiesta(esito.Id, esito.DecisioneId.Value, accetta))
-            };
+            var gettone = store.Registra(utente, new AnnullaDecisioneRichiesta(esito.Id, esito.DecisioneId.Value, accetta));
+            await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
+            return new { gettone };
         });
 
         protected Task<IActionResult> AnnullaRichiestaDecisa(string gettone) => EseguiDecisione(async () =>
@@ -57,10 +56,14 @@ namespace PortPlanner.Web.Areas
 
             var istante = Orologio.Adesso;
             if (decisione.Accettata)
-                return await Richieste.Handle(new AnnullaAccettazioneCommand
+            {
+                var esito = await Richieste.Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = decisione.RichiestaId, DecisioneId = decisione.DecisioneId, DecisoreId = utente, Istante = istante
                 });
+                await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
+                return esito;
+            }
             return await Richieste.Handle(new AnnullaRifiutoCommand
             {
                 RichiestaId = decisione.RichiestaId, DecisioneId = decisione.DecisioneId, DecisoreId = utente, Istante = istante

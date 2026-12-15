@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
+using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Richieste
@@ -221,10 +222,10 @@ namespace PortPlanner.Services.Richieste
                 throw new InvalidOperationException("Il lavoratore non è più disponibile per il turno richiesto. La richiesta resta in attesa.");
 
             var avvisi = PreparaAvvisiAccettazione(richiesta, decisore, cmd.Istante, valutazione.Avvisi.Select(a => a.Testo).ToList());
-            // La registrazione di AssegnatoIl in questo percorso è prevista nella #159.
             var assegnazionePersona = new AssegnazionePersona
             {
                 AssegnazioneTeam = assegnazione,
+                AssegnatoIl = cmd.Istante,
                 DipendenteId = richiesta.DipendenteId.GetValueOrDefault(),
                 Ruolo = richiesta.Ruolo
             };
@@ -234,9 +235,17 @@ namespace PortPlanner.Services.Richieste
             Decidi(richiesta, StatoRichiesta.Accettata, cmd.DecisoreId, cmd.Istante);
             RegistraAvvisiDecisione(richiesta, avvisi);
 
+            var notifica = NotificheService.PreparaNuovoTurno(assegnazionePersona.DipendenteId, richiesta.BarcaId,
+                richiesta.Data, richiesta.Slot, richiesta.Barca.Nome, richiesta.Barca.Sito.Nome, cmd.Istante,
+                NotificheService.AltroTeam(richiesta.Dipendente.TeamId, richiesta.TeamRichiedente));
+            notifica.DecisioneRichiestaId = richiesta.DecisioneId;
+            _dbContext.Notifiche.Add(notifica);
+
             await _mutationGate.SalvaSlot(_dbContext,
                 new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
-            return InDTO(richiesta);
+            var esito = InDTO(richiesta);
+            esito.NotifichePerDipendente = NotificheService.RegistraNotifiche(new[] { notifica }, out _);
+            return esito;
         }
 
         public async Task<RichiestaDTO> Handle(RifiutaRichiestaCommand cmd)
@@ -306,6 +315,23 @@ namespace PortPlanner.Services.Richieste
             if (assegnazioneCorretta == false)
                 throw new InvalidOperationException("La persona è stata spostata dopo l'accettazione.");
 
+            var dipendenteId = assegnazionePersona.DipendenteId;
+            var ids = await _dbContext.Notifiche
+                .Where(n => n.DipendenteId == dipendenteId && richiesta.DecisioneId != null
+                    && n.DecisioneRichiestaId == richiesta.DecisioneId)
+                .Select(n => n.Id).ToListAsync();
+            var notifiche = await NotificheService.PreparaAnnullamentoTurni(_dbContext, ids,
+                new List<Guid> { dipendenteId }, richiesta.Data, richiesta.Slot, richiesta.Barca.Nome,
+                richiesta.Barca.Sito.Nome, cmd.Istante);
+            // Le accettazioni storiche possono non avere una notifica di ingresso da annullare.
+            if (ids.Count == 0)
+            {
+                var rimozione = NotificheService.PreparaTurnoRimosso(dipendenteId, richiesta.Data, richiesta.Slot,
+                    richiesta.Barca.Nome, richiesta.Barca.Sito.Nome, cmd.Istante);
+                _dbContext.Notifiche.Add(rimozione);
+                notifiche.Add(rimozione);
+            }
+
             await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { assegnazionePersona });
             _dbContext.AssegnazioniPersone.Remove(assegnazionePersona);
             richiesta.AssegnazionePersona = null;
@@ -314,7 +340,9 @@ namespace PortPlanner.Services.Richieste
             AnnullaDecisione(richiesta);
             await _mutationGate.SalvaSlot(_dbContext,
                 new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
-            return InDTO(richiesta);
+            var esito = InDTO(richiesta);
+            esito.NotifichePerDipendente = NotificheService.RegistraNotifiche(notifiche, out _);
+            return esito;
         }
 
         public async Task<RichiestaDTO> Handle(AnnullaRifiutoCommand cmd)

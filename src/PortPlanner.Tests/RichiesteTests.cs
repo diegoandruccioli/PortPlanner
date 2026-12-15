@@ -363,6 +363,7 @@ namespace PortPlanner.Tests
 
             Assert.Equal(ambiente.Supervisore.Id, richiesta.DestinatarioId);
             var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+            Assert.Equal(TipoNotifica.AggiuntaAdAltroTeamPerSlot, Assert.Single(ambiente.Db.Notifiche).Tipo);
             Assert.Equal(ambiente.Supervisore.Id, accettata.DecisoreId);
         }
 
@@ -382,7 +383,9 @@ namespace PortPlanner.Tests
         public async Task Il_supervisore_decide_al_posto_del_destinatario_e_registra_entrambi()
         {
             using var ambiente = new Ambiente();
-            var richiesta = await Crea(ambiente);
+            var creazione = NuovoComando(ambiente);
+            creazione.Istante = PrimaDelloSlot.AddDays(-2);
+            var richiesta = await Crea(ambiente, creazione);
 
             var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
 
@@ -391,7 +394,17 @@ namespace PortPlanner.Tests
             Assert.Equal(ambiente.Supervisore.Id, accettata.DecisoreId);
             Assert.Equal(PrimaDelloSlot, accettata.DecisaIl);
             var assegnazione = Assert.Single(ambiente.Db.AssegnazioniPersone);
-            Assert.Null(assegnazione.AssegnatoIl);
+            Assert.Equal(PrimaDelloSlot, assegnazione.AssegnatoIl);
+            Assert.NotEqual(creazione.Istante, assegnazione.AssegnatoIl);
+            var notifica = Assert.Single(ambiente.Db.Notifiche);
+            Assert.Equal(TipoNotifica.AggiuntaAdAltroTeamPerSlot, notifica.Tipo);
+            Assert.Equal(assegnazione.DipendenteId, notifica.DipendenteId);
+            Assert.Equal(assegnazione.AssegnatoIl, notifica.Data);
+            Assert.Equal(richiesta.BarcaId, notifica.BarcaTurnoId);
+            Assert.Equal(DataRichiesta, notifica.GiornoTurno);
+            Assert.Equal(SlotRichiesto, notifica.SlotTurno);
+            Assert.EndsWith("Preavviso breve", notifica.Dettaglio);
+            Assert.Equal(notifica.Id, Assert.Single(accettata.NotifichePerDipendente[notifica.DipendenteId]));
             Assert.Equal(ambiente.Persona.Id, assegnazione.DipendenteId);
             Assert.Equal(Ruolo.Operaio, assegnazione.Ruolo);
             Assert.Equal(ambiente.TeamRichiedente.Id, assegnazione.AssegnazioneTeam.TeamId);
@@ -639,6 +652,27 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Annullare_un_accettazione_letta_corregge_solo_la_sua_notifica()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            var prima = await Accetta(ambiente, richiesta.Id);
+            var originale = Assert.Single(ambiente.Db.Notifiche);
+            originale.Letto = true;
+            await ambiente.Db.SaveChangesAsync();
+
+            var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+            {
+                RichiestaId = richiesta.Id, DecisioneId = prima.DecisioneId,
+                DecisoreId = ambiente.Supervisore.Id, Istante = PrimaDelloSlot.AddSeconds(1)
+            });
+
+            Assert.True(ambiente.Db.Notifiche.Single(n => n.Id == originale.Id).Letto);
+            var correzione = Assert.Single(ambiente.Db.Notifiche.Where(n => n.Tipo == TipoNotifica.TurnoRimosso));
+            Assert.Contains(correzione.Id, annullata.NotifichePerDipendente[originale.DipendenteId]);
+        }
+
+        [Fact]
         public async Task Annullare_un_accoglimento_rimuove_l_assegnazione_e_azzera_la_decisione()
         {
             using var ambiente = new Ambiente();
@@ -661,7 +695,12 @@ namespace PortPlanner.Tests
             Assert.Empty(ambiente.Db.AssegnazioniPersone);
             Assert.Equal(prima.AssegnazionePersonaId, annullata.AssegnazionePersonaIdStorico);
             Assert.Equal(richiesta.DipendenteId, annullata.AssegnazioneDipendenteIdStorico);
-            var seconda = await Accetta(ambiente, richiesta.Id);
+            Assert.Empty(ambiente.Db.Notifiche);
+            Assert.Equal(prima.NotifichePerDipendente[richiesta.DipendenteId], annullata.NotifichePerDipendente[richiesta.DipendenteId]);
+            var nuovoIstante = PrimaDelloSlot.AddSeconds(30);
+            var seconda = await Accetta(ambiente, richiesta.Id, istante: nuovoIstante);
+            Assert.Equal(nuovoIstante, Assert.Single(ambiente.Db.AssegnazioniPersone).AssegnatoIl);
+            Assert.Equal(nuovoIstante, Assert.Single(ambiente.Db.Notifiche).Data);
             Assert.NotEqual(prima.AssegnazionePersonaId, seconda.AssegnazionePersonaId);
             Assert.Equal(prima.AssegnazionePersonaId, seconda.AssegnazionePersonaIdStorico);
         }
