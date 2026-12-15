@@ -1,5 +1,4 @@
 using System;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
@@ -12,7 +11,6 @@ namespace PortPlanner.Web.Areas.Supervisore
     {
         private readonly PianificazioneService _pianificazione;
         private readonly AnnullaSlotStore _annulla;
-        private Guid UtenteId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
 
         public GestioneBarcaController(PianificazioneService pianificazione, AnnullaSlotStore annulla)
         {
