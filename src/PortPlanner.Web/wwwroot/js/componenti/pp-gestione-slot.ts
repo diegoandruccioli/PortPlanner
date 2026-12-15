@@ -23,15 +23,15 @@ namespace PortPlanner.GestioneSlot {
         teamDestinatario?: string;
     }
 
-    const pagina = document.getElementById("gestioneSlot");
+    const pagina = document.getElementById("gestioneSlot")!;
     const azioni = PortPlanner.azioni<Esito>(pagina, "pp-gestione-slot", 6000);
-    const pannello = document.getElementById("candidati");
+    const pannello = document.getElementById("candidati")!;
     const elenco = <HTMLElement>pannello.querySelector("[data-elenco]");
     const cerca = <HTMLInputElement>document.getElementById("cercaCandidato");
     const ruolo = <HTMLSelectElement>document.getElementById("ruoloCandidato");
 
     // Chi si sta sostituendo, vuoto se si sta aggiungendo.
-    let esce: string = null;
+    let esce: string | null = null;
     // Vero se il pannello è stato aperto per cercare in altri team.
     let altriTeam = false;
 
@@ -72,19 +72,19 @@ namespace PortPlanner.GestioneSlot {
     function filtra() {
         const testo = cerca.value.trim().toLowerCase();
         elenco.querySelectorAll<HTMLElement>("[data-candidato]").forEach(voce => {
-            voce.hidden = !voce.dataset.nome.toLowerCase().includes(testo);
+            voce.hidden = !voce.dataset.nome!.toLowerCase().includes(testo);
         });
     }
 
     // La lettura in corso: una nuova annulla la precedente, così una risposta in ritardo non sostituisce
     // l'elenco del ruolo scelto dopo.
-    let lettura: AbortController = null;
+    let lettura: AbortController | null = null;
 
     async function carica() {
         const parametri = new URLSearchParams({
-            barcaId: pagina.dataset.barcaId,
-            data: pagina.dataset.data,
-            slot: pagina.dataset.slot,
+            barcaId: pagina.dataset.barcaId!,
+            data: pagina.dataset.data!,
+            slot: pagina.dataset.slot!,
             ruolo: ruolo.value,
             sostituzione: String(!!esce),
             altriTeam: String(altriTeam)
@@ -117,14 +117,14 @@ namespace PortPlanner.GestioneSlot {
     }
 
     // Lo stesso pannello serve per aggiungere, sostituire e cercare in altri team: cambiano titolo e ordine.
-    function apri(ruoloScelto: string, titolo: string, sostituito: string, daAltri = false) {
+    function apri(ruoloScelto: string, titolo: string, sostituito: string | null, daAltri = false) {
         esce = sostituito;
         altriTeam = daAltri;
         ruolo.value = ruoloScelto;
         cerca.value = "";
         // Chi entra al posto di un altro ne prende il ruolo, quindi non si sceglie.
         (<HTMLElement>pannello.querySelector("[data-filtro-ruolo]")).hidden = !!sostituito;
-        document.getElementById("titoloCandidati").textContent = titolo;
+        document.getElementById("titoloCandidati")!.textContent = titolo;
 
         bootstrap.Offcanvas.getOrCreateInstance(pannello).show();
         carica();
@@ -132,7 +132,7 @@ namespace PortPlanner.GestioneSlot {
 
     // Chi è assente o fuori competenza si inserisce solo dopo una conferma. Il pannello si chiude per far posto
     // alla finestra.
-    async function scegli(id: string, nome: string, motivo: string) {
+    async function scegli(id: string, nome: string, motivo: string | undefined) {
         // Il capogruppo non fa entrare chi è di un altro team: lo richiede.
         const richiede = altriTeam && !!pagina.dataset.urlRichiedi;
         if (motivo) {
@@ -185,13 +185,13 @@ namespace PortPlanner.GestioneSlot {
             // Per il supervisore la persona entra subito, per il capogruppo parte una richiesta.
             apri("0", "Richiedi dipendenti da altri team", null, true);
         else if (dati.sostituisci)
-            apri(dati.ruolo, `Sostituisci ${dati.nome}`, dati.sostituisci);
+            apri(dati.ruolo!, `Sostituisci ${dati.nome}`, dati.sostituisci);
         else if (dati.rimuovi)
-            rimuovi(dati.rimuovi, dati.nome);
+            rimuovi(dati.rimuovi, dati.nome!);
         else if (dati.scegli) {
             // Un secondo clic mentre il comando è in corso non deve ripeterlo.
             pulsante.disabled = true;
-            scegli(dati.scegli, dati.scelto, dati.motivo);
+            scegli(dati.scegli, dati.scelto!, dati.motivo);
         }
     });
 

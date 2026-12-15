@@ -21,22 +21,22 @@ namespace Supervisore.DettaglioGiorno {
         pulsante: string;
     }
 
-    const pagina = document.getElementById("dettaglioGiorno");
+    const pagina = document.getElementById("dettaglioGiorno")!;
     // Il toast resta a lungo perché può elencare chi non è entrato nello slot.
     const azioni = PortPlanner.azioni<Esito>(pagina, "pp-dettaglio-giorno", 10000);
-    let teamScelto: HTMLElement = null;
+    let teamScelto: HTMLElement | null = null;
 
     function comando(slot: HTMLElement): any {
         return {
-            barcaId: pagina.dataset.barcaId,
-            data: pagina.dataset.data,
+            barcaId: pagina.dataset.barcaId!,
+            data: pagina.dataset.data!,
             slot: Number(slot.dataset.slot),
             teamAttualeId: slot.dataset.teamId || null
         };
     }
 
     // Esegue il comando e prepara il toast; "Annulla" rimette lo slot com'era.
-    async function esegui(azione: string, slot: HTMLElement, corpo: any, teamDopo: (e: Esito) => string, testo: (e: Esito) => string) {
+    async function esegui(azione: string, slot: HTMLElement, corpo: any, teamDopo: (e: Esito) => string | null, testo: (e: Esito) => string) {
         await azioni.esegui(azione, corpo, testo, esito => ({
             barcaId: corpo.barcaId,
             data: corpo.data,
@@ -51,7 +51,7 @@ namespace Supervisore.DettaglioGiorno {
     }
 
     function intervallo(slot: HTMLElement): string {
-        return slot.dataset.orario;
+        return slot.dataset.orario!;
     }
 
     // La riga da aggiungere a una conferma quando togliere il turno annulla delle richieste.
@@ -64,7 +64,7 @@ namespace Supervisore.DettaglioGiorno {
     }
 
     async function assegna(slot: HTMLElement, teamId: string) {
-        const card = <HTMLElement>pagina.querySelector(`[data-team-card="${teamId}"]`);
+        const card = <HTMLElement>pagina.querySelector(`[data-team-card="${CSS.escape(teamId)}"]`);
         if (!card)
             return;
 
@@ -81,7 +81,7 @@ namespace Supervisore.DettaglioGiorno {
         }
 
         if (attuale || barcaDiAltri) {
-            const righe: string[] = [pagina.dataset.sottotitolo];
+            const righe: string[] = [pagina.dataset.sottotitolo!];
             if (attuale) {
                 righe.push(`Team attuale: ${attuale}${slot.dataset.anomalia === "true" ? " (con anomalia)" : ""} → nuovo team: ${nome}.`);
                 righe.push(`Le persone di ${attuale} in questo slot verranno tolte.`);
@@ -122,7 +122,7 @@ namespace Supervisore.DettaglioGiorno {
         const nome = slot.dataset.teamNome;
         const si = await azioni.chiedi({
             titolo: `Rimuovere ${nome} dallo slot ${intervallo(slot)}?`,
-            righe: [pagina.dataset.sottotitolo, `Le persone di ${nome} in questo slot verranno tolte.`, ...sulleRichieste(slot)],
+            righe: [pagina.dataset.sottotitolo!, `Le persone di ${nome} in questo slot verranno tolte.`, ...sulleRichieste(slot)],
             pulsante: "Rimuovi"
         });
         if (si)
@@ -135,7 +135,7 @@ namespace Supervisore.DettaglioGiorno {
         const gestoreId = pagina.dataset.gestoreId;
 
         if (delCapogruppo) {
-            const righe: string[] = [pagina.dataset.sottotitolo];
+            const righe: string[] = [pagina.dataset.sottotitolo!];
             if (delCapogruppo)
                 righe.push(`Lo slot è stato scelto dal capogruppo: ${nome} e le sue persone verranno tolti.`);
             if (gestoreId)
@@ -171,7 +171,7 @@ namespace Supervisore.DettaglioGiorno {
         pagina.querySelectorAll<HTMLElement>("[data-metti]").forEach(b => {
             b.hidden = !teamScelto;
             if (teamScelto)
-                b.querySelector("span").textContent = `Metti qui ${teamScelto.dataset.nome}`;
+                b.querySelector("span")!.textContent = `Metti qui ${teamScelto.dataset.nome}`;
         });
     }
 
@@ -182,7 +182,7 @@ namespace Supervisore.DettaglioGiorno {
         if (elemento.closest("[data-scegli]"))
             scegli(<HTMLElement>elemento.closest("[data-team-card]"));
         else if (elemento.closest("[data-metti]") && teamScelto)
-            assegna(slot, teamScelto.dataset.teamCard);
+            assegna(slot, teamScelto.dataset.teamCard!);
         else if (elemento.closest("[data-rimuovi]"))
             rimuovi(slot);
         else if (elemento.closest("[data-blocca]"))
@@ -194,7 +194,7 @@ namespace Supervisore.DettaglioGiorno {
     pagina.addEventListener("dragstart", evento => {
         const card = (<HTMLElement>evento.target).closest?.("[data-team-card]");
         if (card)
-            evento.dataTransfer.setData("text/plain", (<HTMLElement>card).dataset.teamCard);
+            evento.dataTransfer?.setData("text/plain", (<HTMLElement>card).dataset.teamCard!);
     });
 
     // Solo gli slot modificabili accettano il rilascio.
@@ -221,7 +221,7 @@ namespace Supervisore.DettaglioGiorno {
         if (slot) {
             evento.preventDefault();
             slot.classList.remove("bg-primary-subtle");
-            assegna(slot, evento.dataTransfer.getData("text/plain"));
+            assegna(slot, evento.dataTransfer?.getData("text/plain") ?? "");
         }
     });
 

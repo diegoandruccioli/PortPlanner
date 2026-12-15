@@ -1,5 +1,5 @@
 (() => {
-    const pagina = document.getElementById("richiesteRicevute");
+    const pagina = document.getElementById("richiesteRicevute")!;
     const azioni = PortPlanner.azioni<{ gettone: string }>(pagina, "richieste:" + location.pathname, 6000);
     azioni.mostraSalvato("Annulla", () => "Richiesta riportata in attesa.");
 
@@ -9,7 +9,7 @@
             return;
 
         pagina.querySelectorAll<HTMLButtonElement>("[data-decisione]").forEach(bottone => bottone.disabled = true);
-        await azioni.esegui(pulsante.dataset.decisione, pulsante.dataset.id,
-            () => pulsante.dataset.testo, esito => esito.gettone);
+        await azioni.esegui(pulsante.dataset.decisione!, pulsante.dataset.id!,
+            () => pulsante.dataset.testo!, esito => esito.gettone);
     });
 })();
