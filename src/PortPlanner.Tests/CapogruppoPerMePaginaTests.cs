@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Tests
@@ -127,10 +128,176 @@ namespace PortPlanner.Tests
             Assert.DoesNotContain("Disponibilità", html);
         }
 
+        [Fact]
+        public async Task PerMe_OreMostraRiepilogo()
+        {
+            using var client = await Collegato(Capogruppo);
+
+            var html = await client.GetStringAsync(Pagina);
+
+            Assert.Contains("id=\"ore\"", html);
+            Assert.Matches(@"Questa settimana:\s*<strong>\d+ di (36|38) h</strong>", html);
+            Assert.Matches(@"Straordinari: \d+ h questa settimana · \d+ di \d+ h nell'anno", html);
+        }
+
+        [Fact]
+        public async Task PerMe_AssenzeRaggruppatePerStato()
+        {
+            var dipendenteId = await Db.Dipendenti
+                .Where(d => d.Utente.Email == Capogruppo)
+                .Select(d => d.Id)
+                .SingleAsync();
+            Db.Assenze.AddRange(
+                new Assenza
+                {
+                    DipendenteId = dipendenteId,
+                    Tipo = TipoAssenza.Permesso,
+                    Dal = Orologio.Oggi.AddDays(100),
+                    Al = Orologio.Oggi.AddDays(100),
+                    Stato = StatoAssenza.InAttesa
+                },
+                new Assenza
+                {
+                    DipendenteId = dipendenteId,
+                    Tipo = TipoAssenza.Ferie,
+                    Dal = Orologio.Oggi.AddDays(110),
+                    Al = Orologio.Oggi.AddDays(110),
+                    Stato = StatoAssenza.Rifiutata
+                });
+            await Db.SaveChangesAsync();
+
+            using var client = await Collegato(Capogruppo);
+            var html = await client.GetStringAsync(Pagina);
+
+            Assert.Contains("id=\"assenze\"", html);
+            Assert.Contains("In attesa", html);
+            Assert.Contains("Approvata", html);
+            Assert.Contains("Rifiutata", html);
+        }
+
+        [Fact]
+        public async Task PerMe_RichiedeFeriePerIdentitaCookie()
+        {
+            using var client = await Collegato(Capogruppo);
+            var html = await client.GetStringAsync(Pagina);
+            var dal = Orologio.Oggi.AddDays(200);
+            var al = dal.AddDays(1);
+            const string motivo = "Richiesta capogruppo issue 62";
+
+            using var risposta = await client.PostAsync(
+                $"{Pagina}/RichiediAssenza",
+                ContenutoRichiesta(Gettone(html), "Ferie", dal, al, motivo));
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal($"{Pagina}#assenze", risposta.Headers.Location?.OriginalString);
+
+            var assenza = await Db.Assenze.SingleAsync(a => a.Motivo == motivo);
+            Assert.Equal(StatoAssenza.InAttesa, assenza.Stato);
+            Assert.Equal(await Db.Dipendenti.Where(d => d.Utente.Email == Capogruppo)
+                .Select(d => d.Id).SingleAsync(), assenza.DipendenteId);
+
+            using var supervisore = await Collegato("mario.rossi@portplanner.it");
+            var richieste = await supervisore.GetStringAsync("/Supervisore/Assenze?tab=richieste");
+            Assert.Contains(motivo, richieste);
+        }
+
+        [Fact]
+        public async Task PerMe_RifiutaMalattia()
+        {
+            using var client = await Collegato(Capogruppo);
+            var html = await client.GetStringAsync(Pagina);
+            var dal = Orologio.Oggi.AddDays(220);
+
+            using var risposta = await client.PostAsync(
+                $"{Pagina}/RichiediAssenza",
+                ContenutoRichiesta(Gettone(html), "Malattia", dal, dal, "malattia non ammessa"));
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Empty(await Db.Assenze.Where(a => a.Dal == dal && a.Motivo == "malattia non ammessa").ToListAsync());
+            var errore = await client.GetStringAsync(risposta.Headers.Location);
+            Assert.Contains("La malattia va registrata dal supervisore", errore);
+        }
+
+        [Fact]
+        public async Task PerMe_NonMostraSegnaComeNonSvolto()
+        {
+            using var client = await Collegato(Capogruppo);
+
+            var html = await client.GetStringAsync(Pagina);
+
+            Assert.Contains("id=\"ore\"", html);
+            Assert.DoesNotContain("Segna come non svolto", html);
+        }
+
+        [Fact]
+        public async Task PerMe_OreSenzaTurniMostraZero()
+        {
+            var dipendenteId = await Db.Dipendenti
+                .Where(d => d.Utente.Email == Capogruppo)
+                .Select(d => d.Id)
+                .SingleAsync();
+            var turni = await Db.AssegnazioniPersone
+                .Where(p => p.DipendenteId == dipendenteId)
+                .ToListAsync();
+            Db.AssegnazioniPersone.RemoveRange(turni);
+            await Db.SaveChangesAsync();
+
+            using var client = await Collegato(Capogruppo);
+            var html = await client.GetStringAsync(Pagina);
+
+            Assert.Contains("id=\"ore\"", html);
+            Assert.Contains("0 di 36 h", html);
+            Assert.Contains("Straordinari: 0 h questa settimana", html);
+        }
+
+        [Theory]
+        [InlineData(StatoAssenza.InAttesa)]
+        [InlineData(StatoAssenza.Approvata)]
+        public async Task PerMe_RifiutaRichiestaSovrapposta(StatoAssenza stato)
+        {
+            var dipendenteId = await Db.Dipendenti
+                .Where(d => d.Utente.Email == Capogruppo)
+                .Select(d => d.Id)
+                .SingleAsync();
+            var dal = Orologio.Oggi.AddDays(240);
+            Db.Assenze.Add(new Assenza
+            {
+                DipendenteId = dipendenteId,
+                Tipo = TipoAssenza.Ferie,
+                Dal = dal,
+                Al = dal.AddDays(1),
+                Stato = stato
+            });
+            await Db.SaveChangesAsync();
+
+            using var client = await Collegato(Capogruppo);
+            var html = await client.GetStringAsync(Pagina);
+            using var risposta = await client.PostAsync(
+                $"{Pagina}/RichiediAssenza",
+                ContenutoRichiesta(Gettone(html), "Permesso", dal.AddDays(1), dal.AddDays(2), "sovrapposta"));
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(1, await Db.Assenze.CountAsync(a => a.DipendenteId == dipendenteId
+                && a.Dal <= dal.AddDays(2) && a.Al >= dal));
+            var errore = await client.GetStringAsync(risposta.Headers.Location);
+            Assert.Contains("si sovrappone a un'altra assenza", errore);
+        }
+
         private static FormUrlEncodedContent Contenuto(string token, params Slot[] slot) =>
             new(new[]
             {
                 new KeyValuePair<string, string>("__RequestVerificationToken", token)
             }.Concat(slot.Select(s => new KeyValuePair<string, string>("Slot", s.ToString()))));
+
+        private static FormUrlEncodedContent ContenutoRichiesta(
+            string token, string tipo, DateOnly dal, DateOnly al, string motivo) =>
+            new(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["Tipo"] = tipo,
+                ["Dal"] = dal.ToString("yyyy-MM-dd"),
+                ["Al"] = al.ToString("yyyy-MM-dd"),
+                ["Motivo"] = motivo
+            });
     }
 }
