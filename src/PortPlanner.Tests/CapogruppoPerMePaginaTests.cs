@@ -280,7 +280,7 @@ namespace PortPlanner.Tests
             Assert.Equal(1, await Db.Assenze.CountAsync(a => a.DipendenteId == dipendenteId
                 && a.Dal <= dal.AddDays(2) && a.Al >= dal));
             var errore = await client.GetStringAsync(risposta.Headers.Location);
-            Assert.Contains("si sovrappone a un'altra assenza", errore);
+            Assert.Contains("Il periodo si sovrappone", errore);
         }
 
         private static FormUrlEncodedContent Contenuto(string token, params Slot[] slot) =>
