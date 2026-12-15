@@ -153,6 +153,33 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Il_contratto_prevale_sull_assenza_e_l_ultimo_giorno_di_contratto_vale_ancora()
+        {
+            var team = _contesto.Team.Include(t => t.Membri).ThenInclude(m => m.Utente).Single(t => t.Nome == "Team 5");
+            var monti = team.Membri.Single(m => m.Utente.Cognome == "Monti");
+            var vitale = team.Membri.Single(m => m.Utente.Cognome == "Vitale");
+            var pellegrini = team.Membri.Single(m => m.Utente.Cognome == "Pellegrini");
+            _contesto.Assenze.AddRange(
+                new Assenza { DipendenteId = monti.Id, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = Oggi, Al = Oggi },
+                new Assenza { DipendenteId = pellegrini.Id, Tipo = TipoAssenza.Ferie, Stato = StatoAssenza.Approvata, Dal = Oggi, Al = Oggi });
+            vitale.DataFineContratto = Oggi;
+            _contesto.SaveChanges();
+
+            var esito = await Assegna("Team 5", null, Slot.Dalle12Alle18);
+
+            // Escono in ordine di cognome. Pellegrini ha anche le ferie, ma prima c'è il contratto scaduto.
+            Assert.Equal(new[] { "Vitale" }, Cognomi(Turno(Slot.Dalle12Alle18)));
+            Assert.Equal(
+                new[]
+                {
+                    "Laura Basile: contratto non ancora iniziato",
+                    $"{monti.Utente.Nome} Monti: in malattia",
+                    "Andrea Pellegrini: contratto scaduto"
+                },
+                esito.Esclusi);
+        }
+
+        [Fact]
         public async Task Sostituendo_resta_un_solo_team_e_le_persone_di_prima_vengono_tolte()
         {
             var persone = _contesto.AssegnazioniPersone.Count();

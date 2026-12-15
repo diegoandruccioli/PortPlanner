@@ -14,9 +14,9 @@ namespace PortPlanner.Domain
             var anomalie = dipendente.AnomalieDiPatenteAl(data);
 
             if (dipendente.ContrattoScadutoAl(data))
-                anomalie.Add($"Contratto scaduto il {dipendente.DataFineContratto.Value.GiornoMese()}");
+                anomalie.Add(ContrattoDiLavoro.TestoScaduto(dipendente.DataFineContratto.Value));
             if (dipendente.ContrattoNonIniziatoAl(data))
-                anomalie.Add($"Contratto non ancora iniziato: parte il {dipendente.DataInizioContratto.GiornoMese()}");
+                anomalie.Add(ContrattoDiLavoro.TestoNonIniziato(dipendente.DataInizioContratto));
 
             return anomalie;
         }
@@ -30,12 +30,11 @@ namespace PortPlanner.Domain
                 .Select(x => $"Patente {Nome(x.Patente.Tipo)} {(x.Stato == StatoPatente.Scaduta ? "scaduta" : "in scadenza")} il {x.Patente.Scadenza.GiornoMese()}")
                 .ToList();
 
-        // Il giorno di fine il contratto vale ancora.
         public static bool ContrattoScadutoAl(this Dipendente dipendente, DateOnly data) =>
-            dipendente.DataFineContratto < data;
+            ContrattoDiLavoro.ScadutoAl(dipendente.DataFineContratto, data);
 
         public static bool ContrattoNonIniziatoAl(this Dipendente dipendente, DateOnly data) =>
-            dipendente.DataInizioContratto > data;
+            ContrattoDiLavoro.NonIniziatoAl(dipendente.DataInizioContratto, data);
 
         // Chi fa il gruista o il mulettista senza avere quella patente. Se la patente c'è ma è scaduta
         // lo dice già l'anomalia anagrafica, quindi qui non si ripete. Vuoto se va tutto bene.

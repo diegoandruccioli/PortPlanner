@@ -290,11 +290,11 @@ namespace PortPlanner.Services.Assenze
             return risultato;
         }
 
-        // Se lo stesso giorno ne ha più di una vince la malattia, poi quella che finisce più tardi.
+        // Se lo stesso giorno ne ha più di una vale la prevalente.
         private static List<AssenzaDelGiornoDTO> UnaPerPersona(IEnumerable<AssenzaDelGiornoDTO> assenze) =>
             assenze
                 .GroupBy(a => a.DipendenteId)
-                .Select(g => g.OrderByDescending(a => a.Tipo == TipoAssenza.Malattia).ThenByDescending(a => a.Al).First())
+                .Select(g => g.Prevalente())
                 .ToList();
 
         // Restituisce gli incarichi della persona nel periodo, compresi quelli passati ma svolti.
