@@ -64,7 +64,7 @@ namespace Supervisore.DettaglioGiorno {
     }
 
     async function assegna(slot: HTMLElement, teamId: string) {
-        const card = <HTMLElement>pagina.querySelector(`[data-team-card="${teamId}"]`);
+        const card = <HTMLElement>pagina.querySelector(`[data-team-card="${CSS.escape(teamId)}"]`);
         if (!card)
             return;
 

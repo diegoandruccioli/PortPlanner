@@ -41,7 +41,7 @@ var Supervisore;
             return [quante === 1 ? "1 richiesta in attesa verrà annullata." : `${quante} richieste in attesa verranno annullate.`];
         }
         async function assegna(slot, teamId) {
-            const card = pagina.querySelector(`[data-team-card="${teamId}"]`);
+            const card = pagina.querySelector(`[data-team-card="${CSS.escape(teamId)}"]`);
             if (!card)
                 return;
             const nome = card.dataset.nome;
