@@ -95,12 +95,36 @@
                         if (fine <= adesso) badge.remove();
                         else prossima = Math.min(prossima, fine);
                     }
-                    if (Number.isFinite(prossima))
-                        timerPreavviso = setTimeout(aggiornaScadenze, prossima - adesso);
+                    if (Number.isFinite(prossima)) {
+                        // Per scadenze oltre il limite di setTimeout si ricontrolla il tempo residuo a intervalli.
+                        const massimoRitardo = 2_147_483_647;
+                        timerPreavviso = setTimeout(aggiornaScadenze, Math.min(prossima - adesso, massimoRitardo));
+                    }
                 }
                 aggiornaScadenze();
                 window.addEventListener("pageshow", aggiornaScadenze);
                 document.addEventListener("visibilitychange", aggiornaScadenze);
+
+                function sostituisciElenco(elenco, html) {
+                    // Aggiorna anche la riga attiva e riporta il focus sullo stesso controllo, se esiste ancora.
+                    const attivo = document.activeElement;
+                    const dentro = elenco.contains(attivo);
+                    const id = attivo?.form?.elements.namedItem("id")?.value;
+                    elenco.innerHTML = html;
+                    aggiornaScadenze();
+                    if (!dentro) return;
+
+                    let destinazione;
+                    if (id)
+                        destinazione = elenco.querySelector(`input[name="id"][value="${CSS.escape(id)}"]`)?.form.querySelector("button");
+                    else if (attivo.matches("a"))
+                        destinazione = Array.from(elenco.querySelectorAll("a")).find(a => a.href === attivo.href);
+                    else if (attivo.matches(".pp-notifiche-segna-tutte"))
+                        destinazione = elenco.querySelector(".pp-notifiche-segna-tutte");
+
+                    // Se Annulla ha eliminato la notifica, resta sul filtro corrente.
+                    (destinazione ?? elenco.querySelector('[aria-current="page"]'))?.focus({ preventScroll: true });
+                }
 
                 let richiestaElenco = null;
                 PortPlanner.tempoReale({
@@ -136,10 +160,8 @@
                             });
                             if (rispostaElenco.ok && !rispostaElenco.redirected) {
                                 const html = await rispostaElenco.text();
-                                if (!richiesta.signal.aborted && !elenco.contains(document.activeElement)) {
-                                    elenco.innerHTML = html;
-                                    aggiornaScadenze();
-                                }
+                                if (!richiesta.signal.aborted)
+                                    sostituisciElenco(elenco, html);
                             }
                         } catch (errore) {
                             if (errore.name !== "AbortError") throw errore;
