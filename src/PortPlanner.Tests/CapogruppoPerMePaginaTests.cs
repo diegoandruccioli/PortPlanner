@@ -93,14 +93,17 @@ namespace PortPlanner.Tests
                 Contenuto(tokenDuplicato, Slot.Dalle0Alle6, Slot.Dalle0Alle6));
             Assert.Equal(HttpStatusCode.Redirect, duplicato.StatusCode);
 
-            var errore = await client.GetStringAsync(Pagina);
-            Assert.Contains("Uno slot preferito non può essere ripetuto.", errore);
             var preferenzeDopoErrore = await Db.PreferenzeSlot
                 .Where(p => p.DipendenteId == id)
                 .OrderBy(p => p.Slot)
                 .Select(p => p.Slot)
                 .ToListAsync();
             Assert.Equal(slot, preferenzeDopoErrore);
+
+            var errore = WebUtility.HtmlDecode(
+                await (await client.GetAsync(duplicato.Headers.Location)).Content.ReadAsStringAsync());
+            Assert.Contains("onit-toastify-error", errore);
+            Assert.Contains("Uno slot preferito non pu", errore);
         }
 
         [Fact]

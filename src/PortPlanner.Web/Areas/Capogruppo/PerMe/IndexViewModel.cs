@@ -9,7 +9,7 @@ using PortPlanner.Web.Areas.Dipendente.Profilo;
 namespace PortPlanner.Web.Areas.Capogruppo
 {
     // Raccoglie i turni, il profilo e le preferenze del capogruppo.
-    public class PerMeIndexViewModel
+    public class IndexViewModel
     {
         public TurniDipendenteDTO Turni { get; set; } = new();
         public ProfiloViewModel Profilo { get; set; } = new();
@@ -18,7 +18,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         public string EtichettaSlot(Slot slot) => Profilo.EtichettaSlot(slot);
 
-        public static PerMeIndexViewModel Crea(TurniDipendenteDTO turni, ProfiloDTO profilo, string iniziali) => new()
+        public static IndexViewModel Crea(TurniDipendenteDTO turni, ProfiloDTO profilo, string iniziali) => new()
         {
             Turni = turni,
             Profilo = new ProfiloViewModel { Dati = profilo, Iniziali = iniziali },

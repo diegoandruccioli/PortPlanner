@@ -1,9 +1,9 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
+using PortPlanner.Services.Disponibilita;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Infrastructure;
 
@@ -14,11 +14,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
     {
         private readonly TurniService _turni;
         private readonly ProfiloService _profilo;
+        private readonly DisponibilitaService _disponibilita;
 
-        public PerMeController(TurniService turni, ProfiloService profilo)
+        public PerMeController(TurniService turni, ProfiloService profilo, DisponibilitaService disponibilita)
         {
             _turni = turni;
             _profilo = profilo;
+            _disponibilita = disponibilita;
         }
 
         [HttpGet]
@@ -44,7 +46,38 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (profilo == null)
                 return NotFound();
 
-            return View(PerMeIndexViewModel.Crea(turni, profilo, Identita.Iniziali));
+            return View(IndexViewModel.Crea(turni, profilo, Identita.Iniziali));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public virtual async Task<IActionResult> SalvaPreferenze(IndexViewModel model)
+        {
+            if (Identita.DipendenteId is not { } dipendenteId)
+                return Forbid();
+
+            if (!ModelState.IsValid)
+            {
+                Alerts.AddError(this, "Le preferenze inviate non sono valide.", 6000);
+                return Redirect($"{Url.Action(nameof(Index))}#profilo");
+            }
+
+            try
+            {
+                await _disponibilita.Handle(new SalvaPreferenzeSlotCommand
+                {
+                    DipendenteId = dipendenteId,
+                    Slot = model.Slot
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                Alerts.AddError(this, ex.Message, 6000);
+                return Redirect($"{Url.Action(nameof(Index))}#profilo");
+            }
+
+            Alerts.AddSuccess(this, "Preferenze di slot salvate correttamente", 4000);
+            return Redirect($"{Url.Action(nameof(Index))}#profilo");
         }
     }
 }

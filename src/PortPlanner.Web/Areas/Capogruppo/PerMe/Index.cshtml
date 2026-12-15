@@ -1,6 +1,6 @@
 @using System.Globalization
 @using PortPlanner.Domain
-@model PortPlanner.Web.Areas.Capogruppo.PerMeIndexViewModel
+@model PortPlanner.Web.Areas.Capogruppo.IndexViewModel
 @{
     ViewData["Title"] = "Per me";
     var cultura = CultureInfo.GetCultureInfo("it-IT");
@@ -40,7 +40,7 @@
         <div class="card">
             <div class="card-body">
                 <h3 class="h4">@profilo.NomeCompleto</h3>
-                <p>@Model.Profilo.EtichettaRuoli · @Model.Profilo.EtichettaContratto</p>
+                <p>@Model.Profilo.EtichettaRuoli · @(profilo.TipoContratto == TipoContratto.AContratto ? "Con contratto" : "A chiamata")</p>
                 <dl class="row">
                     <dt class="col-sm-3">Team</dt>
                     <dd class="col-sm-9">@(string.IsNullOrEmpty(profilo.TeamNome) ? "Nessun team" : profilo.TeamNome)</dd>

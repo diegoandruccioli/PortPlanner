@@ -57,13 +57,13 @@ namespace PortPlanner.Tests
             };
         }
 
-        private static CellaCapogruppoViewModel Cella(IndexViewModel pagina, int sito) =>
+        private static CellaCapogruppoViewModel Cella(HomeIndexViewModel pagina, int sito) =>
             (CellaCapogruppoViewModel)pagina.Griglia.Righe[sito].Celle[0];
 
         [Fact]
         public void Solo_la_barca_gestita_si_apre_e_le_altre_sono_grigie()
         {
-            var pagina = IndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
 
             var gestita = (BarraCapogruppoViewModel)pagina.Griglia.Righe[0].Barre.Single();
             var altra = (BarraCapogruppoViewModel)pagina.Griglia.Righe[1].Barre.Single();
@@ -76,7 +76,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Ogni_segmento_apre_la_sua_pagina_e_ha_un_testo()
         {
-            var pagina = IndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
 
             var segmenti = Cella(pagina, 0).Segmenti;
 
@@ -89,7 +89,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Senza_turni_i_riquadri_restano_vuoti()
         {
-            var pagina = IndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
 
             Assert.Null(pagina.ProssimoTurno);
             Assert.Null(pagina.AdessoInTurno);
@@ -107,7 +107,7 @@ namespace PortPlanner.Tests
                 Dove = new() { new(Guid.NewGuid(), "Sito 1", Gestita, "Barca A"), new(Guid.NewGuid(), "Sito 2", DiAltri, "Barca B") }
             };
 
-            var pagina = IndexViewModel.Crea(home, Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(home, Indirizzi);
 
             Assert.Equal("Gio 19 nov · 12 – 18 · Barca A · Sito 1, Barca B · Sito 2", pagina.ProssimoTurno);
             Assert.Equal(new DaPianificareViewModel("Barca A · 4 slot da scegliere", $"barca/{Gestita}"), pagina.DaPianificare.Single());
