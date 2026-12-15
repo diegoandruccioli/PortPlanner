@@ -517,6 +517,7 @@ namespace PortPlanner.Services.Pianificazione
             var righe = await dbContext.AssegnazioniPersone
                 .Where(p => p.AssegnazioneTeam.Data == data
                     && p.AssegnazioneTeam.Slot == slot
+                    && !p.NonSvolto
                     && p.AssegnazioneTeam.BarcaId != barcaId)
                 .Select(p => new { p.DipendenteId, Sito = p.AssegnazioneTeam.Barca.Sito.Nome })
                 .ToListAsync();
