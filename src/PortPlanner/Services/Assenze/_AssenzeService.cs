@@ -144,15 +144,13 @@ namespace PortPlanner.Services.Assenze
                 .ToList();
 
             Decidi(assenza, StatoAssenza.Approvata, decisore, cmd.Istante);
-            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
-            {
-                DipendenteId = assenza.DipendenteId,
-                Tipo = assenza.Tipo == TipoAssenza.Ferie ? TipoNotifica.FerieApprovate : TipoNotifica.PermessoApprovato,
-                Titolo = assenza.Tipo == TipoAssenza.Ferie ? "Ferie approvate" : "Permesso approvato",
-                Dettaglio = FormattaPeriodo(assenza.Dal, assenza.Al),
-                Link = "/Dipendente/Turni",
-                Data = cmd.Istante
-            }));
+            var ferie = assenza.Tipo == TipoAssenza.Ferie;
+            AggiungiNotifica(
+                assenza.DipendenteId,
+                ferie ? TipoNotifica.FerieApprovate : TipoNotifica.PermessoApprovato,
+                ferie ? "Ferie approvate" : "Permesso approvato",
+                FormattaPeriodo(assenza.Dal, assenza.Al),
+                cmd.Istante);
             await _dbContext.SaveChangesAsync();
 
             return new ApprovaAssenzaDTO
@@ -175,17 +173,13 @@ namespace PortPlanner.Services.Assenze
             var dettaglio = string.IsNullOrWhiteSpace(cmd.MotivoRifiuto)
                 ? periodo
                 : $"{periodo} · {cmd.MotivoRifiuto.Trim()}";
-            if (dettaglio.Length > 500)
-                dettaglio = dettaglio[..500];
-            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
-            {
-                DipendenteId = assenza.DipendenteId,
-                Tipo = assenza.Tipo == TipoAssenza.Ferie ? TipoNotifica.FerieRifiutate : TipoNotifica.PermessoRifiutato,
-                Titolo = assenza.Tipo == TipoAssenza.Ferie ? "Ferie rifiutate" : "Permesso rifiutato",
-                Dettaglio = dettaglio,
-                Link = "/Dipendente/Turni",
-                Data = cmd.Istante
-            }));
+            var ferie = assenza.Tipo == TipoAssenza.Ferie;
+            AggiungiNotifica(
+                assenza.DipendenteId,
+                ferie ? TipoNotifica.FerieRifiutate : TipoNotifica.PermessoRifiutato,
+                ferie ? "Ferie rifiutate" : "Permesso rifiutato",
+                dettaglio,
+                cmd.Istante);
             await _dbContext.SaveChangesAsync();
             return InDTO(assenza);
         }
@@ -217,17 +211,12 @@ namespace PortPlanner.Services.Assenze
                 {
                     var dettaglio = $"La richiesta di {NomeTipoAssenza(assenza.Tipo)} " +
                         $"{FormattaPeriodo(assenza.Dal, assenza.Al)} è tornata in attesa.";
-                    if (dettaglio.Length > 500)
-                        dettaglio = dettaglio[..500];
-                    _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
-                    {
-                        DipendenteId = assenza.DipendenteId,
-                        Tipo = TipoNotifica.DecisioneAnnullata,
-                        Titolo = "Decisione annullata",
-                        Dettaglio = dettaglio,
-                        Link = "/Dipendente/Turni",
-                        Data = cmd.Istante
-                    }));
+                    AggiungiNotifica(
+                        assenza.DipendenteId,
+                        TipoNotifica.DecisioneAnnullata,
+                        "Decisione annullata",
+                        dettaglio,
+                        cmd.Istante);
                 }
             }
 
@@ -259,17 +248,30 @@ namespace PortPlanner.Services.Assenze
             Decidi(assenza, StatoAssenza.Approvata, decisore, cmd.Istante);
 
             _dbContext.Assenze.Add(assenza);
-            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
-            {
-                DipendenteId = cmd.DipendenteId,
-                Tipo = TipoNotifica.MalattiaRegistrata,
-                Titolo = "Malattia registrata",
-                Dettaglio = FormattaPeriodo(cmd.Dal, cmd.Al),
-                Link = "/Dipendente/Turni",
-                Data = cmd.Istante
-            }));
+            AggiungiNotifica(
+                cmd.DipendenteId,
+                TipoNotifica.MalattiaRegistrata,
+                "Malattia registrata",
+                FormattaPeriodo(cmd.Dal, cmd.Al),
+                cmd.Istante);
             await _dbContext.SaveChangesAsync();
             return InDTO(assenza);
+        }
+
+        // Aggiunge al contesto (senza salvare) la notifica di assenza per il dipendente, con il dettaglio limitato a 500 caratteri.
+        private void AggiungiNotifica(Guid dipendenteId, TipoNotifica tipo, string titolo, string dettaglio, DateTimeOffset istante)
+        {
+            if (dettaglio.Length > 500)
+                dettaglio = dettaglio[..500];
+            _dbContext.Notifiche.Add(NotificheService.Prepara(new CreaNotificaCommand
+            {
+                DipendenteId = dipendenteId,
+                Tipo = tipo,
+                Titolo = titolo,
+                Dettaglio = dettaglio,
+                Link = "/Dipendente/Turni",
+                Data = istante
+            }));
         }
 
         // Seleziona i turni del periodo non marcati NonSvolto; il periodo include entrambe le date estreme.
