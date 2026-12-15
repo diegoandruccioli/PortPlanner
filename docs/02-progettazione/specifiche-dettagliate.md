@@ -468,7 +468,7 @@ Pagine: supervisore 103–108, dipendente 109–114.
 - **Campanella** nella barra superiore con badge non letti → pagina Notifiche 111 (contratto) / 112 (chiamata); "Segna tutte come lette" → 113/114 con toast e Annulla.
 - **Eventi notificati:** all’ingresso nello slot arriva «Nuovo turno assegnato» per i membri del team o «Aggiunta al Team X per uno slot» per chi è esterno o senza team. Il dettaglio inizia con giorno, fascia, barca e sito e indica «Preavviso breve» quando dovuto. «Annulla» cancella la notifica non letta. Se è stata letta, la conserva e invia una sola volta «Turno tolto» (D38). Sono previste anche le notifiche di rimozione e correzione ore. Cambio team e turno modificato non sono ancora generati.
 - **Promemoria:** disponibilità non inviata (chiamati), patente in scadenza, correzione ore.
-- **Preavviso breve** (D20). La PR 1 conserva `AssegnatoIl` per chi entra, anche nelle assegnazioni di team. La PR 2 mostrerà il badge in «Oggi», «Prossimi turni» e nelle notifiche di ingresso, fino alla fine del turno. Nessun badge senza data, inclusi i percorsi della #159 ancora da completare.
+- **Preavviso breve** (D20). Per entrambi i contratti la pillola gialla con triangolo e testo compare su ciascun turno di «Oggi» e «Prossimi turni» con meno di 24 ore di anticipo, anche se già iniziato all’assegnazione. Nelle due notifiche di ingresso compare accanto all’ora solo per l’assegnazione ancora valida, senza ripetere il testo (bozze 82 e 111). Scompare a fine turno anche a pagina aperta. Senza `AssegnatoIl` il badge resta assente, inclusi i percorsi di accettazione delle richieste e scelta dello slot del capogruppo (#159).
 
 # Parte 6 — Ritocchi e dati di esempio
 

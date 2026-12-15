@@ -53,7 +53,7 @@ Un errore nella pubblicazione viene registrato e non fa fallire un comando già 
 | `HomeAggiornata` | Home capogruppo | `ricarica()` rilegge i dati senza ricaricare la pagina. |
 | `HomeAggiornata` | Pianificazione capogruppo | Ricarica la pagina quando non ci sono modali o toast visibili né un campo input, textarea o select con il focus. Mantiene `?dal=` e lo stato dei filtri in `sessionStorage` quando disponibile. |
 | `AvvisiCambiati` | Capogruppo | Aggiorna il badge Avvisi con GET `/Capogruppo/Avvisi/Conteggio`. |
-| `NotificheCambiate` | Dipendente destinatario | Aggiorna badge e aria-label della campanella con GET `/Dipendente/Notifiche/Conteggio`, in tutte le pagine del dipendente tranne Notifiche. |
+| `NotificheCambiate` | Dipendente destinatario | Aggiorna badge e aria-label della campanella con GET `/Dipendente/Notifiche/Conteggio`, in tutte le pagine del dipendente tranne Notifiche. Su Turni aggiorna anche «Oggi» e «Prossimi turni» con la partial di `/Dipendente/Turni`. Su Notifiche rilegge `/Dipendente/Notifiche/Elenco` con il filtro attuale. |
 
 #### Cosa non si aggiorna e limiti
 
@@ -62,7 +62,8 @@ Un errore nella pubblicazione viene registrato e non fa fallire un comando già 
 - La connessione riguarda la pagina aperta, non è una notifica push. Una scheda nascosta può restare connessa, ma il browser o il telefono possono sospenderla: tornando visibile la pagina rilegge tutti i dati registrati. I gruppi sono scelti dai claim alla connessione e restano invariati fino alla riconnessione; i claim del profilo sono quelli della sessione.
 - Se la connessione non parte o cade, la pagina rilegge i dati ogni 30 secondi e tenta di ripristinarla; rilegge anche alla riconnessione. Le raffiche dello stesso segnale sono accorpate in 300 ms.
 - L'hub opera in un solo processo e il database è InMemory; con più istanze servirebbe un backplane, oltre a una soluzione per condividere i dati.
-- Le azioni sulle assenze e il cambio contratto generano notifiche e pubblicano `NotificheCambiate`; le azioni del supervisore e del capogruppo sui turni (persona, team, slot, blocco e gestore della barca) generano «Nuovo turno assegnato» e «Turno tolto», con la correzione dopo «Annulla» (D38) e `PubblicaNotificheCambiate` nel controller; la lista della pagina Notifiche si aggiorna con la richiesta parziale `/Dipendente/Notifiche/Elenco`. Gli altri tipi non sono ancora generati dalle rispettive azioni, anche se alcuni compaiono nel seed. I futuri collegamenti possono riusare `Pubblica(new NotificheCambiateEvent(id))`.
+- Il Core fornisce `PreavvisoFinoAl` solo se il badge è attivo (D37). La partial condivisa espone la scadenza in millisecondi Unix. Il layout del dipendente programma un timer per la scadenza più vicina e ricontrolla le scadenze dopo ogni aggiornamento, al ritorno sulla pagina e al cambio di visibilità, anche senza eventi sullo slot.
+- Le azioni sulle assenze e il cambio contratto generano notifiche e pubblicano `NotificheCambiate`; le azioni del supervisore e del capogruppo sui turni (persona, team, slot, blocco e gestore della barca) generano «Nuovo turno assegnato», «Aggiunta al Team X per uno slot» e «Turno tolto», con la correzione dopo «Annulla» (D38) e `PubblicaNotificheCambiate` nel controller; la lista della pagina Notifiche si aggiorna con la richiesta parziale `/Dipendente/Notifiche/Elenco`. Gli altri tipi non sono ancora generati dalle rispettive azioni, anche se alcuni compaiono nel seed. I futuri collegamenti possono riusare `Pubblica(new NotificheCambiateEvent(id))`.
 
 ### Componenti Vue condivisi
 
