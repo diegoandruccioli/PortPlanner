@@ -30,6 +30,17 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task PerMe_RottaTurniLegacyRedirigePermanentemente()
+        {
+            using var client = await Collegato(Capogruppo);
+
+            using var risposta = await client.GetAsync("/Capogruppo/Turni");
+
+            Assert.Equal(HttpStatusCode.MovedPermanently, risposta.StatusCode);
+            Assert.Equal("/Capogruppo/PerMe#turni", risposta.Headers.Location?.OriginalString);
+        }
+
+        [Fact]
         public async Task PerMe_RaggruppaTurniConDettagli()
         {
             using var client = await Collegato(Capogruppo);

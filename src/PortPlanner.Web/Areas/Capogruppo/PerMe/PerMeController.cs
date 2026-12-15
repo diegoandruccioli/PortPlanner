@@ -23,6 +23,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
             _disponibilita = disponibilita;
         }
 
+        [HttpGet("/Capogruppo/Turni")]
+        public virtual IActionResult TurniLegacy()
+        {
+            return RedirectPermanent("/Capogruppo/PerMe#turni");
+        }
+
         [HttpGet]
         public virtual async Task<IActionResult> Index()
         {

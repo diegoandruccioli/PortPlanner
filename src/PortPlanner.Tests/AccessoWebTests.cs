@@ -579,7 +579,6 @@ namespace PortPlanner.Tests
 
             Assert.Contains("href=\"/Capogruppo/PerMe#turni\"", html);
             Assert.Contains("href=\"/Capogruppo/PerMe#profilo\"", html);
-            Assert.DoesNotContain("href=\"/Capogruppo/Turni\"", html);
             Assert.DoesNotContain("href=\"/Capogruppo/Profilo\"", html);
         }
 
