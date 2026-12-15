@@ -368,6 +368,38 @@ namespace PortPlanner.Tests
             Assert.Equal(TipoAssenza.Malattia, doppia.Single(a => a.DipendenteId == conti).Tipo);
         }
 
+        [Fact]
+        public async Task A_parita_di_tipo_vince_l_assenza_che_finisce_piu_tardi_nel_giorno_e_nel_periodo()
+        {
+            using var contesto = ContestoDiTest.ConSeed();
+            var monti = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Monti").Id;
+            var vitale = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Vitale").Id;
+            var primo = Oggi.AddDays(40);
+            // Monti: ferie corte e permesso lungo, nell'ordine in cui il database le restituisce.
+            // Vitale: ferie lunghe sovrapposte a una malattia che finisce prima, poi una seconda malattia più lunga.
+            contesto.Assenze.AddRange(
+                new Assenza { DipendenteId = monti, Tipo = TipoAssenza.Ferie, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(1) },
+                new Assenza { DipendenteId = monti, Tipo = TipoAssenza.Permesso, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(5) },
+                new Assenza { DipendenteId = vitale, Tipo = TipoAssenza.Ferie, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(9) },
+                new Assenza { DipendenteId = vitale, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(1) },
+                new Assenza { DipendenteId = vitale, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(3) });
+            contesto.SaveChanges();
+            var servizio = new AssenzeService(contesto);
+
+            var delGiorno = await servizio.Query(new AssenzeDelGiornoQuery { Data = primo });
+            var delPeriodo = (await servizio.Query(new AssenzeDelPeriodoQuery { Dal = primo, Al = primo.AddDays(1) }))[primo.AddDays(1)];
+
+            foreach (var scelte in new[] { delGiorno, delPeriodo })
+            {
+                var dueMonti = scelte.Single(a => a.DipendenteId == monti);
+                Assert.Equal(TipoAssenza.Permesso, dueMonti.Tipo);
+                Assert.Equal(primo.AddDays(5), dueMonti.Al);
+                var dueVitale = scelte.Single(a => a.DipendenteId == vitale);
+                Assert.Equal(TipoAssenza.Malattia, dueVitale.Tipo);
+                Assert.Equal(primo.AddDays(3), dueVitale.Al);
+            }
+        }
+
         [Theory]
         [InlineData("2026-11-18", "2026-11-18", "18 nov")]
         [InlineData("2026-11-18", "2026-11-20", "18 – 20 nov")]

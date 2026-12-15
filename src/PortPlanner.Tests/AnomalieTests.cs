@@ -29,6 +29,16 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public void Senza_data_di_fine_il_contratto_non_scade_mai()
+        {
+            var dipendente = new Dipendente { DataInizioContratto = Oggi.AddYears(-1), DataFineContratto = null };
+            var lontano = Oggi.AddYears(50);
+
+            Assert.False(dipendente.ContrattoScadutoAl(lontano));
+            Assert.Empty(dipendente.AnomalieAnagraficheAl(lontano));
+        }
+
+        [Fact]
         public void Le_anomalie_elencano_prima_le_patenti_e_poi_il_contratto()
         {
             var dipendente = new Dipendente { DataInizioContratto = Oggi.AddYears(-1), DataFineContratto = Oggi.AddDays(-1) };

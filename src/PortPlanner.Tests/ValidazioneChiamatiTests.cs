@@ -153,6 +153,69 @@ namespace PortPlanner.Tests
             Assert.StartsWith("In malattia", Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo);
         }
 
+        [Fact]
+        public void Il_primo_giorno_di_contratto_non_da_avvisi()
+        {
+            var validita = new ValiditaPersona(Giorno, null, new List<Services.Assenze.AssenzaDelGiornoDTO>());
+
+            Assert.Empty(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false));
+        }
+
+        [Fact]
+        public void Senza_data_di_fine_il_contratto_non_scade_mai()
+        {
+            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, new List<Services.Assenze.AssenzaDelGiornoDTO>());
+
+            Assert.Empty(RegoleContrattuali.ValutaValidita(validita, Giorno.AddYears(50), turnoAssegnato: false));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void A_parita_di_tipo_vince_l_assenza_che_finisce_piu_tardi(bool invertiOrdine)
+        {
+            var assenze = new List<Services.Assenze.AssenzaDelGiornoDTO>
+            {
+                new() { Tipo = TipoAssenza.Ferie, Dal = Giorno, Al = Giorno.AddDays(2) },
+                new() { Tipo = TipoAssenza.Permesso, Dal = Giorno.AddDays(-3), Al = Giorno.AddDays(9) }
+            };
+            if (invertiOrdine)
+                assenze.Reverse();
+            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+
+            var testo = Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo;
+
+            Assert.Equal($"In permesso {assenze.Single(a => a.Tipo == TipoAssenza.Permesso).Periodo}", testo);
+        }
+
+        [Fact]
+        public void Con_due_malattie_vince_quella_che_finisce_piu_tardi()
+        {
+            var assenze = new List<Services.Assenze.AssenzaDelGiornoDTO>
+            {
+                new() { Tipo = TipoAssenza.Malattia, Dal = Giorno, Al = Giorno.AddDays(1) },
+                new() { Tipo = TipoAssenza.Malattia, Dal = Giorno, Al = Giorno.AddDays(6) }
+            };
+            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+
+            var testo = Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo;
+
+            Assert.Equal($"In malattia {assenze[1].Periodo}", testo);
+        }
+
+        [Fact]
+        public void L_ultimo_giorno_di_assenza_da_ancora_l_avviso_con_il_testo_esatto()
+        {
+            var assenze = new List<Services.Assenze.AssenzaDelGiornoDTO>
+            {
+                new() { Tipo = TipoAssenza.Ferie, Dal = Giorno.AddDays(-4), Al = Giorno }
+            };
+            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+
+            Assert.Equal("In ferie 21 – 25 nov", Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo);
+            Assert.Equal("In ferie 21 – 25 nov · turno scoperto", Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: true)).Testo);
+        }
+
         // --- Il servizio, sul seed ---
 
         [Fact]
