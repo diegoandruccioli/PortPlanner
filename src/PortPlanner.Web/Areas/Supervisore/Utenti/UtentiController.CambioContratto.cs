@@ -11,7 +11,6 @@ namespace PortPlanner.Web.Areas.Supervisore
     public partial class UtentiController
     {
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> CambiaContratto(
             Guid id,
             TipoContratto nuovoTipo,
@@ -48,7 +47,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaCambioContratto(Guid id)
         {
             if (TempData["ContrattoUndoId"] as string != ChiaveUndo(id)

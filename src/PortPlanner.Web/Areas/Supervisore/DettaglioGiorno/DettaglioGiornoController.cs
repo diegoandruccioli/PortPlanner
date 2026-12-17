@@ -27,27 +27,22 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.AssegnaTeamConAvviso(cmd)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviTeamCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Blocca([FromBody] BloccaSlotCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.BloccaSlotConAvviso(cmd)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Sblocca([FromBody] SbloccaSlotCommand cmd) =>
             Esegui(cmd, () => _pianificazione.Handle(cmd));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Ripristina([FromBody] RipristinaSlotCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 

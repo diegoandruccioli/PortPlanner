@@ -30,13 +30,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Anteprima([FromBody] DatiGestioneBarca dati) =>
             dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest())
                 : Esegui(() => _pianificazione.Query(Comando(dati)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Modifica([FromBody] DatiGestioneBarca dati) =>
             dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest()) : Esegui(async () =>
             {
@@ -47,7 +45,6 @@ namespace PortPlanner.Web.Areas.Supervisore
             });
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Annulla([FromBody] string gettone)
         {
             if (_annulla.Prendi(gettone, UtenteId) is not AnnullaGestioneBarcaDTO { TeamId: null } comando)

@@ -96,22 +96,18 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaCommand cmd) =>
             EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaCommand cmd) =>
             EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaCommand cmd) =>
             EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Richiedi([FromBody] RichiediDipendenteCommand cmd)
         {
             if (Identita.TeamId is not { } teamId)
@@ -133,7 +129,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Annulla([FromBody] RichiestaDiAnnullamento richiesta)
         {
             if (Identita.TeamId is not { } teamId)

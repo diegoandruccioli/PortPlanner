@@ -78,7 +78,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Preferenze(PreferenzeViewModel model)
         {
             if (Identita.DipendenteId == null)
@@ -111,7 +110,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaPreferenze()
         {
             if (Identita.DipendenteId == null)

@@ -52,7 +52,6 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         // Approva una richiesta di assenza in attesa.
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Approva(
             [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.ApprovaRichiesta richiesta) =>
             EseguiAssenza(richiesta, async () =>
@@ -76,7 +75,6 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         // Rifiuta una richiesta di assenza in attesa con motivo facoltativo.
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Rifiuta(
             [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RifiutaRichiesta richiesta) =>
             EseguiAssenza(richiesta, async () =>
@@ -101,7 +99,6 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         // Annulla in modo monouso la decisione precedente su un'assenza.
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> AnnullaDecisione(
             [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.AnnullaDecisioneRichiesta richiesta) =>
             EseguiAssenza(richiesta, async () =>
@@ -121,7 +118,6 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         // Registra una malattia per un dipendente (solo supervisore).
         [HttpPost]
-        [ValidateAntiForgeryToken]
         [AllowAnonymous]
         public virtual async Task<IActionResult> RegistraMalattia(
             [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RegistraMalattiaRichiesta richiesta)

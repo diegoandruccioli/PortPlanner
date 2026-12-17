@@ -103,7 +103,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> RichiediAssenza(RichiediAssenzaViewModel model)
         {
             if (Identita.DipendenteId is not { } dipendenteId)
@@ -141,7 +140,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SalvaPreferenze(IndexViewModel model)
         {
             if (Identita.DipendenteId is not { } dipendenteId)

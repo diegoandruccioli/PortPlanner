@@ -78,7 +78,6 @@ namespace PortPlanner.Web.Areas.Dipendente
 
         // Registra una richiesta di ferie o permesso per la persona identificata dal cookie.
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Richiedi(RichiediAssenzaViewModel model)
         {
             if (Identita.DipendenteId == null)

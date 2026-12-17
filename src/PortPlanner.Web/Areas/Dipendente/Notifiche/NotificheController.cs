@@ -90,7 +90,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Apri(Guid id)
         {
             if (Identita.DipendenteId == null)
@@ -117,7 +116,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SegnaTutteLette(string filtro)
         {
             if (Identita.DipendenteId == null)
@@ -141,7 +139,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaSegnaTutteLette(string filtro)
         {
             if (Identita.DipendenteId == null)

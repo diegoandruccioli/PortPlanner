@@ -36,7 +36,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SalvaPreferenze(Guid id, Slot[] slot)
         {
             if (!ModelState.IsValid)
@@ -54,7 +53,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SalvaDisponibilita(Guid id, DateOnly settimana, DateOnly[] disponibili)
         {
             if (!ModelState.IsValid || settimana != settimana.InizioSettimana() ||

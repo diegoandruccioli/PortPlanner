@@ -44,7 +44,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Crea(string nome, Guid? capogruppoId)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
@@ -67,7 +66,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Modifica(Guid teamId, string nome, Guid? capogruppoId)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
@@ -94,7 +92,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Elimina(Guid teamId)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
@@ -114,7 +111,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Annulla(string token)
         {
             var supervisoreId = UtenteId;
@@ -170,7 +166,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> ModificaAppartenenza(Guid dipendenteId, Guid? provenienzaId,
             Guid? destinazioneId, Guid? nuovoCapogruppoId, Ruolo? ruoloSezione,
             Guid? versioneProvenienza, Guid? versioneDestinazione, bool confermata)
