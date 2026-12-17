@@ -31,11 +31,10 @@
     const teamAttuale = selettore.value;
 
     async function anteprima(comando) {
-        const token = pagina.querySelector("input[name=__RequestVerificationToken]").value;
         const risposta = await fetch(pagina.dataset.urlAnteprima, {
             method: "POST",
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json", "RequestVerificationToken": token },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(comando)
         });
         if (!risposta.ok) {
