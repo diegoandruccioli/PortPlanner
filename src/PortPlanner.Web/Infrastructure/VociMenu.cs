@@ -34,8 +34,8 @@ namespace PortPlanner.Web.Infrastructure
             new("Utenti", "Utenti", "fa-user"),
             new("Avvisi", "Avvisi", "fa-bell"),
             new("I miei turni", "PerMe", "fa-calendar-check", PerMe, "turni"),
-            new("Le mie ore", "Ore", "fa-clock", PerMe),
-            new("Le mie assenze", "Assenze", "fa-calendar-xmark", PerMe),
+            new("Le mie ore", "PerMe", "fa-clock", PerMe, "ore"),
+            new("Le mie assenze", "PerMe", "fa-calendar-xmark", PerMe, "assenze"),
             new("Profilo", "PerMe", "fa-id-card", PerMe, "profilo"),
         };
 

@@ -34,7 +34,7 @@ namespace PortPlanner.Tests
             "/Capogruppo/Home", "/Capogruppo/Pianificazione", "/Capogruppo/Team", "/Capogruppo/Richieste",
             "/Capogruppo/Utenti", "/Capogruppo/Avvisi",
             // Gruppo «Per me».
-            "/Capogruppo/PerMe#turni", "/Capogruppo/Ore", "/Capogruppo/Assenze", "/Capogruppo/PerMe#profilo",
+            "/Capogruppo/PerMe#turni", "/Capogruppo/PerMe#ore", "/Capogruppo/PerMe#assenze", "/Capogruppo/PerMe#profilo",
         };
 
         private static readonly string[] PagineDipendente =
@@ -578,6 +578,8 @@ namespace PortPlanner.Tests
             var html = await client.GetStringAsync("/Capogruppo/Home");
 
             Assert.Contains("href=\"/Capogruppo/PerMe#turni\"", html);
+            Assert.Contains("href=\"/Capogruppo/PerMe#ore\"", html);
+            Assert.Contains("href=\"/Capogruppo/PerMe#assenze\"", html);
             Assert.Contains("href=\"/Capogruppo/PerMe#profilo\"", html);
             Assert.DoesNotContain("href=\"/Capogruppo/Profilo\"", html);
         }

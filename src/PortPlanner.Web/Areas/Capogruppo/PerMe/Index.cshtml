@@ -1,10 +1,12 @@
 @using System.Globalization
 @using PortPlanner.Domain
+@using PortPlanner.Web.Areas.Dipendente.Assenze
 @model PortPlanner.Web.Areas.Capogruppo.IndexViewModel
 @{
     ViewData["Title"] = "Per me";
     var cultura = CultureInfo.GetCultureInfo("it-IT");
     var profilo = Model.Profilo.Dati;
+    var richiesta = (RichiediAssenzaViewModel)ViewData["RichiediAssenza"];
 }
 
 <div class="d-flex flex-column gap-4">
@@ -33,6 +35,34 @@
                 </section>
             }
         }
+    </section>
+
+    @if (profilo.TipoContratto == TipoContratto.AContratto)
+    {
+        <partial name="_RiepilogoOre" model="profilo" />
+    }
+
+    <section id="assenze" aria-labelledby="titoloAssenzeCapogruppo">
+        <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h2 mb-0" id="titoloAssenzeCapogruppo">Le mie assenze</h2>
+            <a class="btn btn-primary" href="#richiediAssenza">Richiedi assenza</a>
+        </header>
+        <partial name="_ElencoAssenze" model="Model.Assenze" />
+    </section>
+
+    <section id="richiediAssenza" class="card" aria-labelledby="titoloRichiediAssenzaCapogruppo">
+        <div class="card-body">
+            <h2 class="h4" id="titoloRichiediAssenzaCapogruppo">Richiedi assenza</h2>
+            <p>Indica il tipo e i giorni per cui vuoi richiedere l'assenza.</p>
+            @if (richiesta.TurniCoinvolti > 0)
+            {
+                <div class="alert alert-warning pp-assenza-avviso" role="status">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span>Nel periodo hai già <strong>@richiesta.TurniCoinvolti turni</strong> assegnati. Puoi inviare comunque la richiesta.</span>
+                </div>
+            }
+            <partial name="_RichiediAssenzaForm" model="richiesta" />
+        </div>
     </section>
 
     <section id="profilo" aria-labelledby="titoloProfilo">

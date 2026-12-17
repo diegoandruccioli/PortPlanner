@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Areas.Dipendente.Profilo;
@@ -13,6 +14,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
     {
         public TurniDipendenteDTO Turni { get; set; } = new();
         public ProfiloViewModel Profilo { get; set; } = new();
+        public AssenzeDipendenteDTO Assenze { get; set; } = new();
         public List<Slot> Slot { get; set; } = new();
         public IReadOnlyList<Slot> SlotDisponibili { get; } = Enum.GetValues<Slot>();
 
