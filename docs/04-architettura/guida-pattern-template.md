@@ -14,35 +14,35 @@ Com'è fatto il template in generale e come l'abbiamo adattato: [template-e-adat
 
 ## I difetti del template da non importare
 
-Il template è un punto di partenza didattico e ha difetti. Si copia la **forma**, non questi errori. Ogni sezione richiama i suoi; qui l'elenco completo, con la sigla usata nelle issue.
+Il template è un punto di partenza didattico e ha difetti, ma **non sono tutti uguali**: alcuni si rompono davvero (D-02, D-06, D-10, D-17, D-19, D-25), uno è meno grave di come sembrava dal codice (D-05, D-24), altri non si manifestano (D-03, D-07, D-16, D-21). Il 17/12/2026 li abbiamo provati uno per uno facendo girare il template (Production, Kestrel locale, `curl` e un client SignalR di Node): la colonna «Provato» dice cosa è successo, «Decisione» se vanno corretti o possono restare. Si copia la **forma**, non gli errori. Ogni sezione richiama i suoi; qui l'elenco completo, con la sigla usata nelle issue.
 
-| Sigla | Dove | Problema | Cosa facciamo |
-|---|---|---|---|
-| D-01 | `UsersController.cs:80-83` | `catch (Exception e)` mostra `e.Message` e nasconde qualunque bug come errore di validazione | catturare solo `OperazioneNonConsentitaException` |
-| D-02 | `UsersController.cs:94-102` | `Delete` non cancella, ma dice «Utente cancellato» | ogni azione fa quello che dice, con un `Handle` e un test |
-| D-03 | `PagingViewModel.cs`, `IndexViewModel.cs:47` | `GetRoute()` usa `.GetAwaiter().GetResult()` (blocca, rischio deadlock) | `GetRoute()` asincrono |
-| D-04 | `_TemplateDbContext.cs:15` | il seed gira nel costruttore del `DbContext`, a ogni richiesta | seed una volta sola all'avvio |
-| D-05 | `Edit.cshtml:50-81` | nel form di modifica manca `<input asp-for="Id" hidden>`: ogni salvataggio crea un nuovo record | `Id` nascosto sempre presente |
-| D-06 | `User.Commands.cs:25-30` | `Email` mai aggiornata in modifica; `Id` inesistente crea un record nuovo | in modifica si aggiornano tutti i campi; `Id` inesistente = errore |
-| D-07 | `AuthenticatedBaseController.cs:42-43`, `LoginController.cs:40, :98` | `SignInAsync`/`SignOutAsync` senza `await` | sempre `await` |
-| D-08 | `AuthenticatedBaseController.cs:31, :51-54` | `try { } catch (Exception) { throw; }` inutile; `.First()` sul claim lancia se manca | nessun `try` vuoto, claim letto con controllo |
-| D-09 | `LoginController.cs:47, :58` | `Redirect(returnUrl)` senza `Url.IsLocalUrl`: open redirect | sempre `Url.IsLocalUrl` (già così da noi) |
-| D-10 | `Login.cshtml` | niente mostra l'errore `LoginError` messo nel `ModelState` | messaggio visibile |
-| D-11 | `Alerts.cs:177` | il testo dell'alert entra in una stringa JS tra apici senza escape: un apice rompe lo script | escape del testo nei toast |
-| D-12 | `Paging.cs:37-39` | `ApplyPaging` non pagina se `OrderBy` è vuoto | ordinamento di default sempre presente |
-| D-13 | `User.Queries.cs:84, :112` | `Contains(…, StringComparison.OrdinalIgnoreCase)` non verificato con un database SQL | va bene con InMemory; da rivedere se cambia provider |
-| D-14 | `User.cs:31` | SHA-256 senza sale | solo per la demo, dichiarato |
-| D-15 | `_PagingPartial.cshtml:36` | chiama `onit.navigateUrlWithoutHystory`, che non esiste (esiste `utilities.…`) | `utilities.navigateUrlWithoutHystory` |
-| D-16 | `site.ts:20, :38` | `postJsonT/getJsonT` usano `this.postJson` dentro una funzione di namespace: `this` non è il namespace | chiamare `utilities.postJson` per nome |
-| D-17 | `Edit.cshtml:110`, `TemplateHub.cs:21` | per un record nuovo `Id` è vuoto e `JoinGroup` parte senza argomento | `JoinGroup` solo con un `Guid` valido |
-| D-18 | `Startup.cs:87` | `UseExceptionHandler("/Home/Error")` ma nessuna action `Error` | la pagina di errore esiste |
-| D-19 | `HomeController.cs:23` | `Referer.ToString()` lancia se manca l'header | controllo del valore nullo |
-| D-20 | `SignalRPublishDomainEvents.cs:25-32` | `catch RuntimeBinderException` ignora in silenzio un evento senza `When` | log dell'evento non gestito |
-| D-21 | `UsersController.cs:25` | l'unbinder si registra nel costruttore a ogni richiesta | registrazione una volta sola |
-| D-22 | `IndexViewModel.cs:32-45` | `ToUsersIndexQuery()` non imposta `IdCurrentUser` | il ViewModel riceve l'utente corrente |
-| D-23 | `_LayoutHtml.cshtml:6` | titolo fisso `- OnModuli`, residuo di un altro prodotto | titolo `PortPlanner` |
-| D-24 | `Startup.cs:100-108` | il file provider espone `node_modules` e **tutta** `Areas` (anche `.cs` e `.cshtml`) come file statici | espone solo le estensioni di front-end (`.js`, `.css`, `.map`) |
-| D-25 | `EditViewModel.cs:15-23` | nessun `[Required]`/`[EmailAddress]`/`[MaxLength]` sul ViewModel di modifica | validazione sul ViewModel |
+| Sigla | Dove | Problema | Provato sul template il 17/12 | Decisione |
+|---|---|---|---|---|
+| D-01 | `UsersController.cs:80-83` | `catch (Exception e)` mostra `e.Message` e nasconde qualunque bug come errore di validazione | non provato (serve un'eccezione dal servizio) | Correggere — catturare solo `OperazioneNonConsentitaException` |
+| D-02 | `UsersController.cs:94-102` | `Delete` non cancella, ma dice «Utente cancellato» | **provato:** mostra «Utente cancellato», gli utenti restano 4 e la pagina di modifica risponde ancora 200 | Correggere — ogni azione fa quello che dice, con un `Handle` e un test |
+| D-03 | `PagingViewModel.cs`, `IndexViewModel.cs:47` | `GetRoute()` usa `.GetAwaiter().GetResult()` (blocca, rischio deadlock) | **provato:** i link di pagina funzionano, nessun blocco | Lasciare, ma meglio asincrono — `GetRoute()` asincrono |
+| D-04 | `_TemplateDbContext.cs:15` | il seed gira nel costruttore del `DbContext`, a ogni richiesta | non osservabile da fuori (letto nel codice) | Correggere (già fatto da noi) — seed una volta sola all'avvio |
+| D-05 | `Edit.cshtml:50-81` | nel form di modifica manca `<input asp-for="Id" hidden>` (c'è solo in quello di Delete): l'`Id` arriva soltanto dall'URL dell'`action` | **provato: NON è un bug nel flusso normale.** L'`action` del form contiene già l'id (`/Example/Users/Edit/<guid>`, per il valore di rotta ambiente di `Url.Action`) e il model binding lo prende dalla rotta: il salvataggio ha aggiornato l'utente senza duplicarlo. Fragile: se l'URL non ha l'id si crea un duplicato (provato) | Aggiungere l'`Id` nascosto (costo zero) — `Id` nascosto sempre presente |
+| D-06 | `User.Commands.cs:25-30` | `Email` mai aggiornata in modifica; `Id` inesistente crea un record nuovo | **provato:** inviata `nuova@test.it`, l'email resta quella vecchia | Correggere — in modifica si aggiornano tutti i campi; `Id` inesistente = errore |
+| D-07 | `AuthenticatedBaseController.cs:42-43`, `LoginController.cs:40, :98` | `SignInAsync`/`SignOutAsync` senza `await` | **provato: non si manifesta.** Il logout cancella il cookie e rimanda al login | Lasciare, ma con `await` — sempre `await` |
+| D-08 | `AuthenticatedBaseController.cs:31, :51-54` | `try { } catch (Exception) { throw; }` inutile; `.First()` sul claim lancia se manca | non raggiungibile (serve un cookie senza claim Email) | Lasciare — nessun `try` vuoto, claim letto con controllo |
+| D-09 | `LoginController.cs:47, :58` | `Redirect(returnUrl)` senza `Url.IsLocalUrl`: open redirect | **provato:** dopo un login corretto `Location: https://example.com/phishing` | Correggere (una riga) — sempre `Url.IsLocalUrl` (già così da noi) |
+| D-10 | `Login.cshtml` | niente mostra l'errore `LoginError` messo nel `ModelState` | **provato:** con password sbagliata si torna al form senza nessun messaggio | Correggere — messaggio visibile |
+| D-11 | `Alerts.cs:177` | il testo dell'alert entra in una stringa JS tra apici senza escape: un apice rompe lo script | **simulato:** il testo `L'utente…` dà `SyntaxError` nello script del toast. Nell'app l'unico messaggio con apice è quello della base su claim mancante, quindi non l'ho fatto comparire | Correggere (escape) — escape del testo nei toast |
+| D-12 | `Paging.cs:37-39` | `ApplyPaging` non pagina se `OrderBy` è vuoto | **provato:** con `OrderBy` vuoto e `PageSize=1` tornano tutte le 3 righe. Inoltre `OrderBy=Inesistente` dà **500** (il nome va a System.Linq.Dynamic.Core senza controllo) | Correggere — ordinamento di default sempre presente |
+| D-13 | `User.Queries.cs:84, :112` | `Contains(…, StringComparison.OrdinalIgnoreCase)` non verificato con un database SQL | **provato:** `Filter=EMAIL2` trova `email2@test.it` con InMemory | Lasciare (rivedere se cambia provider) — va bene con InMemory; da rivedere se cambia provider |
+| D-14 | `User.cs:31` | SHA-256 senza sale | non provato (nota del template: solo demo) | Lasciare — solo per la demo, dichiarato |
+| D-15 | `_PagingPartial.cshtml:36` | chiama `onit.navigateUrlWithoutHystory`, che non esiste (esiste `utilities.…`) | `onit` non è definito in nessun file JS (cercato con grep). Non cliccato nel browser | Correggere — `utilities.navigateUrlWithoutHystory` |
+| D-16 | `site.ts:20, :38` | `postJsonT/getJsonT` usano `this.postJson` dentro una funzione di namespace: `this` non è il namespace | **provato:** `utilities.postJsonT(...)` funziona; fallisce (`this.postJson is not a function`) solo se la funzione è staccata (`const f = utilities.postJsonT; f()`) | Lasciare, ma meglio chiamare per nome — chiamare `utilities.postJson` per nome |
+| D-17 | `Edit.cshtml:110`, `TemplateHub.cs:21` | per un record nuovo `Id` è vuoto e `JoinGroup` parte senza argomento | **provato:** `JoinGroup()` senza argomento o con `""` dà errore dal server; la pagina «nuovo utente» scrive `new SignalRConnectionManager("/templateHub", "", ...)` e il `catch` riprova ogni 5 secondi senza fine (letto nel codice) | Correggere — `JoinGroup` solo con un `Guid` valido |
+| D-18 | `Startup.cs:87` | `UseExceptionHandler("/Home/Error")` ma nessuna action `Error` | **provato:** `/Home/Error` dà 404; un'eccezione vera (`OrderBy=Inesistente`) in Production risponde 500 con corpo **vuoto** | Correggere — la pagina di errore esiste |
+| D-19 | `HomeController.cs:23` | `Referer.ToString()` lancia se manca l'header | **provato:** `POST /Home/ChangeLanguageTo` senza `Referer` → 500, con `Referer` → 302 | Correggere — controllo del valore nullo |
+| D-20 | `SignalRPublishDomainEvents.cs:25-32` | `catch RuntimeBinderException` ignora in silenzio un evento senza `When` | non provato (servirebbe un evento senza `When`) | Correggere (log) — log dell'evento non gestito |
+| D-21 | `UsersController.cs:25` | l'unbinder si registra nel costruttore a ogni richiesta | **provato: non si manifesta.** 3 richieste di fila rispondono 200 | Lasciare — registrazione una volta sola |
+| D-22 | `IndexViewModel.cs:32-45` | `ToUsersIndexQuery()` non imposta `IdCurrentUser` | **provato:** l'utente connesso (`email1`) compare nell'elenco | Correggere — il ViewModel riceve l'utente corrente |
+| D-23 | `_LayoutHtml.cshtml:6` | titolo fisso `- OnModuli`, residuo di un altro prodotto | **provato:** `<title>Login - OnModuli</title>` | Correggere (banale) — titolo `PortPlanner` |
+| D-24 | `Startup.cs:100-108` | il file provider espone `node_modules` e `Areas` come file statici | **provato, più lieve del previsto:** `.cs`, `.cshtml`, `.scss` e `appsettings.json` danno 404 (tipo di file sconosciuto per `UseStaticFiles`). Si servono invece `.ts`, `.d.ts`, `.js`, `.js.map` e **tutto** `node_modules`, anche senza login | Lasciare, o limitare le estensioni — espone solo le estensioni di front-end (`.js`, `.css`, `.map`) |
+| D-25 | `EditViewModel.cs:15-23` | nessun `[Required]`/`[EmailAddress]`/`[MaxLength]` sul ViewModel di modifica | **provato:** email vuota e `nonemail` creano ugualmente un utente (da 4 a 5 e 6) | Correggere — validazione sul ViewModel |
 
 ---
 
@@ -297,7 +297,7 @@ La vista distingue i due casi con `Model.Id != null`: titolo diverso, menu «Alt
 - Le modali di Team diventano una pagina `Edit`.
 - **Il toast «Annulla» resta un requisito del progetto** anche se il template non lo ha. Si fa con un form «Annulla» nel toast che porta un **token** dello `UndoStore` (monouso, legato all'utente, con scadenza). Il token non è un token anti-CSRF.
 
-**Non copiare.** D-01 (`catch (Exception)`), D-02 (`Delete` che non cancella), D-05 (manca l'`Id` nascosto), D-11 (apici nei messaggi dei toast: serve l'escape), D-10 (l'errore del login deve vedersi).
+**Non copiare.** D-01 (`catch (Exception)`), D-02 (`Delete` che non cancella), D-05 (l'`Id` arriva solo dall'URL: aggiungere comunque l'`Id` nascosto), D-11 (apici nei messaggi dei toast: serve l'escape), D-10 (l'errore del login deve vedersi).
 
 ---
 
@@ -478,7 +478,7 @@ Il costruttore con `public` rende `hub` e `model` i `data` di Vue. `tsconfig` ha
 
 **Da noi.** Vue **2** (non Vue 3: attenzione agli esempi online). Una classe per pagina; i quattro componenti Vue già esistenti (`pp-griglia`, `pp-pianificazione`, `pp-card-barca`, `pp-altezza`) restano; gli script inline nei layout vanno in `.ts`. Il `.js` generato si committa (serve Visual Studio per rigenerarlo).
 
-**Non copiare.** D-24: il file provider del template serve **tutta** `Areas` come file statici, compresi `.cs` e `.cshtml`. Esporre solo le estensioni di front-end.
+**Non copiare.** D-24: il file provider del template serve `Areas` e tutta `node_modules` come file statici. Provato: i `.cs` e i `.cshtml` non escono (tipo di file sconosciuto), ma `.ts`, `.d.ts` e `.js.map` sì. Meglio limitare alle estensioni di front-end.
 
 ---
 
