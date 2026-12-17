@@ -67,6 +67,15 @@ Prima di aprire la PR controlla:
 - [ ] la schermata corrisponde al mockup (vedi sotto)
 - [ ] se hai cambiato una regola di dominio, hai aggiornato `docs/` nella stessa PR
 
+## Allineamento al template
+
+Dal 17/12/2026 il codice si riporta il più possibile sul template del corso e sul modo di sviluppare dei laboratori. La guida [guida-pattern-template.md](docs/04-architettura/guida-pattern-template.md) dice, per ogni pattern, com'è nel template, com'è da noi e come deve diventare, e elenca i **difetti del template che non vanno copiati** (D-01…D-25).
+
+- Ogni PR di allineamento cambia **un pattern solo** e tocca **solo i file elencati nell'issue**. Se serve un file fuori lista, ci si ferma e si chiede.
+- Prima di partire si rifanno i conteggi dell'issue (`grep`): cambiano a ogni PR.
+- Il codice nuovo si scrive già con il pattern nuovo, così non si crea lavoro da rifare.
+- Se la guida e il codice si contraddicono, o la guida non copre un caso, si chiede nell'issue prima di scegliere.
+
 ## Convenzioni di codice
 
 - **Commenti:** in italiano, con `//`, a frase compiuta e con il punto finale. Niente tag XML (`///`, `<summary>`, `<param>`): spiegano il perché, non ripetono il nome. I file del template che hanno commenti in inglese si sistemano quando li si tocca per altro, senza una PR apposta.

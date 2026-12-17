@@ -1,0 +1,576 @@
+# Guida ai pattern del template
+
+Il docente ci ha chiesto di riportare il progetto il più possibile sul **template del corso** ([onitsmart/Unibo-Template](https://github.com/onitsmart/Unibo-Template), commit `c626ada`) e sul modo di sviluppare visto nei laboratori, anche rinunciando a sicurezza e ad altre comodità. Questa guida è il riferimento per ogni PR di allineamento: per ogni pattern dice **che cosa fa, com'è nel template, com'è da noi oggi, come deve diventare** e quali **difetti del template non vanno copiati**.
+
+Com'è fatto il template in generale e come l'abbiamo adattato: [template-e-adattamento.md](./template-e-adattamento.md). Se i due documenti si contraddicono su un punto che una PR di allineamento ha cambiato, vale questa guida e la PR aggiorna anche l'altro.
+
+## Come si usa
+
+- Ogni sezione ha lo stesso schema: **Che cosa fa** · **Template** (estratto breve con il file) · **Da noi** (oggi → dopo) · **Non copiare**.
+- I riferimenti `file:riga` del template valgono per il commit `c626ada`. Gli estratti sono corti apposta: per il resto aprite il file del template sul vostro computer.
+- Gli esempi «dopo» sono la forma da raggiungere. Controllate sempre nomi e firme sul codice reale prima di scrivere: se un esempio non compila, vale il codice del repo e si corregge la guida.
+- **Prima di una PR: rifate i conteggi** (quanti `record`, quanti `new XService(`, ecc.). I numeri in questa guida sono del 17/12/2026 e cambiano a ogni PR.
+- Scegliete **un pattern per volta**: una PR di allineamento cambia una cosa sola, con la lista chiusa dei file indicata nell'issue.
+
+## I difetti del template da non importare
+
+Il template è un punto di partenza didattico e ha difetti. Si copia la **forma**, non questi errori. Ogni sezione richiama i suoi; qui l'elenco completo, con la sigla usata nelle issue.
+
+| Sigla | Dove | Problema | Cosa facciamo |
+|---|---|---|---|
+| D-01 | `UsersController.cs:80-83` | `catch (Exception e)` mostra `e.Message` e nasconde qualunque bug come errore di validazione | catturare solo `OperazioneNonConsentitaException` |
+| D-02 | `UsersController.cs:94-102` | `Delete` non cancella, ma dice «Utente cancellato» | ogni azione fa quello che dice, con un `Handle` e un test |
+| D-03 | `PagingViewModel.cs`, `IndexViewModel.cs:47` | `GetRoute()` usa `.GetAwaiter().GetResult()` (blocca, rischio deadlock) | `GetRoute()` asincrono |
+| D-04 | `_TemplateDbContext.cs:15` | il seed gira nel costruttore del `DbContext`, a ogni richiesta | seed una volta sola all'avvio |
+| D-05 | `Edit.cshtml:50-81` | nel form di modifica manca `<input asp-for="Id" hidden>`: ogni salvataggio crea un nuovo record | `Id` nascosto sempre presente |
+| D-06 | `User.Commands.cs:25-30` | `Email` mai aggiornata in modifica; `Id` inesistente crea un record nuovo | in modifica si aggiornano tutti i campi; `Id` inesistente = errore |
+| D-07 | `AuthenticatedBaseController.cs:42-43`, `LoginController.cs:40, :98` | `SignInAsync`/`SignOutAsync` senza `await` | sempre `await` |
+| D-08 | `AuthenticatedBaseController.cs:31, :51-54` | `try { } catch (Exception) { throw; }` inutile; `.First()` sul claim lancia se manca | nessun `try` vuoto, claim letto con controllo |
+| D-09 | `LoginController.cs:47, :58` | `Redirect(returnUrl)` senza `Url.IsLocalUrl`: open redirect | sempre `Url.IsLocalUrl` (già così da noi) |
+| D-10 | `Login.cshtml` | niente mostra l'errore `LoginError` messo nel `ModelState` | messaggio visibile |
+| D-11 | `Alerts.cs:177` | il testo dell'alert entra in una stringa JS tra apici senza escape: un apice rompe lo script | escape del testo nei toast |
+| D-12 | `Paging.cs:37-39` | `ApplyPaging` non pagina se `OrderBy` è vuoto | ordinamento di default sempre presente |
+| D-13 | `User.Queries.cs:84, :112` | `Contains(…, StringComparison.OrdinalIgnoreCase)` non verificato con un database SQL | va bene con InMemory; da rivedere se cambia provider |
+| D-14 | `User.cs:31` | SHA-256 senza sale | solo per la demo, dichiarato |
+| D-15 | `_PagingPartial.cshtml:36` | chiama `onit.navigateUrlWithoutHystory`, che non esiste (esiste `utilities.…`) | `utilities.navigateUrlWithoutHystory` |
+| D-16 | `site.ts:20, :38` | `postJsonT/getJsonT` usano `this.postJson` dentro una funzione di namespace: `this` non è il namespace | chiamare `utilities.postJson` per nome |
+| D-17 | `Edit.cshtml:110`, `TemplateHub.cs:21` | per un record nuovo `Id` è vuoto e `JoinGroup` parte senza argomento | `JoinGroup` solo con un `Guid` valido |
+| D-18 | `Startup.cs:87` | `UseExceptionHandler("/Home/Error")` ma nessuna action `Error` | la pagina di errore esiste |
+| D-19 | `HomeController.cs:23` | `Referer.ToString()` lancia se manca l'header | controllo del valore nullo |
+| D-20 | `SignalRPublishDomainEvents.cs:25-32` | `catch RuntimeBinderException` ignora in silenzio un evento senza `When` | log dell'evento non gestito |
+| D-21 | `UsersController.cs:25` | l'unbinder si registra nel costruttore a ogni richiesta | registrazione una volta sola |
+| D-22 | `IndexViewModel.cs:32-45` | `ToUsersIndexQuery()` non imposta `IdCurrentUser` | il ViewModel riceve l'utente corrente |
+| D-23 | `_LayoutHtml.cshtml:6` | titolo fisso `- OnModuli`, residuo di un altro prodotto | titolo `PortPlanner` |
+| D-24 | `Startup.cs:100-108` | il file provider espone `node_modules` e **tutta** `Areas` (anche `.cs` e `.cshtml`) come file statici | espone solo le estensioni di front-end (`.js`, `.css`, `.map`) |
+| D-25 | `EditViewModel.cs:15-23` | nessun `[Required]`/`[EmailAddress]`/`[MaxLength]` sul ViewModel di modifica | validazione sul ViewModel |
+
+---
+
+## 1. Servizio `partial` con solo il `DbContext`
+
+**Che cosa fa.** Un servizio per area funzionale (`TeamService`, `AnagraficaService`…) raccoglie le operazioni in due file: `X.Queries.cs` per le letture, `X.Commands.cs` per le scritture. Dipende **solo** dal `DbContext`: non riceve altri servizi.
+
+**Template** (`Services/Shared/_SharedService.cs:3-11`):
+```csharp
+public partial class SharedService
+{
+    TemplateDbContext _dbContext;
+    public SharedService(TemplateDbContext dbContext) { _dbContext = dbContext; }
+}
+```
+Il prefisso `_` nel nome del file tiene `_SharedService.cs` in cima alla cartella. Registrazione: `container.AddScoped<SharedService>();` in `Container.cs`.
+
+**Da noi.**
+- Oggi alcuni servizi si costruiscono a vicenda, con parametri opzionali e `new` nascosti:
+  ```csharp
+  public TeamService(PortPlannerDbContext dbContext, TeamMutationGate mutationGate = null,
+      AssenzeService assenze = null, TurniService turni = null)
+  { _assenze = assenze ?? new AssenzeService(dbContext); ... }
+  ```
+- Dopo:
+  ```csharp
+  public partial class TeamService
+  {
+      private readonly PortPlannerDbContext _dbContext;
+      public TeamService(PortPlannerDbContext dbContext) { _dbContext = dbContext; }
+  }
+  ```
+- Una query che oggi chiede a un altro servizio si scrive inline sul `DbContext`:
+  ```csharp
+  var assenti = await _dbContext.Assenze
+      .Where(a => a.Stato == StatoAssenza.Approvata && a.DipendenteId == id && a.Dal <= fine && a.Al >= inizio)
+      .ToListAsync();
+  ```
+- **Logica condivisa tra servizi** (per esempio scollegare le richieste da un'assegnazione): una **funzione statica accanto all'entità**, come `User.IsMatchWithPassword` nel template. Riceve il `DbContext` del chiamante e non fa `SaveChanges`: lo fa il servizio, una volta.
+  ```csharp
+  // Services/Shared/Richiesta.cs
+  public static void ScollegaDaAssegnazioni(PortPlannerDbContext db, IEnumerable<Guid> assegnazioniIds) { ... }
+  // nel servizio
+  Richiesta.ScollegaDaAssegnazioni(_dbContext, ids);
+  await _dbContext.SaveChangesAsync();
+  ```
+
+**Non copiare.** Niente: la forma è semplice e corretta. Attenzione solo a non portare dentro un altro servizio «per comodità».
+
+---
+
+## 2. `Query(qry)` e `Handle(cmd)` con oggetti richiesta e DTO
+
+**Che cosa fa.** Ogni operazione è una classe richiesta e, per le letture, una classe DTO. Il metodo si chiama sempre `Query` (letture) o `Handle` (scritture): è il **tipo del parametro** a scegliere l'operazione (overload). Il DTO restituito non è mai l'entità.
+
+**Template** (`User.Queries.cs:10-68, :77, :105`):
+```csharp
+public class UsersIndexQuery { public Guid IdCurrentUser {get;set;} public string Filter {get;set;} public Paging Paging {get;set;} }
+public class UsersIndexDTO { public IEnumerable<User> Users {get;set;} public int Count {get;set;}
+    public class User { public Guid Id {get;set;} public string Email {get;set;} }
+}
+public async Task<UsersIndexDTO> Query(UsersIndexQuery qry) { ... }   // lettura
+public async Task<Guid> Handle(AddOrUpdateUserCommand cmd) { ... }    // scrittura
+```
+Il DTO annida le righe (`UsersIndexDTO.User`) ed espone `Count`. Il DTO si costruisce con `.Select(x => new UsersIndexDTO.User { ... })`. Le richieste e i DTO stanno nello stesso file del servizio, sopra la classe.
+
+**Da noi.**
+- **Classi con `get; set;`, non `record`.** Il template non usa mai i `record`.
+  ```csharp
+  // prima
+  public sealed record CambiaContrattoCommand(Guid DipendenteId, TipoContratto Tipo, ...);
+  var cmd = new CambiaContrattoCommand(id, tipo, ...);
+  var altro = cmd with { Confermato = true };
+
+  // dopo
+  public class CambiaContrattoCommand { public Guid DipendenteId {get;set;} public TipoContratto Tipo {get;set;} }
+  var cmd = new CambiaContrattoCommand { DipendenteId = id, Tipo = tipo };
+  ```
+  Con un `record`, due comandi uguali per valore sono uguali (`==`). Con una classe no: prima di convertire cercate `with {`, `==` tra DTO e `Assert.Equal` su oggetti interi nei test. Eccezione: `ChiaveSlot` resta `struct` (è chiave di dizionario).
+- Un'operazione = una richiesta + un `Query`/`Handle`. Niente metodi con nomi diversi per la stessa famiglia (`GetTeam`, `LoadTeam`…).
+
+**Non copiare.** D-06: `Handle` che aggiorna solo alcuni campi o crea un record nuovo se l'`Id` non esiste. In modifica si aggiornano tutti i campi e un `Id` sconosciuto è un errore.
+
+---
+
+## 3. Filtro, conteggio e paginazione nella query
+
+**Che cosa fa.** Una query elenco costruisce la `IQueryable`, applica il filtro, **calcola `Count` prima del paging**, poi applica ordinamento e pagina.
+
+**Template** (`User.Queries.cs:107-128`):
+```csharp
+var queryable = _dbContext.Users.Where(x => x.Id != qry.IdCurrentUser);
+if (string.IsNullOrWhiteSpace(qry.Filter) == false)
+    queryable = queryable.Where(x => x.Email.Contains(qry.Filter, StringComparison.OrdinalIgnoreCase));
+return new UsersIndexDTO {
+    Users = await queryable.ApplyPaging(qry.Paging).Select(...).ToArrayAsync(),
+    Count = await queryable.CountAsync() };
+```
+`Paging` (`{Page=1, PageSize=128, OrderBy, OrderByDescending, OneMoreItem}`) e le estensioni `ApplyPaging`/`ApplyOrder` stanno in `Infrastructure/Paging.cs` e usano `System.Linq.Dynamic.Core` per ordinare con il nome di una proprietà come stringa.
+
+**Da noi.** Oggi ogni elenco pagina a mano (10 elementi fissi, tutto in memoria, `Math.Clamp`). Dopo: `ApplyPaging` e `Count` come sopra. Il default sarà 25 per pagina (come il template); le paginazioni «con persone senza team in fondo» e simili si perdono.
+
+**Non copiare.** D-12: se `OrderBy` è vuoto `ApplyPaging` non pagina. Mettete sempre un ordinamento di default nel costruttore del ViewModel. D-13: `Contains(…, StringComparison)` va con InMemory; se cambia il provider si rivede.
+
+---
+
+## 4. Eccezione di dominio tipizzata
+
+**Che cosa fa.** Un'unica eccezione per «l'operazione non è consentita», lanciata dal servizio e catturata **solo** dai controller. Un bug del codice (`NullReferenceException`, un `SingleAsync` senza risultato) non deve arrivare all'utente come un messaggio gentile.
+
+**Template** (`LoginException.cs:5-8`, `LoginController.cs:86`):
+```csharp
+catch (LoginException e) { ModelState.AddModelError(LoginErrorModelStateKey, e.Message); }
+```
+
+**Da noi.**
+- Oggi: `InvalidOperationException` (46 punti), `ConflittoUndoTeamException` (23), `ScritturaUndoTeamException` (2), un dizionario `Errori`, e controller che catturano `InvalidOperationException`.
+- Dopo: i servizi lanciano solo `OperazioneNonConsentitaException`; i controller catturano solo quella.
+  ```csharp
+  catch (OperazioneNonConsentitaException e) { ModelState.AddModelError(string.Empty, e.Message); }
+  ```
+- Le **regole contrattuali producono avvisi, mai blocchi**: restano avvisi nel risultato. L'eccezione è per i blocchi veri (stessa persona su due siti nello stesso slot, ecc.).
+
+**Non copiare.** D-01: mai `catch (Exception)`. Se un errore è un bug, deve fermarsi con un 500 e finire nei log.
+
+---
+
+## 5. Entità e `DbContext`
+
+**Che cosa fa.** Un'entità per file, nella cartella del servizio a cui appartiene; il `DbContext` ha un `DbSet` per entità e basta.
+
+**Template** (`Services/Shared/User.cs:9-36`, `_TemplateDbContext.cs:7-19`):
+```csharp
+public class User {
+    [Key] [DatabaseGenerated(DatabaseGeneratedOption.Identity)] public Guid Id { get; set; }
+    public string Email { get; set; } ...
+    public bool IsMatchWithPassword(string password) { ... }
+}
+public class TemplateDbContext : DbContext {
+    public DbSet<User> Users { get; set; }   // nessun OnModelCreating
+}
+```
+`Guid Id` con `[Key]` e `[DatabaseGenerated]`, solo proprietà, l'unica logica è un metodo sull'entità. Nessuna relazione scritta, nessun indice, nessun `[Required]`/`[MaxLength]`.
+
+**Da noi.**
+- Oggi: 36 file in `Domain/` (`namespace PortPlanner.Domain`), `DbContext` con 15 configurazioni Fluent (11 `DeleteBehavior.Restrict`) e logica (`ScollegaRichiesteDaAssegnazioni`).
+- Dopo:
+  ```csharp
+  namespace PortPlanner.Services.Shared;     // file Services/Shared/Team.cs
+  public class Team { /* un'entità per file */ }
+
+  public partial class PortPlannerDbContext : DbContext
+  {
+      public DbSet<Team> Team { get; set; }   // solo DbSet, nessuna configurazione Fluent
+  }
+  ```
+- **Conseguenza da gestire.** Le 11 `Restrict` oggi impediscono di cancellare un dipendente o un team con storico. Senza, EF InMemory applica il cascade di default alle relazioni obbligatorie: cancellare un team potrebbe portarsi via slot e assegnazioni **senza errori**. Prima di toglierle si scrivono test sulle cancellazioni (cosa succede cancellando un team, una barca, un dipendente con turni) e il controllo passa nei servizi.
+- Enum, `DateOnly` e chiavi composite possono richiedere un'annotazione: si controlla con i test del modello (`ModelloAnagraficaTests`, `ModelloPianificazioneTests`).
+
+**Non copiare.** D-04: il seed nel costruttore del `DbContext`. Il seed (`DataGenerator`) gira una volta all'avvio, non a ogni richiesta. Ogni entità nuova va aggiunta al seed, altrimenti la demo parte vuota.
+
+---
+
+## 6. Controller sottile e ViewModel che si mappa
+
+**Che cosa fa.** Il controller non usa mai il `DbContext`. Ogni azione ha sempre la stessa forma: dal ViewModel si costruisce la richiesta, si chiama il servizio, il ViewModel si riempie col risultato, si restituisce la vista. Il ViewModel è l'**unico** posto che traduce tra DTO del servizio e interfaccia.
+
+**Template** (`UsersController.cs:12-35`, `EditViewModel.cs:25-52`, `IndexViewModel.cs:26-45`):
+```csharp
+[HttpGet]
+public virtual async Task<IActionResult> Index(IndexViewModel model)
+{
+    var users = await _sharedService.Query(model.ToUsersIndexQuery());
+    model.SetUsers(users);
+    return View(model);
+}
+```
+```csharp
+public void SetUser(UserDetailDTO dto) { if (dto != null) { Id = dto.Id; Email = dto.Email; } }
+public AddOrUpdateUserCommand ToAddOrUpdateUserCommand() => new AddOrUpdateUserCommand { Id = Id, Email = Email, ... };
+public string ToJson() { return Infrastructure.JsonSerializer.ToJsonCamelCase(this); }
+```
+Le etichette sono `[Display(Name = "Nome")]` sulle proprietà. Le righe di un elenco sono classi dedicate costruite dal DTO (`UserIndexViewModel(UsersIndexDTO.User)`). Il ViewModel con il generatore `.d.ts` porta `[TypeScriptModule("Area.Cartella.Server")]`.
+
+**Da noi.**
+- Oggi il controller costruisce il comando a mano e molti form espongono i comandi del Core direttamente in `[FromBody]` (rischio di over-posting: il browser potrebbe riempire campi che non doveva).
+  ```csharp
+  var comando = new CreaTeamCommand { Nome = nome, CapogruppoId = capogruppoId.Value };
+  ```
+- Dopo:
+  ```csharp
+  public class TeamEditViewModel
+  {
+      public Guid? Id { get; set; }
+      public string Nome { get; set; }
+      public Guid? CapogruppoId { get; set; }
+      public CreaTeamCommand ToCreaTeamCommand() => new() { Nome = Nome, CapogruppoId = CapogruppoId ?? Guid.Empty };
+  }
+  var team = await _teamService.Handle(model.ToCreaTeamCommand());
+  ```
+- Regola: i **comandi del Core non si usano come modello del form**. Il form ha il suo ViewModel.
+
+**Non copiare.** D-22: `ToXxxQuery()` deve ricevere dal controller i dati che non stanno nel form (utente corrente, ecc.); non lasciare `Guid.Empty`. D-25: il ViewModel di modifica ha `[Required]`/`[MaxLength]`.
+
+---
+
+## 7. `Edit(Guid? id)` unico e Post-Redirect-Get con `Alerts`
+
+**Che cosa fa.** Una sola azione `Edit` serve per creare e per modificare: `id` assente vuol dire «nuovo». `New()` rimanda a `Edit()`. Il POST **non restituisce mai una vista**: valida, esegue, mette un messaggio e fa **redirect** (Post-Redirect-Get). Così il refresh non rimanda il form e gli errori sopravvivono al redirect.
+
+**Template** (`UsersController.cs:37-102`):
+```csharp
+[HttpGet] public virtual IActionResult New() { return RedirectToAction(Actions.Edit()); }
+[HttpGet] public virtual async Task<IActionResult> Edit(Guid? id)
+{
+    var model = new EditViewModel();
+    if (id.HasValue) model.SetUser(await _sharedService.Query(new UserDetailQuery { Id = id.Value }));
+    return View(model);
+}
+// POST: se ModelState.IsValid -> Handle -> Alerts.AddSuccess(this, "...");
+//       eccezione -> ModelState.AddModelError(string.Empty, e.Message);
+//       non valido -> Alerts.AddError(this, "Errore in aggiornamento");
+//       SEMPRE RedirectToAction(Actions.Edit(model.Id))
+```
+La vista distingue i due casi con `Model.Id != null`: titolo diverso, menu «Altre azioni» solo in modifica. `Id` è `Guid?` anche nel command e `Handle` fa upsert.
+
+**Come passano i messaggi attraverso il redirect.** Due filtri sul controller base (`[Alerts]`, `[ModelStateToTempData]`):
+- `[Alerts]` (`Alerts.cs:113-153`): dopo un redirect serializza i messaggi in `TempData` e li rilegge nella richiesta successiva. API: `Alerts.AddInfo/AddSuccess/AddWarning/AddError(this, testo[, millisecondi])`.
+- `[ModelStateToTempData]` (`ModelStateToTempData.cs:13-51`): su redirect con `ModelState` non valido salva valori tentati ed errori, e li rimette nel `ModelState` sulla vista.
+- Il layout mostra i messaggi come toast (`@this.RenderAlertsWithToastify()`).
+
+**Da noi.**
+- Oggi: `Nuovo`/`Modifica`/`Salva` in Utenti; `Crea`/`Modifica`/`Elimina` come tre modali in Team; il `Salva` su errore ritorna una vista (niente PRG); 31 azioni sono POST JSON `[FromBody]` con un helper `Esegui<T>` che il JS poi trasforma in toast.
+- Dopo:
+  ```csharp
+  [HttpGet] public virtual IActionResult New() => RedirectToAction(Actions.Edit());
+  [HttpGet] public virtual async Task<IActionResult> Edit(Guid? id) { /* SetXxx solo se id.HasValue */ return View(model); }
+  [HttpPost] public virtual async Task<IActionResult> Edit(TeamEditViewModel model)
+  {
+      if (!ModelState.IsValid) { Alerts.AddError(this, "Controlla i dati"); return RedirectToAction(Actions.Edit(model.Id)); }
+      try
+      {
+          var risultato = await _teamService.Handle(model.ToCreaTeamCommand());
+          Alerts.AddSuccess(this, "Team creato");
+          return RedirectToAction(Actions.Edit(risultato.TeamId));
+      }
+      catch (OperazioneNonConsentitaException e) { ModelState.AddModelError(string.Empty, e.Message); }
+      return RedirectToAction(Actions.Edit(model.Id));
+  }
+  ```
+- Nel form: `<input asp-for="Id" type="hidden" />` sempre presente.
+- Le modali di Team diventano una pagina `Edit`.
+- **Il toast «Annulla» resta un requisito del progetto** anche se il template non lo ha. Si fa con un form «Annulla» nel toast che porta un **token** dello `UndoStore` (monouso, legato all'utente, con scadenza). Il token non è un token anti-CSRF.
+
+**Non copiare.** D-01 (`catch (Exception)`), D-02 (`Delete` che non cancella), D-05 (manca l'`Id` nascosto), D-11 (apici nei messaggi dei toast: serve l'escape), D-10 (l'errore del login deve vedersi).
+
+---
+
+## 8. Rotte tipizzate con SG4MVC
+
+**Che cosa fa.** Le URL non si scrivono come stringhe: le genera SG4MVC (un generatore di codice) a partire dai controller. Rinominare un'azione fa **non compilare** i punti che la usano, invece di rompersi a runtime con un 404.
+
+**Template** (`UsersController.cs:40, :91, :101`; `Index.cshtml:13, :44`):
+```csharp
+return RedirectToAction(Actions.Edit());              // nel controller, azione dello stesso controller
+return RedirectToAction(Actions.Edit(model.Id));      // con parametri
+```
+```cshtml
+<a href="@Url.Action(MVC.Example.Users.Edit(user.Id))">Modifica</a>   @* nelle view e fuori dal controller *@
+```
+Con un'area: `MVC.<Area>.<Controller>.<Azione>()`. Senza area: `MVC.<Controller>.<Azione>()`. Requisiti, **già soddisfatti da noi**: pacchetto `SG4MVC`, `[assembly: Sg4Mvc.GenerateSg4Mvc]`, controller `partial`, azioni `public virtual`. Come funziona: ogni controller `partial` riceve a build una seconda metà generata. `MVC.Dashboard.Index()` **non esegue** l'azione: restituisce un oggetto che descrive controller, azione e parametri, e `RedirectToAction` o `Url.Action` lo trasformano in rotta.
+
+**Da noi.** Oggi ci sono ~45 `RedirectToAction(nameof(...))` nei controller, ~63 `asp-action="..."` nelle view e ~43 URL a mano nel JS e nelle view. Dopo:
+```csharp
+return RedirectToAction(Actions.Index(team.Id));          // al posto di nameof(Index)
+```
+```cshtml
+<a href="@Url.Action(MVC.Capogruppo.Avvisi.Index())">Avvisi</a>   @* al posto di href="/Capogruppo/Avvisi/Index" *@
+```
+Il JS non scrive gli URL: li legge da `data-url-*` messi dalla vista.
+```cshtml
+<div id="griglia" data-url-segna="@Url.Action(MVC.Supervisore.DettaglioGiorno.Segna())"></div>
+```
+```typescript
+const radice = document.getElementById("griglia")!;
+await utilities.postJson(radice.dataset.urlSegna!, dati);
+```
+**Da verificare nella prima PR di rotte:** se `RedirectToAction(Actions.X())` ritorna `RedirectToActionResult` o `RedirectToRouteResult`: due test (`TeamWebTests`, `UtenteIdControllerTests`) controllano `ActionName` su un `RedirectToActionResult`.
+
+**Non copiare.** Niente di specifico, ma attenzione a D-03 se si usa `GetRoute()` (sezione 11).
+
+---
+
+## 9. `AuthenticatedBaseController` e identità
+
+**Che cosa fa.** La base di tutti i controller autenticati: `[Authorize]`, `[Alerts]`, `[ModelStateToTempData]`, `[ResponseCache(NoStore)]`. Mette in `ViewData` un'**identità** (`IdentitaViewModel`: email e avatar) che il layout mostra.
+
+**Template** (`Areas/AuthenticatedBaseController.cs:13-55`):
+```csharp
+[Authorize] [Alerts] [ModelStateToTempData] [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+public partial class AuthenticatedBaseController : Controller
+{
+    protected IdentitaViewModel Identita => (IdentitaViewModel)ViewData[IdentitaViewModel.VIEWDATA_IDENTITACORRENTE_KEY];
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {   /* legge solo il claim Email e lo mette in ViewData */ }
+}
+```
+Il claim `NameIdentifier` (l'Id utente) viene scritto al login ma **nessun codice del template lo legge**.
+
+**Da noi.**
+- Oggi la base fa query a ogni azione e, per Supervisore e Capogruppo, anche una **scrittura** (`PreparaRichieste`: passa le richieste scadute a `Scaduta` e crea avvisi). In più `Startup.AggiornaAccesso` rivalida il cookie con 3 query a ogni richiesta.
+- Dopo: la base legge solo l'email; `DipendenteId` e `TeamId` si leggono dal database nel controller che ne ha bisogno; i badge (richieste, avvisi, notifiche) arrivano da un GET `Conteggio` e si aggiornano via SignalR; `AggiornaAccesso` sparisce.
+- `UtenteId` (l'Id dal claim `NameIdentifier`) **resta**: il template lo scrive al login, ed è già un solo metodo nella base.
+- **La scadenza delle richieste non si scrive più.** All'inizio dello slot una richiesta ancora `InAttesa` si mostra come «Rifiutata (scaduta)», calcolata in lettura; nel database resta `InAttesa`.
+  ```csharp
+  public bool ScadutaPerTempo => Stato == StatoRichiesta.InAttesa && Oggi >= InizioSlot;
+  public StatoRichiesta StatoEffettivo => ScadutaPerTempo ? StatoRichiesta.Rifiutata : Stato;
+  ```
+  Filtri e badge usano `StatoEffettivo`; `Handle(Accetta)` rifiuta una richiesta scaduta. Spariscono la scheda «Scadute» e l'avviso al capogruppo. **È una regola di dominio che cambia:** la PR che lo fa aggiorna `docs/02-progettazione/specifiche-dettagliate.md` nella stessa PR.
+
+**Non copiare.** D-07: `SignOutAsync` senza `await`. D-08: `try/catch (Exception) { throw; }` inutile e `.First()` sul claim che lancia se manca.
+
+---
+
+## 10. Login e cookie
+
+**Che cosa fa.** Login con cookie. `LoginController` non deriva da `AuthenticatedBaseController` e ha solo `[Alerts] [ModelStateToTempData] [ResponseCache]`. Un login sbagliato non restituisce una vista: mette un errore nel `ModelState` e fa redirect al GET.
+
+**Template** (`LoginController.cs:30-102`):
+```csharp
+// POST Login: ModelState valido -> Query(CheckLoginCredentialsQuery) -> LoginAndRedirect
+// catch (LoginException e) -> ModelState.AddModelError("LoginError", e.Message) -> RedirectToAction(MVC.Login.Login())
+// LoginAndRedirect: claims NameIdentifier + Email, SignInAsync con IsPersistent = rememberMe e scadenza 3 mesi
+// POST Logout: SignOutAsync, Alerts.AddSuccess, redirect al login (form POST nascosto nel layout)
+```
+
+**Da noi.** La forma c'è già. Da sistemare nella PR di login: `await` su `SignInAsync` e `SignOutAsync`, la pagina `/Home/Error` (oggi manca, vedi D-18), il messaggio di `LoginError` visibile. **Tenere** `Url.IsLocalUrl(returnUrl)`, che il template non ha.
+
+**Non copiare.** D-07, D-09, D-10, D-18.
+
+---
+
+## 11. Paginazione dei ViewModel
+
+**Che cosa fa.** Ogni elenco ha un ViewModel che eredita da `PagingViewModel`, che porta pagina, dimensione, ordinamento e costruisce i link (prima, indietro, avanti, ultima, cambio dimensione, ordinamento per colonna con l'icona giusta). I filtri sono un `form method="get"` con `asp-for` sulle proprietà del ViewModel; «Azzera ricerca» è un form GET vuoto.
+
+**Template** (`IndexViewModel.cs:12-19, :47-51`, `PagingViewModel.cs:13-185`, `Index.cshtml:44, :58-59, :103`):
+```csharp
+public class IndexViewModel : PagingViewModel { public string Filter { get; set; }
+    public override IActionResult GetRoute() => MVC.Example.Users.Index(this).GetAwaiter().GetResult();   // <- D-03
+    public string OrderbyUrl<TProperty>(IUrlHelper url, Expression<Func<UserIndexViewModel, TProperty>> expression) => base.OrderbyUrl(url, expression);
+}
+```
+```cshtml
+<partial name="@MVC.Shared.Views._PagingPartialFilter" model="Model" />   @* sopra la tabella *@
+<th><a href="@Model.OrderbyUrl(Url, r => r.Email)" class="@Model.OrderbyCss(Context, r => r.Email)">Email</a></th>
+<partial name="@MVC.Shared.Views._PagingPartial" model="Model" />          @* nel tfoot *@
+```
+Valori di default: pagina 1, 25 elementi, `{15, 25, 50, 100}`. L'ordinamento iniziale si imposta nel costruttore del figlio. Serve `SimplePropertyModelUnbinder` per ricostruire l'URL dal ViewModel (`MVC.X.Y(model)` → query string): registrato **una volta**, con attributi `[Include]`, `[ParseDate]`, `[IgnoreUnbind]` per collezioni, date ed esclusioni.
+
+**Da noi.** Oggi paginazione a mano con 9-10 filtri come `<input>`. Dopo: ViewModel che eredita da `PagingViewModel`, `Query` con `Paging`, tabella con `OrderbyUrl`/`OrderbyCss`, i due partial. Si perdono «persone senza team in fondo» e il clamp; il default da 10 a 25.
+
+**Non copiare.** D-03 (`GetResult()`), D-12 (ordinamento vuoto), D-15 (`onit.navigate…`), D-21 (unbinder registrato a ogni richiesta). Se `PageSize <= 0` o `Page <= 0`, correggere i valori.
+
+---
+
+## 12. Eventi in tempo reale (SignalR)
+
+**Che cosa fa.** Il controller riceve `IPublishDomainEvents` nel costruttore e, dopo un `Handle` riuscito, pubblica un **evento di dominio** (oggetto semplice). Il publisher lo inoltra al gruppo giusto; la pagina interessata si aggiorna.
+
+**Template** (`UsersController.cs:72-78`, `SignalRPublishDomainEvents.cs:9-39`, `TemplateHub.cs:6-29`, `signalRConnectionManager.ts:3-120`):
+```csharp
+await _publisher.Publish(new NewMessageEvent { IdGroup = model.Id.Value, IdUser = model.Id.Value, IdMessage = Guid.NewGuid() });
+
+public Task Publish(object evnt) {                                  // dispatch dinamico
+    try { return ((dynamic)this).When((dynamic)evnt); }
+    catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return Task.CompletedTask; } }
+public Task When(NewMessageEvent e) => GetTemplateGroup(e.IdGroup).NewMessage(e.IdUser, e.IdMessage);
+
+[Authorize] public class TemplateHub : Hub<ITemplateClientEvent> {
+    public async Task JoinGroup(Guid idGroup) => await Groups.AddToGroupAsync(Context.ConnectionId, idGroup.ToString());
+    public async Task LeaveGroup(Guid idGroup) => await Groups.RemoveFromGroupAsync(Context.ConnectionId, idGroup.ToString()); }
+```
+Per ogni nuovo evento si aggiunge un overload `When(XEvent)`. Lato client, `SignalRConnectionManager` gestisce connessione, ingresso nel gruppo con `invoke(joinMethod, param)` e riconnessione automatica fino a 60 s, mostrando i div `#lostConnection` e `#lostConnectionManualRetry` della vista.
+
+**Da noi.**
+- Oggi 0 controller ricevono il publisher; 36 chiamate vanno a un `GetService<IPublishDomainEvents>()` nella base (può restituire `null` in silenzio); `pp-tempo-reale.ts` (~100 righe, debounce, polling a 30 s); i gruppi li decide il server dal claim del login.
+- Dopo:
+  ```csharp
+  public TeamController(TeamService teamService, IPublishDomainEvents publisher) { ... }
+  await _publisher.Publish(new HomeAggiornataEvent());
+  ```
+  ```typescript
+  // una classe TypeScript per pagina, accanto alla vista
+  module Supervisore.Home {
+      export class indexVueModel {
+          constructor(public hub: any, public model: Server.indexViewModel) {
+              hub.on("HomeAggiornata", async () => { /* rileggi con utilities.getJsonT */ });
+          }
+      }
+  }
+  ```
+- I gruppi sono tutti `Guid` e li sceglie il **client** con `JoinGroup(Guid)`.
+- Gli eventi non portano dati sensibili: avvisano che qualcosa è cambiato, la pagina rilegge dal server con una GET autenticata.
+
+**Non copiare.** D-17: `JoinGroup` non deve partire senza un `Guid` valido (per un record nuovo l'`Id` è vuoto). D-20: l'evento senza `When` va **loggato**, non ignorato in silenzio; il `catch` copre solo «nessun handler», non gli errori dentro il metodo.
+
+---
+
+## 13. Front-end per pagina: Seed JSON, classe TypeScript, Vue 2
+
+**Che cosa fa.** Ogni pagina con comportamento ha: un `.ts` accanto alla vista, i dati iniziali nel markup (`Seed_JSON`), una `new Vue` che li prende. Le pagine senza interazione non hanno una sezione `scripts`.
+
+**Template** (`Edit.cshtml:98-123`, `Edit.ts:1-11`):
+```cshtml
+@section scripts {
+    <script src="/js/bundle-vue.js" asp-append-version="true"></script>
+    <script src="~/Areas/Example/Users/Edit.js" asp-append-version="true"></script>
+    <script type="application/json" id="Seed_JSON">@Html.Raw(Model.ToJson())</script>
+    <script type="text/javascript">
+        var editModel = new Example.Users.editVueModel(signalRManager.connection, JSON.parse(document.getElementById("Seed_JSON").innerText));
+        var vueModel = new Vue({ el: '#pageId', data: editModel, computed: { } });
+    </script>
+}
+```
+```typescript
+module Example.Users {
+    export class editVueModel { constructor(public hub: any, public model: Example.Users.Server.editViewModel) { } }
+}
+```
+Il costruttore con `public` rende `hub` e `model` i `data` di Vue. `tsconfig` ha `module: none`: niente `import`, namespace `module X.Y {}` globali. `#pageId` è l'id del `div` radice nel layout. Il `.js` compilato si serve da `/Areas/...` grazie al file provider composito.
+
+**Da noi.** Vue **2** (non Vue 3: attenzione agli esempi online). Una classe per pagina; i quattro componenti Vue già esistenti (`pp-griglia`, `pp-pianificazione`, `pp-card-barca`, `pp-altezza`) restano; gli script inline nei layout vanno in `.ts`. Il `.js` generato si committa (serve Visual Studio per rigenerarlo).
+
+**Non copiare.** D-24: il file provider del template serve **tutta** `Areas` come file statici, compresi `.cs` e `.cshtml`. Esporre solo le estensioni di front-end.
+
+---
+
+## 14. Utilità JavaScript globali (`utilities.*`)
+
+**Che cosa fa.** Un namespace `utilities` in `site.ts` con le chiamate al server già pronte: `postJson/postJsonT`, `getJson/getJsonT` (con header `X-Requested-With: XMLHttpRequest`), `navigateUrlWithoutHystory`, `composeRelativeUrlWithParams`, `alertError/Info/Warning/Success` (che usano `Toastify`).
+
+**Template** (`site.ts:3-173`). Si usa così, mai con `fetch` a mano:
+```typescript
+const dati = await utilities.getJsonT<MioDto>(url);
+await utilities.postJson(url, { id: id });
+utilities.alertSuccess("Fatto");
+```
+
+**Da noi.** Oggi `utilities.*` ha 0 usi e ci sono 10 `fetch` a mano. Dopo: tutte le chiamate passano da `utilities`. Il bundle `bundle-global.js` include `site.js`.
+
+**Non copiare.** D-16: dentro `postJsonT`/`getJsonT` il template chiama `this.postJson`, ma `this` non è il namespace: chiamare `utilities.postJson` per nome. D-11: l'`alert*` mette il testo tra apici senza escape.
+
+---
+
+## 15. `Container.cs`, `Startup` e pipeline
+
+**Che cosa fa.** `Container.RegisterTypes` è l'**unico** punto che registra i servizi applicativi. Il `DbContext` si registra a parte in `Startup`.
+
+**Template** (`Container.cs:9-16`, `Startup.cs:35-117`):
+```csharp
+container.AddScoped<SharedService>();
+container.AddScoped<IPublishDomainEvents, SignalrPublishDomainEvents>();
+```
+Ordine della pipeline: `UseExceptionHandler`/`UseHsts`/`UseHttpsRedirection` fuori da Development, `UseRequestLocalization`, `UseRouting`, `UseSession`, `UseAuthentication`, `UseAuthorization`, file provider, `UseStaticFiles`, `UseEndpoints` (hub, rotta area, rotta `default`).
+
+**Da noi.** Oggi `Container.cs` più 10 file `Container.<Funzione>.cs` con un `RegistraX` ciascuno. Dopo: **un solo `Container.cs`**, senza `partial`, con le registrazioni raggruppate da un commento. Si registrano anche `TeamMutationGate` e lo `UndoStore`, e `Orologio` non è un servizio (è statico, sezione 16).
+
+**Non copiare.** D-18 (pagina `/Home/Error`), D-23 (titolo `PortPlanner`), D-24 (file provider).
+
+---
+
+## 16. `Orologio` e tempo
+
+**Che cosa fa.** Il template non ha un orologio: usa l'ora di sistema. Da noi `Orologio` è una classe statica in `Infrastructure/` che dà l'istante e il giorno **nel fuso del porto**, qualunque sia il fuso del server.
+
+**Da noi.** `Orologio.Adesso`, `Orologio.Oggi`, `Orologio.OggiAl(istante)`: un solo modo di leggere l'ora, **niente `TimeProvider` iniettato** nei controller. Nei test non si sostituisce l'ora: si calcolano le date da `Orologio.Oggi` (settimana corrente, mese precedente) e il seed è già relativo a oggi.
+
+**Non copiare.** `DateTime.Now`/`DateTime.UtcNow` sparsi: si passa sempre da `Orologio`.
+
+---
+
+## 17. Serializzazione delle scritture (gate)
+
+**Che cosa fa.** Il template non ha niente di simile; con EF InMemory due scritture concorrenti possono sovrapporsi, quindi il progetto tiene un gate **ridotto**.
+
+**Da noi.** Un semaforo statico `TeamMutationGate.Shared`, non iniettato:
+```csharp
+using var accesso = await TeamMutationGate.Shared.EntraAsync();   // IDisposable: il semaforo si libera a fine blocco
+/* scrittura */
+```
+`SalvaSlot` passa da 113 righe a ~20 («incrementa sempre» il contatore di versione). Nessuna dipendenza nel costruttore del servizio.
+
+**Attenzione.** Un contatore statico condiviso può dare problemi con i test in parallelo (xUnit esegue in parallelo le classi): controllarlo quando si tocca il gate.
+
+---
+
+## 18. Localizzazione
+
+**Che cosa fa.** `AddViewLocalization` + `AddDataAnnotationsLocalization(SharedResource)`; le **chiavi sono i testi italiani**; le traduzioni stanno in `*.en.resx`. Nelle viste: `@inject IHtmlLocalizer<SharedResource> SharedLocalizer` e `@SharedLocalizer["Esci"]`.
+
+**Da noi.** `SharedLocalizer` solo su layout, paginazione e intestazioni di colonna; `.en.resx` con le sole chiavi usate. I messaggi di `Alerts`, i titoli delle viste e le eccezioni restano stringhe italiane fisse (come nel template, che non le traduce).
+
+---
+
+## 19. Stile: Bootstrap e SCSS
+
+**Che cosa fa.** `site.scss` importa `site.variables.scss`, poi `bootstrap.scss` da `node_modules`, poi `site.layout.scss`. Compilato in `site.css` e incluso nel bundle.
+
+**Da noi.** Solo **Bootstrap 5.3.3 dal pacchetto npm**: niente CDN, altre versioni, altri framework CSS, jQuery o Bootstrap-Vue. Personalizzazioni in `site.variables.scss` e `site.scss`, mai in `node_modules/` né con stili sparsi nelle view. I componenti si fanno con le classi Bootstrap. SCSS minimo (circa 500-700 righe: griglia di pianificazione, shell mobile del Dipendente); via i file senza regole e gli `@import` ripetuti. Primario `#0D6EFD`, raggio 6 px.
+
+---
+
+## 20. Struttura delle cartelle e delle view
+
+**Template.** Core: `Services/<Gruppo>/<Entità>.cs` + `.Queries.cs` + `.Commands.cs` + `_XService.cs`, `Infrastructure/`. Web: `Areas/<Area>/<Controller>/` con controller, ViewModel, vista e `.ts` insieme; `Features/<Controller>/` per i controller senza area; `Views/Shared/` per layout e partial; `Infrastructure/`, `SignalR/`, `wwwroot/{css,js,images}`. Le view **non** stanno in `Views/` ma accanto al controller. `_ViewStart` imposta `Layout = "_Layout"`, che a sua volta imposta `_LayoutHtml`. Sezioni: `pageTitle`, `pageSubtitle`, `scripts`, `styles`.
+
+**Da noi.** È già così. Nuova entità: un file in `Services/<Gruppo>/`, aggiunta al seed. Nuovo controller: derivare da `AuthenticatedBaseController`, `partial`, azioni `public virtual`.
+
+---
+
+## Prima di aprire la PR: lista di controllo
+
+- [ ] Ho riletto la sezione di questa guida per il pattern che cambio, e ho rifatto i conteggi.
+- [ ] Ho toccato **solo** i file della lista nell'issue.
+- [ ] Nessuno dei difetti D-xx della tabella è entrato nel mio codice.
+- [ ] `dotnet build src/PortPlanner.sln` con **0 avvisi** e `dotnet test` verde (il numero di test non deve calare).
+- [ ] Ho provato l'app nel browser (`npm install`, `dotnet run`) con i profili coinvolti.
+- [ ] Se ho cambiato una regola di dominio, ho aggiornato `docs/` nella stessa PR.
+- [ ] Se ho toccato `.ts`, `.scss` o un ViewModel con `.d.ts`, ho rigenerato e committato anche i file generati.
+- [ ] Commit in Conventional Commits, una riga, nessun file generato dimenticato.

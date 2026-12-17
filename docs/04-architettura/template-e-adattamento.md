@@ -25,6 +25,8 @@ Le view stanno in `Areas/{area}/{controller}/` e `Features/{controller}/`, non n
 
 ### Pattern da seguire
 
+Per ogni pattern, com'è nel template, com'è da noi, come deve diventare e gli errori del template da non copiare: [guida ai pattern del template](./guida-pattern-template.md). Dove questo elenco e la guida si contraddicono, vale la guida.
+
 - Un'entità = un file; un servizio `partial` diviso in `X.Queries.cs` e `X.Commands.cs`.
 - Ogni operazione è una coppia oggetto Query/Command e DTO; il servizio espone `Query(qry)` e `Handle(cmd)`. Il controller non tocca mai il `DbContext`.
 - Un'area funzionale in più = un nuovo file partial (o servizio) registrato in `Container.cs`.
