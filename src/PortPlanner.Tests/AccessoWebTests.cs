@@ -644,7 +644,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Il_pulsante_Esci_e_un_form_post_con_token_antiforgery()
+        public async Task Il_pulsante_Esci_e_un_form_post()
         {
             var client = await CollegatoSenzaGettone(Dipendente);
 

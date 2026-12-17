@@ -52,7 +52,7 @@ namespace PortPlanner.Tests
         [Theory]
         [InlineData("valido")]
         [InlineData("altro profilo")]
-        public async Task R3_aggiunta_http_verifica_profilo_antiforgery_e_undo(string scenario)
+        public async Task R3_aggiunta_http_verifica_profilo_e_undo(string scenario)
         {
             using var fabbrica = new WebApplicationFactory<Program>();
             using var app = AppIsolata(fabbrica);

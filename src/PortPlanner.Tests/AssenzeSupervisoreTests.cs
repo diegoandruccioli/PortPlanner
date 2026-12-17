@@ -251,7 +251,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task PaginaAssenze_contiene_token_modali_url_e_script()
+        public async Task PaginaAssenze_contiene_modali_url_e_script()
         {
             using var client = await AccediComeSupervisoreAsync();
 

@@ -270,7 +270,7 @@ namespace PortPlanner.Tests
         [InlineData("Rimuovi")]
         [InlineData("Annulla")]
         [InlineData("Richiedi")]
-        public async Task I_comandi_vogliono_l_antiforgery_e_il_profilo_capogruppo(string azione)
+        public async Task I_comandi_vogliono_il_profilo_capogruppo(string azione)
         {
             var turno = await Turno(2, Slot.Dalle12Alle18);
             using var capogruppo = await Collegato(Anna);

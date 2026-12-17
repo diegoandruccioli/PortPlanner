@@ -61,7 +61,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Il_supervisore_assegna_dal_modal_con_antiforgery_e_annulla_con_un_gettone()
+        public async Task Il_supervisore_assegna_dal_modal_e_annulla_con_un_gettone()
         {
             using var client = await Collegato(Supervisore);
             var html = WebUtility.HtmlDecode(await client.GetStringAsync(Url()));

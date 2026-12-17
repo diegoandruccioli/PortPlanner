@@ -133,7 +133,7 @@ namespace PortPlanner.Tests
         [InlineData("Sostituisci")]
         [InlineData("Rimuovi")]
         [InlineData("Annulla")]
-        public async Task I_comandi_vogliono_l_antiforgery_e_il_profilo_supervisore(string azione)
+        public async Task I_comandi_vogliono_il_profilo_supervisore(string azione)
         {
             var turno = await Turno();
             var iniziali = await NelTurno(turno.Id);
