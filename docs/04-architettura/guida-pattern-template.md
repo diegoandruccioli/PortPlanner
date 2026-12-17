@@ -398,7 +398,8 @@ public class IndexViewModel : PagingViewModel { public string Filter { get; set;
 ```
 ```cshtml
 <partial name="@MVC.Shared.Views._PagingPartialFilter" model="Model" />   @* sopra la tabella *@
-<th><a href="@Model.OrderbyUrl(Url, r => r.Email)" class="@Model.OrderbyCss(Context, r => r.Email)">Email</a></th>
+<th><a href="javascript:utilities.navigateUrlWithoutHystory('@(Model.OrderbyUrl(Url, r => r.Email))')">
+    @ModelLocalizer["Email"]&nbsp;<span class="@Model.OrderbyCss(Context, r => r.Email)"></span></a></th>
 <partial name="@MVC.Shared.Views._PagingPartial" model="Model" />          @* nel tfoot *@
 ```
 Valori di default: pagina 1, 25 elementi, `{15, 25, 50, 100}`. L'ordinamento iniziale si imposta nel costruttore del figlio. Serve `SimplePropertyModelUnbinder` per ricostruire l'URL dal ViewModel (`MVC.X.Y(model)` → query string): registrato **una volta**, con attributi `[Include]`, `[ParseDate]`, `[IgnoreUnbind]` per collezioni, date ed esclusioni.
@@ -413,7 +414,7 @@ Valori di default: pagina 1, 25 elementi, `{15, 25, 50, 100}`. L'ordinamento ini
 
 **Che cosa fa.** Il controller riceve `IPublishDomainEvents` nel costruttore e, dopo un `Handle` riuscito, pubblica un **evento di dominio** (oggetto semplice). Il publisher lo inoltra al gruppo giusto; la pagina interessata si aggiorna.
 
-**Template** (`UsersController.cs:72-78`, `SignalRPublishDomainEvents.cs:9-39`, `TemplateHub.cs:6-29`, `signalRConnectionManager.ts:3-120`):
+**Template** (`UsersController.cs:72-78`, `SignalRPublishDomainEvents.cs:9-39`, `TemplateHub.cs:6-29`, `signalRConnectionManager.ts:3-119`):
 ```csharp
 await _publisher.Publish(new NewMessageEvent { IdGroup = model.Id.Value, IdUser = model.Id.Value, IdMessage = Guid.NewGuid() });
 
@@ -456,7 +457,7 @@ Per ogni nuovo evento si aggiunge un overload `When(XEvent)`. Lato client, `Sign
 
 **Che cosa fa.** Ogni pagina con comportamento ha: un `.ts` accanto alla vista, i dati iniziali nel markup (`Seed_JSON`), una `new Vue` che li prende. Le pagine senza interazione non hanno una sezione `scripts`.
 
-**Template** (`Edit.cshtml:98-123`, `Edit.ts:1-11`):
+**Template** (`Edit.cshtml:98-123`, `Edit.ts:1-10`):
 ```cshtml
 @section scripts {
     <script src="/js/bundle-vue.js" asp-append-version="true"></script>
