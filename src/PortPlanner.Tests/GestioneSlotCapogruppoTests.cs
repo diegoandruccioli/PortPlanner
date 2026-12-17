@@ -137,11 +137,9 @@ namespace PortPlanner.Tests
             ["slot"] = (int)turno.Slot
         };
 
-        private static async Task<HttpResponseMessage> Invia(HttpClient client, string azione, object corpo, string gettone)
+        private static async Task<HttpResponseMessage> Invia(HttpClient client, string azione, object corpo)
         {
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, $"{Pagina}/{azione}") { Content = JsonContent.Create(corpo) };
-            if (gettone != null)
-                richiesta.Headers.Add("RequestVerificationToken", gettone);
             return await client.SendAsync(richiesta);
         }
 
@@ -168,12 +166,11 @@ namespace PortPlanner.Tests
             var iniziali = await NelTurno(turno);
             var fontana = await Persona("Fontana");
             using var client = await Collegato(Anna);
-            var antiforgery = Gettone(await client.GetStringAsync(Indirizzo(turno)));
             var corpo = Comando(turno);
             corpo["esceId"] = await Persona("Riva");
             corpo["entraId"] = fontana;
 
-            using var sostituito = await Invia(client, "Sostituisci", corpo, antiforgery);
+            using var sostituito = await Invia(client, "Sostituisci", corpo);
             Assert.Equal(HttpStatusCode.OK, sostituito.StatusCode);
             var esito = await Corpo(sostituito);
             Assert.Contains(fontana, await NelTurno(turno));
@@ -181,11 +178,11 @@ namespace PortPlanner.Tests
             Assert.False(esito.TryGetProperty("richiestaIds", out _));
 
             var annullo = new { gettone = esito.GetProperty("gettone").GetString() };
-            using var annullato = await Invia(client, "Annulla", annullo, antiforgery);
+            using var annullato = await Invia(client, "Annulla", annullo);
             Assert.Equal(HttpStatusCode.OK, annullato.StatusCode);
             Assert.Equal(iniziali, await NelTurno(turno));
 
-            using var ancora = await Invia(client, "Annulla", annullo, antiforgery);
+            using var ancora = await Invia(client, "Annulla", annullo);
             Assert.Equal(HttpStatusCode.BadRequest, ancora.StatusCode);
         }
 
@@ -195,16 +192,15 @@ namespace PortPlanner.Tests
             var turno = await Turno(2, Slot.Dalle12Alle18);
             var riva = await Persona("Riva");
             using var client = await Collegato(Anna);
-            var antiforgery = Gettone(await client.GetStringAsync(Indirizzo(turno)));
             var corpo = Comando(turno);
             corpo["dipendenteId"] = riva;
             corpo["ruolo"] = (int)Ruolo.Operaio;
 
-            using var rimosso = await Invia(client, "Rimuovi", corpo, antiforgery);
+            using var rimosso = await Invia(client, "Rimuovi", corpo);
             Assert.Equal(HttpStatusCode.OK, rimosso.StatusCode);
             Assert.DoesNotContain(riva, await NelTurno(turno));
 
-            using var aggiunto = await Invia(client, "Aggiungi", corpo, antiforgery);
+            using var aggiunto = await Invia(client, "Aggiungi", corpo);
             Assert.Equal(HttpStatusCode.OK, aggiunto.StatusCode);
             Assert.Contains(riva, await NelTurno(turno));
         }
@@ -230,7 +226,6 @@ namespace PortPlanner.Tests
             }
             var iniziali = await NelTurno(turno);
             using var client = await Collegato(Anna);
-            var antiforgery = Gettone(await client.GetStringAsync(Indirizzo(turno)));
             var corpo = Comando(turno);
             corpo["dipendenteId"] = longo;
             corpo["ruolo"] = (int)Ruolo.Operaio;
@@ -239,7 +234,7 @@ namespace PortPlanner.Tests
             // Quello che il browser dice sul team non conta.
             corpo["soloDelTeam"] = null;
 
-            using var risposta = await Invia(client, azione, corpo, antiforgery);
+            using var risposta = await Invia(client, azione, corpo);
 
             Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
             Assert.Contains("solo le persone del tuo team", (await Corpo(risposta)).GetProperty("errore").GetString());
@@ -254,19 +249,17 @@ namespace PortPlanner.Tests
             var email = await Db.Team.Where(t => t.Nome == "Team 1").Select(t => t.Capogruppo.Utente.Email).SingleAsync();
             using var anna = await Collegato(Anna);
             using var altro = await Collegato(email);
-            var suo = Gettone(await anna.GetStringAsync(Indirizzo(turno)));
-            var altrui = Gettone(await altro.GetStringAsync("/Capogruppo/Home"));
             var corpo = Comando(turno);
             corpo["dipendenteId"] = riva;
             corpo["teamAttualeId"] = turno.TeamId;
 
-            using var respinto = await Invia(altro, "Rimuovi", corpo, altrui);
+            using var respinto = await Invia(altro, "Rimuovi", corpo);
             Assert.Equal(HttpStatusCode.BadRequest, respinto.StatusCode);
             Assert.Contains(riva, await NelTurno(turno));
 
-            using var rimosso = await Invia(anna, "Rimuovi", corpo, suo);
+            using var rimosso = await Invia(anna, "Rimuovi", corpo);
             var annullo = new { gettone = (await Corpo(rimosso)).GetProperty("gettone").GetString() };
-            using var rubato = await Invia(altro, "Annulla", annullo, altrui);
+            using var rubato = await Invia(altro, "Annulla", annullo);
             Assert.Equal(HttpStatusCode.BadRequest, rubato.StatusCode);
             Assert.DoesNotContain(riva, await NelTurno(turno));
         }
@@ -282,10 +275,8 @@ namespace PortPlanner.Tests
             var turno = await Turno(2, Slot.Dalle12Alle18);
             using var capogruppo = await Collegato(Anna);
             using var supervisore = await Collegato("mario.rossi@portplanner.it");
-            var antiforgery = Gettone(await supervisore.GetStringAsync(
-                $"/Supervisore/GestioneSlot?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}"));
 
-            using var altroProfilo = await Invia(supervisore, azione, Comando(turno), antiforgery);
+            using var altroProfilo = await Invia(supervisore, azione, Comando(turno));
 
             Assert.Equal(HttpStatusCode.Redirect, altroProfilo.StatusCode);
         }

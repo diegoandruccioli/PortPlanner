@@ -45,13 +45,9 @@ namespace PortPlanner.Tests
         private static string Campo(string html, string attributo, string prefisso = "") =>
             Regex.Match(html, prefisso + "[^>]*" + attributo + "=\"([^\"]*)\"").Groups[1].Value;
 
-        private static string Antiforgery(string html) => Campo(html, "value", "name=\"__RequestVerificationToken\"");
-
-        private static async Task<HttpResponseMessage> Invia(HttpClient client, string percorso, string azione, object dati, string token)
+        private static async Task<HttpResponseMessage> Invia(HttpClient client, string percorso, string azione, object dati)
         {
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, $"{percorso}/{azione}") { Content = JsonContent.Create(dati) };
-            if (token != null)
-                richiesta.Headers.Add("RequestVerificationToken", token);
             return await client.SendAsync(richiesta);
         }
 
@@ -73,16 +69,15 @@ namespace PortPlanner.Tests
             Assert.Contains("id=\"gestioneBarca\"", html);
             Assert.Contains("Seleziona un team", html);
             Assert.Contains("Blocca giorno", html);
-            var token = Antiforgery(html);
             var comando = new
             {
                 barcaId = _barca.Id, versione = Campo(html, "data-versione"),
                 azione = (int)AzioneGestioneBarca.CambiaGestore, nuovoTeamId = _team
             };
-            using var anteprima = await Invia(client, Pagina, "Anteprima", comando, token);
+            using var anteprima = await Invia(client, Pagina, "Anteprima", comando);
             Assert.Equal(HttpStatusCode.OK, anteprima.StatusCode);
             Assert.False((await anteprima.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("conferma").GetBoolean());
-            using var risposta = await Invia(client, Pagina, "Modifica", comando, token);
+            using var risposta = await Invia(client, Pagina, "Modifica", comando);
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
             var json = await risposta.Content.ReadFromJsonAsync<JsonElement>();
             var gettone = json.GetProperty("gettone").GetString();
@@ -90,10 +85,10 @@ namespace PortPlanner.Tests
             Assert.False(json.TryGetProperty("annulla", out _));
             Assert.Equal(_team, Db.GestioniBarche.AsNoTracking().Single(g => g.BarcaId == _barca.Id).TeamGestoreId);
 
-            using var annulla = await Invia(client, Pagina, "Annulla", gettone, token);
+            using var annulla = await Invia(client, Pagina, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.OK, annulla.StatusCode);
             Assert.Null(Db.GestioniBarche.AsNoTracking().Single(g => g.BarcaId == _barca.Id).TeamGestoreId);
-            using var riuso = await Invia(client, Pagina, "Annulla", gettone, token);
+            using var riuso = await Invia(client, Pagina, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.BadRequest, riuso.StatusCode);
         }
 
@@ -149,8 +144,7 @@ namespace PortPlanner.Tests
             Assert.Contains("Da scegliere", modal);
             Assert.DoesNotContain("Blocca giorno", modal);
             Assert.DoesNotContain("teamGestore", modal);
-            var token = Antiforgery(modal);
-            using var risposta = await Invia(client, Pianifica, "Scegli", DatiScelta(modal), token);
+            using var risposta = await Invia(client, Pianifica, "Scegli", DatiScelta(modal));
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
             var json = await risposta.Content.ReadFromJsonAsync<JsonElement>();
             Assert.True(json.GetProperty("aggiunto").GetBoolean());
@@ -179,7 +173,7 @@ namespace PortPlanner.Tests
             var slotConPeriodo = WebUtility.HtmlDecode(await client.GetStringAsync(personeConPeriodo));
             Assert.Contains($"href=\"{urlDallaPianificazione}\"", slotConPeriodo);
 
-            using var esitoUndo = await Invia(client, Pianifica, "Annulla", json.GetProperty("gettone").GetString(), token);
+            using var esitoUndo = await Invia(client, Pianifica, "Annulla", json.GetProperty("gettone").GetString());
             Assert.Equal(HttpStatusCode.OK, esitoUndo.StatusCode);
             Assert.False(Db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
         }
@@ -201,7 +195,6 @@ namespace PortPlanner.Tests
             using var estraneo = await Collegato(AltroCapogruppo);
             using var dipendente = await Collegato(Dipendente);
             var modal = await client.GetStringAsync(Url(Pianifica));
-            var altroModal = await estraneo.GetStringAsync($"{Pianifica}?barcaId={altra.Id}");
             Assert.Equal(HttpStatusCode.NotFound, (await estraneo.GetAsync(Url(Pianifica))).StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await dipendente.GetAsync(Url(Pianifica))).StatusCode);
             var versione = Campo(modal, "data-versione");
@@ -209,24 +202,23 @@ namespace PortPlanner.Tests
             {
                 barcaId = _barca.Id, versione, data = _barca.Arrivo.PerIndirizzo(),
                 slot = (int)Slot.Dalle6Alle12, teamId = _team
-            }, Antiforgery(altroModal));
+            });
             Assert.Equal(HttpStatusCode.BadRequest, nonAutorizzato.StatusCode);
             Assert.Contains("La barca non", await nonAutorizzato.Content.ReadAsStringAsync());
 
-            var token = Antiforgery(modal);
-            using var risposta = await Invia(client, Pianifica, "Scegli", DatiScelta(modal), token);
+            using var risposta = await Invia(client, Pianifica, "Scegli", DatiScelta(modal));
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
             var gettone = (await risposta.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gettone").GetString();
             var slot = $"/Capogruppo/GestioneSlot?barcaId={_barca.Id}&data={_barca.Arrivo.PerIndirizzo()}&slot=Dalle6Alle12&da=barca";
             Assert.Equal(HttpStatusCode.NotFound, (await estraneo.GetAsync(slot)).StatusCode);
 
-            using var altroUndo = await Invia(estraneo, Pianifica, "Annulla", gettone, Antiforgery(altroModal));
+            using var altroUndo = await Invia(estraneo, Pianifica, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.BadRequest, altroUndo.StatusCode);
             if (scaduto)
                 _ora += AnnullaSlotStore.Durata;
-            using var undo = await Invia(client, Pianifica, "Annulla", gettone, token);
+            using var undo = await Invia(client, Pianifica, "Annulla", gettone);
             Assert.Equal(scaduto ? HttpStatusCode.BadRequest : HttpStatusCode.OK, undo.StatusCode);
-            using var riuso = await Invia(client, Pianifica, "Annulla", gettone, token);
+            using var riuso = await Invia(client, Pianifica, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.BadRequest, riuso.StatusCode);
             Assert.Equal(scaduto, Db.AssegnazioniTeam.Any(t => t.BarcaId == _barca.Id));
         }

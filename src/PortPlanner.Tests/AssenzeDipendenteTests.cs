@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,10 +17,6 @@ namespace PortPlanner.Tests
         // Autentica Sara Fontana e restituisce un client senza redirect automatici.
         private Task<HttpClient> AccediComeSaraAsync() => Collegato("sara.fontana@portplanner.it");
 
-        // Estrae il token antifalsificazione da una pagina.
-        private static string Token(string html) =>
-            Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
-
         // Invia una richiesta autenticata includendo un eventuale identificativo client contraffatto.
         private static async Task<HttpResponseMessage> InviaRichiestaAsync(
             HttpClient client,
@@ -32,10 +27,8 @@ namespace PortPlanner.Tests
             string motivo,
             string dipendenteId = null)
         {
-            var html = await client.GetStringAsync(pagina);
             var campi = new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = Token(html),
                 ["Tipo"] = tipo,
                 ["Dal"] = dal,
                 ["Al"] = al,
