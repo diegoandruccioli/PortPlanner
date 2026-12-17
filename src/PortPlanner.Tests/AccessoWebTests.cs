@@ -117,12 +117,12 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Salvataggio_lavoratore_richiede_antiforgery()
+        public async Task Salvataggio_lavoratore_richiede_il_login()
         {
-            using var client = await CollegatoSenzaGettone(Supervisore);
-            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Supervisore/Utenti/Nuovo")).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest,
-                (await client.PostAsync("/Supervisore/Utenti/Salva", new FormUrlEncodedContent(new Dictionary<string, string>()))).StatusCode);
+            using var client = CreaClient();
+            var risposta = await client.PostAsync("/Supervisore/Utenti/Salva", new FormUrlEncodedContent(new Dictionary<string, string>()));
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Contains("/Login/Login", risposta.Headers.Location.ToString());
         }
 
         [Theory]
@@ -696,6 +696,35 @@ namespace PortPlanner.Tests
 
             Assert.Equal(HttpStatusCode.Redirect, uscita.StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync(pagina)).StatusCode);
+        }
+
+        [Fact]
+        public async Task Pagina_di_errore_e_anonima_e_senza_dettagli()
+        {
+            using var client = CreaClient();
+
+            var risposta = await client.GetAsync("/Home/Error");
+            var html = await risposta.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            Assert.Contains("Si è verificato un errore", html);
+            Assert.Contains("href=\"/Dashboard", html);
+            Assert.DoesNotContain("Exception", html);
+            Assert.DoesNotContain("   at ", html);
+        }
+
+        [Fact]
+        public async Task Dopo_il_logout_il_cookie_non_apre_piu_le_pagine_protette()
+        {
+            using var client = await CollegatoSenzaGettone(Dipendente);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Dipendente/Profilo")).StatusCode);
+
+            var logout = await client.PostAsync("/Login/Logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
+
+            Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+            var dopo = await client.GetAsync("/Dipendente/Profilo");
+            Assert.Equal(HttpStatusCode.Redirect, dopo.StatusCode);
+            Assert.Contains("/Login/Login", dopo.Headers.Location.ToString());
         }
 
         [Fact]

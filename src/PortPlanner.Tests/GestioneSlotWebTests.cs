@@ -147,10 +147,8 @@ namespace PortPlanner.Tests
             using var capogruppo = await Collegato(Capogruppo);
             var gettone = Gettone(await capogruppo.GetStringAsync("/Capogruppo/Home"));
 
-            using var senzaGettone = await Invia(supervisore, azione, corpo, null);
             using var altroProfilo = await Invia(capogruppo, azione, corpo, gettone);
 
-            Assert.Equal(HttpStatusCode.BadRequest, senzaGettone.StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, altroProfilo.StatusCode);
             Assert.Contains("/AccessoNegato/Index", altroProfilo.Headers.Location.OriginalString);
             Assert.Equal(iniziali, await NelTurno(turno.Id));

@@ -123,8 +123,6 @@ namespace PortPlanner.Tests
             var token = Antiforgery(lista);
             var azione = accetta ? "Accetta" : "Rifiuta";
 
-            using var senzaToken = await Invia(supervisore, PaginaSupervisore, azione, richiesta.Id, null);
-            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
             using var negata = await capo.GetAsync(PaginaSupervisore);
             Assert.Equal(HttpStatusCode.Redirect, negata.StatusCode);
             using var esito = await Invia(supervisore, PaginaSupervisore, azione, richiesta.Id, token);

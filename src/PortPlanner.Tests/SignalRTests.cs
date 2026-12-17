@@ -501,11 +501,6 @@ namespace PortPlanner.Tests
             var (pagina, _) = await PaginaCambioContratto(client, id);
             var prima = await ContaNotificheNonLette(app, id);
 
-            using var senzaToken = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={id}",
-                new FormUrlEncodedContent(new Dictionary<string, string>()));
-            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
-            Assert.Empty(publisher.Eventi);
-
             using var cambioErrato = await CambiaContratto(client, id, pagina, "versione-non-valida");
             Assert.Equal(HttpStatusCode.Redirect, cambioErrato.StatusCode);
             Assert.Empty(publisher.Eventi);

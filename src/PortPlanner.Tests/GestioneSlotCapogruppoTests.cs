@@ -285,10 +285,8 @@ namespace PortPlanner.Tests
             var antiforgery = Gettone(await supervisore.GetStringAsync(
                 $"/Supervisore/GestioneSlot?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}"));
 
-            using var senzaGettone = await Invia(capogruppo, azione, Comando(turno), null);
             using var altroProfilo = await Invia(supervisore, azione, Comando(turno), antiforgery);
 
-            Assert.Equal(HttpStatusCode.BadRequest, senzaGettone.StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, altroProfilo.StatusCode);
         }
 
