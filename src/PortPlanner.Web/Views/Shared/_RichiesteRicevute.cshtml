@@ -24,7 +24,6 @@
 }
 <section class="card shadow-sm" id="richiesteRicevute" aria-label="Elenco richieste"
          data-url-accetta="@Url.Action("Accetta")" data-url-rifiuta="@Url.Action("Rifiuta")" data-url-annulla="@Url.Action("Annulla")">
-    @Html.AntiForgeryToken()
     <nav class="nav nav-tabs px-3 pt-2" aria-label="Stato richieste">
         @foreach (var stato in RichiestePagina.Schede)
         {

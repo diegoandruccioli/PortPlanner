@@ -211,7 +211,6 @@
                     @if (alert.Level == AlertsDto.AlertLevelEnum.success && snapshotDisponibilita != null)
                     {
                         <form class="ms-auto" method="post" action="/Dipendente/Disponibilita/AnnullaDisponibilita">
-                            @Html.AntiForgeryToken()
                             <input type="hidden" name="InizioSettimana" value="@snapshotDisponibilita.InizioSettimana.ToString("yyyy-MM-dd")" />
                             <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
                         </form>
@@ -219,14 +218,12 @@
                     else if (alert.Level == AlertsDto.AlertLevelEnum.success && snapshotPreferenze != null)
                     {
                         <form class="ms-auto" method="post" action="/Dipendente/Profilo/AnnullaPreferenze">
-                            @Html.AntiForgeryToken()
                             <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
                         </form>
                     }
                     else if (alert.Level == AlertsDto.AlertLevelEnum.success && snapshotNotifiche != null)
                     {
                         <form class="ms-auto" method="post" action="/Dipendente/Notifiche/AnnullaSegnaTutteLette">
-                            @Html.AntiForgeryToken()
                             <input type="hidden" name="filtro" value="@(ViewData["FiltroNotifiche"] as string ?? "")" />
                             <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
                         </form>

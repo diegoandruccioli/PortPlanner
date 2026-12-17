@@ -30,7 +30,6 @@
     <p class="small text-body-secondary mt-3 mb-2">Indica i giorni in cui puoi essere chiamato.</p>
 
     <form asp-action="Salva" method="post">
-        @Html.AntiForgeryToken()
         <input type="hidden" name="InizioSettimana" value="@Model.InizioSettimana.ToString("yyyy-MM-dd")" />
         <div class="pp-disponibilita-giorni">
             @for (var i = 0; i < Model.Giorni.Count; i++)

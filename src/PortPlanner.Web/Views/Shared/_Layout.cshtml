@@ -88,7 +88,7 @@ else
 }
 @if (identitaCorrente != null)
 {
-    <form method="post" action="@Url.Action(MVC.Login.Logout())" id="POST_LogOut">@Html.AntiForgeryToken()</form>
+    <form method="post" action="@Url.Action(MVC.Login.Logout())" id="POST_LogOut"></form>
 }
 @if (snapshotAvvisi != null && alerts?.HasAlerts == true)
 {
@@ -109,7 +109,6 @@ else
                     @if (alert.Level == AlertsDto.AlertLevelEnum.success)
                     {
                         <form class="ms-auto" method="post" action="/Capogruppo/Avvisi/AnnullaSegnaTutteLette">
-                            @Html.AntiForgeryToken()
                             <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
                         </form>
                     }
