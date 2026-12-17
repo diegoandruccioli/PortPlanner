@@ -33,7 +33,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Scegli([FromBody] DatiSceltaBarca dati)
         {
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
@@ -54,7 +53,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Annulla([FromBody] string gettone)
         {
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)

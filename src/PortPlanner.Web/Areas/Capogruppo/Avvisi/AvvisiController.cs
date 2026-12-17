@@ -57,7 +57,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Apri(Guid id)
         {
             if (Identita.DipendenteId is not { } capogruppoId)
@@ -90,7 +89,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SegnaTutteLette()
         {
             if (Identita.DipendenteId is not { } capogruppoId)
@@ -113,7 +111,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaSegnaTutteLette()
         {
             if (Identita.DipendenteId is not { } capogruppoId)

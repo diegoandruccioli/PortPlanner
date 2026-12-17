@@ -27,7 +27,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Salva(Guid? id, DatiLavoratore dati)
         {
             if (!ModelState.IsValid)
@@ -60,7 +59,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaModifica(Guid id)
         {
             if (TempData["LavoratoreUndoId"] as string != ChiaveUndo(id) ||

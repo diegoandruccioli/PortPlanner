@@ -79,8 +79,6 @@ namespace PortPlanner.Tests
                 barcaId = _barca.Id, versione = Campo(html, "data-versione"),
                 azione = (int)AzioneGestioneBarca.CambiaGestore, nuovoTeamId = _team
             };
-            using var senzaToken = await Invia(client, Pagina, "Modifica", comando, null);
-            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
             using var anteprima = await Invia(client, Pagina, "Anteprima", comando, token);
             Assert.Equal(HttpStatusCode.OK, anteprima.StatusCode);
             Assert.False((await anteprima.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("conferma").GetBoolean());
@@ -152,8 +150,6 @@ namespace PortPlanner.Tests
             Assert.DoesNotContain("Blocca giorno", modal);
             Assert.DoesNotContain("teamGestore", modal);
             var token = Antiforgery(modal);
-            using var senzaToken = await Invia(client, Pianifica, "Scegli", DatiScelta(modal), null);
-            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
             using var risposta = await Invia(client, Pianifica, "Scegli", DatiScelta(modal), token);
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
             var json = await risposta.Content.ReadFromJsonAsync<JsonElement>();

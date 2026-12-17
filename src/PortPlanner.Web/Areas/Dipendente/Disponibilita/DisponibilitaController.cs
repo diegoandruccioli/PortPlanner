@@ -62,7 +62,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Salva(DisponibilitaViewModel model)
         {
             if (Identita.DipendenteId == null)
@@ -105,7 +104,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaDisponibilita(DateOnly inizioSettimana)
         {
             if (Identita.DipendenteId == null)

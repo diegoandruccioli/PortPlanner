@@ -17,7 +17,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Elimina(Guid id, Guid? sostitutoId, string versione, string ritorno)
         {
             if (!ModelState.IsValid)
@@ -42,7 +41,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaCreazione(Guid id)
         {
             if (TempData["LavoratoreCreatoId"] as string != ChiaveUndo(id) ||

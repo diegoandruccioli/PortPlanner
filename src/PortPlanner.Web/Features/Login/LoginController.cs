@@ -25,9 +25,9 @@ namespace PortPlanner.Web.Features.Login
             _sharedLocalizer = sharedLocalizer;
         }
 
-        private ActionResult LoginAndRedirect(UtenteAutenticatoDTO utente, string returnUrl, bool rememberMe)
+        private async Task<ActionResult> LoginAndRedirect(UtenteAutenticatoDTO utente, string returnUrl, bool rememberMe)
         {
-            HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, PortPlannerClaims.CreaPrincipale(utente), new AuthenticationProperties
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, PortPlannerClaims.CreaPrincipale(utente), new AuthenticationProperties
             {
                 ExpiresUtc = (rememberMe) ? DateTimeOffset.UtcNow.AddMonths(3) : null,
                 IsPersistent = rememberMe,
@@ -72,7 +72,7 @@ namespace PortPlanner.Web.Features.Login
                         Password = model.Password,
                     });
 
-                    return LoginAndRedirect(utente, model.ReturnUrl, model.RememberMe);
+                    return await LoginAndRedirect(utente, model.ReturnUrl, model.RememberMe);
                 }
                 catch (LoginException e)
                 {
@@ -84,10 +84,9 @@ namespace PortPlanner.Web.Features.Login
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
-        public virtual IActionResult Logout()
+        public virtual async Task<IActionResult> Logout()
         {
-            HttpContext.SignOutAsync();
+            await HttpContext.SignOutAsync();
 
             Alerts.AddSuccess(this, "Utente scollegato correttamente");
             return RedirectToAction(MVC.Login.Login());

@@ -111,7 +111,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> SegnaNonSvolto([FromBody] NonSvoltoRichiesta richiesta) =>
             Esegui(async () =>
             {
@@ -124,7 +123,6 @@ namespace PortPlanner.Web.Areas.Supervisore
             });
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> AnnullaNonSvolto([FromBody] NonSvoltoRichiesta richiesta) =>
             Esegui(async () =>
             {

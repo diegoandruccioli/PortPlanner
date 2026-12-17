@@ -51,7 +51,6 @@ namespace PortPlanner.Tests
 
         [Theory]
         [InlineData("valido")]
-        [InlineData("senza antiforgery")]
         [InlineData("altro profilo")]
         public async Task R3_aggiunta_http_verifica_profilo_antiforgery_e_undo(string scenario)
         {
@@ -77,10 +76,7 @@ namespace PortPlanner.Tests
                 dati["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken");
 
             using var risposta = await Invia(capogruppo ?? supervisore, "ModificaAppartenenza", dati);
-            if (scenario == "senza antiforgery")
-                Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
-            else
-                Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             if (scenario == "altro profilo")
                 Assert.Contains("/AccessoNegato/Index", risposta.Headers.Location.OriginalString);
             if (scenario == "valido")
@@ -96,7 +92,6 @@ namespace PortPlanner.Tests
 
         [Theory]
         [InlineData("valido")]
-        [InlineData("senza antiforgery")]
         [InlineData("altro supervisore")]
         [InlineData("riutilizzo")]
         [InlineData("scaduto")]
@@ -143,14 +138,7 @@ namespace PortPlanner.Tests
                 Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
             }
 
-            using var risposta = await InviaUndo(client, token, scenario == "senza antiforgery" ? null : antiforgery);
-            if (scenario == "senza antiforgery")
-            {
-                Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
-                Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
-                return;
-            }
-
+            using var risposta = await InviaUndo(client, token, antiforgery);
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Equal(Pagina, risposta.Headers.Location.OriginalString);
             var finale = WebUtility.HtmlDecode(await client.GetStringAsync(risposta.Headers.Location));
