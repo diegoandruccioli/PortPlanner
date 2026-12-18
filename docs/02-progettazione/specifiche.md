@@ -587,7 +587,6 @@ Il prototipo cliccabile ([prototipo.html](<../03-mockup/prototipo.html>)) ha 151
   - **V3:** "Assegna team" non inserisce chi è assente o ha il contratto scaduto o non iniziato; la persona resta fuori e il toast la elenca (vedi 3.4, «Chi entra nello slot»; chi è escluso si aggiunge a mano dalla 2.1). `DettaglioGiorno.Commands.cs:143-150`.
   - **D2:** un lavoratore a chiamata non può essere capogruppo (blocco, vedi 4.6). `Team.Membri.cs:144-148`, chiamato da `Team.Membri.cs:55` e `Team.Commands.cs:43,74`.
 - **Preavviso breve (D37, #156):** il sistema registra l’istante per aggiunta, sostituzione e assegnazione team, lo conserva con «Annulla» e applica la regola a tutti, anche a turno iniziato. Il badge è visibile in «Oggi», «Prossimi turni» e nelle notifiche di assegnazione. Per le richieste conta l’istante di accettazione. La scelta dello slot del capogruppo registra un unico istante per tutti i membri inseriti (D21). Se verrà introdotto «Sposta turno», si ripartirà dallo spostamento. Resta da decidere la presentazione del badge sulla notifica di ripristino.
-- **Pagina 109 «Le mie ore» del dipendente:** non esiste ancora (oggi solo la card «Ore e straordinari» del profilo). La notifica «Correzione delle tue ore» (D40) porta al profilo finché la pagina non c'è. Da decidere se farla.
 - **Fuori ambito:** mockup in Figma. Il docente ha stabilito che il prototipo cliccabile lo sostituisce.
 
 - **Pagine nuove del capogruppo (4.8–4.9):** da precisare cosa apre un turno futuro nel Dettaglio utente (il capogruppo non ha la 2.0).
