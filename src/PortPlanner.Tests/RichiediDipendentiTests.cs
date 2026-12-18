@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -62,29 +61,23 @@ namespace PortPlanner.Tests
         private async Task<Dipendente> Persona(string cognome) =>
             await _db.Dipendenti.Include(d => d.Utente).SingleAsync(d => d.Utente.Cognome == cognome);
 
-        private static string Gettone(string html) =>
-            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]*)\"").Groups[1].Value;
-
-        private async Task<(HttpClient Client, string Antiforgery)> Collegato(string email = "anna.conti@portplanner.it")
+        private async Task<HttpClient> Collegato(string email = "anna.conti@portplanner.it")
         {
             var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var accesso = await client.GetStringAsync("/Login/Login");
             using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = Gettone(accesso),
                 ["Email"] = email,
                 ["Password"] = DataGenerator.PasswordDiProva,
                 ["RememberMe"] = "false"
             }));
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
-            return (client, Gettone(await client.GetStringAsync("/Capogruppo/Home")));
+            return client;
         }
 
-        private static async Task<HttpResponseMessage> Invia((HttpClient Client, string Antiforgery) chi, string azione, object corpo)
+        private static async Task<HttpResponseMessage> Invia(HttpClient client, string azione, object corpo)
         {
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, $"{Pagina}/{azione}") { Content = JsonContent.Create(corpo) };
-            richiesta.Headers.Add("RequestVerificationToken", chi.Antiforgery);
-            return await chi.Client.SendAsync(richiesta);
+            return await client.SendAsync(richiesta);
         }
 
         private static object Richiesta(AssegnazioneTeam turno, Guid dipendenteId, Ruolo ruolo = Ruolo.Operaio) => new
@@ -105,7 +98,7 @@ namespace PortPlanner.Tests
         // La voce del pannello di una persona.
         private async Task<string> Voce(AssegnazioneTeam turno, Dipendente persona, Ruolo ruolo = Ruolo.Operaio)
         {
-            var (client, _) = await Collegato();
+            var client = await Collegato();
             var pannello = WebUtility.HtmlDecode(await client.GetStringAsync(
                 $"{Pagina}/Candidati?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}&ruolo={ruolo}&altriTeam=true"));
             var voce = pannello[pannello.IndexOf($"data-nome=\"{persona.Utente.NomeCompleto}\"")..];
@@ -116,7 +109,7 @@ namespace PortPlanner.Tests
         public async Task Il_pannello_non_mostra_i_membri_del_team_ne_i_dati_riservati()
         {
             var turno = await Turno();
-            var (client, _) = await Collegato();
+            var client = await Collegato();
 
             var pannello = WebUtility.HtmlDecode(await client.GetStringAsync(
                 $"{Pagina}/Candidati?barcaId={turno.BarcaId}&data={turno.Data:yyyy-MM-dd}&slot={turno.Slot}&ruolo=Operaio&altriTeam=true"));

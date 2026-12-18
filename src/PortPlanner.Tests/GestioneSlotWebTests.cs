@@ -50,11 +50,9 @@ namespace PortPlanner.Tests
             ["teamAttualeId"] = turno.TeamId
         };
 
-        private static async Task<HttpResponseMessage> Invia(HttpClient client, string azione, object corpo, string gettone)
+        private static async Task<HttpResponseMessage> Invia(HttpClient client, string azione, object corpo)
         {
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, $"{Pagina}/{azione}") { Content = JsonContent.Create(corpo) };
-            if (gettone != null)
-                richiesta.Headers.Add("RequestVerificationToken", gettone);
             return await client.SendAsync(richiesta);
         }
 
@@ -84,25 +82,24 @@ namespace PortPlanner.Tests
             var fontana = await Persona("Fontana");
             var iniziali = await NelTurno(turno.Id);
             using var client = await Collegato(Supervisore);
-            var gettone = Gettone(await client.GetStringAsync($"{Pagina}?{Indirizzo(turno)}"));
 
             var aggiunta = Comando(turno);
             aggiunta["dipendenteId"] = fontana;
             aggiunta["ruolo"] = (int)Ruolo.Operaio;
-            using var aggiunto = await Invia(client, "Aggiungi", aggiunta, gettone);
+            using var aggiunto = await Invia(client, "Aggiungi", aggiunta);
             Assert.Equal(HttpStatusCode.OK, aggiunto.StatusCode);
             Assert.Contains(fontana, await NelTurno(turno.Id));
 
             var rimozione = Comando(turno);
             rimozione["dipendenteId"] = fontana;
-            using var rimosso = await Invia(client, "Rimuovi", rimozione, gettone);
+            using var rimosso = await Invia(client, "Rimuovi", rimozione);
             Assert.Equal(HttpStatusCode.OK, rimosso.StatusCode);
             Assert.Equal(iniziali, await NelTurno(turno.Id));
 
             var sostituzione = Comando(turno);
             sostituzione["esceId"] = riva;
             sostituzione["entraId"] = fontana;
-            using var sostituito = await Invia(client, "Sostituisci", sostituzione, gettone);
+            using var sostituito = await Invia(client, "Sostituisci", sostituzione);
             Assert.Equal(HttpStatusCode.OK, sostituito.StatusCode);
             Assert.DoesNotContain(riva, await NelTurno(turno.Id));
             var esito = await sostituito.Content.ReadFromJsonAsync<JsonElement>();
@@ -110,7 +107,7 @@ namespace PortPlanner.Tests
             var annullo = Comando(turno);
             foreach (var campo in new[] { "entrato", "uscito", "richiestaIds", "avvisiIds" })
                 annullo[campo] = esito.GetProperty(campo);
-            using var annullato = await Invia(client, "Annulla", annullo, gettone);
+            using var annullato = await Invia(client, "Annulla", annullo);
             Assert.Equal(HttpStatusCode.OK, annullato.StatusCode);
             Assert.Equal(iniziali, await NelTurno(turno.Id));
         }
@@ -120,12 +117,11 @@ namespace PortPlanner.Tests
         {
             var turno = await Turno();
             using var client = await Collegato(Supervisore);
-            var gettone = Gettone(await client.GetStringAsync($"{Pagina}?{Indirizzo(turno)}"));
             var aggiunta = Comando(turno);
             aggiunta["dipendenteId"] = await Persona("Riva");
             aggiunta["ruolo"] = (int)Ruolo.Operaio;
 
-            using var risposta = await Invia(client, "Aggiungi", aggiunta, gettone);
+            using var risposta = await Invia(client, "Aggiungi", aggiunta);
 
             Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
             var problema = await risposta.Content.ReadFromJsonAsync<JsonElement>();
@@ -137,7 +133,7 @@ namespace PortPlanner.Tests
         [InlineData("Sostituisci")]
         [InlineData("Rimuovi")]
         [InlineData("Annulla")]
-        public async Task I_comandi_vogliono_l_antiforgery_e_il_profilo_supervisore(string azione)
+        public async Task I_comandi_vogliono_il_profilo_supervisore(string azione)
         {
             var turno = await Turno();
             var iniziali = await NelTurno(turno.Id);
@@ -145,9 +141,8 @@ namespace PortPlanner.Tests
             corpo["dipendenteId"] = await Persona("Riva");
             using var supervisore = await Collegato(Supervisore);
             using var capogruppo = await Collegato(Capogruppo);
-            var gettone = Gettone(await capogruppo.GetStringAsync("/Capogruppo/Home"));
 
-            using var altroProfilo = await Invia(capogruppo, azione, corpo, gettone);
+            using var altroProfilo = await Invia(capogruppo, azione, corpo);
 
             Assert.Equal(HttpStatusCode.Redirect, altroProfilo.StatusCode);
             Assert.Contains("/AccessoNegato/Index", altroProfilo.Headers.Location.OriginalString);

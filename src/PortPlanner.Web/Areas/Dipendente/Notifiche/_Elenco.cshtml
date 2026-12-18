@@ -17,7 +17,6 @@
     @if (Model.TotaleNonLette > 0)
     {
         <form method="post" action="/Dipendente/Notifiche/SegnaTutteLette">
-            @Html.AntiForgeryToken()
             <input type="hidden" name="filtro" value="@(ViewData["FiltroNotifiche"] as string ?? "")" />
             <button class="btn btn-link btn-sm pp-notifiche-segna-tutte" type="submit">Segna tutte come lette</button>
         </form>
@@ -46,7 +45,6 @@ else
 
             <li class="pp-notifica-voce @(!notifica.Letto ? "non-letta" : "")">
                 <form method="post" action="/Dipendente/Notifiche/Apri">
-                    @Html.AntiForgeryToken()
                     <input type="hidden" name="id" value="@notifica.Id" />
                     <button class="pp-notifica-pulsante" type="submit">
                         <span class="pp-notifica-punto" aria-hidden="true">

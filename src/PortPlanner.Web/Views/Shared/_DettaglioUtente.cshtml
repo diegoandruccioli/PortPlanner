@@ -151,7 +151,6 @@
                     </div>
                 }
                 <form asp-action="CambiaContratto" asp-route-id="@Model.Id" method="post">
-                    @Html.AntiForgeryToken()
                     <input type="hidden" name="nuovoTipo" value="@cambio.NuovoTipo" />
                     <input type="hidden" name="versione" value="@cambio.Versione" />
                     <div class="modal-body">

@@ -21,13 +21,12 @@ namespace PortPlanner.Tests
             return (iniziato.Id, iniziato.DipendenteId, futuro.Id);
         }
 
-        private static async Task<HttpResponseMessage> Invia(HttpClient client, string gettone, string azione, object corpo)
+        private static async Task<HttpResponseMessage> Invia(HttpClient client, string azione, object corpo)
         {
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, $"/Supervisore/Ore/{azione}")
             {
                 Content = JsonContent.Create(corpo)
             };
-            richiesta.Headers.Add("RequestVerificationToken", gettone);
             return await client.SendAsync(richiesta);
         }
 
@@ -49,10 +48,9 @@ namespace PortPlanner.Tests
         {
             var (iniziato, dipendente, _) = await Turni();
             var client = await Collegato(Supervisore);
-            var gettone = Gettone(await client.GetStringAsync($"/Supervisore/Ore?lavoratore={dipendente}"));
 
             var anteprima = await client.GetFromJsonAsync<JsonElement>($"/Supervisore/Ore/AnteprimaNonSvolto?id={iniziato}");
-            using var risposta = await Invia(client, gettone, "SegnaNonSvolto", new { assegnazionePersonaId = iniziato });
+            using var risposta = await Invia(client, "SegnaNonSvolto", new { assegnazionePersonaId = iniziato });
 
             Assert.Equal(anteprima.GetProperty("oreSettimanaPrima").GetInt32() - 6, anteprima.GetProperty("oreSettimanaDopo").GetInt32());
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
@@ -69,9 +67,8 @@ namespace PortPlanner.Tests
         {
             var (_, dipendente, futuro) = await Turni();
             var client = await Collegato(Supervisore);
-            var gettone = Gettone(await client.GetStringAsync($"/Supervisore/Ore?lavoratore={dipendente}"));
 
-            using var risposta = await Invia(client, gettone, "SegnaNonSvolto", new { assegnazionePersonaId = futuro });
+            using var risposta = await Invia(client, "SegnaNonSvolto", new { assegnazionePersonaId = futuro });
             var anteprima = await client.GetAsync($"/Supervisore/Ore/AnteprimaNonSvolto?id={futuro}");
 
             Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
@@ -87,7 +84,7 @@ namespace PortPlanner.Tests
             var dipendente = await Db.Dipendenti.AsNoTracking().Include(d => d.Utente).FirstAsync(d => d.Utente.Cognome == "Fiore");
             var client = await Collegato(dipendente.Utente.Email);
 
-            using var risposta = await Invia(client, "x", "SegnaNonSvolto", new { assegnazionePersonaId = iniziato });
+            using var risposta = await Invia(client, "SegnaNonSvolto", new { assegnazionePersonaId = iniziato });
 
             Assert.NotEqual(HttpStatusCode.OK, risposta.StatusCode);
             Assert.False((await Db.AssegnazioniPersone.AsNoTracking().SingleAsync(p => p.Id == iniziato)).NonSvolto);

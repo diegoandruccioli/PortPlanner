@@ -24,7 +24,6 @@
     <p class="text-body-secondary">Scegli gli slot in cui preferisci lavorare. Il supervisore li usa come indicazione quando assegna i turni.</p>
 
     <form asp-action="Preferenze" method="post">
-        @Html.AntiForgeryToken()
         <div asp-validation-summary="All" class="text-danger"></div>
         <fieldset>
             <legend>Slot preferiti</legend>

@@ -213,8 +213,7 @@
 @if (!string.IsNullOrEmpty(Model.ToastAnnullabile) && !string.IsNullOrEmpty(Model.TokenAnnullamento))
 {
     <div id="teamUndoToastData" class="d-none" data-message="@Model.ToastAnnullabile" data-token="@Model.TokenAnnullamento" data-residua="@Model.DurataResiduaToken" data-durata="@PortPlanner.Web.Infrastructure.TeamUndoStore.DurataToastMillisecondi"></div>
-    <form id="teamUndoForm" class="d-none" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Annulla" asp-antiforgery="false">
-        @Html.AntiForgeryToken()
+    <form id="teamUndoForm" class="d-none" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Annulla">
         <input type="hidden" name="token" />
     </form>
 }

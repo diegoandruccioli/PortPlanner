@@ -26,7 +26,6 @@
      data-sottotitolo="@Model.BarcaNome · @Model.SitoNome · @giorno"
      data-url-assegna="@Azione("Assegna")" data-url-rimuovi="@Azione("Rimuovi")" data-url-blocca="@Azione("Blocca")"
      data-url-sblocca="@Azione("Sblocca")" data-url-ripristina="@Azione("Ripristina")">
-@Html.AntiForgeryToken()
 
 <a class="d-inline-block mb-3" href="@Url.Action("Index", ritorno, new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@ritorno</a>
 

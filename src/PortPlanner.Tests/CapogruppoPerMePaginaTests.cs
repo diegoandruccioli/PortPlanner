@@ -81,10 +81,9 @@ namespace PortPlanner.Tests
             using var client = await Collegato(Capogruppo);
             using var pagina = await client.GetAsync(Pagina);
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
-            var token = Gettone(await pagina.Content.ReadAsStringAsync());
             var slot = Enum.GetValues<Slot>();
 
-            using var salvataggio = await client.PostAsync($"{Pagina}/SalvaPreferenze", Contenuto(token, slot));
+            using var salvataggio = await client.PostAsync($"{Pagina}/SalvaPreferenze", Contenuto(slot));
             Assert.Equal(HttpStatusCode.Redirect, salvataggio.StatusCode);
 
             var id = await Db.Dipendenti
@@ -98,11 +97,9 @@ namespace PortPlanner.Tests
                 .ToListAsync();
             Assert.Equal(slot, preferenze);
 
-            using var paginaConPreferenze = await client.GetAsync(Pagina);
-            var tokenDuplicato = Gettone(await paginaConPreferenze.Content.ReadAsStringAsync());
             using var duplicato = await client.PostAsync(
                 $"{Pagina}/SalvaPreferenze",
-                Contenuto(tokenDuplicato, Slot.Dalle0Alle6, Slot.Dalle0Alle6));
+                Contenuto(Slot.Dalle0Alle6, Slot.Dalle0Alle6));
             Assert.Equal(HttpStatusCode.Redirect, duplicato.StatusCode);
 
             var preferenzeDopoErrore = await Db.PreferenzeSlot
@@ -179,14 +176,13 @@ namespace PortPlanner.Tests
         public async Task PerMe_RichiedeFeriePerIdentitaCookie()
         {
             using var client = await Collegato(Capogruppo);
-            var html = await client.GetStringAsync(Pagina);
             var dal = Orologio.Oggi.AddDays(200);
             var al = dal.AddDays(1);
             const string motivo = "Richiesta capogruppo issue 62";
 
             using var risposta = await client.PostAsync(
                 $"{Pagina}/RichiediAssenza",
-                ContenutoRichiesta(Gettone(html), "Ferie", dal, al, motivo));
+                ContenutoRichiesta("Ferie", dal, al, motivo));
 
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Equal($"{Pagina}#assenze", risposta.Headers.Location?.OriginalString);
@@ -205,12 +201,11 @@ namespace PortPlanner.Tests
         public async Task PerMe_RifiutaMalattia()
         {
             using var client = await Collegato(Capogruppo);
-            var html = await client.GetStringAsync(Pagina);
             var dal = Orologio.Oggi.AddDays(220);
 
             using var risposta = await client.PostAsync(
                 $"{Pagina}/RichiediAssenza",
-                ContenutoRichiesta(Gettone(html), "Malattia", dal, dal, "malattia non ammessa"));
+                ContenutoRichiesta("Malattia", dal, dal, "malattia non ammessa"));
 
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Empty(await Db.Assenze.Where(a => a.Dal == dal && a.Motivo == "malattia non ammessa").ToListAsync());
@@ -271,10 +266,9 @@ namespace PortPlanner.Tests
             await Db.SaveChangesAsync();
 
             using var client = await Collegato(Capogruppo);
-            var html = await client.GetStringAsync(Pagina);
             using var risposta = await client.PostAsync(
                 $"{Pagina}/RichiediAssenza",
-                ContenutoRichiesta(Gettone(html), "Permesso", dal.AddDays(1), dal.AddDays(2), "sovrapposta"));
+                ContenutoRichiesta("Permesso", dal.AddDays(1), dal.AddDays(2), "sovrapposta"));
 
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Equal(1, await Db.Assenze.CountAsync(a => a.DipendenteId == dipendenteId
@@ -283,17 +277,13 @@ namespace PortPlanner.Tests
             Assert.Contains("Il periodo si sovrappone", errore);
         }
 
-        private static FormUrlEncodedContent Contenuto(string token, params Slot[] slot) =>
-            new(new[]
-            {
-                new KeyValuePair<string, string>("__RequestVerificationToken", token)
-            }.Concat(slot.Select(s => new KeyValuePair<string, string>("Slot", s.ToString()))));
+        private static FormUrlEncodedContent Contenuto(params Slot[] slot) =>
+            new(slot.Select(s => new KeyValuePair<string, string>("Slot", s.ToString())));
 
         private static FormUrlEncodedContent ContenutoRichiesta(
-            string token, string tipo, DateOnly dal, DateOnly al, string motivo) =>
+            string tipo, DateOnly dal, DateOnly al, string motivo) =>
             new(new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = token,
                 ["Tipo"] = tipo,
                 ["Dal"] = dal.ToString("yyyy-MM-dd"),
                 ["Al"] = al.ToString("yyyy-MM-dd"),

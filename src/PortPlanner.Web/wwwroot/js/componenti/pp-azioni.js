@@ -8,15 +8,13 @@ var PortPlanner;
         const bootstrapGlobale = window.bootstrap;
         async function invia(azione, corpo) {
             var _a;
-            const gettone = pagina.querySelector("input[name=__RequestVerificationToken]");
             const risposta = await fetch(pagina.dataset["url" + azione], {
                 method: "POST",
                 credentials: "same-origin",
                 headers: {
                     "Content-Type": "application/json",
                     "Accept": "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                    "RequestVerificationToken": gettone.value
+                    "X-Requested-With": "XMLHttpRequest"
                 },
                 body: JSON.stringify(corpo)
             });

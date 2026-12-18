@@ -23,7 +23,6 @@
 <div id="gestioneSlot" data-barca-id="@Model.BarcaId" data-data="@Model.Data.PerIndirizzo()" data-slot="@((int)Model.Slot)" data-team-id="@Model.TeamId"
      data-url-candidati="@Azione("Candidati")" data-url-aggiungi="@Azione("Aggiungi")" data-url-sostituisci="@Azione("Sostituisci")"
      data-url-rimuovi="@Azione("Rimuovi")" data-url-annulla="@Azione("Annulla")" data-url-richiedi="@Azione("Richiedi")">
-@Html.AntiForgeryToken()
 
 @if (ViewData["DallaGestioneBarca"] is true)
 {

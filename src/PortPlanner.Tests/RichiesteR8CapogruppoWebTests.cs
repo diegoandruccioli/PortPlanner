@@ -23,13 +23,12 @@ namespace PortPlanner.Tests
             Assert.DoesNotContain("Elena Ricci", lista);
             Assert.Contains("Lavorerà per il Team 1 in questo slot", lista);
             Assert.Contains("id=\"badgeRichieste\"", lista);
-            var token = Antiforgery(lista);
             var azione = accetta ? "Accetta" : "Rifiuta";
 
-            using var vietata = await Invia(anna, PaginaCapogruppo, azione, altrui.Id, token);
+            using var vietata = await Invia(anna, PaginaCapogruppo, azione, altrui.Id);
             Assert.Equal(HttpStatusCode.BadRequest, vietata.StatusCode);
             Assert.Equal(StatoRichiesta.InAttesa, Leggi(altrui.Id).Stato);
-            using var esito = await Invia(anna, PaginaCapogruppo, azione, propria.Id, token);
+            using var esito = await Invia(anna, PaginaCapogruppo, azione, propria.Id);
             Assert.Equal(HttpStatusCode.OK, esito.StatusCode);
             var stato = accetta ? StatoRichiesta.Accettata : StatoRichiesta.Rifiutata;
             Assert.Equal(stato, Leggi(propria.Id).Stato);
@@ -39,13 +38,11 @@ namespace PortPlanner.Tests
             Assert.DoesNotContain("id=\"badgeRichieste\"", archivio);
             Assert.DoesNotContain("data-decisione=", archivio);
             var gettone = (await esito.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gettone").GetString();
-            var tokenLuisa = Antiforgery(await luisa.GetStringAsync(PaginaCapogruppo));
-            using var altroUndo = await Invia(luisa, PaginaCapogruppo, "Annulla", gettone, tokenLuisa);
+            using var altroUndo = await Invia(luisa, PaginaCapogruppo, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.BadRequest, altroUndo.StatusCode);
-            var tokenSupervisore = Antiforgery(await supervisore.GetStringAsync(PaginaSupervisore));
-            using var undoSupervisore = await Invia(supervisore, PaginaSupervisore, "Annulla", gettone, tokenSupervisore);
+            using var undoSupervisore = await Invia(supervisore, PaginaSupervisore, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.BadRequest, undoSupervisore.StatusCode);
-            using var undo = await Invia(anna, PaginaCapogruppo, "Annulla", gettone, token);
+            using var undo = await Invia(anna, PaginaCapogruppo, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.OK, undo.StatusCode);
             Assert.Equal(StatoRichiesta.InAttesa, Leggi(propria.Id).Stato);
         }
@@ -58,12 +55,11 @@ namespace PortPlanner.Tests
             var pagina = WebUtility.HtmlDecode(await anna.GetStringAsync(PaginaCapogruppo));
             Assert.Contains("da Mario Rossi (supervisore)", pagina);
             Assert.DoesNotContain("Come supervisore puoi", pagina);
-            var token = Antiforgery(pagina);
-            using var esito = await Invia(anna, PaginaCapogruppo, "Rifiuta", richiesta.Id, token);
+            using var esito = await Invia(anna, PaginaCapogruppo, "Rifiuta", richiesta.Id);
             Assert.Equal(HttpStatusCode.OK, esito.StatusCode);
             var gettone = (await esito.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gettone").GetString();
             _oraGettoni += AnnullaSlotStore.Durata;
-            using var undo = await Invia(anna, PaginaCapogruppo, "Annulla", gettone, token);
+            using var undo = await Invia(anna, PaginaCapogruppo, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.BadRequest, undo.StatusCode);
             Assert.Equal(StatoRichiesta.Rifiutata, Leggi(richiesta.Id).Stato);
         }

@@ -135,10 +135,8 @@ namespace PortPlanner.Tests
         {
             using var client = await CollegatoSenzaGettone(Supervisore);
             const string percorso = "/Supervisore/Utenti";
-            var token = TokenAntiforgery(await client.GetStringAsync($"{percorso}/Nuovo"));
             var dati = new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = token,
                 ["Dati.Nome"] = "Giulia",
                 ["Dati.Cognome"] = "Prova",
                 ["Dati.Email"] = $"r14-{Guid.NewGuid():N}@portplanner.it",
@@ -153,7 +151,7 @@ namespace PortPlanner.Tests
             var modifica = await client.PostAsync($"{percorso}/Salva?id={id}", new FormUrlEncodedContent(dati));
             Assert.Equal(dettaglio, Destinazione(modifica));
 
-            var campi = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+            var campi = new Dictionary<string, string>();
             if (azione == "SalvaPreferenze")
                 campi["slot"] = fallisce ? "slot-non-valido" : nameof(Slot.Dalle6Alle12);
             else
@@ -166,7 +164,7 @@ namespace PortPlanner.Tests
                 var html = await client.GetStringAsync(dettaglio);
                 Assert.Contains("AnnullaModifica", html);
                 var ripristino = await client.PostAsync($"{percorso}/AnnullaModifica?id={id}",
-                    new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                    new FormUrlEncodedContent(new Dictionary<string, string>()));
                 Assert.Contains("Dati precedenti ripristinati.", await client.GetStringAsync(Destinazione(ripristino)));
                 return;
             }
@@ -179,7 +177,7 @@ namespace PortPlanner.Tests
             foreach (var annulla in new[] { "AnnullaModifica", "AnnullaCreazione" })
             {
                 var obsoleto = await client.PostAsync($"{percorso}/{annulla}?id={id}",
-                    new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                    new FormUrlEncodedContent(new Dictionary<string, string>()));
                 Assert.Equal(HttpStatusCode.Conflict, obsoleto.StatusCode);
             }
         }
@@ -227,7 +225,6 @@ namespace PortPlanner.Tests
             Assert.Equal($"{lunedi:yyyy-MM-dd}", settimana);
             var campi = new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = TokenAntiforgery(modulo),
                 ["settimana"] = settimana,
                 ["disponibili"] = settimana
             };
@@ -249,11 +246,7 @@ namespace PortPlanner.Tests
                 .Select(m => m.Value).Where(f => f.Contains("/Supervisore/Utenti/") && f.Contains("method=\"post\"")).ToArray();
 
             Assert.Equal(3, formPost.Length);
-            Assert.All(formPost, f =>
-            {
-                Assert.Single(Regex.Matches(f, "<form"));
-                Assert.NotEmpty(TokenAntiforgery(f));
-            });
+            Assert.All(formPost, f => Assert.Single(Regex.Matches(f, "<form")));
             Assert.Matches("class=\"btn btn-primary\">Salva</button>", formPost[0]);
             Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva preferenze</button>", formPost[1]);
             Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva disponibilità</button>", formPost[2]);
@@ -321,7 +314,6 @@ namespace PortPlanner.Tests
 
             Assert.Contains("Cambia contratto ›", html);
             Assert.Contains("id=\"cambiaContratto\"", html);
-            Assert.Contains("__RequestVerificationToken", html);
             Assert.DoesNotMatch(@">[^<]*Dalle\d+Alle\d+", html);
         }
 
@@ -348,13 +340,11 @@ namespace PortPlanner.Tests
             var neri = await db.Dipendenti.Include(d => d.Utente).Include(d => d.Team)
                 .Where(d => d.Utente.Cognome == "Neri").SingleAsync();
             var pagina = await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={neri.Id}");
-            var token = TokenAntiforgery(pagina);
             var versione = Regex.Match(pagina, "name=\"versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
 
             var risposta = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={neri.Id}",
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["nuovoTipo"] = nameof(TipoContratto.AChiamata),
                     ["versione"] = versione
                 }));
@@ -368,10 +358,7 @@ namespace PortPlanner.Tests
                 && a.CapogruppoId == neri.Team.CapogruppoId));
 
             var annulla = await client.PostAsync($"/Supervisore/Utenti/AnnullaCambioContratto?id={neri.Id}",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = token
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
             Assert.Equal(TipoContratto.AContratto,
                 await db.Dipendenti.Where(d => d.Id == neri.Id).Select(d => d.TipoContratto).SingleAsync());
@@ -385,13 +372,11 @@ namespace PortPlanner.Tests
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var luigi = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == "Marini");
             var pagina = await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={luigi.Id}");
-            var token = TokenAntiforgery(pagina);
             var versione = Regex.Match(pagina, "name=\"versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
 
             var senzaOre = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={luigi.Id}",
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["nuovoTipo"] = nameof(TipoContratto.AContratto),
                     ["versione"] = versione
                 }));
@@ -405,7 +390,6 @@ namespace PortPlanner.Tests
             var con38 = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={luigi.Id}",
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["nuovoTipo"] = nameof(TipoContratto.AContratto),
                     ["oreSettimanali"] = "38",
                     ["versione"] = versione
@@ -450,10 +434,6 @@ namespace PortPlanner.Tests
             var url = risposta.Headers.Location;
             return url.IsAbsoluteUri ? url.AbsolutePath : url.OriginalString;
         }
-
-        private static string TokenAntiforgery(string html) =>
-            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")
-                .Groups[1].Value;
 
         // Gli indirizzi delle voci della barra laterale, nell'ordine in cui compaiono.
         private static string[] VociDelMenu(string html)
@@ -664,7 +644,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Il_pulsante_Esci_e_un_form_post_con_token_antiforgery()
+        public async Task Il_pulsante_Esci_e_un_form_post()
         {
             var client = await CollegatoSenzaGettone(Dipendente);
 
@@ -675,7 +655,6 @@ namespace PortPlanner.Tests
 
             Assert.NotEmpty(form);
             Assert.Contains("method=\"post\"", form);
-            Assert.Contains("__RequestVerificationToken", form);
             Assert.Contains(">Esci</button>", form);
         }
 
@@ -687,12 +666,8 @@ namespace PortPlanner.Tests
         {
             using var client = await CollegatoSenzaGettone(email);
 
-            var html = await client.GetStringAsync(pagina);
-            var form = Regex.Match(html, "<form[^>]*id=\"POST_LogOut\"[^>]*>.*?</form>", RegexOptions.Singleline).Value;
-            var gettone = Regex.Match(form, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-
             var uscita = await client.PostAsync("/Login/Logout",
-                new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = gettone }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
 
             Assert.Equal(HttpStatusCode.Redirect, uscita.StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync(pagina)).StatusCode);
@@ -745,11 +720,9 @@ namespace PortPlanner.Tests
         public async Task Toast_dipendente_mostra_esito_errore_e_annulla_POST()
         {
             using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
-            var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
             var salvata = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(pagina),
                     ["Slot"] = "Dalle6Alle12"
                 }));
             var htmlSuccesso = WebUtility.HtmlDecode(
@@ -762,23 +735,17 @@ namespace PortPlanner.Tests
             Assert.Contains("Preferenze di slot salvate correttamente", htmlSuccesso);
             Assert.NotEmpty(formAnnulla);
             Assert.Contains("method=\"post\"", formAnnulla);
-            Assert.Contains("__RequestVerificationToken", formAnnulla);
             var annullamento = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(formAnnulla)
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, annullamento.StatusCode);
             var htmlRipristino = WebUtility.HtmlDecode(
                 await (await client.GetAsync(Destinazione(annullamento))).Content.ReadAsStringAsync());
             Assert.Contains("Preferenze di slot ripristinate.", htmlRipristino);
 
             using var clientErrore = await CollegatoSenzaGettone(DipendenteAChiamata);
-            var paginaErrore = await clientErrore.GetStringAsync("/Dipendente/Profilo/Preferenze");
             var errore = await clientErrore.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(paginaErrore),
                     ["Slot"] = "SlotNonValido"
                 }));
             var htmlErrore = WebUtility.HtmlDecode(
@@ -793,27 +760,21 @@ namespace PortPlanner.Tests
         public async Task Annulla_monouso_rifiuta_secondo_utilizzo()
         {
             using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
-            var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
             await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(pagina),
                     ["Slot"] = "Dalle6Alle12"
                 }));
             var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Dipendente/Profilo"));
             var form = Regex.Match(html,
                 "<form(?=[^>]*action=\"[^\"]*AnnullaPreferenze\")[^>]*>.*?</form>", RegexOptions.Singleline).Value;
             Assert.NotEmpty(form);
-            var token = TokenAntiforgery(form);
-            var contenuto = new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["__RequestVerificationToken"] = token
-            });
+            var contenuto = new FormUrlEncodedContent(new Dictionary<string, string>());
 
             var primo = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze", contenuto);
             Assert.Equal(HttpStatusCode.Redirect, primo.StatusCode);
             var secondo = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze",
-                new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, secondo.StatusCode);
             var risposta = WebUtility.HtmlDecode(
                 await (await client.GetAsync(Destinazione(secondo))).Content.ReadAsStringAsync());
@@ -824,26 +785,20 @@ namespace PortPlanner.Tests
         public async Task Snapshot_non_applicabile_ad_altro_dipendente()
         {
             using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
-            var pagina = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
-            var tokenPreferenze = TokenAntiforgery(pagina);
-            var profilo = await client.GetStringAsync("/Dipendente/Profilo");
-            var tokenLogout = TokenAntiforgery(profilo);
             var salvata = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = tokenPreferenze,
                     ["Slot"] = "Dalle6Alle12"
                 }));
             Assert.Equal(HttpStatusCode.Redirect, salvata.StatusCode);
 
             var logout = await client.PostAsync("/Login/Logout", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = tokenLogout }));
+                new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await InviaLogin(client, Dipendente)).StatusCode);
 
-            var paginaAltro = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
             var annulla = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(paginaAltro) }));
+                new Dictionary<string, string>()));
 
             Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
             var esito = WebUtility.HtmlDecode(
@@ -856,12 +811,10 @@ namespace PortPlanner.Tests
         {
             using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
             var html = await client.GetStringAsync("/Dipendente/Disponibilita");
-            var token = TokenAntiforgery(html);
             var settimana = Regex.Match(html, "name=\"InizioSettimana\" value=\"([^\"]+)\"").Groups[1].Value;
             var date = Regex.Matches(html, "name=\"Giorni\\[(\\d+)\\]\\.Data\" value=\"([^\"]+)\"");
             var campi = new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = token,
                 ["InizioSettimana"] = settimana
             };
             var modificabili = new List<(int Indice, DateOnly Data, bool Disponibile)>();
@@ -882,7 +835,6 @@ namespace PortPlanner.Tests
             var annullaConSnapshot = await client.PostAsync("/Dipendente/Disponibilita/AnnullaDisponibilita",
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["InizioSettimana"] = settimana
                 }));
             Assert.Equal(HttpStatusCode.Redirect, annullaConSnapshot.StatusCode);
@@ -916,7 +868,6 @@ namespace PortPlanner.Tests
             var annulla = await client.PostAsync("/Dipendente/Disponibilita/AnnullaDisponibilita",
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["InizioSettimana"] = settimana
                 }));
 
@@ -934,12 +885,9 @@ namespace PortPlanner.Tests
         public async Task Ripristino_preferenze_rifiuta_stato_modificato()
         {
             using var client = await CollegatoSenzaGettone(DipendenteAChiamata);
-            var html = await client.GetStringAsync("/Dipendente/Profilo/Preferenze");
-            var token = TokenAntiforgery(html);
             var salvataggio = await client.PostAsync("/Dipendente/Profilo/Preferenze", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["Slot"] = "Dalle6Alle12"
                 }));
             Assert.Equal(HttpStatusCode.Redirect, salvataggio.StatusCode);
@@ -955,10 +903,7 @@ namespace PortPlanner.Tests
             }
 
             var annulla = await client.PostAsync("/Dipendente/Profilo/AnnullaPreferenze",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = token
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
 
             Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
             using var verifica = App.Services.CreateScope();
@@ -1247,11 +1192,9 @@ namespace PortPlanner.Tests
             var barcaId = Guid.NewGuid();
             var idValido = AggiungiAvviso(email, "Link valido",
                 $"/Capogruppo/GestioneBarca?barcaId={barcaId}");
-            var token = TokenAntiforgery(paginaVuota);
             var click = await client.PostAsync("/Capogruppo/Avvisi/Apri", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["id"] = id.ToString()
                 }));
 
@@ -1260,7 +1203,6 @@ namespace PortPlanner.Tests
             var clickValido = await client.PostAsync("/Capogruppo/Avvisi/Apri", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["id"] = idValido.ToString()
                 }));
             Assert.Equal($"/Capogruppo/GestioneBarca?barcaId={barcaId}", Destinazione(clickValido));
@@ -1273,13 +1215,10 @@ namespace PortPlanner.Tests
             var idTutti = AggiungiAvviso(Capogruppo, "Avviso da segnare tutti");
             var idAltro = AggiungiAvviso(AltroCapogruppo(Capogruppo), "Avviso altro team");
             using var client = await CollegatoSenzaGettone(Capogruppo);
-            var pagina = await client.GetStringAsync("/Capogruppo/Avvisi");
-            var token = TokenAntiforgery(pagina);
 
             var singolo = await client.PostAsync("/Capogruppo/Avvisi/Apri", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["id"] = idSingolo.ToString()
                 }));
             Assert.Equal("/Capogruppo", Destinazione(singolo));
@@ -1291,10 +1230,7 @@ namespace PortPlanner.Tests
             }
 
             var tutteLette = await client.PostAsync("/Capogruppo/Avvisi/SegnaTutteLette",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = token
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
             Assert.Equal("/Capogruppo/Avvisi", Destinazione(tutteLette));
 
             var paginaDopo = WebUtility.HtmlDecode(await client.GetStringAsync("/Capogruppo/Avvisi"));
@@ -1302,10 +1238,7 @@ namespace PortPlanner.Tests
                 "<form(?=[^>]*action=\"[^\"]*AnnullaSegnaTutteLette\")[^>]*>.*?</form>", RegexOptions.Singleline).Value;
             Assert.NotEmpty(formAnnulla);
             var annulla = await client.PostAsync("/Capogruppo/Avvisi/AnnullaSegnaTutteLette",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(formAnnulla)
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
             Assert.Equal("/Capogruppo/Avvisi", Destinazione(annulla));
 
             using (var scope = App.Services.CreateScope())
@@ -1317,10 +1250,7 @@ namespace PortPlanner.Tests
             }
 
             var secondoAnnulla = await client.PostAsync("/Capogruppo/Avvisi/AnnullaSegnaTutteLette",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(paginaDopo)
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
             var esitoSecondo = WebUtility.HtmlDecode(
                 await (await client.GetAsync(Destinazione(secondoAnnulla))).Content.ReadAsStringAsync());
             var messaggioErrore = Regex.Match(esitoSecondo,
@@ -1396,12 +1326,10 @@ namespace PortPlanner.Tests
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
-            var token = TokenAntiforgery(await pagina.Content.ReadAsStringAsync());
 
             var clickContratto = await client.PostAsync("/Dipendente/Notifiche/Apri", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["id"] = idAssoluto.ToString()
                 }));
             Assert.Equal("/Dipendente/Profilo", Destinazione(clickContratto));
@@ -1409,7 +1337,6 @@ namespace PortPlanner.Tests
             var clickFerie = await client.PostAsync("/Dipendente/Notifiche/Apri", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = token,
                     ["id"] = idVuoto.ToString()
                 }));
             Assert.Equal("/Dipendente/Turni", Destinazione(clickFerie));
@@ -1435,7 +1362,6 @@ namespace PortPlanner.Tests
             var risposta = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(html),
                     ["filtro"] = filtro
                 }));
 
@@ -1447,11 +1373,9 @@ namespace PortPlanner.Tests
         {
             AggiungiNotifica(Dipendente, TipoNotifica.NuovoTurno, "Notifica da leggere");
             using var client = await CollegatoSenzaGettone(Dipendente);
-            var html = await client.GetStringAsync("/Dipendente/Notifiche?filtro=non-letti");
             var segna = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
                 new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = TokenAntiforgery(html),
                     ["filtro"] = "non-letti"
                 }));
             var pagina = Destinazione(segna);
@@ -1462,7 +1386,6 @@ namespace PortPlanner.Tests
             Assert.Contains("name=\"filtro\" value=\"non-letti\"", form);
             var campi = new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = TokenAntiforgery(form),
                 ["filtro"] = "non-letti"
             };
 
@@ -1483,21 +1406,18 @@ namespace PortPlanner.Tests
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
-            var htmlIniziale = await pagina.Content.ReadAsStringAsync();
-            var token = TokenAntiforgery(htmlIniziale);
 
             var segnaTutte = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                new Dictionary<string, string>()));
             Assert.Equal("/Dipendente/Notifiche", Destinazione(segnaTutte));
 
             var htmlDopo = WebUtility.HtmlDecode(await client.GetStringAsync("/Dipendente/Notifiche"));
             var formAnnulla = Regex.Match(htmlDopo,
                 "<form(?=[^>]*action=\"[^\"]*AnnullaSegnaTutteLette\")[^>]*>.*?</form>", RegexOptions.Singleline).Value;
             Assert.NotEmpty(formAnnulla);
-            var tokenAnnulla = TokenAntiforgery(formAnnulla);
 
             var primoAnnulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = tokenAnnulla }));
+                new Dictionary<string, string>()));
             Assert.Equal("/Dipendente/Notifiche", Destinazione(primoAnnulla));
 
             using (var scope = App.Services.CreateScope())
@@ -1508,7 +1428,7 @@ namespace PortPlanner.Tests
             }
 
             var secondoAnnulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = tokenAnnulla }));
+                new Dictionary<string, string>()));
             var esitoSecondo = WebUtility.HtmlDecode(
                 await (await client.GetAsync(Destinazione(secondoAnnulla))).Content.ReadAsStringAsync());
             Assert.Contains("L'annullamento non è più disponibile.", esitoSecondo);
@@ -1522,19 +1442,17 @@ namespace PortPlanner.Tests
 
             var paginaChiamato = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, paginaChiamato.StatusCode);
-            var htmlChiamato = await paginaChiamato.Content.ReadAsStringAsync();
             var segna = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(htmlChiamato) }));
+                new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, segna.StatusCode);
 
             var logout = await client.PostAsync("/Login/Logout", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(htmlChiamato) }));
+                new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await InviaLogin(client, Dipendente)).StatusCode);
 
-            var paginaDipendente = await client.GetStringAsync("/Dipendente/Profilo");
             var annulla = await client.PostAsync("/Dipendente/Notifiche/AnnullaSegnaTutteLette", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = TokenAntiforgery(paginaDipendente) }));
+                new Dictionary<string, string>()));
             var esito = WebUtility.HtmlDecode(
                 await (await client.GetAsync(Destinazione(annulla))).Content.ReadAsStringAsync());
             Assert.Contains("L'annullamento non è più disponibile.", esito);
@@ -1553,10 +1471,9 @@ namespace PortPlanner.Tests
 
             var pagina = await client.GetAsync("/Dipendente/Notifiche");
             Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
-            var token = TokenAntiforgery(await pagina.Content.ReadAsStringAsync());
 
             var segna = await client.PostAsync("/Dipendente/Notifiche/SegnaTutteLette", new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+                new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, segna.StatusCode);
 
             using var scope = App.Services.CreateScope();
