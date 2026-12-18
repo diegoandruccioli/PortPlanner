@@ -185,6 +185,9 @@ namespace PortPlanner.Web.Areas.Dipendente
 
         private static string DestinazioneNotifica(NotificaDTO notifica)
         {
+            if (notifica.Tipo == TipoNotifica.CorrezioneOre)
+                return "/Dipendente/Ore";
+
             if (!string.IsNullOrWhiteSpace(notifica.Link)
                 && notifica.Link.StartsWith("/", StringComparison.Ordinal)
                 && !notifica.Link.StartsWith("//", StringComparison.Ordinal))

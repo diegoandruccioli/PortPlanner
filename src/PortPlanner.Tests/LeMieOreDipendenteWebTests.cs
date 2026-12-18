@@ -1,4 +1,5 @@
 using System.Net;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
@@ -18,7 +19,7 @@ namespace PortPlanner.Tests
         {
             using var risposta = await client.GetAsync(percorso);
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
-            return await risposta.Content.ReadAsStringAsync();
+            return WebUtility.HtmlDecode(await risposta.Content.ReadAsStringAsync());
         }
 
         [Fact]
@@ -46,9 +47,16 @@ namespace PortPlanner.Tests
             foreach (var (periodo, etichetta) in periodi)
             {
                 var html = await Pagina(client, $"/Dipendente/Ore?periodo={periodo}");
+                var titoloTurni = periodo switch
+                {
+                    "settimana" => "Turni della settimana",
+                    "mese" => "Turni del mese",
+                    _ => "Turni dell'anno"
+                };
 
                 Assert.Contains($"?periodo={periodo}", html);
-                Assert.Contains($"aria-current=\"page\">{etichetta}</a>", html);
+                Assert.Matches($"<a[^>]*aria-current=\"page\"[^>]*>{etichetta}</a>", html);
+                Assert.Contains(titoloTurni, html);
             }
         }
 
@@ -106,32 +114,51 @@ namespace PortPlanner.Tests
             Assert.Contains($"{ore.OreMese} h", html);
             Assert.Contains($"{giornateMese} giornate", html);
             Assert.DoesNotContain("<dt>Monte ore</dt>", html);
-            Assert.DoesNotContain("Straordinari", html);
+            Assert.DoesNotContain("Straordinari annuali", html);
+            Assert.DoesNotContain("Straordinari della settimana", html);
         }
 
         [Fact]
         public async Task Ore_NonSvoltoMostraZeroBadgeENota()
         {
             var dipendente = await Db.Dipendenti.SingleAsync(d => d.Utente.Email == DipendenteAContratto);
-            var inizioSettimana = Orologio.Oggi.InizioSettimana();
-            var fineSettimana = inizioSettimana.AddDays(6);
-            var turno = await Db.AssegnazioniPersone
-                .Include(p => p.AssegnazioneTeam)
-                .Where(p => p.DipendenteId == dipendente.Id
-                    && p.AssegnazioneTeam.Data >= inizioSettimana
-                    && p.AssegnazioneTeam.Data <= fineSettimana)
-                .OrderBy(p => p.AssegnazioneTeam.Data)
-                .ThenBy(p => p.AssegnazioneTeam.Slot)
-                .FirstAsync();
-            turno.NonSvolto = true;
+            var dataTurno = Orologio.Oggi.AddYears(-1);
+            var barca = new Barca
+            {
+                Nome = "Barca turno non svolto",
+                SitoId = await Db.Siti.Select(s => s.Id).FirstAsync(),
+                Arrivo = dataTurno,
+                Partenza = dataTurno
+            };
+            var teamId = await Db.Team.Select(t => t.Id).FirstAsync();
+            Db.Barche.Add(barca);
+            Db.AssegnazioniTeam.Add(new AssegnazioneTeam
+            {
+                Barca = barca,
+                Data = dataTurno,
+                Slot = Slot.Dalle6Alle12,
+                TeamId = teamId,
+                Origine = OrigineAssegnazione.Supervisore,
+                Persone =
+                {
+                    new AssegnazionePersona
+                    {
+                        DipendenteId = dipendente.Id,
+                        Ruolo = dipendente.RuoloPrincipale,
+                        NonSvolto = true
+                    }
+                }
+            });
             await Db.SaveChangesAsync();
 
             using var client = await Collegato(DipendenteAContratto);
-            var html = await Pagina(client, "/Dipendente/Ore?periodo=settimana");
+            var html = await Pagina(client,
+                $"/Dipendente/Ore?periodo=mese&data={dataTurno.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
 
             Assert.Contains("0 h", html);
             Assert.Contains("text-bg-light", html);
             Assert.Contains("Non svolto", html);
+            Assert.Contains(barca.Nome, html);
             Assert.Contains("Il turno di", html);
             Assert.Contains("è stato segnato come non svolto dal supervisore", html);
         }
