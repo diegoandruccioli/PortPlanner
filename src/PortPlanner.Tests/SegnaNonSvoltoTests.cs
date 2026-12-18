@@ -50,7 +50,7 @@ namespace PortPlanner.Tests
             var notifica = Assert.Single(Correzioni(db, dipendenteId));
             Assert.Equal("Correzione delle tue ore", notifica.Titolo);
             Assert.EndsWith("segnato come non svolto", notifica.Dettaglio);
-            Assert.Equal("/Dipendente/Profilo", notifica.Link);
+            Assert.Equal("/Dipendente/Ore", notifica.Link);
             Assert.False(notifica.Letto);
             Assert.Equal(new[] { notifica.Id }, esito.NotificaIds);
             Assert.Equal(new[] { notifica.Id }, esito.NotifichePerDipendente[dipendenteId]);
