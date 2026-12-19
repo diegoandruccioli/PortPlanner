@@ -22,24 +22,21 @@ namespace PortPlanner.Web.Areas.Supervisore
         private readonly TurniService _turni;
         private readonly PianificazioneService _pianificazione;
 
-        private readonly TimeProvider _orologio;
-
         public OreController(AnagraficaService anagrafica, ValidazioneService validazione, AssenzeService assenze,
-            TurniService turni, PianificazioneService pianificazione, TimeProvider orologio)
+            TurniService turni, PianificazioneService pianificazione)
         {
             _anagrafica = anagrafica;
             _validazione = validazione;
             _assenze = assenze;
             _turni = turni;
             _pianificazione = pianificazione;
-            _orologio = orologio;
         }
 
         [HttpGet]
         public virtual async Task<IActionResult> Index(string ricerca, DateOnly? settimana,
             bool viciniAlLimite, TipoContratto? tipoContratto, int pagina = 1, Guid? lavoratore = null)
         {
-            var istante = _orologio.GetUtcNow();
+            var istante = Orologio.Adesso;
             var oggi = Orologio.OggiAl(istante);
             var dataSelezionata = settimana ?? oggi;
             if (ModelState.GetFieldValidationState(nameof(settimana)) == ModelValidationState.Invalid ||
@@ -94,7 +91,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         {
             try
             {
-                var a = await _pianificazione.Query(new NonSvoltoAnteprimaQuery(id, _orologio.GetUtcNow()));
+                var a = await _pianificazione.Query(new NonSvoltoAnteprimaQuery(id, Orologio.Adesso));
                 var giorno = a.Data.ToString("ddd d MMM", Italiano);
                 return Json(new
                 {
@@ -116,7 +113,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 var esito = await _pianificazione.Handle(new SegnaNonSvoltoCommand
                 {
-                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = _orologio.GetUtcNow()
+                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = Orologio.Adesso
                 });
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return esito;
@@ -128,7 +125,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 var esito = await _pianificazione.Handle(new AnnullaNonSvoltoCommand
                 {
-                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = _orologio.GetUtcNow(),
+                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = Orologio.Adesso,
                     NotificaIds = richiesta.NotificaIds ?? new List<Guid>()
                 });
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);

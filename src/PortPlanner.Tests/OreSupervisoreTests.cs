@@ -21,17 +21,11 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Lunedi = new(2026, 11, 16);
         private static readonly DateTimeOffset Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12);
 
-        private sealed class OrologioFisso(DateOnly oggi) : TimeProvider
-        {
-            public override DateTimeOffset GetUtcNow() => RichiesteTempo.InizioSlot(oggi, Slot.Dalle6Alle12);
-        }
-
-        private static OreController Controller(PortPlannerDbContext db, DateOnly oggi)
+        private static OreController Controller(PortPlannerDbContext db)
         {
             var validazione = new ValidazioneService(db);
             return new(new AnagraficaService(db, validazione), validazione, new AssenzeService(db),
-                new TurniService(db), new PianificazioneService(db, validazione, new RichiesteService(db), new AssenzeService(db), new AvvisiService(db)),
-                new OrologioFisso(oggi));
+                new TurniService(db), new PianificazioneService(db, validazione, new RichiesteService(db), new AssenzeService(db), new AvvisiService(db)));
         }
 
         [Fact]
@@ -40,7 +34,7 @@ namespace PortPlanner.Tests
             using var db = ContestoDiTest.ConSeed();
             var oggi = Orologio.Oggi;
             var lunedi = oggi.InizioSettimana();
-            var controller = Controller(db, oggi);
+            var controller = Controller(db);
 
             var corrente = await controller.Index("Pini", oggi, false, null);
             var paginaCorrente = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(corrente).Model);
@@ -107,7 +101,7 @@ namespace PortPlanner.Tests
             using var db = ContestoDiTest.ConSeed();
             var oggi = Orologio.Oggi;
             var lunedi = oggi.InizioSettimana();
-            var controller = Controller(db, oggi);
+            var controller = Controller(db);
             var risultato = await controller.Index("Pini", oggi, false, null);
             var pagina = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(risultato).Model);
             Assert.Equal(lunedi, pagina.Lunedi);
