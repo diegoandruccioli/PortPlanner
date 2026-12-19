@@ -30,7 +30,7 @@ namespace PortPlanner.Tests
             TipoAssenza tipo,
             int dal,
             int al) =>
-            new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = dipendente.Id,
                 Tipo = tipo,
@@ -44,7 +44,7 @@ namespace PortPlanner.Tests
         public async Task Le_assenze_del_periodo_coincidono_con_quelle_chieste_giorno_per_giorno()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
 
             var periodo = await servizio.Query(new AssenzeDelPeriodoQuery { Dal = Oggi.AddDays(-7), Al = Oggi.AddDays(30) });
 
@@ -74,7 +74,7 @@ namespace PortPlanner.Tests
             var dipendente = Persona(contesto, "Elena");
             var data = Oggi.AddDays(30);
 
-            var assenza = await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            var assenza = await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = dipendente.Id,
                 Tipo = TipoAssenza.Ferie,
@@ -114,7 +114,7 @@ namespace PortPlanner.Tests
             var data = Oggi.AddDays(30);
 
             var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = dipendente.Id,
                     Tipo = TipoAssenza.Ferie,
@@ -135,7 +135,7 @@ namespace PortPlanner.Tests
             var dipendente = Persona(contesto, "Elena");
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = dipendente.Id,
                     Tipo = TipoAssenza.Ferie,
@@ -162,7 +162,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
 
-            var assenza = await new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
+            var assenza = await ServiziDiTest.Assenze(contesto).Handle(new RegistraMalattiaCommand
             {
                 DipendenteId = dipendente.Id,
                 Dal = Oggi.AddDays(30),
@@ -181,7 +181,7 @@ namespace PortPlanner.Tests
         public async Task Approva_e_Rifiuta_rifiutano_assenze_gia_decise()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
             var anna = Persona(contesto, "Anna");
             var approvata = contesto.Assenze.Single(a =>
                 a.DipendenteId == anna.Id && a.Stato == StatoAssenza.Approvata);
@@ -212,21 +212,21 @@ namespace PortPlanner.Tests
             var capogruppoId = Persona(contesto, "Anna").UtenteId;
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new AssenzeService(contesto).Handle(new ApprovaAssenzaCommand
+                ServiziDiTest.Assenze(contesto).Handle(new ApprovaAssenzaCommand
                 {
                     AssenzaId = richiesta.Id,
                     DecisoreId = capogruppoId,
                     Istante = Istante
                 }));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new AssenzeService(contesto).Handle(new RifiutaAssenzaCommand
+                ServiziDiTest.Assenze(contesto).Handle(new RifiutaAssenzaCommand
                 {
                     AssenzaId = richiesta.Id,
                     DecisoreId = capogruppoId,
                     Istante = Istante
                 }));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
+                ServiziDiTest.Assenze(contesto).Handle(new RegistraMalattiaCommand
                 {
                     DipendenteId = dipendente.Id,
                     Dal = Oggi.AddDays(40),
@@ -245,7 +245,7 @@ namespace PortPlanner.Tests
             var dipendente = Persona(contesto, "Elena");
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Ferie, 30, 31);
 
-            var rifiutata = await new AssenzeService(contesto).Handle(new RifiutaAssenzaCommand
+            var rifiutata = await ServiziDiTest.Assenze(contesto).Handle(new RifiutaAssenzaCommand
             {
                 AssenzaId = richiesta.Id,
                 DecisoreId = SupervisoreId(contesto),
@@ -266,7 +266,7 @@ namespace PortPlanner.Tests
             var dipendente = Persona(contesto, "Elena");
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 30, 30);
 
-            var rifiutata = await new AssenzeService(contesto).Handle(new RifiutaAssenzaCommand
+            var rifiutata = await ServiziDiTest.Assenze(contesto).Handle(new RifiutaAssenzaCommand
             {
                 AssenzaId = richiesta.Id,
                 DecisoreId = SupervisoreId(contesto),
@@ -290,7 +290,7 @@ namespace PortPlanner.Tests
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Ferie, 0, 3);
             var istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12).AddMinutes(1);
 
-            var esito = await new AssenzeService(contesto).Handle(new ApprovaAssenzaCommand
+            var esito = await ServiziDiTest.Assenze(contesto).Handle(new ApprovaAssenzaCommand
             {
                 AssenzaId = richiesta.Id,
                 DecisoreId = SupervisoreId(contesto),
@@ -315,7 +315,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Giorgio");
 
-            var turni = await new AssenzeService(contesto).Query(new TurniCoinvoltiAssenzaQuery
+            var turni = await ServiziDiTest.Assenze(contesto).Query(new TurniCoinvoltiAssenzaQuery
             {
                 DipendenteId = dipendente.Id,
                 Dal = Oggi,
@@ -334,7 +334,7 @@ namespace PortPlanner.Tests
             var dipendente = Persona(contesto, "Marta");
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 20, 20);
 
-            var esito = await new AssenzeService(contesto).Handle(new ApprovaAssenzaCommand
+            var esito = await ServiziDiTest.Assenze(contesto).Handle(new ApprovaAssenzaCommand
             {
                 AssenzaId = richiesta.Id,
                 DecisoreId = SupervisoreId(contesto),
@@ -355,7 +355,7 @@ namespace PortPlanner.Tests
             turno.NonSvolto = true;
             await contesto.SaveChangesAsync();
 
-            var turni = await new AssenzeService(contesto).Query(new TurniCoinvoltiAssenzaQuery
+            var turni = await ServiziDiTest.Assenze(contesto).Query(new TurniCoinvoltiAssenzaQuery
             {
                 DipendenteId = dipendente.Id,
                 Dal = Oggi,
@@ -394,7 +394,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var anna = Persona(contesto, "Anna");
 
-            var malattia = await new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
+            var malattia = await ServiziDiTest.Assenze(contesto).Handle(new RegistraMalattiaCommand
             {
                 DipendenteId = anna.Id,
                 Dal = Oggi.AddDays(3),
@@ -424,7 +424,7 @@ namespace PortPlanner.Tests
             });
             await contesto.SaveChangesAsync();
 
-            var assenti = await new AssenzeService(contesto).Query(new CapogruppiAssentiQuery
+            var assenti = await ServiziDiTest.Assenze(contesto).Query(new CapogruppiAssentiQuery
             {
                 Dal = Oggi,
                 Al = Oggi.AddDays(3)
@@ -461,7 +461,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
             var richiesta = await Richiedi(contesto, dipendente, tipo, 30, 31);
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
 
             if (stato == StatoAssenza.Approvata)
             {
@@ -513,7 +513,7 @@ namespace PortPlanner.Tests
                 });
             await contesto.SaveChangesAsync();
 
-            var nonLettePrima = await new NotificheService(contesto).ContaNonLetti(dipendente.Id);
+            var nonLettePrima = await ServiziDiTest.Notifiche(contesto).ContaNonLetti(dipendente.Id);
             await servizio.Handle(new AnnullaDecisioneAssenzaCommand
             {
                 AssenzaId = richiesta.Id,
@@ -549,7 +549,7 @@ namespace PortPlanner.Tests
             Assert.Contains(notifiche, n => n.Tipo == tipoNotifica && n.Data == altraData);
             Assert.Contains(notifiche, n => n.Tipo == altraTipo && n.Data == Istante);
             Assert.Equal(letto ? nonLettePrima + 1 : nonLettePrima - 1,
-                await new NotificheService(contesto).ContaNonLetti(dipendente.Id));
+                await ServiziDiTest.Notifiche(contesto).ContaNonLetti(dipendente.Id));
             Assert.Contains(contesto.Notifiche, n =>
                 n.DipendenteId == Persona(contesto, "Anna").Id && n.Titolo == "Altro dipendente");
 

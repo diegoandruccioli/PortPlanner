@@ -90,16 +90,16 @@ namespace PortPlanner.Tests
             var inizioMese = new DateOnly(oggi.Year, oggi.Month, 1);
             var fineMese = new DateOnly(oggi.Year, oggi.Month, DateTime.DaysInMonth(oggi.Year, oggi.Month));
             var istante = Orologio.Adesso;
-            var ore = await new ValidazioneService(Db).Query(new RiepilogoOreQuery
+            var ore = await ServiziDiTest.Validazione(Db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = dipendente.Id,
                 Data = oggi,
                 Istante = istante,
                 IncludiSettimaneDelMese = true
             });
-            var turniSettimana = await new TurniService(Db).Query(
+            var turniSettimana = await ServiziDiTest.Turni(Db).Query(
                 new TurniRiepilogoOreQuery(dipendente.Id, inizioSettimana, fineSettimana, istante));
-            var turniMese = await new TurniService(Db).Query(
+            var turniMese = await ServiziDiTest.Turni(Db).Query(
                 new TurniRiepilogoOreQuery(dipendente.Id, inizioMese, fineMese, istante));
             var giornateSettimana = turniSettimana
                 .Where(t => t.Stato != StatoTurnoRiepilogo.NonSvolto).Select(t => t.Data).Distinct().Count();

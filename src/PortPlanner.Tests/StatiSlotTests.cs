@@ -105,8 +105,7 @@ namespace PortPlanner.Tests
         public async Task Con_il_gestore_archiviato_la_scheda_barca_lo_conta_e_le_pagine_del_capogruppo_no()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
+            var servizio = ServiziDiTest.Pianificazione(contesto);
             var oggi = ContestoDiTest.Oggi;
             var istante = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(oggi.ToDateTime(new TimeOnly(9, 30)), RichiesteTempo.FusoOrario), TimeSpan.Zero);
 

@@ -121,7 +121,7 @@ namespace PortPlanner.Tests
             Assert.Equal(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaIdStorico);
 
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            var annullata = await new RichiesteService(contesto).Handle(new AnnullaAccettazioneCommand
+            var annullata = await ServiziDiTest.Richieste(contesto).Handle(new AnnullaAccettazioneCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = richiesta.DecisoreId.Value,
@@ -189,7 +189,7 @@ namespace PortPlanner.Tests
             async Task<int> OreConRichieste()
             {
                 using var contesto = ContestoDiTest.Apri(_opzioni);
-                var ore = await new ValidazioneService(contesto).Query(
+                var ore = await ServiziDiTest.Validazione(contesto).Query(
                     new RiepilogoOreQuery { DipendenteId = persona.Value, Data = cmd.Data, Istante = cmd.Istante });
                 return ore.OreSettimanaConRichieste;
             }

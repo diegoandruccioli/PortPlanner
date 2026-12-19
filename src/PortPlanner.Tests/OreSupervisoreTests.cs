@@ -23,9 +23,9 @@ namespace PortPlanner.Tests
 
         private static OreController Controller(PortPlannerDbContext db)
         {
-            var validazione = new ValidazioneService(db);
-            return new(new AnagraficaService(db, validazione), validazione, new AssenzeService(db),
-                new TurniService(db), new PianificazioneService(db, validazione, new RichiesteService(db), new AssenzeService(db), new AvvisiService(db)));
+            var validazione = ServiziDiTest.Validazione(db);
+            return new(ServiziDiTest.Anagrafica(db), validazione, ServiziDiTest.Assenze(db),
+                ServiziDiTest.Turni(db), ServiziDiTest.Pianificazione(db));
         }
 
         [Fact]
@@ -74,13 +74,13 @@ namespace PortPlanner.Tests
 
             var dataRiferimento = new DateOnly(anno, mese, giorno);
             var istante = RichiesteTempo.InizioSlot(dataRiferimento, Slot.Dalle6Alle12);
-            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            var ore = await ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = persona.Id, Data = dataRiferimento, Istante = istante, IncludiSettimaneDelMese = true
             });
             var inizioAnno = new DateOnly(dataRiferimento.Year, 1, 1);
             var fineAnno = new DateOnly(dataRiferimento.Year, 12, 31);
-            var turni = await new TurniService(db).Query(new TurniRiepilogoOreQuery(persona.Id,
+            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery(persona.Id,
                 lunedi < inizioAnno ? lunedi : inizioAnno, domenica > fineAnno ? domenica : fineAnno, istante));
             var riepilogo = new RiepilogoIndividualeOreViewModel(
                 persona.Utente.Nome, persona.TipoContratto, lunedi, domenica, dataRiferimento, ore, turni);
@@ -116,7 +116,7 @@ namespace PortPlanner.Tests
         {
             using var db = ContestoDiTest.ConSeed();
             var persona = await db.Dipendenti.SingleAsync(d => d.Utente.Cognome == cognome);
-            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            var ore = await ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = persona.Id, Data = Lunedi, Istante = Istante, IncludiSettimaneDelMese = true
             });
@@ -149,7 +149,7 @@ namespace PortPlanner.Tests
                     RichiedenteId = supervisore.Id, DestinatarioId = supervisore.Id, Stato = StatoRichiesta.InAttesa
                 });
             await db.SaveChangesAsync();
-            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            var ore = await ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = persona.Id, Data = data, Istante = Istante
             });
@@ -166,12 +166,12 @@ namespace PortPlanner.Tests
             persona.StraordinariPregressi = 240;
             persona.AnnoStraordinariPregressi = Oggi.Year;
             await db.SaveChangesAsync();
-            var validazione = new ValidazioneService(db);
+            var validazione = ServiziDiTest.Validazione(db);
             Assert.DoesNotContain(persona.Id, await validazione.Query(new ViciniAlLimiteStraordinariQuery(Oggi.Year)));
             persona.StraordinariPregressi++;
             await db.SaveChangesAsync();
             var ids = await validazione.Query(new ViciniAlLimiteStraordinariQuery(Oggi.Year));
-            var anagrafica = new AnagraficaService(db, validazione);
+            var anagrafica = ServiziDiTest.Anagrafica(db);
             var elenco = await anagrafica.Query(new ElencoDipendentiQuery { DipendenteIds = ids, Oggi = Oggi });
             Assert.Contains(elenco.Dipendenti, d => d.Id == persona.Id);
             var chiamati = await anagrafica.Query(new ElencoDipendentiQuery
@@ -192,7 +192,7 @@ namespace PortPlanner.Tests
                 new Assenza { DipendenteId = persona.Id, Dal = Lunedi.AddDays(-1), Al = Lunedi, Stato = StatoAssenza.Approvata },
                 new Assenza { DipendenteId = altra.Id, Dal = Lunedi, Al = Lunedi, Stato = StatoAssenza.InAttesa });
             await db.SaveChangesAsync();
-            var assenze = await new AssenzeService(db).Query(new AssenzeDelPeriodoQuery { Dal = Lunedi, Al = Lunedi.AddDays(6) });
+            var assenze = await ServiziDiTest.Assenze(db).Query(new AssenzeDelPeriodoQuery { Dal = Lunedi, Al = Lunedi.AddDays(6) });
             Assert.Equal(7, assenze.Count);
             Assert.Contains(assenze[Lunedi], a => a.DipendenteId == persona.Id);
             Assert.DoesNotContain(assenze[Lunedi], a => a.DipendenteId == altra.Id);
@@ -219,11 +219,11 @@ namespace PortPlanner.Tests
                     Persone = { new AssegnazionePersona { DipendenteId = persona.Id, Ruolo = persona.RuoloPrincipale, NonSvolto = nonSvolto } }
                 });
             await db.SaveChangesAsync();
-            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            var ore = await ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = persona.Id, Data = lunedi, Istante = istante, IncludiSettimaneDelMese = true
             });
-            var turni = await new TurniService(db).Query(new TurniRiepilogoOreQuery(persona.Id, lunedi, domenica, istante));
+            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery(persona.Id, lunedi, domenica, istante));
             var riepilogo = new RiepilogoIndividualeOreViewModel("Marta Pini", persona.TipoContratto, lunedi, domenica, lunedi, ore, turni);
             Assert.Equal(new[] { StatoTurnoRiepilogo.Svolto, StatoTurnoRiepilogo.NonSvolto, StatoTurnoRiepilogo.InCorso, StatoTurnoRiepilogo.Previsto },
                 riepilogo.TurniSettimana.Select(t => t.Stato));
@@ -249,7 +249,7 @@ namespace PortPlanner.Tests
                     Persone = { new AssegnazionePersona { DipendenteId = persona.Id, Ruolo = persona.RuoloPrincipale } }
                 });
             await db.SaveChangesAsync();
-            var ore = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            var ore = await ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = persona.Id, Data = new DateOnly(2027, 1, 1), Istante = Istante, IncludiSettimaneDelMese = true
             });

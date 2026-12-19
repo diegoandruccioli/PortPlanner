@@ -42,7 +42,7 @@ namespace PortPlanner.Tests
                 .Include(d => d.Utente)
                 .FirstAsync();
             var dal = Oggi.AddDays(400 + Interlocked.Increment(ref _giorniRichiesta) * 2);
-            return await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            return await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = dipendente.Id,
                 Tipo = TipoAssenza.Ferie,
@@ -180,7 +180,7 @@ namespace PortPlanner.Tests
             Assert.NotNull(assegnazione);
 
             var data = assegnazione.AssegnazioneTeam.Data;
-            var assenza = await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            var assenza = await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = assegnazione.DipendenteId,
                 Tipo = TipoAssenza.Ferie,
@@ -293,7 +293,7 @@ namespace PortPlanner.Tests
         public async Task AnnullaDecisione_DopoApprovazione_RiportaInAttesaUnaSolaVolta()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
             var supId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
             var dip = contesto.Dipendenti.Include(d => d.Utente).First();
 
@@ -365,7 +365,7 @@ namespace PortPlanner.Tests
             var anna = await contesto.Dipendenti.Include(d => d.Utente)
                 .SingleAsync(d => d.Utente.Email == "anna.conti@portplanner.it");
             var oggi = Orologio.Oggi;
-            await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = anna.Id,
                 RichiedenteId = anna.UtenteId,

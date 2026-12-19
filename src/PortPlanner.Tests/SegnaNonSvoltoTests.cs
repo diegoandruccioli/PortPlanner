@@ -106,7 +106,7 @@ namespace PortPlanner.Tests
 
             var anteprima = await servizio.Query(new NonSvoltoAnteprimaQuery(id, DopoIlTurno));
             await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
-            var dopo = await new ValidazioneService(db).Query(new RiepilogoOreQuery
+            var dopo = await ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = dipendenteId, Data = Giorno, Istante = DopoIlTurno
             });
@@ -137,7 +137,7 @@ namespace PortPlanner.Tests
             var (segnato, _) = await NuovoTurno(db, Giorno, Slot.Dalle12Alle18);
             await ServiziDiTest.Pianificazione(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = segnato, Istante = DopoIlTurno });
 
-            var turni = await new TurniService(db).Query(new TurniRiepilogoOreQuery(dipendenteId, Giorno, Oggi.AddDays(3), DopoIlTurno));
+            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery(dipendenteId, Giorno, Oggi.AddDays(3), DopoIlTurno));
 
             Assert.True(turni.Single(t => t.AssegnazionePersonaId == passato).Segnabile);
             Assert.False(turni.Single(t => t.AssegnazionePersonaId == futuro).Segnabile);

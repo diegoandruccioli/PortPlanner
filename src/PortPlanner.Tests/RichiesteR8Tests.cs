@@ -22,7 +22,7 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = comando.DipendenteId, Data = comando.Data, Slot = comando.Slot, Istante = comando.Istante
             };
-            Assert.Empty((await new ValidazioneService(ambiente.Db).Query(validazione)).AvvisiForti);
+            Assert.Empty((await ServiziDiTest.Validazione(ambiente.Db).Query(validazione)).AvvisiForti);
             var richiesta = await Crea(ambiente, comando);
 
             switch (condizione)
@@ -66,7 +66,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
             var richiesta = await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var elenco = await servizio.Query(new RichiesteRicevuteQuery(null, PrimaDelloSlot));
             Assert.Contains(Assert.Single(elenco.Righe).Avvisi, a => a.Contains("h di lavoro consecutive"));
 
@@ -130,7 +130,7 @@ namespace PortPlanner.Tests
             ambiente.TeamRichiedente.DataArchiviazione = PrimaDelloSlot;
             await ambiente.Db.SaveChangesAsync();
 
-            var scadenza = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            var scadenza = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
             Assert.Single(scadenza.Richieste);
             Assert.Empty(ambiente.Db.Avvisi);
         }
@@ -140,7 +140,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var comando = new RifiutaRichiestaCommand
             {
                 RichiestaId = richiesta.Id, DecisoreId = ambiente.Supervisore.Id, Istante = PrimaDelloSlot
@@ -165,12 +165,12 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             Assert.Empty((await servizio.Handle(new ScadiRichiesteCommand { Istante = PrimaDelloSlot })).Richieste);
             Assert.Equal(1, await servizio.Query(new ContaRichiesteInAttesaQuery(ambiente.Persona.Id)));
             var risultati = await Task.WhenAll(
-                new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }),
-                new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }));
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }),
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }));
             Assert.Equal(richiesta.Id, Assert.Single(risultati.SelectMany(e => e.Richieste)).Id);
             Assert.Equal(0, await servizio.Query(new ContaRichiesteInAttesaQuery(null)));
             var avviso = Assert.Single(ambiente.Db.Avvisi);
@@ -190,7 +190,7 @@ namespace PortPlanner.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(() => Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id));
             Assert.Empty(ambiente.Db.Avvisi);
             Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
-            var elenco = await new RichiesteService(ambiente.Db).Query(new RichiesteRicevuteQuery(ambiente.Persona.Id, PrimaDelloSlot));
+            var elenco = await ServiziDiTest.Richieste(ambiente.Db).Query(new RichiesteRicevuteQuery(ambiente.Persona.Id, PrimaDelloSlot));
             Assert.True(Assert.Single(elenco.Righe).TurnoSovrapposto);
         }
 
@@ -218,7 +218,7 @@ namespace PortPlanner.Tests
                     TeamRichiedenteNomeStorico = ambiente.TeamRichiedente.Nome, Stato = stato
                 });
             await ambiente.Db.SaveChangesAsync();
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var criterio = new RichiesteRicevuteQuery(null, PrimaDelloSlot, Giorni: giorni, Persona: "marco bruno",
                 TeamRichiedente: ambiente.TeamRichiedente.Id, TeamPersona: ambiente.TeamDestinatario.Id, Destinatario: ambiente.Destinatario.Id);
             var elenco = await servizio.Query(criterio);

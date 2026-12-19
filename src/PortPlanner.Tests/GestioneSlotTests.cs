@@ -352,7 +352,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var conti = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Conti").Id;
 
-            var assenze = await new AssenzeService(contesto).Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(daOggi) });
+            var assenze = await ServiziDiTest.Assenze(contesto).Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(daOggi) });
 
             Assert.Equal(assente, assenze.Any(a => a.DipendenteId == conti));
         }
@@ -369,7 +369,7 @@ namespace PortPlanner.Tests
                 Dal = Oggi.AddDays(3), Al = Oggi.AddDays(3)
             });
             contesto.SaveChanges();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
 
             // Il permesso di Sara Fontana, nel seed, è ancora in attesa.
             var inAttesa = await servizio.Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(6) });
@@ -395,7 +395,7 @@ namespace PortPlanner.Tests
                 new Assenza { DipendenteId = vitale, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(1) },
                 new Assenza { DipendenteId = vitale, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(3) });
             contesto.SaveChanges();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
 
             var delGiorno = await servizio.Query(new AssenzeDelGiornoQuery { Data = primo });
             var delPeriodo = (await servizio.Query(new AssenzeDelPeriodoQuery { Dal = primo, Al = primo.AddDays(1) }))[primo.AddDays(1)];
