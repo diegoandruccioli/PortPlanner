@@ -12,7 +12,7 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static Task<UtenteAutenticatoDTO> Accedi(PortPlannerDbContext contesto, string email, string password = DataGenerator.PasswordDiProva) =>
-            new SharedService(contesto).Query(new CheckLoginCredentialsQuery { Email = email, Password = password });
+            ServiziDiTest.Shared(contesto).Query(new CheckLoginCredentialsQuery { Email = email, Password = password });
 
         [Fact]
         public async Task Il_supervisore_entra_senza_essere_un_lavoratore()

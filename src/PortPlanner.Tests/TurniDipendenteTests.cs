@@ -20,7 +20,7 @@ namespace PortPlanner.Tests
             contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Nome == nome);
 
         private static Task<TurniDipendenteDTO> Query(PortPlannerDbContext contesto, Guid dipendenteId, DateTimeOffset? istante = null) =>
-            new TurniService(contesto).Query(new TurniDipendenteQuery
+            ServiziDiTest.Turni(contesto).Query(new TurniDipendenteQuery
             {
                 DipendenteId = dipendenteId,
                 Istante = istante ?? Istante,
@@ -42,7 +42,7 @@ namespace PortPlanner.Tests
             db.Notifiche.Add(notifica);
             await db.SaveChangesAsync();
 
-            var servizio = new NotificheService(db);
+            var servizio = ServiziDiTest.Notifiche(db);
             var query = new NotificheQuery { DipendenteId = id, Turni = await Query(db, id, istante) };
             var oggi = query.Turni.Giorni.Single(g => g.Data == Oggi);
             Assert.Equal(fine, Assert.Single(oggi.Turni).PreavvisoFinoAl);

@@ -17,12 +17,8 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed(Oggi);
 
-            return await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
+            return await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = Oggi.AddDays(daOggi), Giorni = giorni });
         }
-
-        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
 
         private static SitoGrigliaDTO Sito(GrigliaDTO griglia, string nome) => griglia.Siti.Single(s => s.Nome == nome);
 
@@ -50,7 +46,7 @@ namespace PortPlanner.Tests
             contesto.Siti.AddRange(new Sito { Nome = "Sito 6", Ordine = 6 }, new Sito { Nome = "Sito 5", Ordine = 5 });
             await contesto.SaveChangesAsync();
 
-            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7 });
+            var griglia = await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7 });
 
             Assert.Equal(new[] { "Sito 1", "Sito 2", "Sito 3", "Sito 4", "Sito 5", "Sito 6" }, griglia.Siti.Select(s => s.Nome));
             Assert.All(griglia.Siti, s => Assert.Equal(7, s.Giorni.Count));
@@ -61,7 +57,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7, ConCapogruppiAssenti = true });
+            var griglia = await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7, ConCapogruppiAssenti = true });
 
             // Nel seed Anna Conti, capogruppo del Team 2, è assente da Oggi+2 a Oggi+3.
             var segnalati = griglia.Siti
@@ -80,7 +76,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7 });
+            var griglia = await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7 });
 
             Assert.All(griglia.Siti.SelectMany(s => s.Giorni), g => Assert.Empty(g.TeamCapogruppoAssente));
         }
@@ -95,7 +91,7 @@ namespace PortPlanner.Tests
             var siti = contesto.AssegnazioniTeam.Where(a => a.TeamId == team2.Id && a.Data == giorno)
                 .Select(a => a.Barca.SitoId).Distinct().ToList();
 
-            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = giorno, Giorni = 1, ConCapogruppiAssenti = true });
+            var griglia = await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = giorno, Giorni = 1, ConCapogruppiAssenti = true });
 
             var segnalati = griglia.Siti.Where(s => s.Giorni.Single().TeamCapogruppoAssente.Count > 0).Select(s => s.Id);
             Assert.NotEmpty(siti);
@@ -203,8 +199,7 @@ namespace PortPlanner.Tests
             contesto.Siti.Add(new Sito { Nome = "Sito 1", Ordine = 1, Barche = { barca } });
             await contesto.SaveChangesAsync();
 
-            var griglia = await new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto)).Query(new GrigliaQuery { Da = Oggi, Giorni = 1 });
+            var griglia = await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 1 });
 
             var slot = griglia.Siti.Single().Giorni.Single().Slot[(int)Slot.Dalle6Alle12];
             Assert.Equal("Team 9", slot.TeamNome);
@@ -234,7 +229,7 @@ namespace PortPlanner.Tests
             }
             await contesto.SaveChangesAsync();
 
-            var griglia = await Servizio(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7, ConAnomalie = true });
+            var griglia = await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 7, ConAnomalie = true });
 
             return turni.Select(t => griglia.Siti.Single().Giorni[t.Giorno].Slot[(int)t.Slot]).ToList();
         }

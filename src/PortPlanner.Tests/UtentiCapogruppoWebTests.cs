@@ -172,7 +172,7 @@ namespace PortPlanner.Tests
             var anna = await Persona(Anna);
             var luigi = await Persona(Luigi);
             var oggi = Orologio.Oggi;
-            var service = new AnagraficaService(Db, new ValidazioneService(Db));
+            var service = ServiziDiTest.Anagrafica(Db);
             foreach (var perimetro in new[]
             {
                 new PerimetroTeamCapogruppo(luigi.TeamId.Value, anna.Id),

@@ -217,7 +217,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(6, risposta.Righe.Count);
@@ -231,7 +231,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
             RigaVincoloDTO Riga(TipoAvviso tipo) => risposta.Righe.Single(r => r.Tipo == tipo);
 
@@ -251,7 +251,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(24, risposta.OreSettimana);
@@ -266,7 +266,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Null(risposta.MonteOre);
@@ -280,10 +280,10 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri");
 
-            var prima = await new ValidazioneService(contesto).Query(
+            var prima = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = Oggi, Istante = IstanteDiProva });
             dipendente.DataCambioContratto = Oggi.AddDays(100);
-            var dopo = await new ValidazioneService(contesto).Query(
+            var dopo = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(52, prima.StraordinariAnno);

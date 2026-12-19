@@ -231,7 +231,7 @@ namespace PortPlanner.Tests
         };
 
         private static async Task<RichiestaDTO> Crea(Ambiente ambiente, CreaRichiestaCommand comando = null) =>
-            await new RichiesteService(ambiente.Db).Handle(comando ?? NuovoComando(ambiente));
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(comando ?? NuovoComando(ambiente));
 
         private static async Task AssertCreazioneNonValida(Ambiente ambiente, CreaRichiestaCommand comando, string messaggio)
         {
@@ -243,7 +243,7 @@ namespace PortPlanner.Tests
 
         private static Task<RichiestaDTO> Accetta(Ambiente ambiente, Guid id, Guid? decisoreId = null,
             DateTimeOffset? istante = null) =>
-            new RichiesteService(ambiente.Db).Handle(new AccettaRichiestaCommand
+            ServiziDiTest.Richieste(ambiente.Db).Handle(new AccettaRichiestaCommand
             {
                 RichiestaId = id,
                 DecisoreId = decisoreId ?? ambiente.Destinatario.Id,
@@ -442,7 +442,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
 
-            var rifiutata = await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            var rifiutata = await ServiziDiTest.Richieste(ambiente.Db).Handle(new RifiutaRichiestaCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = ambiente.Destinatario.Id,
@@ -520,7 +520,7 @@ namespace PortPlanner.Tests
             await Crea(ambiente);
             await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
 
-            var esito = await new ValidazioneService(ambiente.Db).Query(new ValutaTurnoQuery
+            var esito = await ServiziDiTest.Validazione(ambiente.Db).Query(new ValutaTurnoQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = DataRichiesta,
@@ -542,7 +542,7 @@ namespace PortPlanner.Tests
             await Crea(ambiente);
             await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
 
-            var esito = await new ValidazioneService(ambiente.Db).Query(new ValutaTurnoQuery
+            var esito = await ServiziDiTest.Validazione(ambiente.Db).Query(new ValutaTurnoQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = DataRichiesta,
@@ -560,7 +560,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
 
-            var ritirata = await new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+            var ritirata = await ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
             {
                 RichiestaId = richiesta.Id,
                 RichiedenteId = ambiente.Richiedente.Id,
@@ -580,7 +580,7 @@ namespace PortPlanner.Tests
             await Accetta(ambiente, richiesta.Id);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
                     RichiedenteId = ambiente.Richiedente.Id,
@@ -594,7 +594,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RifiutaRichiestaCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = ambiente.Destinatario.Id,
@@ -602,7 +602,7 @@ namespace PortPlanner.Tests
             });
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
                     RichiedenteId = ambiente.Richiedente.Id,
@@ -618,7 +618,7 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
                     RichiedenteId = ambiente.Supervisore.Id,
@@ -632,7 +632,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 servizio.Handle(new RifiutaRichiestaCommand
@@ -661,7 +661,7 @@ namespace PortPlanner.Tests
             originale.Letto = true;
             await ambiente.Db.SaveChangesAsync();
 
-            var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+            var annullata = await ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
             {
                 RichiestaId = richiesta.Id, DecisioneId = prima.DecisioneId,
                 DecisoreId = ambiente.Supervisore.Id, Istante = PrimaDelloSlot.AddSeconds(1)
@@ -681,7 +681,7 @@ namespace PortPlanner.Tests
             Assert.Equal(prima.AssegnazionePersonaId, prima.AssegnazionePersonaIdStorico);
             Assert.Equal(richiesta.DipendenteId, prima.AssegnazioneDipendenteIdStorico);
 
-            var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+            var annullata = await ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = ambiente.Supervisore.Id,
@@ -713,7 +713,7 @@ namespace PortPlanner.Tests
             var accettata = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
             await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
 
-            var ids = await new RichiesteService(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
+            var ids = await ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
                 Data = DataRichiesta,
@@ -729,7 +729,7 @@ namespace PortPlanner.Tests
             Assert.Null(richiestaAccettata.AssegnazionePersona);
             Assert.Null(richiestaAccettata.AssegnazionePersonaId);
 
-            var ore = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            var ore = await ServiziDiTest.Validazione(ambiente.Db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = Oggi,
@@ -747,7 +747,7 @@ namespace PortPlanner.Tests
             await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
             var assegnazioneAccettata = ambiente.Db.AssegnazioniPersone.Single();
 
-            var ids = await new RichiesteService(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
+            var ids = await ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
                 Data = DataRichiesta,
@@ -770,7 +770,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
             var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
@@ -812,7 +812,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var prima = await Crea(ambiente);
             var seconda = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
@@ -847,7 +847,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
             await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
@@ -887,7 +887,7 @@ namespace PortPlanner.Tests
             await Accetta(ambiente, richiesta.Id);
 
             var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.AltroCapogruppo.Id,
@@ -907,7 +907,7 @@ namespace PortPlanner.Tests
             await Accetta(ambiente, richiesta.Id);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.Destinatario.Id,
@@ -927,7 +927,7 @@ namespace PortPlanner.Tests
             await ambiente.Db.SaveChangesAsync();
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.Destinatario.Id,
@@ -948,7 +948,7 @@ namespace PortPlanner.Tests
             await ambiente.Db.SaveChangesAsync();
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaAccettazioneCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.Destinatario.Id,
@@ -963,14 +963,14 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RifiutaRichiestaCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = ambiente.Destinatario.Id,
                 Istante = PrimaDelloSlot
             });
 
-            var annullata = await new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+            var annullata = await ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = ambiente.Destinatario.Id,
@@ -987,7 +987,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var rifiutata = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RifiutaRichiestaCommand
             {
                 RichiestaId = rifiutata.Id,
                 DecisoreId = ambiente.Destinatario.Id,
@@ -1012,7 +1012,7 @@ namespace PortPlanner.Tests
             await ambiente.Db.SaveChangesAsync();
 
             var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = rifiutata.Id,
                     DecisoreId = ambiente.Destinatario.Id,
@@ -1028,7 +1028,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RifiutaRichiestaCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = ambiente.Destinatario.Id,
@@ -1036,7 +1036,7 @@ namespace PortPlanner.Tests
             });
 
             var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.AltroCapogruppo.Id,
@@ -1052,7 +1052,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new RifiutaRichiestaCommand
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RifiutaRichiestaCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = ambiente.Destinatario.Id,
@@ -1060,7 +1060,7 @@ namespace PortPlanner.Tests
             });
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.Destinatario.Id,
@@ -1074,10 +1074,10 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new RichiesteService(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.Destinatario.Id,
@@ -1092,7 +1092,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             await Crea(ambiente);
 
-            var riepilogo = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            var riepilogo = await ServiziDiTest.Validazione(ambiente.Db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = Oggi,
@@ -1108,14 +1108,14 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
             {
                 RichiestaId = richiesta.Id,
                 RichiedenteId = ambiente.Richiedente.Id,
                 Istante = PrimaDelloSlot
             });
 
-            var riepilogo = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            var riepilogo = await ServiziDiTest.Validazione(ambiente.Db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = Oggi,
@@ -1131,7 +1131,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
 
-            var riepilogo = await new ValidazioneService(ambiente.Db).Query(new RiepilogoOreQuery
+            var riepilogo = await ServiziDiTest.Validazione(ambiente.Db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = Oggi,
@@ -1153,7 +1153,7 @@ namespace PortPlanner.Tests
             comandoFuturo.Data = DataRichiesta.AddDays(1);
             var richiestaFutura = await Crea(ambiente, comandoFuturo);
 
-            var esito = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            var esito = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
 
             var scaduta = Assert.Single(esito.Richieste);
             Assert.Equal(richiestaScaduta.Id, scaduta.Id);
@@ -1172,7 +1172,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
 
             var prima = await servizio.Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
             var seconda = await servizio.Handle(new ScadiRichiesteCommand { Istante = InizioSlot.AddMinutes(1) });
@@ -1188,7 +1188,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             await Crea(ambiente);
 
-            var esito = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            var esito = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
 
             Assert.Single(esito.Richieste);
         }
@@ -1198,7 +1198,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var ritirata = await Crea(ambiente);
-            await new RichiesteService(ambiente.Db).Handle(new RitiraRichiestaCommand
+            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
             {
                 RichiestaId = ritirata.Id,
                 RichiedenteId = ambiente.Richiedente.Id,
@@ -1207,7 +1207,7 @@ namespace PortPlanner.Tests
             var accettata = await Crea(ambiente, NuovoComando(ambiente, dipendenteId: ambiente.PersonaSenzaTeam.Id));
             await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
 
-            var esito = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            var esito = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
 
             Assert.Empty(esito.Richieste);
             Assert.Equal(StatoRichiesta.Ritirata, ambiente.Db.Richieste.Single(r => r.Id == ritirata.Id).Stato);

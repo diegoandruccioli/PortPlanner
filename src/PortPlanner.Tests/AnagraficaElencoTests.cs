@@ -13,13 +13,10 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
-        private static AnagraficaService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto));
-
         private static ElencoDipendentiQuery QueryBase() => new() { Oggi = Oggi };
 
         private static async Task<ElencoDipendentiDTO> Elenco(PortPlannerDbContext contesto, ElencoDipendentiQuery qry = null) =>
-            await Servizio(contesto).Query(qry ?? QueryBase());
+            await ServiziDiTest.Anagrafica(contesto).Query(qry ?? QueryBase());
 
         [Theory]
         [InlineData("", null, null)]
@@ -253,7 +250,7 @@ namespace PortPlanner.Tests
                 .ToList()
                 .Select(p => (p.Data, p.Slot))
                 .Distinct().ToList();
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
             var attesi = new HashSet<TipoAvviso>();
             foreach (var turno in assegnazioni)
             {
@@ -340,7 +337,7 @@ namespace PortPlanner.Tests
             }
             await contesto.SaveChangesAsync();
 
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
             var testiOreSettimanali = turni
                 .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
                     new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))
