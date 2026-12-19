@@ -13,9 +13,6 @@ namespace PortPlanner.Tests
     {
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
 
-        private static AnagraficaService Servizio(PortPlanner.Services.PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto));
-
         private static async Task AggiungiTurno(
             PortPlanner.Services.PortPlannerDbContext contesto,
             Guid dipendenteId,
@@ -55,7 +52,7 @@ namespace PortPlanner.Tests
             var turni = await contesto.AssegnazioniPersone
                 .CountAsync(p => p.DipendenteId == dipendente.Id && p.NonSvolto == false);
 
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 dipendente.Id, ContestoDiTest.Oggi, Istante));
             var risultato = await servizio.Handle(new CambiaContrattoCommand(
@@ -96,7 +93,7 @@ namespace PortPlanner.Tests
             var dipendente = contesto.Dipendenti.Include(d => d.Utente).Include(d => d.Team)
                 .Single(d => d.Utente.Cognome == "Marini");
 
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 dipendente.Id, ContestoDiTest.Oggi, Istante));
             var risultato = await servizio.Handle(new CambiaContrattoCommand(
@@ -117,7 +114,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Cognome == "Marini");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
 
             foreach (var ore in new int?[] { null, 40 })
             {
@@ -141,7 +138,7 @@ namespace PortPlanner.Tests
                 .Single(d => d.Utente.Cognome == "Bianchi");
             var elena = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Ricci");
             var team = await contesto.Team.Include(t => t.Membri).SingleAsync(t => t.Id == luisa.TeamId);
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 luisa.Id, ContestoDiTest.Oggi, Istante));
 
@@ -167,7 +164,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var marta = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Cognome == "Pini");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 marta.Id, ContestoDiTest.Oggi, Istante));
             await servizio.Handle(new CambiaContrattoCommand(marta.Id, TipoContratto.AChiamata,
@@ -183,7 +180,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
             var neri = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 servizio.Handle(new CambiaContrattoCommand(neri.Id, TipoContratto.AChiamata,
@@ -196,7 +193,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Cognome == "Marini");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 luigi.Id, ContestoDiTest.Oggi, Istante));
 
@@ -213,7 +210,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var neri = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Cognome == "Neri");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             contesto.DisponibilitaGiorni.AddRange(
                 new DisponibilitaGiorno
                 {
@@ -249,7 +246,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var giorgio = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Cognome == "Neri");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
 
             var prima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 giorgio.Id, ContestoDiTest.Oggi, Istante));
@@ -297,7 +294,7 @@ namespace PortPlanner.Tests
                 await AggiungiTurno(contesto, dipendente.Id, teamId, barcaId,
                     secondaData.AddDays(i), Slot.Dalle6Alle12);
 
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             Assert.Equal(21, await contesto.AssegnazioniPersone
                 .CountAsync(p => p.DipendenteId == dipendente.Id && p.NonSvolto == false));
             Assert.Equal(7, await contesto.AssegnazioniPersone
@@ -344,7 +341,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var neri = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Cognome == "Neri");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 neri.Id, ContestoDiTest.Oggi, Istante));
             var cambiato = await servizio.Handle(new CambiaContrattoCommand(neri.Id,
@@ -378,7 +375,7 @@ namespace PortPlanner.Tests
                 .Where(r => r.DipendenteId == luigi.Id)
                 .Select(r => new { r.Data, r.Disponibile })
                 .ToListAsync();
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 luigi.Id, ContestoDiTest.Oggi, Istante));
             var cambiato = await servizio.Handle(new CambiaContrattoCommand(luigi.Id,
@@ -399,7 +396,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
             var marta = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
             var anteprima = await servizio.Query(new AnteprimaCambioContrattoQuery(
                 marta.Id, ContestoDiTest.Oggi, Istante));
             var cambiato = await servizio.Handle(new CambiaContrattoCommand(marta.Id,
@@ -416,7 +413,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
             var marta = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Anagrafica(contesto);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 servizio.Handle(new AnnullaCambioContrattoCommand(marta.Id,
