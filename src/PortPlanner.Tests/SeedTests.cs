@@ -379,7 +379,7 @@ namespace PortPlanner.Tests
         public async Task I_turni_delle_barche_F_e_G_non_aggiungono_anomalie(DateOnly oggi)
         {
             using var contesto = ContestoDiTest.ConSeed(oggi);
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
 
             var persone = contesto.AssegnazioniPersone
                 .Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca)

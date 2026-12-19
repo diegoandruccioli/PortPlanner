@@ -250,7 +250,7 @@ namespace PortPlanner.Tests
                 .ToList()
                 .Select(p => (p.Data, p.Slot))
                 .Distinct().ToList();
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
             var attesi = new HashSet<TipoAvviso>();
             foreach (var turno in assegnazioni)
             {
@@ -337,7 +337,7 @@ namespace PortPlanner.Tests
             }
             await contesto.SaveChangesAsync();
 
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
             var testiOreSettimanali = turni
                 .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
                     new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))

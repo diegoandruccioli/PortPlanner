@@ -331,7 +331,7 @@ namespace PortPlanner.Tests
             var altro = new Dipendente { Utente = new Utente { Nome = "Due", Cognome = "Demo" } };
             db.Dipendenti.AddRange(capogruppo, altro);
             await db.SaveChangesAsync();
-            var servizio = new TeamService(db);
+            var servizio = ServiziDiTest.Team(db);
             var comando = new CreaTeamCommand { Nome = "A", CapogruppoId = capogruppo.Id };
             var creato = await servizio.Handle(comando);
             var atteso = conAltriTeam

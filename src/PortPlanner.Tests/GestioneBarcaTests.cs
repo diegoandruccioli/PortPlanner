@@ -45,8 +45,8 @@ namespace PortPlanner.Tests
         private async Task<T> Esegui<T>(Func<PianificazioneService, Task<T>> esegui)
         {
             using var db = new PortPlannerDbContext(_db);
-            return await esegui(new PianificazioneService(db, new ValidazioneService(db), new RichiesteService(db, _gate),
-                new AssenzeService(db), new AvvisiService(db), _gate));
+            return await esegui(new PianificazioneService(db, ServiziDiTest.Validazione(db), new RichiesteService(db, _gate),
+                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db), _gate));
         }
 
         private Task<GestioneBarcaDTO> Scheda() => Esegui(s => s.Query(new GestioneBarcaQuery(_barca, Ora)));

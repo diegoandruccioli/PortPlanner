@@ -278,7 +278,7 @@ namespace PortPlanner.Tests
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var sara = await db.Dipendenti.SingleAsync(d => d.Utente.Email == "sara.fontana@portplanner.it");
                 var anna = await db.Dipendenti.SingleAsync(d => d.Utente.Email == "anna.conti@portplanner.it");
-                var notifiche = new NotificheService(db);
+                var notifiche = ServiziDiTest.Notifiche(db);
                 var prima = await notifiche.ContaNonLetti(sara.Id);
                 db.Notifiche.Add(new Notifica
                 {
@@ -301,7 +301,7 @@ namespace PortPlanner.Tests
                 using var jsonNotifiche = JsonDocument.Parse(await rispostaNotifiche.Content.ReadAsStringAsync());
                 Assert.Equal(prima + 1, jsonNotifiche.RootElement.GetProperty("nonLette").GetInt32());
 
-                var avvisi = new AvvisiService(db);
+                var avvisi = ServiziDiTest.Avvisi(db);
                 var avvisiPrima = await avvisi.ContaNonLetti(anna.Id);
                 await avvisi.Handle(new CreaAvvisoCommand
                 {
@@ -336,7 +336,7 @@ namespace PortPlanner.Tests
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var annaId = await db.Dipendenti.Where(d => d.Utente.Email == "anna.conti@portplanner.it")
                     .Select(d => d.Id).SingleAsync();
-                var avviso = await new AvvisiService(db).Handle(new CreaAvvisoCommand
+                var avviso = await ServiziDiTest.Avvisi(db).Handle(new CreaAvvisoCommand
                 {
                     CapogruppoId = annaId,
                     Tipo = TipoAvvisoInformativo.MembroAggiuntoAlTeam,
@@ -611,7 +611,7 @@ namespace PortPlanner.Tests
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var dipendente = await db.Dipendenti.Include(d => d.Utente).SingleAsync(d => d.Id == dipendenteId);
             var dal = new DateOnly(2044, 1, 1).AddDays(Interlocked.Increment(ref _giorniRichiesta) * 2);
-            return await new AssenzeService(db).Handle(new RichiediAssenzaCommand
+            return await ServiziDiTest.Assenze(db).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = dipendenteId,
                 Tipo = TipoAssenza.Ferie,

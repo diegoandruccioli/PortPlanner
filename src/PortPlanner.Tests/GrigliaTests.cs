@@ -199,8 +199,7 @@ namespace PortPlanner.Tests
             contesto.Siti.Add(new Sito { Nome = "Sito 1", Ordine = 1, Barche = { barca } });
             await contesto.SaveChangesAsync();
 
-            var griglia = await new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto)).Query(new GrigliaQuery { Da = Oggi, Giorni = 1 });
+            var griglia = await ServiziDiTest.Pianificazione(contesto).Query(new GrigliaQuery { Da = Oggi, Giorni = 1 });
 
             var slot = griglia.Siti.Single().Giorni.Single().Slot[(int)Slot.Dalle6Alle12];
             Assert.Equal("Team 9", slot.TeamNome);

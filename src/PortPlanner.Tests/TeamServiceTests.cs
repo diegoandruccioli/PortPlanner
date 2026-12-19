@@ -248,8 +248,8 @@ namespace PortPlanner.Tests
         }
 
         private static PianificazioneService Pianificazione(PortPlannerDbContext db, TeamMutationGate gate = null) =>
-            new(db, new ValidazioneService(db), new RichiesteService(db, gate),
-                new AssenzeService(db), new AvvisiService(db), gate);
+            new(db, ServiziDiTest.Validazione(db), new RichiesteService(db, gate),
+                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db), gate);
 
         private static Team TeamSeed(PortPlannerDbContext context, string nome) => context.Team
             .Include(t => t.Membri)
@@ -481,7 +481,7 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.Scaduta, scaduta.Stato);
             Assert.Equal(StatoRichiesta.Ritirata, ritirata.Stato);
 
-            var dto = await new RichiesteService(context).Query(new RichiestaQuery { RichiestaId = scaduta.Id });
+            var dto = await ServiziDiTest.Richieste(context).Query(new RichiestaQuery { RichiestaId = scaduta.Id });
             Assert.Equal(team.Id, dto.TeamRichiedenteIdStorico);
             Assert.Equal("Team 3", dto.TeamRichiedenteNomeStorico);
         }
@@ -725,7 +725,7 @@ namespace PortPlanner.Tests
             }
 
             await using var lettura = ContestoDiTest.Apri(options);
-            var storico = await new RichiesteService(lettura).Query(new RichiestaQuery { RichiestaId = richiesta.Id });
+            var storico = await ServiziDiTest.Richieste(lettura).Query(new RichiestaQuery { RichiestaId = richiesta.Id });
             Assert.Equal(persona.Id, storico.AssegnazionePersonaIdStorico);
             Assert.Equal(persona.DipendenteId, storico.AssegnazioneDipendenteIdStorico);
             if (rimuoviSlot)
@@ -774,7 +774,7 @@ namespace PortPlanner.Tests
             pausa.Attiva = true;
             Task primo = flusso switch
             {
-                "richiesta" => new RichiesteService(db1).Handle(new RitiraRichiestaCommand
+                "richiesta" => ServiziDiTest.Richieste(db1).Handle(new RitiraRichiestaCommand
                     { RichiestaId = richiesta.Id, RichiedenteId = richiesta.RichiedenteId.Value, Istante = istante }),
                 "pianificazione" => Pianificazione(db1).Handle(new RimuoviTeamCommand
                     { BarcaId = turno.BarcaId, Data = turno.Data, Oggi = turno.Data, Slot = turno.Slot, TeamAttualeId = team.Id }),
@@ -1546,7 +1546,7 @@ namespace PortPlanner.Tests
                 .ToListAsync();
             var futureCount = oreFuture.Where(t => RichiesteTempo.InizioSlot(t.Data, t.Slot) > istante)
                 .Select(t => (t.Data, t.Slot)).Distinct().Count() * SlotExtensions.OreDiUnoSlot;
-            var validazione = new ValidazioneService(context);
+            var validazione = ServiziDiTest.Validazione(context);
             var prima = await validazione.Query(new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = dataBase, Istante = istante });
             Assert.Equal(42, prima.OreSettimana);
             Assert.True(prima.StraordinariAnno > 0);
@@ -1588,22 +1588,22 @@ namespace PortPlanner.Tests
             Assert.DoesNotContain(elenco, t => t.Id == team.Id);
             Assert.Contains(await ServiziDiTest.Team(context).PersoneSenzaTeam(), p => p.Id == team.CapogruppoId);
 
-            var anagrafica = await new AnagraficaService(context, new ValidazioneService(context))
+            var anagrafica = await ServiziDiTest.Anagrafica(context)
                 .Query(new ElencoDipendentiQuery { Oggi = Oggi });
             Assert.DoesNotContain(anagrafica.TeamDisponibili, t => t.Id == team.Id);
 
-            var login = await new SharedService(context).Query(new CheckLoginCredentialsQuery
+            var login = await ServiziDiTest.Shared(context).Query(new CheckLoginCredentialsQuery
                 { Email = capogruppoEmail, Password = DataGenerator.PasswordDiProva });
             Assert.Equal(Profilo.Dipendente, login.Profilo);
             Assert.Null(login.TeamId);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => new AvvisiService(context).Handle(new CreaAvvisoCommand
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Avvisi(context).Handle(new CreaAvvisoCommand
             {
                 CapogruppoId = team.CapogruppoId.Value, Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                 Titolo = "Titolo", Data = istante
             }));
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => new RichiesteService(context).Handle(new CreaRichiestaCommand
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Richieste(context).Handle(new CreaRichiestaCommand
             {
                 DipendenteId = altroLavoratore.Id, BarcaId = turnoFuturo.BarcaId,
                 Data = turnoFuturo.Data, Slot = turnoFuturo.Slot, Ruolo = Ruolo.Operaio,
@@ -1699,7 +1699,7 @@ namespace PortPlanner.Tests
                 Assert.Null((await lettura.Team.SingleAsync(t => t.Id == team.Id)).DataArchiviazione);
                 Assert.Single(await lettura.AssegnazioniTeam.Where(a => a.Id == passato.Id).ToListAsync());
                 Assert.Single(await lettura.AssegnazioniTeam.Where(a => a.Id == futuro.Id).ToListAsync());
-                var login = await new SharedService(lettura).Query(new CheckLoginCredentialsQuery
+                var login = await ServiziDiTest.Shared(lettura).Query(new CheckLoginCredentialsQuery
                     { Email = capogruppoEmail, Password = DataGenerator.PasswordDiProva });
                 Assert.Equal(Profilo.Capogruppo, login.Profilo);
             }
