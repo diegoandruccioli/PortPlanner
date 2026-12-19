@@ -16,7 +16,7 @@ namespace PortPlanner.Services.Notifiche
         private static string TestoRipristinatoSvolto(DateOnly data, Slot slot, string barca, string sito) =>
             $"{DescrizioneTurno(data, slot, barca, sito)} · ripristinato come svolto";
 
-        // Il link porta al profilo, dove la card delle ore esclude già i turni non svolti.
+        // Il link porta alla pagina personale delle ore, dove resta visibile la correzione.
         internal static Notifica PreparaCorrezioneOre(Guid dipendenteId, DateOnly data, Slot slot, string barca,
             string sito, bool nonSvolto, DateTimeOffset istante)
         {
@@ -26,7 +26,7 @@ namespace PortPlanner.Services.Notifiche
                 Tipo = TipoNotifica.CorrezioneOre,
                 Titolo = "Correzione delle tue ore",
                 Dettaglio = nonSvolto ? TestoNonSvolto(data, slot, barca, sito) : TestoRipristinatoSvolto(data, slot, barca, sito),
-                Link = "/Dipendente/Profilo",
+                Link = "/Dipendente/Ore",
                 Data = istante
             });
             notifica.Id = Guid.NewGuid();

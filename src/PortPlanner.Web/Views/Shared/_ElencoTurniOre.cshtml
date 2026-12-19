@@ -1,0 +1,47 @@
+@using System.Globalization
+@using PortPlanner.Domain
+@using PortPlanner.Services.Turni
+@model IReadOnlyList<TurnoRiepilogoOreDTO>
+@{
+    var italiano = CultureInfo.GetCultureInfo("it-IT");
+}
+
+@if (Model.Count == 0)
+{
+    <p class="text-body-secondary">Nessun turno nel periodo.</p>
+}
+else
+{
+    <div class="list-group list-group-flush">
+        @foreach (var turno in Model)
+        {
+            var (testo, colore, icona) = turno.Stato switch
+            {
+                StatoTurnoRiepilogo.Svolto => ("Svolto", "text-bg-success", "circle-check"),
+                StatoTurnoRiepilogo.InCorso => ("In corso", "text-bg-primary", "clock"),
+                StatoTurnoRiepilogo.NonSvolto => ("Non svolto", "text-bg-light border text-body-secondary", "circle-xmark"),
+                _ => ("Previsto", "text-bg-secondary", "calendar")
+            };
+            var giorno = turno.Data.ToString("ddd d MMM", italiano);
+            var etichettaGiorno = char.ToUpper(giorno[0], italiano) + giorno[1..];
+            <article class="list-group-item px-0">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <strong>@etichettaGiorno</strong>
+                    <span class="text-body-secondary">@turno.Slot.OraInizio() – @turno.Slot.OraFine()</span>
+                    <strong>@turno.Ore h</strong>
+                    <span class="badge rounded-pill @colore">
+                        <i class="fa-solid fa-@icona" aria-hidden="true"></i>
+                        @testo
+                    </span>
+                </div>
+                <p class="mb-0">@turno.Barca · @turno.Sito <span class="text-body-secondary">· @turno.Ruolo</span></p>
+                @if (turno.Stato == StatoTurnoRiepilogo.NonSvolto)
+                {
+                    <p class="small text-body-secondary mb-0">
+                        Il turno di @etichettaGiorno è stato segnato come non svolto dal supervisore.
+                    </p>
+                }
+            </article>
+        }
+    </div>
+}
