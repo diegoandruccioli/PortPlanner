@@ -22,15 +22,11 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed(_opzioni, Oggi);
         }
 
-        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
-
         // Ogni comando ha il suo contesto, come una richiesta web.
         private async Task<EsitoSlotDTO> Esegui(Func<PianificazioneService, Task<EsitoSlotDTO>> comando)
         {
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            return await comando(Servizio(contesto));
+            return await comando(ServiziDiTest.Pianificazione(contesto));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
@@ -210,7 +206,7 @@ namespace PortPlanner.Tests
             var cmd = InAttesa(new RimuoviTeamCommand());
             using var contesto = ContestoDiTest.Apri(_opzioni);
 
-            var pagina = await Servizio(contesto).Query(
+            var pagina = await ServiziDiTest.Pianificazione(contesto).Query(
                 new DettaglioGiornoQuery { BarcaId = cmd.BarcaId, Data = cmd.Data, Istante = cmd.Istante });
 
             Assert.Equal(1, pagina.Slot.Single(s => s.Slot == Slot.Dalle12Alle18).RichiesteInAttesa);

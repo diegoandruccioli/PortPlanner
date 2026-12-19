@@ -13,13 +13,10 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
-        private static AnagraficaService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto));
-
         private static ElencoDipendentiQuery QueryBase() => new() { Oggi = Oggi };
 
         private static async Task<ElencoDipendentiDTO> Elenco(PortPlannerDbContext contesto, ElencoDipendentiQuery qry = null) =>
-            await Servizio(contesto).Query(qry ?? QueryBase());
+            await ServiziDiTest.Anagrafica(contesto).Query(qry ?? QueryBase());
 
         [Theory]
         [InlineData("", null, null)]

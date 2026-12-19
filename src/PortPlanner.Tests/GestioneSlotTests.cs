@@ -15,17 +15,13 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
-        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
-
         private static Guid Barca(PortPlannerDbContext contesto, string nome) => contesto.Barche.Single(b => b.Nome == nome).Id;
 
         private static Task<GestioneSlotDTO> Pagina(PortPlannerDbContext contesto, Slot slot, int daOggi = 0, string barca = "Barca A") =>
-            Servizio(contesto).Query(new GestioneSlotQuery { BarcaId = Barca(contesto, barca), Data = Oggi.AddDays(daOggi), Slot = slot });
+            ServiziDiTest.Pianificazione(contesto).Query(new GestioneSlotQuery { BarcaId = Barca(contesto, barca), Data = Oggi.AddDays(daOggi), Slot = slot });
 
         private static Task<CandidatiSlotDTO> Candidati(PortPlannerDbContext contesto, Ruolo ruolo, Slot slot = Slot.Dalle6Alle12, int anticipo = 24) =>
-            Servizio(contesto).Query(new CandidatiSlotQuery
+            ServiziDiTest.Pianificazione(contesto).Query(new CandidatiSlotQuery
             {
                 BarcaId = Barca(contesto, "Barca A"),
                 Data = Oggi,
@@ -460,7 +456,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var candidati = await Servizio(contesto).Query(new CandidatiSlotQuery
+            var candidati = await ServiziDiTest.Pianificazione(contesto).Query(new CandidatiSlotQuery
             {
                 BarcaId = Barca(contesto, "Barca A"),
                 Data = Oggi.AddDays(2),

@@ -18,9 +18,6 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Giorno = Oggi.AddDays(-2);
         private static readonly DateTimeOffset DopoIlTurno = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
 
-        private static PianificazioneService Servizio(PortPlannerDbContext db) =>
-            new(db, new ValidazioneService(db), new RichiesteService(db), new AssenzeService(db), new AvvisiService(db));
-
         // Un turno di Pini in uno slot del giorno indicato (il giorno di prova è già passato).
         private static async Task<(Guid Id, Guid DipendenteId)> NuovoTurno(PortPlannerDbContext db, DateOnly data, Slot slot = Slot.Dalle6Alle12)
         {
@@ -44,7 +41,7 @@ namespace PortPlanner.Tests
             using var db = ContestoDiTest.ConSeed();
             var (id, dipendenteId) = await NuovoTurno(db, Giorno);
 
-            var esito = await Servizio(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
+            var esito = await ServiziDiTest.Pianificazione(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
 
             Assert.True((await db.AssegnazioniPersone.SingleAsync(p => p.Id == id)).NonSvolto);
             var notifica = Assert.Single(Correzioni(db, dipendenteId));
@@ -64,7 +61,7 @@ namespace PortPlanner.Tests
             var (id, _) = await NuovoTurno(db, Oggi, Slot.Dalle6Alle12);
             var inizio = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12);
 
-            await Servizio(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = inizio });
+            await ServiziDiTest.Pianificazione(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = inizio });
 
             Assert.True((await db.AssegnazioniPersone.SingleAsync(p => p.Id == id)).NonSvolto);
         }
@@ -76,7 +73,7 @@ namespace PortPlanner.Tests
             var (id, dipendenteId) = await NuovoTurno(db, Oggi.AddDays(3));
 
             var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
-                Servizio(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno }));
+                ServiziDiTest.Pianificazione(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno }));
 
             Assert.Contains("non è ancora iniziato", errore.Message);
             Assert.False((await db.AssegnazioniPersone.SingleAsync(p => p.Id == id)).NonSvolto);
@@ -88,7 +85,7 @@ namespace PortPlanner.Tests
         {
             using var db = ContestoDiTest.ConSeed();
             var (id, _) = await NuovoTurno(db, Giorno);
-            var servizio = Servizio(db);
+            var servizio = ServiziDiTest.Pianificazione(db);
             await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
 
             var doppio = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
@@ -105,7 +102,7 @@ namespace PortPlanner.Tests
         {
             using var db = ContestoDiTest.ConSeed();
             var (id, dipendenteId) = await NuovoTurno(db, Giorno);
-            var servizio = Servizio(db);
+            var servizio = ServiziDiTest.Pianificazione(db);
 
             var anteprima = await servizio.Query(new NonSvoltoAnteprimaQuery(id, DopoIlTurno));
             await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
@@ -128,7 +125,7 @@ namespace PortPlanner.Tests
             var (id, _) = await NuovoTurno(db, Oggi.AddDays(3));
 
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
-                Servizio(db).Query(new NonSvoltoAnteprimaQuery(id, DopoIlTurno)));
+                ServiziDiTest.Pianificazione(db).Query(new NonSvoltoAnteprimaQuery(id, DopoIlTurno)));
         }
 
         [Fact]
@@ -138,7 +135,7 @@ namespace PortPlanner.Tests
             var (passato, dipendenteId) = await NuovoTurno(db, Giorno);
             var (futuro, _) = await NuovoTurno(db, Oggi.AddDays(3));
             var (segnato, _) = await NuovoTurno(db, Giorno, Slot.Dalle12Alle18);
-            await Servizio(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = segnato, Istante = DopoIlTurno });
+            await ServiziDiTest.Pianificazione(db).Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = segnato, Istante = DopoIlTurno });
 
             var turni = await new TurniService(db).Query(new TurniRiepilogoOreQuery(dipendenteId, Giorno, Oggi.AddDays(3), DopoIlTurno));
 
@@ -155,7 +152,7 @@ namespace PortPlanner.Tests
         {
             using var db = ContestoDiTest.ConSeed();
             var (id, dipendenteId) = await NuovoTurno(db, Giorno);
-            var servizio = Servizio(db);
+            var servizio = ServiziDiTest.Pianificazione(db);
             var esito = await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
 
             var annullo = await servizio.Handle(new AnnullaNonSvoltoCommand
@@ -173,7 +170,7 @@ namespace PortPlanner.Tests
         {
             using var db = ContestoDiTest.ConSeed();
             var (id, dipendenteId) = await NuovoTurno(db, Giorno);
-            var servizio = Servizio(db);
+            var servizio = ServiziDiTest.Pianificazione(db);
             var esito = await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
             (await db.Notifiche.SingleAsync(n => n.Id == esito.NotificaIds[0])).Letto = true;
             await db.SaveChangesAsync();
@@ -200,7 +197,7 @@ namespace PortPlanner.Tests
             using var db = ContestoDiTest.ConSeed();
             var (id, _) = await NuovoTurno(db, Giorno);
 
-            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Servizio(db).Handle(
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Pianificazione(db).Handle(
                 new AnnullaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno }));
 
             Assert.Contains("non risulta più segnato", errore.Message);
@@ -212,7 +209,7 @@ namespace PortPlanner.Tests
             using var db = ContestoDiTest.ConSeed();
             var (primo, dipendenteId) = await NuovoTurno(db, Giorno);
             var (secondo, _) = await NuovoTurno(db, Giorno, Slot.Dalle12Alle18);
-            var servizio = Servizio(db);
+            var servizio = ServiziDiTest.Pianificazione(db);
             var esitoPrimo = await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = primo, Istante = DopoIlTurno });
             var esitoSecondo = await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = secondo, Istante = DopoIlTurno });
 
@@ -255,7 +252,7 @@ namespace PortPlanner.Tests
             var persona = turno.Persone.First();
             persona.NonSvolto = true;
             await db.SaveChangesAsync();
-            var servizio = Servizio(db);
+            var servizio = ServiziDiTest.Pianificazione(db);
 
             var esito = await servizio.Handle(new RimuoviTeamCommand
             {
