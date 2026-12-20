@@ -194,7 +194,7 @@ namespace PortPlanner.Tests
         public async Task Team_index_senza_utente_valido_lancia(string claim)
         {
             using var db = new PortPlannerDbContext(ContestoDiTest.Opzioni());
-            var controller = Con(new Supervisore.TeamController(new TeamService(db), new TeamUndoStore(),
+            var controller = Con(new Supervisore.TeamController(ServiziDiTest.Team(db), new TeamUndoStore(),
                 NullLogger<Supervisore.TeamController>.Instance), claim);
             controller.TempData = new TempDataDictionary(controller.HttpContext, new TempDataVuoti());
 

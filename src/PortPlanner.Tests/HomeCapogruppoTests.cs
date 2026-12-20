@@ -22,8 +22,7 @@ namespace PortPlanner.Tests
             var locale = data.ToDateTime(new TimeOnly(ora, minuti));
             var istante = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(locale, RichiesteTempo.FusoOrario), TimeSpan.Zero);
 
-            var servizio = new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
+            var servizio = ServiziDiTest.Pianificazione(contesto);
 
             return servizio.Query(new HomeCapogruppoQuery
             {

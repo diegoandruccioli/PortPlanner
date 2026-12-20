@@ -143,7 +143,7 @@ namespace PortPlanner.Tests
             var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = dipendente.Id,
                     Tipo = TipoAssenza.Ferie,
@@ -176,7 +176,7 @@ namespace PortPlanner.Tests
                 var altroDipendente = await contesto.Dipendenti
                     .Include(d => d.Utente)
                     .FirstAsync(d => d.Utente.Email != "sara.fontana@portplanner.it");
-                await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = altroDipendente.Id,
                     Tipo = TipoAssenza.Ferie,
@@ -228,7 +228,7 @@ namespace PortPlanner.Tests
                 .ToListAsync();
             var dal = turni.Min();
             var al = turni.Max();
-            var conteggio = await new AssenzeService(contesto).Query(new TurniCoinvoltiAssenzaQuery
+            var conteggio = await ServiziDiTest.Assenze(contesto).Query(new TurniCoinvoltiAssenzaQuery
             {
                 DipendenteId = dipendenteId,
                 Dal = dal,

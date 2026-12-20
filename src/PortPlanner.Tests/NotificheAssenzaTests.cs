@@ -19,7 +19,7 @@ namespace PortPlanner.Tests
         {
             var dipendente = contesto.Dipendenti.Include(d => d.Utente).First();
             var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
             var richiesta = await servizio.Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = dipendente.Id,
@@ -135,7 +135,7 @@ namespace PortPlanner.Tests
             var dipendente = contesto.Dipendenti.First();
             var supervisoreId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
 
-            await new AssenzeService(contesto).Handle(new RegistraMalattiaCommand
+            await ServiziDiTest.Assenze(contesto).Handle(new RegistraMalattiaCommand
             {
                 DipendenteId = dipendente.Id,
                 Dal = Oggi.AddDays(2),

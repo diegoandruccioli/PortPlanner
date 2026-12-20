@@ -15,10 +15,6 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
-        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
-
         private static Task<PianificazioneCapogruppoDTO> Pianificazione(PortPlannerDbContext contesto, string team = "Team 2",
             int daOggi = 0, int giorni = 31, int ora = 9, bool anomalie = true) =>
             Pianificazione(contesto, contesto.Team.Single(t => t.Nome == team).Id, Oggi.AddDays(daOggi), giorni, ora, anomalie);
@@ -29,7 +25,7 @@ namespace PortPlanner.Tests
             var locale = Oggi.ToDateTime(new TimeOnly(ora, 30));
             var istante = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(locale, RichiesteTempo.FusoOrario), TimeSpan.Zero);
 
-            return Servizio(contesto).Query(new PianificazioneCapogruppoQuery
+            return ServiziDiTest.Pianificazione(contesto).Query(new PianificazioneCapogruppoQuery
             {
                 TeamId = teamId, Da = da, Giorni = giorni, Istante = istante, ConAnomalie = anomalie
             });

@@ -21,7 +21,7 @@ namespace PortPlanner.Tests
         }
 
         private static AnagraficaService Anagrafica(PortPlannerDbContext db, TeamMutationGate gate = null) =>
-            new(db, new ValidazioneService(db), gate ?? new());
+            new(db, ServiziDiTest.Validazione(db), gate ?? new());
 
         private static DatiLavoratore Dati(TipoContratto tipo) => new()
         {
