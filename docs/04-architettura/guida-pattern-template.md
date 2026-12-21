@@ -510,7 +510,11 @@ container.AddScoped<IPublishDomainEvents, SignalrPublishDomainEvents>();
 ```
 Ordine della pipeline: `UseExceptionHandler`/`UseHsts`/`UseHttpsRedirection` fuori da Development, `UseRequestLocalization`, `UseRouting`, `UseSession`, `UseAuthentication`, `UseAuthorization`, file provider, `UseStaticFiles`, `UseEndpoints` (hub, rotta area, rotta `default`).
 
-**Da noi.** Oggi `Container.cs` più 10 file `Container.<Funzione>.cs` con un `RegistraX` ciascuno. Dopo: **un solo `Container.cs`**, senza `partial`, con le registrazioni raggruppate da un commento. Si registrano anche `TeamMutationGate` e lo `UndoStore`, e `Orologio` non è un servizio (è statico, sezione 16).
+**Prima della #199.** La classe `Container` era `partial`. Il file principale chiamava dieci metodi `RegistraX`, ciascuno definito nel proprio file `Container.<Funzione>.cs`.
+
+**Implementazione attuale.** La PR #209 ha riunito le registrazioni in un solo file, `src/PortPlanner.Web/Container.cs`. La classe `Container` è statica e la sua definizione è interamente in quel file. Il metodo pubblico statico `RegisterTypes(IServiceCollection container)` contiene tutte le registrazioni applicative, raggruppate per funzione. `Startup` chiama il metodo e registra separatamente il `PortPlannerDbContext`.
+
+Al completamento della #199 si contavano **16 registrazioni**. Le 13 registrazioni scoped comprendono `SharedService` e l'associazione da `IPublishDomainEvents` a `SignalrPublishDomainEvents`. I tre singleton sono `TeamMutationGate`, `TeamUndoStore` e `AnnullaSlotStore`.
 
 **Non copiare.** D-18 (pagina `/Home/Error`), D-23 (titolo `PortPlanner`), D-24 (file provider).
 

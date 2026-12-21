@@ -29,7 +29,7 @@ Per ogni pattern, com'è nel template, com'è da noi, come deve diventare e gli 
 
 - Un'entità = un file; un servizio `partial` diviso in `X.Queries.cs` e `X.Commands.cs`.
 - Ogni operazione è una coppia oggetto Query/Command e DTO; il servizio espone `Query(qry)` e `Handle(cmd)`. Il controller non tocca mai il `DbContext`.
-- Un'area funzionale in più = un nuovo file partial (o servizio) registrato in `Container.cs`.
+- Le parti `partial` di un servizio del Core condividono la registrazione del relativo tipo. I servizi applicativi si registrano esclusivamente in `Container.RegisterTypes`, nella classe statica definita nel solo `src/PortPlanner.Web/Container.cs`. Le registrazioni sono raggruppate per funzione. `Startup` registra separatamente il `PortPlannerDbContext`.
 - [Eventi in tempo reale](#eventi-in-tempo-reale): i controller pubblicano segnali SignalR; le pagine interessate rileggono i dati dal server.
 - Seed: `DataGenerator`, invocato dal costruttore del DbContext; ogni entità nuova va aggiunta, altrimenti la demo parte vuota.
 
