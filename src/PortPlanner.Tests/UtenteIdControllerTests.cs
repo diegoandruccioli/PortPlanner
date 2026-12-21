@@ -182,9 +182,11 @@ namespace PortPlanner.Tests
             var oggi = new DateOnly(2030, 1, 10);
             var model = new Dipendente.Assenze.RichiediAssenzaViewModel { Tipo = TipoAssenza.Ferie, Dal = oggi, Al = oggi };
 
-            var redirect = Assert.IsType<RedirectToActionResult>(await controller.Richiedi(model));
+            var redirect = Assert.IsType<RedirectToRouteResult>(await controller.Richiedi(model));
 
-            Assert.Equal(nameof(Dipendente.AssenzeController.Richiedi), redirect.ActionName);
+            Assert.Equal("Richiedi", redirect.RouteValues["action"]);
+            Assert.Equal("Assenze", redirect.RouteValues["controller"]);
+            Assert.Equal("Dipendente", redirect.RouteValues["area"]);
         }
 
         // ---------- TeamController: niente più Guid.Empty, errore come negli altri controller ----------

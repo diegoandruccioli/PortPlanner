@@ -31,14 +31,14 @@ namespace PortPlanner.Web.Areas.Dipendente
             var oggi = Orologio.Oggi;
             var dipendenteId = Identita.DipendenteId.Value;
             if (await EContratto(dipendenteId, oggi))
-                return RedirectToAction(MVC.Dipendente.Turni.ActionNames.Index, MVC.Dipendente.Turni.Name);
+                return RedirectToAction(MVC.Dipendente.Turni.Index());
 
             var settimanaPredefinita = oggi.InizioSettimana().AddDays(7);
             var inizio = inizioSettimana ?? settimanaPredefinita;
             if (!DisponibilitaService.SettimanaNellIntervallo(inizio, oggi))
             {
                 Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
-                return RedirectToAction(nameof(Index), new { inizioSettimana = settimanaPredefinita });
+                return RedirectToAction(Actions.Index(settimanaPredefinita));
             }
             if (inizio != inizio.InizioSettimana())
                 return BadRequest("La settimana deve iniziare di lunedì.");
@@ -70,7 +70,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             var oggi = Orologio.Oggi;
             var dipendenteId = Identita.DipendenteId.Value;
             if (await EContratto(dipendenteId, oggi))
-                return RedirectToAction(MVC.Dipendente.Turni.ActionNames.Index, MVC.Dipendente.Turni.Name);
+                return RedirectToAction(MVC.Dipendente.Turni.Index());
 
             TempData.Remove(SnapshotDisponibilitaTempDataKey);
             TempData.Remove(SnapshotPreferenzeTempDataKey);
@@ -78,7 +78,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (!DisponibilitaService.SettimanaNellIntervallo(model.InizioSettimana, oggi))
             {
                 Alerts.AddError(this, "La settimana richiesta è fuori dall'intervallo consentito.", 6000);
-                return RedirectToAction(nameof(Index), new { inizioSettimana = settimanaPredefinita });
+                return RedirectToAction(Actions.Index(settimanaPredefinita));
             }
 
             try
@@ -95,12 +95,12 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Index), new { inizioSettimana = model.InizioSettimana });
+                return RedirectToAction(Actions.Index(model.InizioSettimana));
             }
 
             var fineSettimana = model.InizioSettimana.AddDays(6);
             Alerts.AddSuccess(this, $"Disponibilità salvata per {model.InizioSettimana:dd MMM} – {fineSettimana:dd MMM}", 4000);
-            return RedirectToAction(nameof(Index), new { inizioSettimana = model.InizioSettimana });
+            return RedirectToAction(Actions.Index(model.InizioSettimana));
         }
 
         [HttpPost]
@@ -118,7 +118,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                 || snapshot.InizioSettimana != inizioSettimana)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index), new { inizioSettimana });
+                return RedirectToAction(Actions.Index(inizioSettimana));
             }
 
             try
@@ -128,11 +128,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index), new { inizioSettimana });
+                return RedirectToAction(Actions.Index(inizioSettimana));
             }
 
             Alerts.AddSuccess(this, "Disponibilità ripristinata.", 4000);
-            return RedirectToAction(nameof(Index), new { inizioSettimana });
+            return RedirectToAction(Actions.Index(inizioSettimana));
         }
 
         private async Task<bool> EContratto(Guid dipendenteId, DateOnly oggi)
