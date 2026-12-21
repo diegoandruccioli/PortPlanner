@@ -98,12 +98,13 @@ Per non toccare in tre gli stessi file, il codice è diviso in due modi: le **pa
 | Entità | `PortPlanner/Domain/`, un file per entità |
 | `DbSet` | `PortPlanner/Services/<Funzione>/<Funzione>.DbContext.cs` |
 | Relazioni EF | `PortPlanner/Services/<Funzione>/<Funzione>.Relazioni.cs`, una classe `IEntityTypeConfiguration<T>` per entità: vengono trovate da sole |
-| Registrazione di un servizio | `PortPlanner.Web/Container.<Funzione>.cs` |
+| Registrazione di un servizio applicativo | `PortPlanner.Web/Container.cs`, nel metodo `Container.RegisterTypes` |
 | Stile | `PortPlanner.Web/wwwroot/css/site.<funzione>.scss`, già importato in `site.scss`; la barra laterale sta in `site.layout.scss` |
 
 - **Protezione per profilo:** nelle aree basta derivare dal controller base, che ha già `[Area]` e `[Authorize(Roles = ...)]`. Fuori dalle aree si usano le costanti di `Profili` (`[Authorize(Roles = Profili.Supervisore)]`), mai stringhe scritte a mano. Un test controlla che ogni controller di un'area derivi dalla sua base.
 - **Namespace nelle aree:** uno solo per area (`PortPlanner.Web.Areas.Supervisore`), senza il nome della cartella: un namespace `...Team` coprirebbe l'entità `Team`.
 - **Pagina nuova:** si aggiunge il suo indirizzo agli elenchi di `AccessoWebTests`.
+- **Servizi applicativi:** le registrazioni si fanno esclusivamente in `Container.RegisterTypes`, raggruppate per funzione. Il `PortPlannerDbContext` si registra separatamente in `Startup`.
 
 ## Mockup e specifiche vengono prima del codice
 
