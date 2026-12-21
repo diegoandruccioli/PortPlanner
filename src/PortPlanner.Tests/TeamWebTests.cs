@@ -355,7 +355,7 @@ namespace PortPlanner.Tests
             Assert.Equal("Index", redirect.RouteValues["action"]);
             Assert.Equal("Team", redirect.RouteValues["controller"]);
             Assert.Equal("Supervisore", redirect.RouteValues["area"]);
-            Assert.Null(redirect.RouteValues["teamId"]);
+            Assert.False(redirect.RouteValues.ContainsKey("teamId"));
             var model = Assert.IsType<TeamIndexViewModel>(Assert.IsType<ViewResult>(await controller.Index(creato.Id)).Model);
             Assert.Equal(atteso, model.TeamSelezionatoId);
             Assert.Equal(conAltriTeam, model.TeamSelezionato != null);

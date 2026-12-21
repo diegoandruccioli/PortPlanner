@@ -61,7 +61,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(Actions.Index(null));
+                return RedirectToAction(Actions.Index());
             }
         }
 
@@ -107,7 +107,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 Alerts.AddError(this, ex.Message, 6000);
             }
-            return RedirectToAction(Actions.Index(null));
+            return RedirectToAction(Actions.Index());
         }
 
         [HttpPost]
@@ -123,7 +123,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 if (!applicato)
                 {
                     Alerts.AddError(this, "L’annullamento è scaduto, è già stato usato o non appartiene a questo account.", 6000);
-                    return RedirectToAction(Actions.Index(null));
+                    return RedirectToAction(Actions.Index());
                 }
             }
             catch (ConflittoUndoTeamException ex)
@@ -161,7 +161,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 await Pubblica(new AvvisiCambiatiEvent());
             Alerts.AddSuccess(this, "Operazione annullata", TeamUndoStore.DurataToastMillisecondi);
             return lease.Snapshot.Tipo == TipoAnnullamentoTeam.Crea
-                ? RedirectToAction(Actions.Index(null))
+                ? RedirectToAction(Actions.Index())
                 : RedirectToAction(Actions.Index(lease?.Snapshot.TeamId));
         }
 
