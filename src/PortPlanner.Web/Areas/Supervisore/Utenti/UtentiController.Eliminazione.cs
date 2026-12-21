@@ -28,7 +28,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     return NotFound();
                 await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
                 TempData["LavoratoreEliminato"] = $"{nome} eliminato";
-                return Url.IsLocalUrl(ritorno) ? LocalRedirect(ritorno) : RedirectToAction(nameof(Index));
+                return Url.IsLocalUrl(ritorno) ? LocalRedirect(ritorno) : RedirectToAction(Actions.Index());
             }
             catch (InvalidOperationException ex)
             {
@@ -54,7 +54,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     return NotFound();
                 await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
                 TempData["LavoratoreEliminato"] = "Creazione annullata.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(Actions.Index());
             }
             catch (InvalidOperationException ex)
             {

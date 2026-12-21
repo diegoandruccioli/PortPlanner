@@ -43,7 +43,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 TempData["ErroreLavoratore"] = ex.Message;
             }
 
-            return RedirectToAction(nameof(Dettaglio), new { id });
+            return RedirectToAction(Actions.Dettaglio(id, null));
         }
 
         [HttpPost]
@@ -68,7 +68,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return Conflict(ex.Message);
             }
 
-            return RedirectToAction(nameof(Dettaglio), new { id });
+            return RedirectToAction(Actions.Dettaglio(id, null));
         }
     }
 }

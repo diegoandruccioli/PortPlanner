@@ -44,7 +44,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 await _disponibilita.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = id, Slot = slot.ToList() });
                 ImpostaMessaggioDisponibilita("Preferenze di slot aggiornate.");
-                return RedirectToAction(nameof(Dettaglio), new { id });
+                return RedirectToAction(Actions.Dettaglio(id, null));
             }
             catch (InvalidOperationException ex)
             {
@@ -76,7 +76,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     }).ToList()
                 });
                 ImpostaMessaggioDisponibilita("Disponibilità aggiornata.");
-                return RedirectToAction(nameof(Dettaglio), new { id, settimana });
+                return RedirectToAction(Actions.Dettaglio(id, settimana));
             }
             catch (InvalidOperationException ex)
             {
