@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 
@@ -47,11 +48,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
             });
 
             var modello = HomeIndexViewModel.Crea(home, new IndirizziHome(
-                sitoId => url.Action("Index", "LiveSito", new { area = "Capogruppo", sitoId }),
-                barcaId => url.Action("Index", "GestioneBarca", new { area = "Capogruppo", barcaId }),
-                (barcaId, data, slot) => url.Action("Index", "GestioneSlot",
-                    new { area = "Capogruppo", barcaId, data = data.PerIndirizzo(), slot })));
-            modello.UrlDati = url.Action("Dati", "Home", new { area = "Capogruppo" });
+                sitoId => url.Action(MVC.Capogruppo.LiveSito.Index(sitoId)),
+                barcaId => url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId)),
+                (barcaId, data, slot) => url.Action(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, null)
+                    .Result.AddRouteValue("data", data.PerIndirizzo()))));
+            modello.UrlDati = url.Action(MVC.Capogruppo.Home.Dati());
             return modello;
         }
     }

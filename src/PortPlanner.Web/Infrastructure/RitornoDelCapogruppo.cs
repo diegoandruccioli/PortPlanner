@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace PortPlanner.Web.Infrastructure
 {
@@ -10,11 +11,11 @@ namespace PortPlanner.Web.Infrastructure
         public static (string Indirizzo, string Testo) Ritorno(this IUrlHelper url, HttpRequest richiesta)
         {
             if (Provenienza.Leggi(richiesta.Query[Provenienza.Parametro]) == null)
-                return (url.Action("Index", "Home", new { area = "Capogruppo" }), "Home");
+                return (url.Action(MVC.Capogruppo.Home.Index()), "Home");
 
             var dal = Provenienza.PeriodoPianificazione(richiesta);
 
-            return (url.Action("Index", "Pianificazione", new { area = "Capogruppo", dal }), "Pianificazione");
+            return (url.Action(MVC.Capogruppo.Pianificazione.Index(dal)), "Pianificazione");
         }
     }
 }

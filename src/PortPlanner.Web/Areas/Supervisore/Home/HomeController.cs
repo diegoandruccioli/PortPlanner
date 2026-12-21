@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 
@@ -37,15 +38,12 @@ namespace PortPlanner.Web.Areas.Supervisore
             var oggi = Orologio.Oggi;
             var griglia = await pianificazione.Query(new GrigliaQuery { Da = oggi, Giorni = GiorniDellaGriglia, ConCapogruppiAssenti = true });
 
-            var model = new IndexViewModel { UrlDati = url.Action("Dati", "Home", new { area = "Supervisore" }) };
+            var model = new IndexViewModel { UrlDati = url.Action(MVC.Supervisore.Home.Dati()) };
             model.SetGriglia(griglia, oggi,
-                (barcaId, data) => url.PaginaSupervisore("DettaglioGiorno", new()
-                {
-                    ["barcaId"] = barcaId.ToString(),
-                    ["data"] = data.PerIndirizzo()
-                }),
-                barcaId => url.PaginaSupervisore("GestioneBarca", new() { ["barcaId"] = barcaId.ToString() }),
-                sitoId => url.PaginaSupervisore("LiveSito", new() { ["sitoId"] = sitoId.ToString() }));
+                (barcaId, data) => url.Action(MVC.Supervisore.DettaglioGiorno.Index(barcaId, data)
+                    .Result.AddRouteValue("data", data.PerIndirizzo())),
+                barcaId => url.Action(MVC.Supervisore.GestioneBarca.Index(barcaId)),
+                sitoId => url.Action(MVC.Supervisore.LiveSito.Index(sitoId)));
 
             return model;
         }
