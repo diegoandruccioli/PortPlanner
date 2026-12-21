@@ -25,7 +25,7 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             if (Identita.Profilo != PortPlanner.Domain.Profilo.Dipendente)
             {
-                context.Result = RedirectToAction("Index", "Home", new { area = Identita.Profilo.ToString() });
+                context.Result = RedirectToAction(MVC.Dashboard.Index());
                 return;
             }
 

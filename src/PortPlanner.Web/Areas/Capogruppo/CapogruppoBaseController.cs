@@ -24,7 +24,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             if (Identita.Profilo != Profilo.Capogruppo)
             {
-                context.Result = RedirectToAction("Index", "Home", new { area = Identita.Profilo.ToString() });
+                context.Result = RedirectToAction(MVC.Dashboard.Index());
                 return;
             }
 

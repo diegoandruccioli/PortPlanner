@@ -946,15 +946,15 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
-        [InlineData(Supervisore, "/Supervisore")]
-        [InlineData(Capogruppo, "/Capogruppo")]
-        public async Task Un_altro_profilo_nell_area_dipendente_va_alla_propria_home(string email, string home)
+        [InlineData(Supervisore)]
+        [InlineData(Capogruppo)]
+        public async Task Un_altro_profilo_nell_area_dipendente_passa_dalla_dashboard(string email)
         {
             var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync("/Dipendente/Turni");
 
-            Assert.Equal(home, Destinazione(risposta));
+            Assert.Equal("/Dashboard/Index", Destinazione(risposta));
         }
 
         [Fact]
