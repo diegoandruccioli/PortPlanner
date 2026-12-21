@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.WebUtilities;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Web.Areas.Capogruppo.Avvisi;
@@ -82,7 +83,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (barcaId == null)
                 return LocalRedirect("/Capogruppo");
 
-            var destinazione = Url.Action("Index", "GestioneBarca", new { area = "Capogruppo", barcaId });
+            var destinazione = Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId.Value));
             if (string.IsNullOrWhiteSpace(destinazione))
                 throw new InvalidOperationException("Non è stato possibile generare il collegamento alla barca.");
             return LocalRedirect(destinazione);
@@ -107,7 +108,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 Alerts.AddSuccess(this, "Avvisi segnati come letti", 4000);
             }
 
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(Actions.Index());
         }
 
         [HttpPost]
@@ -124,7 +125,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (snapshot == null || snapshot.CapogruppoId != capogruppoId)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(Actions.Index());
             }
 
             try
@@ -134,12 +135,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
             catch (InvalidOperationException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(Actions.Index());
             }
 
             await Pubblica(new AvvisiCambiatiEvent());
             Alerts.AddSuccess(this, "Avvisi ripristinati come non letti.", 4000);
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(Actions.Index());
         }
 
         private void PulisciSnapshot() => TempData.Remove(SnapshotAvvisiLetteTempDataKey);
