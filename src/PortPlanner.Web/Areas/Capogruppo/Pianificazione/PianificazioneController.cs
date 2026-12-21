@@ -38,7 +38,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             });
 
             // Le pagine di dettaglio ricordano da dove si arriva e quale periodo si guardava.
-            string Dettaglio(IActionResult azione) =>
+            string Dettaglio(Task<IActionResult> azione) =>
                 QueryHelpers.AddQueryString(Url.Action(azione), new Dictionary<string, string>
                 {
                     [Provenienza.Parametro] = Provenienza.Pianificazione,
@@ -46,9 +46,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 });
 
             return View(PianificazioneViewModel.Crea(pianificazione, oggi, Identita.TeamNome, new IndirizziPianificazione(
-                (barcaId, data, slot) => Dettaglio(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, null)
-                    .Result.AddRouteValue("data", data.PerIndirizzo())),
-                barcaId => Dettaglio(MVC.Capogruppo.GestioneBarca.Index(barcaId).Result),
+                (barcaId, data, slot) => Dettaglio(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, null)),
+                barcaId => Dettaglio(MVC.Capogruppo.GestioneBarca.Index(barcaId)),
                 data => Url.Action(MVC.Capogruppo.Pianificazione.Index(data.PerIndirizzo())))));
         }
     }

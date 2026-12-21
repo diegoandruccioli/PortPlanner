@@ -27,9 +27,9 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             return View(PianificazioneViewModel.Crea(griglia, oggi,
                 (barcaId, data) => Url.PaginaSupervisore(
-                    MVC.Supervisore.DettaglioGiorno.Index(barcaId, data).Result.AddRouteValue("data", data.PerIndirizzo()),
+                    MVC.Supervisore.DettaglioGiorno.Index(barcaId, data),
                     new() { [Provenienza.Parametro] = Provenienza.Pianificazione }),
-                barcaId => Url.PaginaSupervisore(MVC.Supervisore.GestioneBarca.Index(barcaId).Result, new()
+                barcaId => Url.PaginaSupervisore(MVC.Supervisore.GestioneBarca.Index(barcaId), new()
                 {
                     [Provenienza.Parametro] = Provenienza.Pianificazione,
                     [PeriodoPianificazione.ParametroPeriodo] = inizio.PerIndirizzo()

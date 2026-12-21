@@ -40,8 +40,7 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             var model = new IndexViewModel { UrlDati = url.Action(MVC.Supervisore.Home.Dati()) };
             model.SetGriglia(griglia, oggi,
-                (barcaId, data) => url.Action(MVC.Supervisore.DettaglioGiorno.Index(barcaId, data)
-                    .Result.AddRouteValue("data", data.PerIndirizzo())),
+                (barcaId, data) => url.Action(MVC.Supervisore.DettaglioGiorno.Index(barcaId, data)),
                 barcaId => url.Action(MVC.Supervisore.GestioneBarca.Index(barcaId)),
                 sitoId => url.Action(MVC.Supervisore.LiveSito.Index(sitoId)));
 

@@ -50,8 +50,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             var modello = HomeIndexViewModel.Crea(home, new IndirizziHome(
                 sitoId => url.Action(MVC.Capogruppo.LiveSito.Index(sitoId)),
                 barcaId => url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId)),
-                (barcaId, data, slot) => url.Action(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, null)
-                    .Result.AddRouteValue("data", data.PerIndirizzo()))));
+                (barcaId, data, slot) => url.Action(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, null))));
             modello.UrlDati = url.Action(MVC.Capogruppo.Home.Dati());
             return modello;
         }
