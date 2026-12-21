@@ -351,9 +351,11 @@ namespace PortPlanner.Tests
                     new TempDataVuoti())
             };
 
-            var redirect = Assert.IsType<RedirectToActionResult>(await controller.Annulla(token));
-            Assert.Equal(nameof(TeamController.Index), redirect.ActionName);
-            Assert.Null(redirect.RouteValues);
+            var redirect = Assert.IsType<RedirectToRouteResult>(await controller.Annulla(token));
+            Assert.Equal("Index", redirect.RouteValues["action"]);
+            Assert.Equal("Team", redirect.RouteValues["controller"]);
+            Assert.Equal("Supervisore", redirect.RouteValues["area"]);
+            Assert.Null(redirect.RouteValues["teamId"]);
             var model = Assert.IsType<TeamIndexViewModel>(Assert.IsType<ViewResult>(await controller.Index(creato.Id)).Model);
             Assert.Equal(atteso, model.TeamSelezionatoId);
             Assert.Equal(conAltriTeam, model.TeamSelezionato != null);
