@@ -1119,7 +1119,11 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Undo_in_attesa_della_pianificazione_vede_la_versione_salvata_sullo_stesso_gate()
+        public Task Undo_in_attesa_della_pianificazione_vede_la_versione_salvata_sullo_stesso_gate() =>
+            // Le continuazioni del salvataggio e dell'Undo non devono attendere il worker di xUnit.
+            Task.Run(VerificaUndoInAttesaDellaPianificazione);
+
+        private static async Task VerificaUndoInAttesaDellaPianificazione()
         {
             var pausa = new PausaSalvataggio();
             var options = ContestoDiTest.Opzioni(pausa);
@@ -1143,7 +1147,8 @@ namespace PortPlanner.Tests
                 BarcaId = turno.BarcaId, Data = turno.Data, Slot = turno.Slot, Oggi = turno.Data, TeamId = altroTeamId
             });
             TeamUndoLease lease = null;
-            Task<ConflittoUndoTeamException> annulla;
+            Task<ConflittoUndoTeamException> annulla = null;
+            var controlliPrimaDelSalvataggioSuperati = false;
             try
             {
                 await pausa.Arrivata.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -1152,12 +1157,20 @@ namespace PortPlanner.Tests
                     () => store.Completa(lease)));
                 Assert.False(annulla.IsCompleted);
                 Assert.Null(lease);
+                controlliPrimaDelSalvataggioSuperati = true;
             }
             finally
             {
                 pausa.Prosegui.TrySetResult();
+                try
+                {
+                    await Task.WhenAll(pianifica, annulla ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(10));
+                }
+                catch when (!controlliPrimaDelSalvataggioSuperati)
+                {
+                    // L'errore dei controlli precedenti ha la precedenza sugli errori emersi durante la chiusura.
+                }
             }
-            await Task.WhenAll(pianifica, annulla).WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Contains("slot è stato modificato", (await annulla).Message);
             await using var lettura = ContestoDiTest.Apri(options);
             Assert.False(await lettura.Team.AnyAsync(t => t.Id == teamId && t.DataArchiviazione == null));
