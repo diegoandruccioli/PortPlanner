@@ -26,14 +26,9 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             // Senza un team non c'è niente da comporre: si torna al giorno.
             if (dettaglio.TeamId == null)
-                return RedirectToAction("Index", "DettaglioGiorno",
-                    new
-                {
-                    area = "Supervisore",
-                    barcaId,
-                    data = data.PerIndirizzo(),
-                    da = Provenienza.Leggi(Request.Query[Provenienza.Parametro])
-                });
+                return RedirectToAction((await MVC.Supervisore.DettaglioGiorno.Index(barcaId, data))
+                    .AddRouteValue("data", data.PerIndirizzo())
+                    .AddRouteValue("da", Provenienza.Leggi(Request.Query[Provenienza.Parametro])));
 
             return View(dettaglio);
         }
