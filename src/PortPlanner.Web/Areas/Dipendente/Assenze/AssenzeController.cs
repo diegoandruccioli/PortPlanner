@@ -87,7 +87,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 Alerts.AddError(this, "Completa i campi obbligatori della richiesta.", 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
+                return RedirectToAction(Actions.Richiedi(model.Dal, model.Al, model.Tipo?.ToString()));
             }
 
             try
@@ -107,11 +107,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
+                return RedirectToAction(Actions.Richiedi(model.Dal, model.Al, model.Tipo?.ToString()));
             }
 
             Alerts.AddSuccess(this, "Richiesta di assenza inviata.", 4000);
-            return RedirectToAction(MVC.Dipendente.Profilo.ActionNames.Index, MVC.Dipendente.Profilo.Name);
+            return RedirectToAction(MVC.Dipendente.Profilo.Index());
         }
 
         // Prepara i dati condivisi dall'intestazione mobile del dipendente.

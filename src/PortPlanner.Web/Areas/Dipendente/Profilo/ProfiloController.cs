@@ -87,7 +87,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "Le preferenze inviate non sono valide.", 6000);
-                return RedirectToAction(nameof(Preferenze));
+                return RedirectToAction(Actions.Preferenze());
             }
 
             try
@@ -102,11 +102,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Preferenze));
+                return RedirectToAction(Actions.Preferenze());
             }
 
             Alerts.AddSuccess(this, "Preferenze di slot salvate correttamente", 4000);
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(Actions.Index());
         }
 
         [HttpPost]
@@ -123,7 +123,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (snapshot == null || snapshot.DipendenteId != dipendenteId)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(Actions.Index());
             }
 
             try
@@ -133,11 +133,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(Actions.Index());
             }
 
             Alerts.AddSuccess(this, "Preferenze di slot ripristinate.", 4000);
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(Actions.Index());
         }
     }
 }

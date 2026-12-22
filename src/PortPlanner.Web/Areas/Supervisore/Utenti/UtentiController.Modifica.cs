@@ -55,7 +55,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 TempData["LavoratoreCreatoId"] = ChiaveUndo(risultato.Id.Value);
                 TempData["LavoratoreCreatoVersione"] = risultato.Versione;
             }
-            return RedirectToAction(nameof(Dettaglio), new { id = risultato.Id });
+            return RedirectToAction(Actions.Dettaglio(risultato.Id.Value, null));
         }
 
         [HttpPost]
@@ -70,7 +70,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (!risultato.Id.HasValue)
                 return Conflict("I dati sono cambiati e non possono essere ripristinati.");
             TempData["MessaggioLavoratore"] = "Dati precedenti ripristinati.";
-            return RedirectToAction(nameof(Dettaglio), new { id });
+            return RedirectToAction(Actions.Dettaglio(id, null));
         }
 
         private static string ChiaveUndo(Guid id) => $"lavoratore:{id}";

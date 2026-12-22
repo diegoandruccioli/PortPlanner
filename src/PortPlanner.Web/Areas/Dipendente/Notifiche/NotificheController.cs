@@ -135,7 +135,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                 Alerts.AddSuccess(this, "Notifiche segnate come lette", 4000);
             }
 
-            return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+            return RedirectToAction(Actions.Index(FiltroValido(filtro)));
         }
 
         [HttpPost]
@@ -156,7 +156,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (snapshot == null || snapshot.DipendenteId != dipendenteId)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+                return RedirectToAction(Actions.Index(FiltroValido(filtro)));
             }
 
             try
@@ -166,11 +166,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+                return RedirectToAction(Actions.Index(FiltroValido(filtro)));
             }
 
             Alerts.AddSuccess(this, "Notifiche ripristinate come non lette.", 4000);
-            return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+            return RedirectToAction(Actions.Index(FiltroValido(filtro)));
         }
 
         private static string FiltroValido(string filtro) =>

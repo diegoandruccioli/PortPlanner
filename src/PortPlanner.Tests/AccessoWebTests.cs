@@ -946,15 +946,15 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
-        [InlineData(Supervisore, "/Supervisore")]
-        [InlineData(Capogruppo, "/Capogruppo")]
-        public async Task Un_altro_profilo_nell_area_dipendente_va_alla_propria_home(string email, string home)
+        [InlineData(Supervisore)]
+        [InlineData(Capogruppo)]
+        public async Task Un_altro_profilo_nell_area_dipendente_passa_dalla_dashboard(string email)
         {
             var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync("/Dipendente/Turni");
 
-            Assert.Equal(home, Destinazione(risposta));
+            Assert.Equal("/Dashboard/Index", Destinazione(risposta));
         }
 
         [Fact]
@@ -1029,7 +1029,7 @@ namespace PortPlanner.Tests
             var barra = righe[0].GetProperty("barre")[0].GetProperty("url").GetString();
             var sito = radice.GetProperty("sitiAdesso")[0].GetProperty("url").GetString();
 
-            Assert.Matches("^/Supervisore/DettaglioGiorno[?]barcaId=[0-9a-f-]{36}&data=[0-9]{4}-[0-9]{2}-[0-9]{2}$", cella);
+            Assert.Matches("^/Supervisore/DettaglioGiorno[?]barcaId=[0-9a-f-]{36}&data=[0-9]{2}%2F[0-9]{2}%2F[0-9]{4}$", cella);
             Assert.Matches("^/Supervisore/GestioneBarca[?]barcaId=[0-9a-f-]{36}$", barra);
             Assert.Matches("^/Supervisore/LiveSito[?]sitoId=[0-9a-f-]{36}$", sito);
             foreach (var url in new[] { cella, barra, sito })

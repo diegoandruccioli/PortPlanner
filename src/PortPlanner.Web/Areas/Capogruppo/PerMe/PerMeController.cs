@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
@@ -98,7 +99,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             var model = IndexViewModel.Crea(turni, profilo, Identita.Iniziali);
             model.Assenze = assenze;
             ViewData["RichiediAssenza"] = richiesta;
-            ViewData["RichiediAssenzaAction"] = "/Capogruppo/PerMe/RichiediAssenza";
+            ViewData["RichiediAssenzaAction"] = Url.Action(Actions.RichiediAssenza(null));
             return View(model);
         }
 
@@ -112,7 +113,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 Alerts.AddError(this, "Completa i campi obbligatori della richiesta.", 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;
-                return RedirectToAction(nameof(Index), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
+                return RedirectToAction(Actions.Index(model.Dal, model.Al, model.Tipo?.ToString()));
             }
 
             try
@@ -132,11 +133,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;
-                return RedirectToAction(nameof(Index), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
+                return RedirectToAction(Actions.Index(model.Dal, model.Al, model.Tipo?.ToString()));
             }
 
             Alerts.AddSuccess(this, "Richiesta di assenza inviata.", 4000);
-            return Redirect($"{Url.Action(nameof(Index))}#assenze");
+            return Redirect(Url.Action(Actions.Index(null, null, null)) + "#assenze");
         }
 
         [HttpPost]
@@ -148,7 +149,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "Le preferenze inviate non sono valide.", 6000);
-                return Redirect($"{Url.Action(nameof(Index))}#profilo");
+                return Redirect(Url.Action(Actions.Index(null, null, null)) + "#profilo");
             }
 
             try
@@ -162,11 +163,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return Redirect($"{Url.Action(nameof(Index))}#profilo");
+                return Redirect(Url.Action(Actions.Index(null, null, null)) + "#profilo");
             }
 
             Alerts.AddSuccess(this, "Preferenze di slot salvate correttamente", 4000);
-            return Redirect($"{Url.Action(nameof(Index))}#profilo");
+            return Redirect(Url.Action(Actions.Index(null, null, null)) + "#profilo");
         }
     }
 }
