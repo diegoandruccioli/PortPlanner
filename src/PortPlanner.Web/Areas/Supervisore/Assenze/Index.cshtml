@@ -8,11 +8,11 @@
 }
 
 <section class="assenze-pagina"
-         data-url-approva="@Url.Action("Approva", "Assenze", new { area = "Supervisore" })"
-         data-url-rifiuta="@Url.Action("Rifiuta", "Assenze", new { area = "Supervisore" })"
-         data-url-annulla="@Url.Action("AnnullaDecisione", "Assenze", new { area = "Supervisore" })"
-         data-url-malattia="@Url.Action("RegistraMalattia", "Assenze", new { area = "Supervisore" })"
-         data-url-turni-coinvolti="@Url.Action("TurniCoinvolti", "Assenze", new { area = "Supervisore" })">
+         data-url-approva="@Url.Action(MVC.Supervisore.Assenze.Approva())"
+         data-url-rifiuta="@Url.Action(MVC.Supervisore.Assenze.Rifiuta())"
+         data-url-annulla="@Url.Action(MVC.Supervisore.Assenze.AnnullaDecisione())"
+         data-url-malattia="@Url.Action(MVC.Supervisore.Assenze.RegistraMalattia())"
+         data-url-turni-coinvolti="@Url.Action(MVC.Supervisore.Assenze.TurniCoinvolti())">
 
     <header class="assenze-intestazione">
         <div>
@@ -24,11 +24,11 @@
 
     <nav class="assenze-schede" aria-label="Sezioni assenze">
         <a class="assenze-scheda @(Model.SchedaAttiva == "calendario" ? "attiva" : "")"
-           href="@Url.Action("Index", "Assenze", new { area = "Supervisore", anno = cal.Anno, mese = cal.Mese, tab = "calendario" })">
+           href="@Url.Action(MVC.Supervisore.Assenze.Index(cal.Anno, cal.Mese, "calendario"))">
             Calendario
         </a>
         <a class="assenze-scheda @(Model.SchedaAttiva == "richieste" ? "attiva" : "")"
-           href="@Url.Action("Index", "Assenze", new { area = "Supervisore", anno = cal.Anno, mese = cal.Mese, tab = "richieste" })">
+           href="@Url.Action(MVC.Supervisore.Assenze.Index(cal.Anno, cal.Mese, "richieste"))">
             Richieste (@Model.Richieste.Count)
         </a>
     </nav>

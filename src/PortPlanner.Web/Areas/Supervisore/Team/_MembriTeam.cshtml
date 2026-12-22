@@ -2,7 +2,7 @@
 @model PortPlanner.Web.Areas.Supervisore.TeamIndexViewModel
 
 <div id="gestioneMembri" data-team-selezionato="@Model.TeamSelezionatoId">
-    <form method="post" asp-action="ModificaAppartenenza" id="appartenenzaTeam">
+    <form method="post" action="@Url.Action(MVC.Supervisore.Team.ModificaAppartenenza())" id="appartenenzaTeam">
         <input type="hidden" name="dipendenteId" />
         <input type="hidden" name="provenienzaId" />
         <input type="hidden" name="destinazioneId" />

@@ -1,12 +1,15 @@
 @using PortPlanner.Domain
 @using PortPlanner.Services.Anagrafica
 @model PortPlanner.Web.Areas.Supervisore.UtentiIndexViewModel
+@{
+    var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
+}
 <div class="pp-r1-utenti">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
     <h1 class="h4 mb-0">@(Model.SolaLettura ? "Utenti" : "Gestione utenti")</h1>
     @if (!Model.SolaLettura)
     {
-        <a asp-action="Nuovo" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuovo lavoratore</a>
+        <a href="@Url.Action(MVC.Supervisore.Utenti.Nuovo())" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuovo lavoratore</a>
     }
 </div>
 
@@ -16,7 +19,7 @@
     @await Html.PartialAsync("_ConfermaEAvviso")
 }
 <section class="mb-3" aria-label="Ricerca e filtri lavoratori">
-    <form id="filtriUtenti" method="get" asp-action="Index">
+    <form id="filtriUtenti" method="get" action="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">
             <input type="hidden" name="ordinamento" value="@Model.Ordinamento" />
             <input type="hidden" name="decrescente" value="@Model.Decrescente.ToString().ToLowerInvariant()" />
             <input type="hidden" name="pagina" value="1" />
@@ -103,7 +106,7 @@
         <span class="text-body-secondary">@Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
         @if (HaFiltriAttivi())
         {
-            <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Cancella filtri</a>
+            <a class="btn btn-outline-secondary btn-sm" href="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">Cancella filtri</a>
         }
     </div>
     <div class="card">
@@ -167,7 +170,7 @@ else
                                 <span class="utenti-avatar rounded-circle bg-primary-subtle text-primary fw-bold d-inline-flex align-items-center justify-content-center me-2" aria-hidden="true">
                                     @dipendente.Nome.Substring(0, 1)@dipendente.Cognome.Substring(0, 1)
                                 </span>
-                                <a asp-action="Dettaglio" asp-route-id="@dipendente.Id" class="stretched-link">@dipendente.NomeCompleto</a>
+                                <a href="@Url.Action(cap ? MVC.Capogruppo.Utenti.Dettaglio(dipendente.Id, null) : MVC.Supervisore.Utenti.Dettaglio(dipendente.Id, null))" class="stretched-link">@dipendente.NomeCompleto</a>
                                 @if (dipendente.HaAnomaliaAnagrafica)
                                 {
                                     var motivi = string.Join("; ", dipendente.AnomalieAnagrafiche);
@@ -242,8 +245,8 @@ else
                                 @if (!Model.SolaLettura)
                                 {
                                     <span class="position-relative z-1 ms-2 d-inline-flex">
-                                        <a asp-action="Modifica" asp-route-id="@dipendente.Id" class="btn btn-sm btn-outline-secondary" aria-label="Modifica @dipendente.NomeCompleto"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
-                                        <a asp-action="ConfermaEliminazione" asp-route-id="@dipendente.Id" asp-route-ritorno="@(Context.Request.Path.Value + Context.Request.QueryString.Value)" class="btn btn-sm btn-outline-danger ms-1" aria-label="Elimina @dipendente.NomeCompleto"><i class="fa-solid fa-trash" aria-hidden="true"></i></a>
+                                        <a href="@Url.Action(MVC.Supervisore.Utenti.Modifica(dipendente.Id, null))" class="btn btn-sm btn-outline-secondary" aria-label="Modifica @dipendente.NomeCompleto"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                                        <a href="@Url.Action(MVC.Supervisore.Utenti.ConfermaEliminazione(dipendente.Id, Context.Request.Path.Value + Context.Request.QueryString.Value))" class="btn btn-sm btn-outline-danger ms-1" aria-label="Elimina @dipendente.NomeCompleto"><i class="fa-solid fa-trash" aria-hidden="true"></i></a>
                                     </span>
                                 }
                             </td>
@@ -257,7 +260,7 @@ else
                 <span class="text-body-secondary">@(primo)–@(ultimo) di @Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
                 @if (HaFiltriAttivi())
                 {
-                    <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Cancella filtri</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">Cancella filtri</a>
                 }
             </div>
             <nav aria-label="Paginazione lavoratori">

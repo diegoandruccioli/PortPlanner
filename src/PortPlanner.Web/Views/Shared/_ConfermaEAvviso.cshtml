@@ -5,9 +5,9 @@
         <div class="toast text-bg-success border-0 show" id="avvisoSalvataggio" role="status" aria-live="polite" aria-atomic="true">
             <div class="d-flex align-items-center">
                 <div class="toast-body flex-grow-1"><i class="fa-solid fa-check me-2" aria-hidden="true"></i>@messaggio</div>
-                @if (ViewData["AzioneAnnullaAvvisoServer"] is string azione && ViewData["IdAnnullaAvvisoServer"] is Guid id)
+                @if (ViewData["IndirizzoAnnullaAvvisoServer"] is string indirizzoAnnulla)
                 {
-                    <form asp-action="@azione" asp-route-id="@id" method="post">
+                    <form action="@indirizzoAnnulla" method="post">
                         <button class="btn btn-link link-light" type="submit">Annulla</button>
                     </form>
                 }

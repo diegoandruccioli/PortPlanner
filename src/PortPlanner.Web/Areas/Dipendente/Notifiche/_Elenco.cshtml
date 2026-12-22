@@ -4,19 +4,19 @@
 <div class="pp-notifiche-barra">
     <nav class="pp-notifiche-schede" aria-label="Filtro notifiche">
         <a class="pp-notifiche-scheda @(Model.SoloNonLetti ? "attiva" : "")"
-           href="@Url.Action(MVC.Dipendente.Notifiche.ActionNames.Index, MVC.Dipendente.Notifiche.Name, new { area = MVC.Dipendente.Name, filtro = "non-letti" })"
+           href="@Url.Action(MVC.Dipendente.Notifiche.Index("non-letti"))"
            aria-current="@(Model.SoloNonLetti ? "page" : null)">
             Non letti (@Model.TotaleNonLette)
         </a>
         <a class="pp-notifiche-scheda @(!Model.SoloNonLetti ? "attiva" : "")"
-           href="@Url.Action(MVC.Dipendente.Notifiche.ActionNames.Index, MVC.Dipendente.Notifiche.Name, new { area = MVC.Dipendente.Name, filtro = "tutte" })"
+           href="@Url.Action(MVC.Dipendente.Notifiche.Index("tutte"))"
            aria-current="@(!Model.SoloNonLetti ? "page" : null)">
             Tutte (@Model.TotaleTutte)
         </a>
     </nav>
     @if (Model.TotaleNonLette > 0)
     {
-        <form method="post" action="/Dipendente/Notifiche/SegnaTutteLette">
+        <form method="post" action="@Url.Action(MVC.Dipendente.Notifiche.SegnaTutteLette())">
             <input type="hidden" name="filtro" value="@(ViewData["FiltroNotifiche"] as string ?? "")" />
             <button class="btn btn-link btn-sm pp-notifiche-segna-tutte" type="submit">Segna tutte come lette</button>
         </form>
@@ -44,7 +44,7 @@ else
                 dettaglio = dettaglio[..^suffisso.Length];
 
             <li class="pp-notifica-voce @(!notifica.Letto ? "non-letta" : "")">
-                <form method="post" action="/Dipendente/Notifiche/Apri">
+                <form method="post" action="@Url.Action(MVC.Dipendente.Notifiche.Apri())">
                     <input type="hidden" name="id" value="@notifica.Id" />
                     <button class="pp-notifica-pulsante" type="submit">
                         <span class="pp-notifica-punto" aria-hidden="true">

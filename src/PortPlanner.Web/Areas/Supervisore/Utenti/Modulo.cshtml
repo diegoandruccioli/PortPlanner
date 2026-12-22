@@ -4,12 +4,12 @@
     ViewData["Title"] = Model.Id.HasValue ? "Modifica lavoratore" : "Nuovo lavoratore";
 }
 
-<a asp-action="Index">← Gestione utenti</a>
-<form id="anagraficaLavoratore" data-errori="@(!ViewData.ModelState.IsValid ? "true" : "false")" asp-action="Salva" asp-route-id="@Model.Id" method="post">
+<a href="@Url.Action(MVC.Supervisore.Utenti.Index())">← Gestione utenti</a>
+<form id="anagraficaLavoratore" data-errori="@(!ViewData.ModelState.IsValid ? "true" : "false")" action="@Url.Action(MVC.Supervisore.Utenti.Salva(Model.Id, null))" method="post">
     <div class="d-flex flex-wrap justify-content-between gap-2 my-3">
         <h1 class="h4">@ViewData["Title"]</h1>
         <div>
-            <a asp-action="@(Model.Id.HasValue ? "Dettaglio" : "Index")" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Annulla</a>
+            <a href="@(Model.Id.HasValue ? Url.Action(MVC.Supervisore.Utenti.Dettaglio(Model.Id.Value, null)) : Url.Action(MVC.Supervisore.Utenti.Index()))" class="btn btn-outline-secondary">Annulla</a>
             <button type="submit" class="btn btn-primary">@(Model.Id.HasValue ? "Salva" : "Crea lavoratore")</button>
         </div>
     </div>
@@ -76,7 +76,7 @@
             <section class="card card-body">
                 <h2 class="h5">Team</h2>
                 <p>@(Model.Team ?? "Senza team")</p>
-                <a asp-controller="Team" asp-action="Index">Gestione team</a>
+                <a href="@Url.Action(MVC.Supervisore.Team.Index())">Gestione team</a>
             </section>
             @if (!Model.Id.HasValue)
             {

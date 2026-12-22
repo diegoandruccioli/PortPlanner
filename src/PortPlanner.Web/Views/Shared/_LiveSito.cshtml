@@ -18,7 +18,7 @@
                         <strong class="text-body">Slot @Fascia(live.Slot)</strong> · adesso @live.OraLocale.ToString("HH:mm")
                     </p>
                 </div>
-                <a class="btn-close" aria-label="Chiudi Live sito" asp-controller="Home" asp-action="Index"></a>
+                <a class="btn-close" aria-label="Chiudi Live sito" href="@Url.Action(Context.Request.RouteValues["area"] as string == "Capogruppo" ? MVC.Capogruppo.Home.Index() : MVC.Supervisore.Home.Index())"></a>
             </div>
             <div class="modal-body">
                 @if (live.NonLavorativo)
@@ -107,7 +107,7 @@
             @if (Model.BarcaDaPianificare is Guid barcaId)
             {
                 <div class="modal-footer justify-content-start">
-                    <a class="btn btn-primary" asp-area="Capogruppo" asp-controller="GestioneBarca" asp-action="Index" asp-route-barcaId="@barcaId">
+                    <a class="btn btn-primary" href="@Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId))">
                         <i class="fa-solid fa-calendar-days me-1" aria-hidden="true"></i>Pianifica la barca
                     </a>
                 </div>

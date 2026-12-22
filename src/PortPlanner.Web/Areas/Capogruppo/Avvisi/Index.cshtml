@@ -12,19 +12,19 @@
     <div class="pp-avvisi-barra">
         <nav class="pp-avvisi-schede" aria-label="Filtro avvisi">
             <a class="pp-avvisi-scheda @(Model.SoloNonLetti ? "attiva" : "")"
-               href="@Url.Action("Index", "Avvisi", new { area = "Capogruppo", filtro = "non-letti" })"
+               href="@Url.Action(MVC.Capogruppo.Avvisi.Index("non-letti"))"
                aria-current="@(Model.SoloNonLetti ? "page" : null)">
                 Non letti (@Model.TotaleNonLetti)
             </a>
             <a class="pp-avvisi-scheda @(!Model.SoloNonLetti ? "attiva" : "")"
-               href="@Url.Action("Index", "Avvisi", new { area = "Capogruppo", filtro = "tutte" })"
+               href="@Url.Action(MVC.Capogruppo.Avvisi.Index("tutte"))"
                aria-current="@(!Model.SoloNonLetti ? "page" : null)">
                 Tutti (@Model.TotaleTutti)
             </a>
         </nav>
         @if (Model.TotaleNonLetti > 0)
         {
-            <form method="post" action="/Capogruppo/Avvisi/SegnaTutteLette">
+            <form method="post" action="@Url.Action(MVC.Capogruppo.Avvisi.SegnaTutteLette())">
                 <button class="btn btn-outline-primary btn-sm" type="submit">Segna tutti come letti</button>
             </form>
         }
@@ -67,7 +67,7 @@
                         }
                         <time class="pp-avviso-data">@Model.FormattaIstante(card.Avviso.Data)</time>
                     </div>
-                    <form method="post" action="/Capogruppo/Avvisi/Apri">
+                    <form method="post" action="@Url.Action(MVC.Capogruppo.Avvisi.Apri())">
                         <input type="hidden" name="id" value="@card.Avviso.Id" />
                         <button class="btn btn-link btn-sm pp-avviso-link" type="submit">
                             @(card.VediBarca ? "Vedi la barca" : "Vai alla home")
