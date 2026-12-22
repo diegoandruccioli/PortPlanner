@@ -315,22 +315,27 @@ return RedirectToAction(Actions.Edit(model.Id));      // con parametri
 ```
 Con un'area: `MVC.<Area>.<Controller>.<Azione>()`. Senza area: `MVC.<Controller>.<Azione>()`. Requisiti, **già soddisfatti da noi**: pacchetto `SG4MVC`, `[assembly: Sg4Mvc.GenerateSg4Mvc]`, controller `partial`, azioni `public virtual`. Come funziona: ogni controller `partial` riceve a build una seconda metà generata. `MVC.Dashboard.Index()` **non esegue** l'azione: restituisce un oggetto che descrive controller, azione e parametri, e `RedirectToAction` o `Url.Action` lo trasformano in rotta.
 
-**Da noi.** Oggi ci sono ~45 `RedirectToAction(nameof(...))` nei controller, ~63 `asp-action="..."` nelle view e ~43 URL a mano nel JS e nelle view. Dopo:
+**Da noi.** Fatto (#203, PR #204-#214): tutti i `RedirectToAction` dei controller usano `Actions.X()` e quasi tutte le view usano `Url.Action(MVC...)`; nessun `RedirectToAction(nameof(...))` rimasto. Il JS non scrive gli URL: li legge da `data-url-*` messi dalla vista.
 ```csharp
-return RedirectToAction(Actions.Index(team.Id));          // al posto di nameof(Index)
+return RedirectToAction(Actions.Index(team.Id));
 ```
 ```cshtml
-<a href="@Url.Action(MVC.Capogruppo.Avvisi.Index())">Avvisi</a>   @* al posto di href="/Capogruppo/Avvisi/Index" *@
-```
-Il JS non scrive gli URL: li legge da `data-url-*` messi dalla vista.
-```cshtml
+<a href="@Url.Action(MVC.Capogruppo.Avvisi.Index())">Avvisi</a>
 <div id="griglia" data-url-segna="@Url.Action(MVC.Supervisore.DettaglioGiorno.Segna())"></div>
 ```
 ```typescript
 const radice = document.getElementById("griglia")!;
 await utilities.postJson(radice.dataset.urlSegna!, dati);
 ```
-**Da verificare nella prima PR di rotte:** se `RedirectToAction(Actions.X())` ritorna `RedirectToActionResult` o `RedirectToRouteResult`: due test (`TeamWebTests`, `UtenteIdControllerTests`) controllano `ActionName` su un `RedirectToActionResult`.
+**Verificato:** `RedirectToAction(Actions.X())` ritorna un `RedirectToRouteResult`, non un `RedirectToActionResult`; i due test `TeamWebTests` e `UtenteIdControllerTests` controllano questo tipo.
+
+**Scostamenti noti** (voluti o temporanei):
+- 12 `asp-action` con `asp-all-route-data` (`Ore/Index.cshtml` e `_ElencoUtenti.cshtml`) e `IndirizzoScheda` in `_RichiesteRicevute` con 6 `AddRouteValue`: restano fino alla paginazione (sezione 11).
+- Ternario tipizzato `cap ? MVC.Capogruppo... : MVC.Supervisore...` nelle partial condivise tra aree: si tiene, il template non ha aree condivise.
+- `VociMenu` usa un'azione tipizzata e `GetAwaiter().GetResult()`, come `IndexViewModel` del template.
+- `ViewData["IndirizzoAnnullaAvvisoServer"]`: sparisce con la PR 22.
+- `fetch` inline in `_Layout` e `_LayoutDipendente` (PR 23) e `/hub/portplanner` (PR 18).
+- Link testuali nel Core e nel DB, `DestinazioneNotifica` e `LeggiBarcaId`: il Core non conosce MVC e i link già salvati restano validi.
 
 **Non copiare.** Niente di specifico, ma attenzione a D-03 se si usa `GetRoute()` (sezione 11).
 
@@ -379,7 +384,7 @@ Il claim `NameIdentifier` (l'Id utente) viene scritto al login ma **nessun codic
 // POST Logout: SignOutAsync, Alerts.AddSuccess, redirect al login (form POST nascosto nel layout)
 ```
 
-**Da noi.** La forma c'è già. Da sistemare nella PR di login: `await` su `SignInAsync` e `SignOutAsync`, la pagina `/Home/Error` (oggi manca, vedi D-18), il messaggio di `LoginError` visibile. **Tenere** `Url.IsLocalUrl(returnUrl)`, che il template non ha.
+**Da noi.** La forma c'è già. **Tenere** `Url.IsLocalUrl(returnUrl)`, che il template non ha.
 
 **Non copiare.** D-07, D-09, D-10, D-18.
 
@@ -525,6 +530,8 @@ Al completamento della #199 si contavano **16 registrazioni**. Le 13 registrazio
 **Che cosa fa.** Il template non ha un orologio: usa l'ora di sistema. Da noi `Orologio` è una classe statica in `Infrastructure/` che dà l'istante e il giorno **nel fuso del porto**, qualunque sia il fuso del server.
 
 **Da noi.** `Orologio.Adesso`, `Orologio.Oggi`, `Orologio.OggiAl(istante)`: un solo modo di leggere l'ora, **niente `TimeProvider` iniettato** nei controller. Nei test non si sostituisce l'ora: si calcolano le date da `Orologio.Oggi` (settimana corrente, mese precedente) e il seed è già relativo a oggi.
+
+`TeamUndoStore` e `AnnullaSlotStore` hanno un costruttore con `Func<DateTimeOffset>` (di default `Orologio.Adesso`) solo per far scadere i gettoni nei test.
 
 **Non copiare.** `DateTime.Now`/`DateTime.UtcNow` sparsi: si passa sempre da `Orologio`.
 
