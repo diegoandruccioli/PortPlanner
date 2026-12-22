@@ -100,7 +100,8 @@ namespace PortPlanner.Tests
             Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.GetAsync(Dettaglio(Guid.NewGuid()))).StatusCode);
             foreach (var azione in new[] { "Disponibilita", "Turni", "Ore", "Vincoli", "Assenze" })
                 Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.GetAsync($"{Pagina}/{azione}?id={luigi.Id}")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.PostAsync($"{Pagina}/SalvaDisponibilita?id={luigi.Id}", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.PostAsync($"{Pagina}/SalvaDisponibilita",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["id"] = luigi.Id.ToString() }))).StatusCode);
         }
 
         [Theory]
