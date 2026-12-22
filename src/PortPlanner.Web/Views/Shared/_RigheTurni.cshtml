@@ -17,7 +17,7 @@ else
                 <td>
                     @if (Model.Collega)
                     {
-                        <a href="@Url.Action(MVC.Supervisore.DettaglioGiorno.Index(turno.BarcaId, turno.Data))">@turno.Barca · @turno.Sito</a>
+                        <a href="@Url.Action(MVC.Supervisore.DettaglioGiorno.Index(turno.BarcaId, turno.Data, null))">@turno.Barca · @turno.Sito</a>
                     }
                     else
                     {

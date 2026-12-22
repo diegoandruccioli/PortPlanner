@@ -8,10 +8,7 @@
     var iso = Model.Data.PerIndirizzo();
 
     var da = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]);
-    // `da` non è un parametro dell'azione: si aggiunge all'indirizzo tipizzato.
-    var tornaAlGiorno = await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data);
-    tornaAlGiorno.AddRouteValue(Provenienza.Parametro, da);
-    var indirizzoGiorno = Url.Action(tornaAlGiorno);
+    var indirizzoGiorno = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data, da));
 
     // I giorni passati o appartenenti a un team archiviato si guardano e basta.
     var modificabile = Model.Data >= Orologio.Oggi && !Model.TeamArchiviato;
