@@ -1,8 +1,6 @@
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.AspNetCore.WebUtilities;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 
@@ -38,16 +36,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
             });
 
             // Le pagine di dettaglio ricordano da dove si arriva e quale periodo si guardava.
-            string Dettaglio(Task<IActionResult> azione) =>
-                QueryHelpers.AddQueryString(Url.Action(azione), new Dictionary<string, string>
-                {
-                    [Provenienza.Parametro] = Provenienza.Pianificazione,
-                    [PianificazioneViewModel.ParametroPeriodo] = inizio.PerIndirizzo()
-                });
+            var periodo = inizio.PerIndirizzo();
 
             return View(PianificazioneViewModel.Crea(pianificazione, oggi, Identita.TeamNome, new IndirizziPianificazione(
-                (barcaId, data, slot) => Dettaglio(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, null)),
-                barcaId => Dettaglio(MVC.Capogruppo.GestioneBarca.Index(barcaId)),
+                (barcaId, data, slot) => Url.Action(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, Provenienza.Pianificazione, periodo)),
+                barcaId => Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId, Provenienza.Pianificazione, periodo)),
                 data => Url.Action(MVC.Capogruppo.Pianificazione.Index(data.PerIndirizzo())))));
         }
     }

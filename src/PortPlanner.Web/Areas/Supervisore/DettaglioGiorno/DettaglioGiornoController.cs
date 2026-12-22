@@ -17,7 +17,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data)
+        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, string da)
         {
             var dettaglio = await _pianificazione.Query(new DettaglioGiornoQuery { BarcaId = barcaId, Data = data, Istante = Orologio.Adesso });
             if (dettaglio == null)

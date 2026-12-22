@@ -26,14 +26,8 @@ namespace PortPlanner.Web.Areas.Supervisore
             var griglia = await _pianificazione.Query(new GrigliaQuery { Da = inizio, Giorni = GrigliaViewModel.GiorniPianificazione, ConAnomalie = true });
 
             return View(PianificazioneViewModel.Crea(griglia, oggi,
-                (barcaId, data) => Url.PaginaSupervisore(
-                    MVC.Supervisore.DettaglioGiorno.Index(barcaId, data),
-                    new() { [Provenienza.Parametro] = Provenienza.Pianificazione }),
-                barcaId => Url.PaginaSupervisore(MVC.Supervisore.GestioneBarca.Index(barcaId), new()
-                {
-                    [Provenienza.Parametro] = Provenienza.Pianificazione,
-                    [PeriodoPianificazione.ParametroPeriodo] = inizio.PerIndirizzo()
-                })));
+                (barcaId, data) => Url.Action(MVC.Supervisore.DettaglioGiorno.Index(barcaId, data, Provenienza.Pianificazione)),
+                barcaId => Url.Action(MVC.Supervisore.GestioneBarca.Index(barcaId, Provenienza.Pianificazione, inizio.PerIndirizzo()))));
         }
     }
 }

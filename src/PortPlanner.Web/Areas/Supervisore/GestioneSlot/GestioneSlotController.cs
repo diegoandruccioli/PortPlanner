@@ -18,7 +18,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot slot)
+        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot slot, string da)
         {
             var dettaglio = await _pianificazione.Query(new GestioneSlotQuery { BarcaId = barcaId, Data = data, Slot = slot });
             if (dettaglio == null)
@@ -26,8 +26,7 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             // Senza un team non c'è niente da comporre: si torna al giorno.
             if (dettaglio.TeamId == null)
-                return RedirectToAction((await MVC.Supervisore.DettaglioGiorno.Index(barcaId, data))
-                    .AddRouteValue("da", Provenienza.Leggi(Request.Query[Provenienza.Parametro])));
+                return RedirectToAction(await MVC.Supervisore.DettaglioGiorno.Index(barcaId, data, Provenienza.Leggi(da)));
 
             return View(dettaglio);
         }

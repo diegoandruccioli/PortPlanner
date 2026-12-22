@@ -19,7 +19,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId)
+        public virtual async Task<IActionResult> Index(Guid barcaId, string da, string dal)
         {
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
                 return Forbid();

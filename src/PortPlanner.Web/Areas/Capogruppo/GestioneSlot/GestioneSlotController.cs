@@ -24,7 +24,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot? slot, string da)
+        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot? slot, string da, string dal)
         {
             // Il capogruppo è sempre un membro del suo team.
             if (Identita.TeamId is not { } teamId)

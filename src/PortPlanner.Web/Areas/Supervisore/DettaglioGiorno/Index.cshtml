@@ -12,15 +12,8 @@
     var da = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]);
     var ritorno = Provenienza.PaginaDiRitorno(da);
 
-    // `da` non è un parametro dell'azione: si aggiunge all'indirizzo tipizzato.
-    string ConProvenienza(IActionResult azione)
-    {
-        azione.AddRouteValue(Provenienza.Parametro, da);
-        return Url.Action(azione);
-    }
-
-    var giornoPrecedente = ConProvenienza(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(-1)));
-    var giornoSuccessivo = ConProvenienza(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(1)));
+    var giornoPrecedente = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(-1), da));
+    var giornoSuccessivo = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(1), da));
 
     // «ritorno» vale solo Home o Pianificazione (vedi Provenienza.PaginaDiRitorno).
     var indirizzoRitorno = ritorno switch
@@ -103,7 +96,7 @@ else
                             @if (slot.Turno != null)
                             {
                                 var turno = slot.Turno;
-                                var indirizzoSlot = ConProvenienza(await MVC.Supervisore.GestioneSlot.Index(Model.BarcaId, Model.Data, slot.Slot));
+                                var indirizzoSlot = Url.Action(await MVC.Supervisore.GestioneSlot.Index(Model.BarcaId, Model.Data, slot.Slot, da));
                                 var idPersone = $"persone-{(int)slot.Slot}";
 
                                 <div class="card">
