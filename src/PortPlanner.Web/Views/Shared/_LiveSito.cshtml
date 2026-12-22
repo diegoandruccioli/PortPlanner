@@ -3,6 +3,7 @@
 @{
     var live = Model.Live;
     var turno = live.Turno;
+    var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
     var titolo = live.BarcaId.HasValue ? $"{live.Sito} · {live.Barca}" : live.Sito;
     string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
     var gruppi = new[] { (Ruolo.Gruista, "Gruisti"), (Ruolo.Muletista, "Mulettisti"), (Ruolo.Operaio, "Operai") };
@@ -18,7 +19,7 @@
                         <strong class="text-body">Slot @Fascia(live.Slot)</strong> · adesso @live.OraLocale.ToString("HH:mm")
                     </p>
                 </div>
-                <a class="btn-close" aria-label="Chiudi Live sito" href="@Url.Action(Context.Request.RouteValues["area"] as string == "Capogruppo" ? MVC.Capogruppo.Home.Index() : MVC.Supervisore.Home.Index())"></a>
+                <a class="btn-close" aria-label="Chiudi Live sito" href="@Url.Action(cap ? MVC.Capogruppo.Home.Index() : MVC.Supervisore.Home.Index())"></a>
             </div>
             <div class="modal-body">
                 @if (live.NonLavorativo)

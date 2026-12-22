@@ -3,7 +3,7 @@
 @using PortPlanner.Web.Infrastructure
 @model GestioneBarcaDTO
 @{
-    var area = ViewContext.RouteData.Values["area"]?.ToString();
+    var area = Context.Request.RouteValues["area"] as string;
     var supervisore = area == "Supervisore";
     var paginaSupervisore = Provenienza.PaginaDiRitorno(Context.Request.Query[Provenienza.Parametro]);
     var urlRitorno = supervisore

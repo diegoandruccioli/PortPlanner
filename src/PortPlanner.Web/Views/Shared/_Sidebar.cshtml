@@ -2,7 +2,7 @@
 @using PortPlanner.Web.Infrastructure
 @model IdentitaViewModel
 @{
-    var area = ViewContext.RouteData.Values["area"] as string;
+    var area = Context.Request.RouteValues["area"] as string;
     var controller = ViewContext.RouteData.Values["controller"] as string;
     var avvisiNonLetti = ViewData["AvvisiNonLetti"] as int? ?? 0;
     var richiesteInAttesa = ViewData["RichiesteInAttesa"] as int? ?? 0;
