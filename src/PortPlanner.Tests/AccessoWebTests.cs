@@ -157,7 +157,12 @@ namespace PortPlanner.Tests
             else
                 campi["settimana"] = fallisce ? "2000-01-03" :
                     Regex.Match(modulo, "type=\"hidden\" name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
-            var esito = await client.PostAsync($"{percorso}/{azione}?id={id}", new FormUrlEncodedContent(campi));
+            string indirizzo = $"{percorso}/{azione}";
+            if (azione == "SalvaDisponibilita")
+                campi["id"] = id;
+            else
+                indirizzo += $"?id={id}";
+            var esito = await client.PostAsync(indirizzo, new FormUrlEncodedContent(campi));
             if (fallisce)
             {
                 Assert.Equal(HttpStatusCode.BadRequest, esito.StatusCode);
@@ -201,7 +206,7 @@ namespace PortPlanner.Tests
             var lunedi = DateOnly.ParseExact(data, "yyyy-MM-dd").AddDays(7);
             var pagina = await client.GetStringAsync($"{percorso}?id={id}&settimana={lunedi:yyyy-MM-dd}");
             Assert.Contains($"name=\"settimana\" value=\"{lunedi:yyyy-MM-dd}\"", pagina);
-            Assert.Contains($"action=\"/Supervisore/Utenti/SalvaDisponibilita?id={id}\"", pagina);
+            Assert.Contains("action=\"/Supervisore/Utenti/SalvaDisponibilita\"", pagina);
             for (var i = 0; i < 7; i++)
                 Assert.Contains($"name=\"disponibili\" value=\"{lunedi.AddDays(i):yyyy-MM-dd}\"", pagina);
         }
@@ -220,11 +225,13 @@ namespace PortPlanner.Tests
                 .Select(m => m.Value).Where(f => f.Contains("SalvaDisponibilita")));
             Assert.Contains("method=\"post\"", modulo);
             var azione = Regex.Match(modulo, "action=\"([^\"]+)\"").Groups[1].Value;
-            Assert.Equal($"{percorso}/SalvaDisponibilita?id={id}", azione);
+            Assert.Equal($"{percorso}/SalvaDisponibilita", azione);
+            Assert.Contains($"type=\"hidden\" name=\"id\" value=\"{id}\"", modulo);
             var settimana = Regex.Match(modulo, "name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
             Assert.Equal($"{lunedi:yyyy-MM-dd}", settimana);
             var campi = new Dictionary<string, string>
             {
+                ["id"] = id.ToString(),
                 ["settimana"] = settimana,
                 ["disponibili"] = settimana
             };

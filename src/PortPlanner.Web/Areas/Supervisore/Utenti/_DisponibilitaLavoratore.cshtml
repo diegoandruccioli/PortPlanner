@@ -24,9 +24,6 @@
 </section>
 @if (disponibilita != null)
 {
-    // L'id sta nell'indirizzo (lo fissano i test); la settimana la manda il form.
-    var salvaDisponibilita = MVC.Supervisore.Utenti.SalvaDisponibilita();
-    salvaDisponibilita.AddRouteValue("id", Model.Id);
     <section class="card card-body mt-3">
         <h2 class="h5">Disponibilità settimanale</h2>
         <form method="get" action="@(Model.Modifica ? Url.Action(MVC.Supervisore.Utenti.Modifica()) : Url.Action(MVC.Supervisore.Utenti.Dettaglio()))" class="d-flex gap-2 mb-3">
@@ -34,7 +31,8 @@
             <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
             <button type="submit" class="btn btn-outline-secondary">Mostra</button>
         </form>
-        <form method="post" data-salvataggio-secondario action="@Url.Action(salvaDisponibilita)">
+        <form method="post" data-salvataggio-secondario action="@Url.Action(MVC.Supervisore.Utenti.SalvaDisponibilita())">
+            <input type="hidden" name="id" value="@Model.Id" />
             <input type="hidden" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
             @foreach (var giorno in disponibilita.Giorni)
             {
