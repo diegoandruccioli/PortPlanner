@@ -33,12 +33,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
             _assenze = assenze;
         }
 
-        [HttpGet("/Capogruppo/Turni")]
-        public virtual IActionResult TurniLegacy()
-        {
-            return RedirectPermanent("/Capogruppo/PerMe#turni");
-        }
-
         [HttpGet]
         public virtual async Task<IActionResult> Index(DateOnly? dal = null, DateOnly? al = null, string tipo = null)
         {

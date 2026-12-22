@@ -81,7 +81,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             await Pubblica(new AvvisiCambiatiEvent());
             var barcaId = LeggiBarcaId(avviso.Link);
             if (barcaId == null)
-                return LocalRedirect("/Capogruppo");
+                return RedirectToAction(MVC.Capogruppo.Home.Index());
 
             var destinazione = Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId.Value, null, null));
             if (string.IsNullOrWhiteSpace(destinazione))
