@@ -25,13 +25,10 @@
 @if (ViewData["DallaGestioneBarca"] is true)
 {
     var dallaPianificazione = Context.Request.Query.ContainsKey(PortPlanner.Web.Areas.Capogruppo.PianificazioneViewModel.ParametroPeriodo);
-    var indietro = await MVC.Capogruppo.GestioneBarca.Index(Model.BarcaId);
-    if (dallaPianificazione)
-    {
-        indietro.AddRouteValue("da", Provenienza.Pianificazione);
-        indietro.AddRouteValue("dal", Provenienza.PeriodoPianificazione(Context.Request));
-    }
-    <a class="d-inline-block mb-3" href="@Url.Action(indietro)"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
+    var indietro = Url.Action(await MVC.Capogruppo.GestioneBarca.Index(Model.BarcaId,
+        dallaPianificazione ? Provenienza.Pianificazione : null,
+        dallaPianificazione ? Provenienza.PeriodoPianificazione(Context.Request) : null));
+    <a class="d-inline-block mb-3" href="@indietro"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
 }
 else
 {
