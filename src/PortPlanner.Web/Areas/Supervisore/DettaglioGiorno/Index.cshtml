@@ -12,10 +12,22 @@
     var da = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]);
     var ritorno = Provenienza.PaginaDiRitorno(da);
 
-    string IndirizzoGiorno(DateOnly data) =>
-        Url.Action("Index", "DettaglioGiorno", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(data), da });
+    // `da` non è un parametro dell'azione: si aggiunge all'indirizzo tipizzato.
+    string ConProvenienza(IActionResult azione)
+    {
+        azione.AddRouteValue(Provenienza.Parametro, da);
+        return Url.Action(azione);
+    }
 
-    string Azione(string nome) => Url.Action(nome, "DettaglioGiorno", new { area = "Supervisore" });
+    var giornoPrecedente = ConProvenienza(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(-1)));
+    var giornoSuccessivo = ConProvenienza(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(1)));
+
+    // «ritorno» vale solo Home o Pianificazione (vedi Provenienza.PaginaDiRitorno).
+    var indirizzoRitorno = ritorno switch
+    {
+        "Pianificazione" => Url.Action(MVC.Supervisore.Pianificazione.Index()),
+        _ => Url.Action(MVC.Supervisore.Home.Index())
+    };
 
     // I giorni passati si guardano e basta.
     var modificabile = Model.Data >= Orologio.Oggi;
@@ -24,10 +36,10 @@
 <div id="dettaglioGiorno" data-barca-id="@Model.BarcaId" data-data="@Iso(Model.Data)"
      data-gestore-id="@Model.TeamGestoreId" data-gestore-nome="@Model.TeamGestoreNome"
      data-sottotitolo="@Model.BarcaNome · @Model.SitoNome · @giorno"
-     data-url-assegna="@Azione("Assegna")" data-url-rimuovi="@Azione("Rimuovi")" data-url-blocca="@Azione("Blocca")"
-     data-url-sblocca="@Azione("Sblocca")" data-url-ripristina="@Azione("Ripristina")">
+     data-url-assegna="@Url.Action(MVC.Supervisore.DettaglioGiorno.Assegna())" data-url-rimuovi="@Url.Action(MVC.Supervisore.DettaglioGiorno.Rimuovi())" data-url-blocca="@Url.Action(MVC.Supervisore.DettaglioGiorno.Blocca())"
+     data-url-sblocca="@Url.Action(MVC.Supervisore.DettaglioGiorno.Sblocca())" data-url-ripristina="@Url.Action(MVC.Supervisore.DettaglioGiorno.Ripristina())">
 
-<a class="d-inline-block mb-3" href="@Url.Action("Index", ritorno, new { area = "Supervisore" })"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@ritorno</a>
+<a class="d-inline-block mb-3" href="@indirizzoRitorno"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@ritorno</a>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -40,7 +52,7 @@
     <nav class="d-flex align-items-center gap-2" aria-label="Cambia giorno">
         @if (Model.Data > Model.Arrivo)
         {
-            <a class="btn btn-outline-secondary btn-sm" href="@IndirizzoGiorno(Model.Data.AddDays(-1))" aria-label="Giorno precedente"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+            <a class="btn btn-outline-secondary btn-sm" href="@giornoPrecedente" aria-label="Giorno precedente"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
         }
         else
         {
@@ -49,7 +61,7 @@
         <span class="fw-semibold">@giorno</span>
         @if (Model.Data < Model.Partenza)
         {
-            <a class="btn btn-outline-secondary btn-sm" href="@IndirizzoGiorno(Model.Data.AddDays(1))" aria-label="Giorno successivo"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a class="btn btn-outline-secondary btn-sm" href="@giornoSuccessivo" aria-label="Giorno successivo"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         }
         else
         {
@@ -91,7 +103,7 @@ else
                             @if (slot.Turno != null)
                             {
                                 var turno = slot.Turno;
-                                var indirizzoSlot = Url.Action("Index", "GestioneSlot", new { area = "Supervisore", barcaId = Model.BarcaId, data = Iso(Model.Data), slot = slot.Slot, da });
+                                var indirizzoSlot = ConProvenienza(await MVC.Supervisore.GestioneSlot.Index(Model.BarcaId, Model.Data, slot.Slot));
                                 var idPersone = $"persone-{(int)slot.Slot}";
 
                                 <div class="card">
