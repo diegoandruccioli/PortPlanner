@@ -1,5 +1,6 @@
 using System.Globalization;
 using PortPlanner.Domain;
+using PortPlanner.Web.Infrastructure;
 using AvvisiVm = PortPlanner.Web.Areas.Capogruppo.Avvisi.IndexViewModel;
 using NotificheVm = PortPlanner.Web.Areas.Dipendente.Notifiche.IndexViewModel;
 
@@ -18,7 +19,9 @@ namespace PortPlanner.Tests
             return new DateTimeOffset(locale);
         }
 
-        private static DateOnly Oggi() => DateOnly.FromDateTime(DateTime.Today);
+        private static DateOnly Oggi() => Orologio.Oggi;
+
+        private static DateTime DataDiOggi() => Oggi().ToDateTime(TimeOnly.MinValue);
 
         public static IEnumerable<object[]> Formattatori()
         {
@@ -30,21 +33,21 @@ namespace PortPlanner.Tests
         [MemberData(nameof(Formattatori))]
         public void FormattaIstante_DiOggi_DiceOggiConOra(Func<DateOnly, DateTimeOffset, string> formatta)
         {
-            Assert.Equal("Oggi 09:05", formatta(Oggi(), Locale(DateTime.Today, 9, 5)));
+            Assert.Equal("Oggi 09:05", formatta(Oggi(), Locale(DataDiOggi(), 9, 5)));
         }
 
         [Theory]
         [MemberData(nameof(Formattatori))]
         public void FormattaIstante_DiIeri_DiceIeriConOra(Func<DateOnly, DateTimeOffset, string> formatta)
         {
-            Assert.Equal("Ieri 23:40", formatta(Oggi(), Locale(DateTime.Today.AddDays(-1), 23, 40)));
+            Assert.Equal("Ieri 23:40", formatta(Oggi(), Locale(DataDiOggi().AddDays(-1), 23, 40)));
         }
 
         [Theory]
         [MemberData(nameof(Formattatori))]
         public void FormattaIstante_DiUnAltroGiorno_UsaGiornoMeseEOraInItaliano(Func<DateOnly, DateTimeOffset, string> formatta)
         {
-            var giorno = DateTime.Today.AddDays(-5);
+            var giorno = DataDiOggi().AddDays(-5);
             var atteso = giorno.Date.AddHours(14).AddMinutes(30).ToString("ddd d MMM HH:mm", CultureInfo.GetCultureInfo("it-IT"));
 
             Assert.Equal(atteso, formatta(Oggi(), Locale(giorno, 14, 30)));
@@ -54,7 +57,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(Formattatori))]
         public void FormattaIstante_DiDomani_NonDiceOggiNeIeri(Func<DateOnly, DateTimeOffset, string> formatta)
         {
-            var testo = formatta(Oggi(), Locale(DateTime.Today.AddDays(1), 8, 0));
+            var testo = formatta(Oggi(), Locale(DataDiOggi().AddDays(1), 8, 0));
 
             Assert.DoesNotContain("Oggi", testo);
             Assert.DoesNotContain("Ieri", testo);
