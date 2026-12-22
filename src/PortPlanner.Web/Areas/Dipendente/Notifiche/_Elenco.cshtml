@@ -4,12 +4,12 @@
 <div class="pp-notifiche-barra">
     <nav class="pp-notifiche-schede" aria-label="Filtro notifiche">
         <a class="pp-notifiche-scheda @(Model.SoloNonLetti ? "attiva" : "")"
-           href="@Url.Action(MVC.Dipendente.Notifiche.ActionNames.Index, MVC.Dipendente.Notifiche.Name, new { area = MVC.Dipendente.Name, filtro = "non-letti" })"
+           href="@Url.Action(MVC.Dipendente.Notifiche.Index("non-letti"))"
            aria-current="@(Model.SoloNonLetti ? "page" : null)">
             Non letti (@Model.TotaleNonLette)
         </a>
         <a class="pp-notifiche-scheda @(!Model.SoloNonLetti ? "attiva" : "")"
-           href="@Url.Action(MVC.Dipendente.Notifiche.ActionNames.Index, MVC.Dipendente.Notifiche.Name, new { area = MVC.Dipendente.Name, filtro = "tutte" })"
+           href="@Url.Action(MVC.Dipendente.Notifiche.Index("tutte"))"
            aria-current="@(!Model.SoloNonLetti ? "page" : null)">
             Tutte (@Model.TotaleTutte)
         </a>

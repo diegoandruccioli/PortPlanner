@@ -9,7 +9,7 @@
 }
 
 <section class="container py-3" aria-labelledby="titoloOreDipendente">
-    <a class="btn btn-link px-0" asp-area="Dipendente" asp-controller="Turni" asp-action="Index">
+    <a class="btn btn-link px-0" href="@Url.Action(MVC.Dipendente.Turni.Index())">
         <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i>
         Turni
     </a>
@@ -18,16 +18,13 @@
     <nav class="nav nav-tabs mb-3" aria-label="Periodo delle ore">
         <a class="nav-link @(Model.Periodo == "settimana" ? "active" : null)"
            aria-current="@(Model.Periodo == "settimana" ? "page" : null)"
-           asp-area="Dipendente" asp-controller="Ore" asp-action="Index"
-           asp-route-periodo="settimana" asp-route-data="@Model.DataRiferimento">Settimana</a>
+           href="@Url.Action(MVC.Dipendente.Ore.Index("settimana", Model.DataRiferimento))">Settimana</a>
         <a class="nav-link @(Model.Periodo == "mese" ? "active" : null)"
            aria-current="@(Model.Periodo == "mese" ? "page" : null)"
-           asp-area="Dipendente" asp-controller="Ore" asp-action="Index"
-           asp-route-periodo="mese" asp-route-data="@Model.DataRiferimento">Mese</a>
+           href="@Url.Action(MVC.Dipendente.Ore.Index("mese", Model.DataRiferimento))">Mese</a>
         <a class="nav-link @(Model.Periodo == "anno" ? "active" : null)"
            aria-current="@(Model.Periodo == "anno" ? "page" : null)"
-           asp-area="Dipendente" asp-controller="Ore" asp-action="Index"
-           asp-route-periodo="anno" asp-route-data="@Model.DataRiferimento">Anno</a>
+           href="@Url.Action(MVC.Dipendente.Ore.Index("anno", Model.DataRiferimento))">Anno</a>
     </nav>
 
     @if (Model.AChiamata)

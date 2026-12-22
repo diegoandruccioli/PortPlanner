@@ -16,14 +16,14 @@
 }
 
 <section class="pp-profilo-preferenze" aria-labelledby="titoloPreferenze">
-    <a class="pp-profilo-indietro" asp-area="@MVC.Dipendente.Name" asp-controller="@MVC.Dipendente.Profilo.Name" asp-action="@MVC.Dipendente.Profilo.ActionNames.Index">
+    <a class="pp-profilo-indietro" href="@Url.Action(MVC.Dipendente.Profilo.Index())">
         <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         Torna al profilo
     </a>
     <h2 id="titoloPreferenze">Preferenze di slot</h2>
     <p class="text-body-secondary">Scegli gli slot in cui preferisci lavorare. Il supervisore li usa come indicazione quando assegna i turni.</p>
 
-    <form asp-action="Preferenze" method="post">
+    <form action="@Url.Action(MVC.Dipendente.Profilo.Preferenze())" method="post">
         <div asp-validation-summary="All" class="text-danger"></div>
         <fieldset>
             <legend>Slot preferiti</legend>
