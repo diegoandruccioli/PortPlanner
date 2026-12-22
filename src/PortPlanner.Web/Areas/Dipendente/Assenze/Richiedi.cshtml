@@ -2,6 +2,7 @@
 @model PortPlanner.Web.Areas.Dipendente.Assenze.RichiediAssenzaViewModel
 @{
     Layout = "_LayoutDipendente";
+    ViewData["RichiediAssenzaAction"] = Url.Action(MVC.Dipendente.Assenze.Richiedi());
 }
 
 <section class="pp-assenza-form" aria-labelledby="titoloRichiediAssenza">

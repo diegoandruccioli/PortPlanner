@@ -24,7 +24,7 @@
         </nav>
         @if (Model.TotaleNonLetti > 0)
         {
-            <form method="post" action="/Capogruppo/Avvisi/SegnaTutteLette">
+            <form method="post" action="@Url.Action(MVC.Capogruppo.Avvisi.SegnaTutteLette())">
                 <button class="btn btn-outline-primary btn-sm" type="submit">Segna tutti come letti</button>
             </form>
         }
@@ -67,7 +67,7 @@
                         }
                         <time class="pp-avviso-data">@Model.FormattaIstante(card.Avviso.Data)</time>
                     </div>
-                    <form method="post" action="/Capogruppo/Avvisi/Apri">
+                    <form method="post" action="@Url.Action(MVC.Capogruppo.Avvisi.Apri())">
                         <input type="hidden" name="id" value="@card.Avviso.Id" />
                         <button class="btn btn-link btn-sm pp-avviso-link" type="submit">
                             @(card.VediBarca ? "Vedi la barca" : "Vai alla home")

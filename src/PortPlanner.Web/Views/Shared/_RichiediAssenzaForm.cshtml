@@ -1,10 +1,7 @@
 @using PortPlanner.Domain
 @model PortPlanner.Web.Areas.Dipendente.Assenze.RichiediAssenzaViewModel
-@{
-    var action = ViewData["RichiediAssenzaAction"] as string ?? "/Dipendente/Assenze/Richiedi";
-}
-
-<form method="post" action="@action">
+@* L'indirizzo di invio lo passa sempre il chiamante, in ViewData["RichiediAssenzaAction"]. *@
+<form method="post" action="@(ViewData["RichiediAssenzaAction"] as string)">
     <div class="mb-3">
         <label class="form-label" for="Tipo">Tipo</label>
         <select class="form-select" id="Tipo" name="Tipo" required>

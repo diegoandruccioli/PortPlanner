@@ -108,7 +108,7 @@ else
                     <span>@alert.Value</span>
                     @if (alert.Level == AlertsDto.AlertLevelEnum.success)
                     {
-                        <form class="ms-auto" method="post" action="/Capogruppo/Avvisi/AnnullaSegnaTutteLette">
+                        <form class="ms-auto" method="post" action="@Url.Action(MVC.Capogruppo.Avvisi.AnnullaSegnaTutteLette())">
                             <button class="btn btn-sm btn-outline-light" type="submit">Annulla</button>
                         </form>
                     }
