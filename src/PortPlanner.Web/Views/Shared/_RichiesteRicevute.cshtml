@@ -3,6 +3,7 @@
 @using PortPlanner.Web.Areas
 @model RichiestePagina
 @{
+    var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
     var filtri = Model.Filtri;
     var attesa = filtri.Stato == StatoRichiesta.InAttesa;
     var colonne = Model.Supervisore || attesa ? 5 : 4;
@@ -20,23 +21,35 @@
         GiorniRichieste.Tutti => "Tutti",
         _ => "Prossimi 7 giorni"
     };
+    // I filtri sono un oggetto: l'indirizzo tipizzato non li scompone in query string, quindi si aggiungono uno a uno.
+    string IndirizzoScheda(StatoRichiesta stato)
+    {
+        var scheda = cap ? MVC.Capogruppo.Richieste.Index() : MVC.Supervisore.Richieste.Index();
+        scheda.AddRouteValue("stato", stato);
+        scheda.AddRouteValue("giorni", filtri.Giorni);
+        scheda.AddRouteValue("persona", filtri.Persona);
+        scheda.AddRouteValue("teamRichiedente", filtri.TeamRichiedente);
+        scheda.AddRouteValue("teamPersona", filtri.TeamPersona);
+        scheda.AddRouteValue("destinatario", filtri.Destinatario);
+        return Url.Action(scheda);
+    }
     string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
 }
 <section class="card shadow-sm" id="richiesteRicevute" aria-label="Elenco richieste"
-         data-url-accetta="@Url.Action("Accetta")" data-url-rifiuta="@Url.Action("Rifiuta")" data-url-annulla="@Url.Action("Annulla")">
+         data-url-accetta="@Url.Action(cap ? MVC.Capogruppo.Richieste.Accetta() : MVC.Supervisore.Richieste.Accetta())"
+         data-url-rifiuta="@Url.Action(cap ? MVC.Capogruppo.Richieste.Rifiuta() : MVC.Supervisore.Richieste.Rifiuta())"
+         data-url-annulla="@Url.Action(cap ? MVC.Capogruppo.Richieste.Annulla() : MVC.Supervisore.Richieste.Annulla())">
     <nav class="nav nav-tabs px-3 pt-2" aria-label="Stato richieste">
         @foreach (var stato in RichiestePagina.Schede)
         {
             var attiva = stato == filtri.Stato;
             <a class="nav-link @(attiva ? "active fw-semibold" : "")" aria-current="@(attiva ? "page" : null)"
-               asp-action="Index" asp-route-stato="@stato" asp-route-giorni="@filtri.Giorni" asp-route-persona="@filtri.Persona"
-               asp-route-teamRichiedente="@filtri.TeamRichiedente" asp-route-teamPersona="@filtri.TeamPersona"
-               asp-route-destinatario="@filtri.Destinatario">
+               href="@IndirizzoScheda(stato)">
                 @TitoloScheda(stato) <span class="text-body-secondary">(@(Model.Elenco.Contatori.TryGetValue(stato, out var totale) ? totale : 0))</span>
             </a>
         }
     </nav>
-    <form asp-action="Index" method="get" class="row g-2 align-items-end p-3" aria-label="Filtri richieste">
+    <form action="@Url.Action(cap ? MVC.Capogruppo.Richieste.Index() : MVC.Supervisore.Richieste.Index())" method="get" class="row g-2 align-items-end p-3" aria-label="Filtri richieste">
         <input type="hidden" name="stato" value="@filtri.Stato" />
         <div class="col-sm">
             <label class="form-label small" for="persona">Persona</label>

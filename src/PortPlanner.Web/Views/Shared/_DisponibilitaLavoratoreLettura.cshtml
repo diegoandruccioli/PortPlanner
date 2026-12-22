@@ -25,7 +25,7 @@
 {
     <section class="card card-body mt-3">
         <h2 class="h5">Disponibilità settimanale</h2>
-        <form method="get" asp-action="Dettaglio" class="d-flex gap-2 mb-3">
+        <form method="get" action="@Url.Action(Context.Request.RouteValues["area"] as string == "Capogruppo" ? MVC.Capogruppo.Utenti.Dettaglio() : MVC.Supervisore.Utenti.Dettaglio())" class="d-flex gap-2 mb-3">
             <input type="hidden" name="id" value="@Model" />
             <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@disponibilita.InizioSettimana.ToString("yyyy-MM-dd")" />
             <button type="submit" class="btn btn-outline-secondary">Mostra</button>

@@ -7,21 +7,20 @@
     var supervisore = area == "Supervisore";
     var paginaSupervisore = Provenienza.PaginaDiRitorno(Context.Request.Query[Provenienza.Parametro]);
     var urlRitorno = supervisore
-        ? Url.Action("Index", paginaSupervisore, new
+        ? paginaSupervisore switch
         {
-            area,
-            dal = paginaSupervisore == "Pianificazione" ? Provenienza.PeriodoPianificazione(Context.Request) : null
-        })
+            "Pianificazione" => Url.Action(MVC.Supervisore.Pianificazione.Index(Provenienza.PeriodoPianificazione(Context.Request))),
+            _ => Url.Action(MVC.Supervisore.Home.Index())
+        }
         : Url.Ritorno(Context.Request).Indirizzo;
     var oggi = Orologio.Oggi;
-    string Azione(string nome) => Url.Action(nome, "GestioneBarca", new { area });
     string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
     var fasce = Enum.GetValues<Slot>();
 }
 <div id="gestioneBarca" class="modal pp-modal-barca" tabindex="-1" aria-labelledby="titoloGestioneBarca"
      data-barca="@Model.Id" data-versione="@Model.Versione" data-url-home="@urlRitorno"
-     data-url-anteprima="@(supervisore ? Azione("Anteprima") : null)" data-url-modifica="@(supervisore ? Azione("Modifica") : null)"
-     data-url-scegli="@(!supervisore ? Azione("Scegli") : null)" data-url-annulla="@Azione("Annulla")">
+     data-url-anteprima="@(supervisore ? Url.Action(MVC.Supervisore.GestioneBarca.Anteprima()) : null)" data-url-modifica="@(supervisore ? Url.Action(MVC.Supervisore.GestioneBarca.Modifica()) : null)"
+     data-url-scegli="@(!supervisore ? Url.Action(MVC.Capogruppo.GestioneBarca.Scegli()) : null)" data-url-annulla="@Url.Action(supervisore ? MVC.Supervisore.GestioneBarca.Annulla() : MVC.Capogruppo.GestioneBarca.Annulla())">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
