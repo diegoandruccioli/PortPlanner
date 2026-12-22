@@ -24,7 +24,7 @@
 </section>
 @if (disponibilita != null)
 {
-    // La settimana non è nell'indirizzo: la manda il form. Quindi niente argomenti, solo l'id.
+    // L'id sta nell'indirizzo (lo fissano i test); la settimana la manda il form.
     var salvaDisponibilita = MVC.Supervisore.Utenti.SalvaDisponibilita();
     salvaDisponibilita.AddRouteValue("id", Model.Id);
     <section class="card card-body mt-3">

@@ -136,9 +136,6 @@
 @if (cambio != null)
 {
     var nuovoContratto = cambio.NuovoTipo == TipoContratto.AContratto ? "A contratto" : "A chiamata";
-    // Gli altri valori li manda il form: nell'indirizzo c'è solo l'id.
-    var cambiaContratto = MVC.Supervisore.Utenti.CambiaContratto();
-    cambiaContratto.AddRouteValue("id", Model.Id);
     <div class="modal fade" id="cambiaContratto" tabindex="-1" aria-labelledby="titoloCambiaContratto" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
@@ -154,7 +151,8 @@
                         <a href="@Url.Action(MVC.Supervisore.Team.Index())" class="ms-1">Gestione team</a>
                     </div>
                 }
-                <form action="@Url.Action(cambiaContratto)" method="post">
+                <form action="@Url.Action(MVC.Supervisore.Utenti.CambiaContratto())" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
                     <input type="hidden" name="nuovoTipo" value="@cambio.NuovoTipo" />
                     <input type="hidden" name="versione" value="@cambio.Versione" />
                     <div class="modal-body">

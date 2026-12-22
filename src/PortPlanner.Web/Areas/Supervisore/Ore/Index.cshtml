@@ -52,9 +52,7 @@
             <button type="submit" class="btn btn-primary">Filtra</button>
             @if (filtriAttivi)
             {
-                var senzaFiltri = MVC.Supervisore.Ore.Index();
-                senzaFiltri.AddRouteValue("settimana", Model.Lunedi);
-                <a href="@Url.Action(senzaFiltri)" class="btn btn-outline-secondary">Cancella filtri</a>
+                <a href="@Url.Action(MVC.Supervisore.Ore.Index(null, Model.Lunedi, false, null, 1, null))" class="btn btn-outline-secondary">Cancella filtri</a>
             }
         </div>
     </div>
