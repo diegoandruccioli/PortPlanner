@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
-using PortPlanner.Domain;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Web.Infrastructure;
 
@@ -21,12 +20,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
             base.OnActionExecuting(context);
             if (context.Result != null || Identita == null)
                 return;
-
-            if (Identita.Profilo != Profilo.Capogruppo)
-            {
-                context.Result = RedirectToAction(MVC.Dashboard.Index());
-                return;
-            }
 
             if (Identita.DipendenteId is { } capogruppoId)
             {

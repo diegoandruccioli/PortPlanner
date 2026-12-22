@@ -948,13 +948,13 @@ namespace PortPlanner.Tests
         [Theory]
         [InlineData(Supervisore)]
         [InlineData(Capogruppo)]
-        public async Task Un_altro_profilo_nell_area_dipendente_passa_dalla_dashboard(string email)
+        public async Task Un_altro_profilo_nell_area_dipendente_va_ad_accesso_negato(string email)
         {
             var client = await CollegatoSenzaGettone(email);
 
             var risposta = await client.GetAsync("/Dipendente/Turni");
 
-            Assert.Equal("/Dashboard/Index", Destinazione(risposta));
+            Assert.Equal("/AccessoNegato/Index", Destinazione(risposta));
         }
 
         [Fact]
