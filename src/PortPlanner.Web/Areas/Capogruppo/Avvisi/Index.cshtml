@@ -12,12 +12,12 @@
     <div class="pp-avvisi-barra">
         <nav class="pp-avvisi-schede" aria-label="Filtro avvisi">
             <a class="pp-avvisi-scheda @(Model.SoloNonLetti ? "attiva" : "")"
-               href="@Url.Action("Index", "Avvisi", new { area = "Capogruppo", filtro = "non-letti" })"
+               href="@Url.Action(MVC.Capogruppo.Avvisi.Index("non-letti"))"
                aria-current="@(Model.SoloNonLetti ? "page" : null)">
                 Non letti (@Model.TotaleNonLetti)
             </a>
             <a class="pp-avvisi-scheda @(!Model.SoloNonLetti ? "attiva" : "")"
-               href="@Url.Action("Index", "Avvisi", new { area = "Capogruppo", filtro = "tutte" })"
+               href="@Url.Action(MVC.Capogruppo.Avvisi.Index("tutte"))"
                aria-current="@(!Model.SoloNonLetti ? "page" : null)">
                 Tutti (@Model.TotaleTutti)
             </a>

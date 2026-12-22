@@ -105,7 +105,7 @@
         <div class="card mt-3">
             <div class="card-body">
                 <h3 class="h5">Preferenze di slot</h3>
-                <form asp-action="SalvaPreferenze" method="post">
+                <form action="@Url.Action(MVC.Capogruppo.PerMe.SalvaPreferenze())" method="post">
                     <fieldset>
                         <legend class="fs-6">Slot preferiti</legend>
                         <div class="d-flex flex-wrap gap-2">
