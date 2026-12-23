@@ -24,7 +24,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             var istante = Orologio.Adesso;
             var oggi = Orologio.OggiAl(istante);
-            var live = await _pianificazione.Query(new LiveSitoQuery(sitoId, oggi, istante, team));
+            var live = await _pianificazione.Query(new LiveSitoQuery
+            {
+                SitoId = sitoId,
+                Data = oggi,
+                Istante = istante,
+                TeamCheConsulta = team
+            });
             if (live == null)
                 return NotFound();
 
