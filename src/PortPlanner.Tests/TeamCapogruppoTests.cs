@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.GestioneTeam;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Turni;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;

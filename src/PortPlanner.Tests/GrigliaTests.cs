@@ -1,6 +1,5 @@
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
-using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;

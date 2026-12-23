@@ -6,7 +6,6 @@ using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Notifiche;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests

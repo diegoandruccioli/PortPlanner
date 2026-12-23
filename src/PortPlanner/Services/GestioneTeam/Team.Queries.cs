@@ -7,6 +7,7 @@ using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.GestioneTeam
 {

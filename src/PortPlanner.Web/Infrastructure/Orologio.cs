@@ -1,5 +1,5 @@
 using System;
-using PortPlanner.Services.Richieste;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Web.Infrastructure
 {

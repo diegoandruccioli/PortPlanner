@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Services.Shared;
