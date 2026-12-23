@@ -61,7 +61,13 @@ namespace PortPlanner.Tests
             var duplicato = await servizio.Handle(new SalvaLavoratoreCommand { Dati = dati, Oggi = Oggi });
             Assert.Contains("Email", duplicato.Errori.Keys);
             Assert.Equal(1, await db.Utenti.CountAsync(u => u.Email == d.Utente.Email));
-            await servizio.Handle(new EliminaLavoratoreCommand(id, null, risultato.Versione, Istante, true));
+            await servizio.Handle(new EliminaLavoratoreCommand
+            {
+                Id = id,
+                Versione = risultato.Versione,
+                Istante = Istante,
+                AnnullaCreazione = true
+            });
             Assert.False(await db.Utenti.AnyAsync(u => u.Id == d.UtenteId));
         }
 
@@ -124,7 +130,7 @@ namespace PortPlanner.Tests
                 Dati = Dati(TipoContratto.AChiamata),
                 Oggi = Oggi
             })).Id.Value;
-            var prima = await servizio.Query(new AnteprimaEliminazioneQuery(id, Istante));
+            var prima = await servizio.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Istante });
             var team = await db.Team.FirstAsync();
             var supervisore = await db.Utenti.SingleAsync(u => u.IsSupervisore);
             var barche = await db.Barche.Take(2).ToListAsync();
@@ -139,10 +145,20 @@ namespace PortPlanner.Tests
             }
             await db.SaveChangesAsync();
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                servizio.Handle(new EliminaLavoratoreCommand(id, null, prima.Versione, Istante)));
-            var ultima = await servizio.Query(new AnteprimaEliminazioneQuery(id, Istante));
+                servizio.Handle(new EliminaLavoratoreCommand
+                {
+                    Id = id,
+                    Versione = prima.Versione,
+                    Istante = Istante
+                }));
+            var ultima = await servizio.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Istante });
             Assert.Equal(2, ultima.RichiestePendenti);
-            await servizio.Handle(new EliminaLavoratoreCommand(id, null, ultima.Versione, Istante));
+            await servizio.Handle(new EliminaLavoratoreCommand
+            {
+                Id = id,
+                Versione = ultima.Versione,
+                Istante = Istante
+            });
             Assert.False(await db.Dipendenti.AnyAsync(d => d.Id == id));
             Assert.All(await db.Richieste.Where(r => r.DipendenteIdStorico == id).ToListAsync(), r =>
             {
@@ -173,12 +189,23 @@ namespace PortPlanner.Tests
                 sostituto = membro.Id;
                 await db.SaveChangesAsync();
             }
-            var preview = await servizio.Query(new AnteprimaEliminazioneQuery(d, Istante));
+            var preview = await servizio.Query(new AnteprimaEliminazioneQuery { Id = d, Istante = Istante });
             Assert.Equal(ultimo, preview.ArchiviaTeam);
             if (!ultimo)
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                    servizio.Handle(new EliminaLavoratoreCommand(d, null, preview.Versione, Istante)));
-            await servizio.Handle(new EliminaLavoratoreCommand(d, sostituto, preview.Versione, Istante));
+                    servizio.Handle(new EliminaLavoratoreCommand
+                    {
+                        Id = d,
+                        Versione = preview.Versione,
+                        Istante = Istante
+                    }));
+            await servizio.Handle(new EliminaLavoratoreCommand
+            {
+                Id = d,
+                SostitutoId = sostituto,
+                Versione = preview.Versione,
+                Istante = Istante
+            });
             Assert.Equal(sostituto, team.CapogruppoId);
             Assert.Equal(ultimo, team.DataArchiviazione.HasValue);
             Assert.False(await db.Dipendenti.AnyAsync(x => x.Id == d));
@@ -224,9 +251,14 @@ namespace PortPlanner.Tests
             Assert.Contains("senza patente", turni.Futuri[0].Anomalia);
             Assert.NotEmpty(turni.Futuri[0].Sito);
 
-            var preview = await servizio.Query(new AnteprimaEliminazioneQuery(id, Istante));
+            var preview = await servizio.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Istante });
             Assert.Equal(6, preview.TurniFuturi);
-            await servizio.Handle(new EliminaLavoratoreCommand(id, null, preview.Versione, Istante));
+            await servizio.Handle(new EliminaLavoratoreCommand
+            {
+                Id = id,
+                Versione = preview.Versione,
+                Istante = Istante
+            });
             Assert.False(await db.AssegnazioniPersone.AnyAsync(p => p.DipendenteId == id));
             foreach (var turno in assegnazioni)
                 Assert.True(await db.AssegnazioniPersone.AnyAsync(p => p.AssegnazioneTeamId == turno.Id && p.DipendenteId == collega));
@@ -246,14 +278,19 @@ namespace PortPlanner.Tests
                 Dati = Dati(TipoContratto.AContratto),
                 Oggi = Oggi
             })).Id.Value;
-            var preview = await servizio.Query(new AnteprimaEliminazioneQuery(id, Istante));
+            var preview = await servizio.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Istante });
             var team = await db.Team.FirstAsync();
             await new TeamService(db, gate).Handle(new ModificaAppartenenzaTeamCommand
             {
                 DipendenteId = id, DestinazioneId = team.Id, VersioneDestinazione = team.Versione, Istante = Istante
             });
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                servizio.Handle(new EliminaLavoratoreCommand(id, null, preview.Versione, Istante)));
+                servizio.Handle(new EliminaLavoratoreCommand
+                {
+                    Id = id,
+                    Versione = preview.Versione,
+                    Istante = Istante
+                }));
             Assert.True(await db.Dipendenti.AnyAsync(d => d.Id == id && d.TeamId == team.Id));
         }
     }
