@@ -7,6 +7,7 @@ using PortPlanner.Services.Disponibilita;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Infrastructure;
 using DisponibilitaViewModel = PortPlanner.Web.Areas.Dipendente.Disponibilita.IndexViewModel;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {

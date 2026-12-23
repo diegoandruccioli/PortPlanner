@@ -7,6 +7,7 @@ using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Richieste
 {

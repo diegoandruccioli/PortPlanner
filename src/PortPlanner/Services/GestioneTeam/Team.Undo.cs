@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using PortPlanner.Services.Pianificazione;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.GestioneTeam
 {
@@ -477,7 +478,7 @@ namespace PortPlanner.Services.GestioneTeam
         private Task<bool> VersioneCorrente(TeamStatoSnapshot stato) =>
             _dbContext.Team.AnyAsync(t => t.Id == stato.Id && t.Versione == stato.Versione);
 
-        private static bool StessoStato(PortPlanner.Domain.Team team, TeamStatoSnapshot stato) =>
+        private static bool StessoStato(PortPlanner.Services.Shared.Team team, TeamStatoSnapshot stato) =>
             stato != null && team.Id == stato.Id && team.Versione == stato.Versione && team.Nome == stato.Nome && team.CapogruppoId == stato.CapogruppoId;
     }
 }

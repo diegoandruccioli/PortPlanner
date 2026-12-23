@@ -36,7 +36,7 @@
                     {
                         <span id="badgeRichieste" class="pp-sidebar-badge" aria-label="@richiesteInAttesa richieste in attesa">@richiesteInAttesa</span>
                     }
-                    @if (Model.Profilo == PortPlanner.Domain.Profilo.Capogruppo && controllerVoce == "Avvisi")
+                    @if (Model.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo && controllerVoce == "Avvisi")
                     {
                         <span id="badgeAvvisi" class="pp-sidebar-badge @(avvisiNonLetti > 0 ? "" : "d-none")">@avvisiNonLetti</span>
                     }
@@ -51,7 +51,7 @@
                     <span class="d-block fw-bold">@Model.NomeCompleto</span>
                     <span class="d-block">
                         <span>@Model.Profilo</span>
-                        @if (Model.Profilo == PortPlanner.Domain.Profilo.Capogruppo && Model.TeamNome != null)
+                        @if (Model.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo && Model.TeamNome != null)
                         {
                             <span>&middot; @Model.TeamNome</span>
                         }

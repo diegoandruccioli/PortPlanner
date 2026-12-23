@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

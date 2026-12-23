@@ -3,8 +3,9 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Security.Cryptography;
 using System.Text;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Shared
 {
     // Account per entrare nell'app. Il Supervisore ha solo questo; ogni lavoratore ha anche un Dipendente.
     public class Utente

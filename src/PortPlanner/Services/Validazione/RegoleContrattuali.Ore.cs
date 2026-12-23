@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using PortPlanner.Domain;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Validazione
 {

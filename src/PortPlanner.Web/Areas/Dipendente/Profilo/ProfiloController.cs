@@ -8,6 +8,7 @@ using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Disponibilita;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.Areas.Dipendente.Profilo;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {

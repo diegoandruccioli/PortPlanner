@@ -8,6 +8,7 @@ using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

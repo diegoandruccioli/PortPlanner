@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PortPlanner.Domain;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Anagrafica
 {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using PortPlanner.Domain;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Infrastructure
 {

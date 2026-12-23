@@ -8,6 +8,7 @@ using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Pianificazione
 {

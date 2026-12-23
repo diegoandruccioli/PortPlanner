@@ -10,6 +10,7 @@ using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {

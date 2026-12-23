@@ -5,6 +5,7 @@ using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {

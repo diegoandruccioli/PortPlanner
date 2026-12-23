@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Anagrafica
 {

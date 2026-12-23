@@ -1,4 +1,5 @@
 using System;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Domain
 {

@@ -9,6 +9,7 @@ using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Capogruppo;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

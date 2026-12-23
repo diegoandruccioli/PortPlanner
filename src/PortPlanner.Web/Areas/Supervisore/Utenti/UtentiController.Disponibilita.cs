@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Domain;
 using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {

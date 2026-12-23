@@ -1,7 +1,8 @@
 using System;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Shared
 {
     // Una patente per tipo (Gru o Muletto). Se manca la riga, il lavoratore non ha quella patente.
     [PrimaryKey(nameof(DipendenteId), nameof(Tipo))]
@@ -26,5 +27,22 @@ namespace PortPlanner.Domain
             if (Scadenza <= oggi.AddDays(GiorniPreavvisoScadenza)) return StatoPatente.InScadenza;
             return StatoPatente.Valida;
         }
+    }
+
+    public enum TipoPatente
+    {
+        Gru = 0,
+        Muletto = 1
+    }
+
+    // Non si salva: si calcola ogni volta dalla scadenza della patente.
+    public enum StatoPatente
+    {
+        Valida = 0,
+
+        // Scade entro 30 giorni (vedi Patente.GiorniPreavvisoScadenza).
+        InScadenza = 1,
+
+        Scaduta = 2
     }
 }

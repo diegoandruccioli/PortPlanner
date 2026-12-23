@@ -10,6 +10,7 @@ using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {

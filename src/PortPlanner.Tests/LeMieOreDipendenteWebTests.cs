@@ -6,6 +6,7 @@ using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

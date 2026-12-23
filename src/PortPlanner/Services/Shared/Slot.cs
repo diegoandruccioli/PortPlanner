@@ -1,4 +1,5 @@
-namespace PortPlanner.Domain
+using PortPlanner.Domain;
+namespace PortPlanner.Services.Shared
 {
     // Le quattro fasce della giornata, ognuna da 6 ore.
     public enum Slot

@@ -4,7 +4,8 @@ using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
-using DipendentePersona = PortPlanner.Domain.Dipendente;
+using DipendentePersona = PortPlanner.Services.Shared.Dipendente;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

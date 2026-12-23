@@ -11,6 +11,7 @@ using PortPlanner.Web;
 using PortPlanner.Web.Areas.Capogruppo;
 using PortPlanner.Web.Areas.Dipendente;
 using PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -905,7 +906,7 @@ namespace PortPlanner.Tests
                 var dipendente = await db.Dipendenti.Include(d => d.Utente)
                     .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
                 var riga = await db.PreferenzeSlot.SingleAsync(p => p.DipendenteId == dipendente.Id);
-                riga.Slot = PortPlanner.Domain.Slot.Dalle12Alle18;
+                riga.Slot = PortPlanner.Services.Shared.Slot.Dalle12Alle18;
                 await db.SaveChangesAsync();
             }
 
@@ -917,7 +918,7 @@ namespace PortPlanner.Tests
             var dbVerifica = verifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var persona = await dbVerifica.Dipendenti.Include(d => d.Utente)
                 .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
-            Assert.Equal(PortPlanner.Domain.Slot.Dalle12Alle18, await dbVerifica.PreferenzeSlot
+            Assert.Equal(PortPlanner.Services.Shared.Slot.Dalle12Alle18, await dbVerifica.PreferenzeSlot
                 .Where(p => p.DipendenteId == persona.Id).Select(p => p.Slot).SingleAsync());
         }
 

@@ -4,6 +4,7 @@ using PortPlanner.Services.Assenze;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Turni;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

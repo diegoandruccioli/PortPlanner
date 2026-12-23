@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using PortPlanner.Domain;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Avvisi
 {

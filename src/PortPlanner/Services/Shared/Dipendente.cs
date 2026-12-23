@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Shared
 {
     // Un lavoratore del porto. Nome, cognome ed email stanno sull'Utente collegato.
     public class Dipendente
@@ -52,5 +53,14 @@ namespace PortPlanner.Domain
         public ICollection<DipendenteRuolo> Ruoli { get; set; } = new List<DipendenteRuolo>();
 
         public ICollection<Patente> Patenti { get; set; } = new List<Patente>();
+    }
+
+    public enum TipoContratto
+    {
+        // 36 o 38 ore a settimana, riposo di 11 ore, straordinari in un tetto annuo.
+        AContratto = 0,
+
+        // Un turno al giorno, preavviso di 24 ore, il lavoratore dichiara quando è disponibile.
+        AChiamata = 1
     }
 }

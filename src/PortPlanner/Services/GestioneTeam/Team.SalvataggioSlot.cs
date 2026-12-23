@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging;
 using PortPlanner.Domain;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.GestioneTeam
 {

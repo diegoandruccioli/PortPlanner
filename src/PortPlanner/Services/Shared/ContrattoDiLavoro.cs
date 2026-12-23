@@ -1,6 +1,7 @@
 using System;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Shared
 {
     // Quando un contratto vale e come lo dicono le schermate. Lo usano sia le anomalie dell'anagrafica
     // sia gli avvisi forti della validazione, così le due strade non possono più divergere.

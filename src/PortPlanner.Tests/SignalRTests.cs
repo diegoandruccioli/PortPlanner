@@ -23,6 +23,7 @@ using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR;
 using PortPlanner.Web.SignalR.Hubs.Events;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

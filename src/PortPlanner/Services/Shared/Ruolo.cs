@@ -1,4 +1,5 @@
-namespace PortPlanner.Domain
+using PortPlanner.Domain;
+namespace PortPlanner.Services.Shared
 {
     // Il capogruppo non è un ruolo: è un incarico di un team.
     public enum Ruolo

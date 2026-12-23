@@ -9,6 +9,7 @@ using PortPlanner.Services;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

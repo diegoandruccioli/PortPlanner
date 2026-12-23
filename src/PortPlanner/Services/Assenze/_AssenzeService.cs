@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Assenze
 {

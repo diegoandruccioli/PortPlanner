@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Shared
 {
     // I problemi sui dati di una persona che le schermate segnalano con il badge "Anomalia".
     public static class AnomalieDipendente

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {

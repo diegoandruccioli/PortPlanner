@@ -8,6 +8,7 @@ using PortPlanner.Services;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Turni;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

@@ -3,6 +3,7 @@ using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

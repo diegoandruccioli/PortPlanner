@@ -4,6 +4,7 @@ using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

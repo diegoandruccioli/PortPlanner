@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Avvisi;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.GestioneTeam
 {

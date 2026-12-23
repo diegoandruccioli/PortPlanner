@@ -10,6 +10,7 @@ using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

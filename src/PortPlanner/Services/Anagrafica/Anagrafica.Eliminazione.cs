@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Anagrafica
 {
