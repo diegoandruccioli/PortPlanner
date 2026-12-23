@@ -11,15 +11,39 @@ using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.GestioneTeam
 {
-    public record TeamCapogruppoQuery(Guid TeamId, Guid CapogruppoId, DateOnly Oggi, DateTimeOffset Istante);
+    public class TeamCapogruppoQuery
+    {
+        public Guid TeamId { get; set; }
+        public Guid CapogruppoId { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
 
-    public record TeamCapogruppoDTO(string Nome, string Capogruppo, DateOnly Oggi, IReadOnlyList<MembroTeamCapogruppoDTO> Membri);
+    public class TeamCapogruppoDTO
+    {
+        public string Nome { get; set; }
+        public string Capogruppo { get; set; }
+        public DateOnly Oggi { get; set; }
+        public IReadOnlyList<MembroTeamCapogruppoDTO> Membri { get; set; }
+    }
 
-    public record MembroTeamCapogruppoDTO(string Nome, bool IsCapogruppo, Ruolo RuoloPrincipale,
-        IReadOnlyList<RuoloMembroTeamDTO> Ruoli, IReadOnlyList<string> Anomalie, AssenzaDelGiornoDTO Assenza,
-        int OreSvolte, int OreAssegnate);
+    public class MembroTeamCapogruppoDTO
+    {
+        public string Nome { get; set; }
+        public bool IsCapogruppo { get; set; }
+        public Ruolo RuoloPrincipale { get; set; }
+        public IReadOnlyList<RuoloMembroTeamDTO> Ruoli { get; set; }
+        public IReadOnlyList<string> Anomalie { get; set; }
+        public AssenzaDelGiornoDTO Assenza { get; set; }
+        public int OreSvolte { get; set; }
+        public int OreAssegnate { get; set; }
+    }
 
-    public record RuoloMembroTeamDTO(Ruolo Ruolo, PatenteRuoloDTO Patente);
+    public class RuoloMembroTeamDTO
+    {
+        public Ruolo Ruolo { get; set; }
+        public PatenteRuoloDTO Patente { get; set; }
+    }
 
     public partial class TeamService
     {
@@ -47,15 +71,33 @@ namespace PortPlanner.Services.GestioneTeam
                 var ruoli = Enum.GetValues<Ruolo>()
                     .Where(r => d.PuoFare(r) && (r != Ruolo.Operaio || r == d.RuoloPrincipale))
                     .OrderByDescending(r => r == d.RuoloPrincipale)
-                    .Select(r => new RuoloMembroTeamDTO(r, PianificazioneService.PatentePer(d, r, qry.Oggi)))
+                    .Select(r => new RuoloMembroTeamDTO
+                    {
+                        Ruolo = r,
+                        Patente = PianificazioneService.PatentePer(d, r, qry.Oggi)
+                    })
                     .ToArray();
                 var anomalie = d.AnomalieAnagraficheAl(qry.Oggi)
                     .Union(ruoliInTurno[d.Id].SelectMany(r => d.AnomalieDiTurno(r, qry.Oggi))).ToArray();
-                return new MembroTeamCapogruppoDTO(d.Utente.NomeCompleto, d.Id == qry.CapogruppoId, d.RuoloPrincipale,
-                    ruoli, anomalie, assenze.GetValueOrDefault(d.Id),
-                    ore[d.Id].Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore), ore[d.Id].Sum(t => t.Ore));
+                return new MembroTeamCapogruppoDTO
+                {
+                    Nome = d.Utente.NomeCompleto,
+                    IsCapogruppo = d.Id == qry.CapogruppoId,
+                    RuoloPrincipale = d.RuoloPrincipale,
+                    Ruoli = ruoli,
+                    Anomalie = anomalie,
+                    Assenza = assenze.GetValueOrDefault(d.Id),
+                    OreSvolte = ore[d.Id].Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore),
+                    OreAssegnate = ore[d.Id].Sum(t => t.Ore)
+                };
             }).ToArray();
-            return new TeamCapogruppoDTO(team.Nome, team.Capogruppo.Utente.NomeCompleto, qry.Oggi, membri);
+            return new TeamCapogruppoDTO
+            {
+                Nome = team.Nome,
+                Capogruppo = team.Capogruppo.Utente.NomeCompleto,
+                Oggi = qry.Oggi,
+                Membri = membri
+            };
         }
     }
 }

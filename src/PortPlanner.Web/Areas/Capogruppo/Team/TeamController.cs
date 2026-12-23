@@ -21,7 +21,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 return View();
 
             var istante = Orologio.Adesso;
-            return View(await _team.Query(new TeamCapogruppoQuery(teamId, capogruppoId, Orologio.OggiAl(istante), istante)));
+            return View(await _team.Query(new TeamCapogruppoQuery
+            {
+                TeamId = teamId,
+                CapogruppoId = capogruppoId,
+                Oggi = Orologio.OggiAl(istante),
+                Istante = istante
+            }));
         }
     }
 }

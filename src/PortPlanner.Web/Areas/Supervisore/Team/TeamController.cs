@@ -35,7 +35,11 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Teams = teams,
                 TeamSelezionatoId = teams.Any(t => t.Id == teamId) ? teamId : teams.FirstOrDefault()?.Id,
                 PersoneSenzaTeam = await _teamService.PersoneSenzaTeam(),
-                CandidatiMembri = await _teamService.Query(new DatiMembriTeamQuery(giorno, istante)),
+                CandidatiMembri = await _teamService.Query(new DatiMembriTeamQuery
+                {
+                    DataRiferimento = giorno,
+                    Istante = istante
+                }),
                 ToastAnnullabile = TempData["TeamUndoToastMessage"] as string,
                 TokenAnnullamento = TempData["TeamUndoToken"] as string
             };
