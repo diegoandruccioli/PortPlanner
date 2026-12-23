@@ -35,7 +35,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 return NotFound();
 
             Guid? gestita = live.BarcaId.HasValue
-                ? await _pianificazione.Query(new BarcaGestitaAlSitoQuery(sitoId, team, capo, oggi))
+                ? await _pianificazione.Query(new BarcaGestitaAlSitoQuery
+                {
+                    SitoId = sitoId,
+                    TeamId = team,
+                    CapogruppoId = capo,
+                    Oggi = oggi
+                })
                 : null;
             ViewData["LiveSito"] = new LiveSitoViewModel(live, live.Turno?.Team.Id == team,
                 gestita == live.BarcaId ? gestita : null);

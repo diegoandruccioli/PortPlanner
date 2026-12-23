@@ -50,7 +50,11 @@ namespace PortPlanner.Tests
                 ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db), _gate));
         }
 
-        private Task<GestioneBarcaDTO> Scheda() => Esegui(s => s.Query(new GestioneBarcaQuery(_barca, Ora)));
+        private Task<GestioneBarcaDTO> Scheda() => Esegui(s => s.Query(new GestioneBarcaQuery
+        {
+            BarcaId = _barca,
+            Istante = Ora
+        }));
 
         private async Task<GestisciBarcaCommand> Modifica(AzioneGestioneBarca azione, Slot? slot = null, Guid? team = null) =>
             new(_barca, (await Scheda()).Versione, azione, Giorno, slot, team, Oggi, Ora);
@@ -757,7 +761,13 @@ namespace PortPlanner.Tests
             if (corrente == _primo)
                 await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(scelta)));
             else
-                Assert.Null(await Esegui(s => s.Query(new GestioneBarcaQuery(_barca, Ora, _primo, _capo))));
+                Assert.Null(await Esegui(s => s.Query(new GestioneBarcaQuery
+                {
+                    BarcaId = _barca,
+                    Istante = Ora,
+                    TeamId = _primo,
+                    CapogruppoId = _capo
+                })));
         }
 
         [Fact]

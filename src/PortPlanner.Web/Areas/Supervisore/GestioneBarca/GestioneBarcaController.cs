@@ -21,7 +21,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid barcaId, string da, string dal)
         {
-            var barca = await _pianificazione.Query(new GestioneBarcaQuery(barcaId, Orologio.Adesso));
+            var barca = await _pianificazione.Query(new GestioneBarcaQuery
+            {
+                BarcaId = barcaId,
+                Istante = Orologio.Adesso
+            });
             if (barca == null)
                 return NotFound();
 

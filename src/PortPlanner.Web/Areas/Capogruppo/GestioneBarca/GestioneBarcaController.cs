@@ -24,7 +24,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
                 return Forbid();
 
-            var barca = await _pianificazione.Query(new GestioneBarcaQuery(barcaId, Orologio.Adesso, team, capogruppo));
+            var barca = await _pianificazione.Query(new GestioneBarcaQuery
+            {
+                BarcaId = barcaId,
+                Istante = Orologio.Adesso,
+                TeamId = team,
+                CapogruppoId = capogruppo
+            });
             if (barca == null)
                 return NotFound();
 
