@@ -1,8 +1,9 @@
 using System.Globalization;
-using PortPlanner.Domain;
 using PortPlanner.Web.Infrastructure;
 using AvvisiVm = PortPlanner.Web.Areas.Capogruppo.Avvisi.IndexViewModel;
 using NotificheVm = PortPlanner.Web.Areas.Dipendente.Notifiche.IndexViewModel;
+using PortPlanner.Services.Notifiche;
+using PortPlanner.Services.Avvisi;
 
 namespace PortPlanner.Tests
 {

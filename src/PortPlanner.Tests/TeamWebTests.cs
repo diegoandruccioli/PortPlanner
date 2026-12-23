@@ -10,7 +10,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.GestioneTeam;
@@ -19,6 +18,8 @@ using PortPlanner.Services.Richieste;
 using PortPlanner.Web;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {

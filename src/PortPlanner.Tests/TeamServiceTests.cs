@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;

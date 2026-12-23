@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using PortPlanner.Domain;
 
 namespace PortPlanner.Services.Assenze
 {

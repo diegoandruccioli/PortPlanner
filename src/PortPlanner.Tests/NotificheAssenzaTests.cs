@@ -2,9 +2,10 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Notifiche;
 
 namespace PortPlanner.Tests
 {

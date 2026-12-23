@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Disponibilita
 {
@@ -34,14 +34,14 @@ namespace PortPlanner.Services.Disponibilita
     public class RipristinaPreferenzeSlotCommand
     {
         public Guid DipendenteId { get; set; }
-        public List<PortPlanner.Domain.Slot> PreferenzePrecedenti { get; set; } = new();
-        public List<PortPlanner.Domain.Slot> PreferenzeDopoSalvataggio { get; set; } = new();
+        public List<PortPlanner.Services.Shared.Slot> PreferenzePrecedenti { get; set; } = new();
+        public List<PortPlanner.Services.Shared.Slot> PreferenzeDopoSalvataggio { get; set; } = new();
     }
 
     // Esito del ripristino delle preferenze di slot.
     public class RipristinaPreferenzeSlotDTO
     {
-        public List<PortPlanner.Domain.Slot> Slot { get; set; } = new();
+        public List<PortPlanner.Services.Shared.Slot> Slot { get; set; } = new();
     }
 
     public partial class DisponibilitaService

@@ -1,5 +1,5 @@
 using System.Linq;
-using PortPlanner.Domain;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {

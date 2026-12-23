@@ -4,13 +4,15 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Web;
 using PortPlanner.Web.Areas.Capogruppo;
 using PortPlanner.Web.Areas.Dipendente;
 using PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Notifiche;
+using PortPlanner.Services.Avvisi;
 
 namespace PortPlanner.Tests
 {
@@ -863,7 +865,7 @@ namespace PortPlanner.Tests
                     d.DipendenteId == dipendente.Id && d.Data == giorno.Data);
                 statoModificato = !giorno.Disponibile;
                 if (riga == null)
-                    db.DisponibilitaGiorni.Add(new PortPlanner.Domain.DisponibilitaGiorno
+                    db.DisponibilitaGiorni.Add(new PortPlanner.Services.Disponibilita.DisponibilitaGiorno
                     {
                         DipendenteId = dipendente.Id, Data = giorno.Data, Disponibile = statoModificato
                     });
@@ -905,7 +907,7 @@ namespace PortPlanner.Tests
                 var dipendente = await db.Dipendenti.Include(d => d.Utente)
                     .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
                 var riga = await db.PreferenzeSlot.SingleAsync(p => p.DipendenteId == dipendente.Id);
-                riga.Slot = PortPlanner.Domain.Slot.Dalle12Alle18;
+                riga.Slot = PortPlanner.Services.Shared.Slot.Dalle12Alle18;
                 await db.SaveChangesAsync();
             }
 
@@ -917,7 +919,7 @@ namespace PortPlanner.Tests
             var dbVerifica = verifica.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var persona = await dbVerifica.Dipendenti.Include(d => d.Utente)
                 .SingleAsync(d => d.Utente.Email == "luigi.marini@portplanner.it");
-            Assert.Equal(PortPlanner.Domain.Slot.Dalle12Alle18, await dbVerifica.PreferenzeSlot
+            Assert.Equal(PortPlanner.Services.Shared.Slot.Dalle12Alle18, await dbVerifica.PreferenzeSlot
                 .Where(p => p.DipendenteId == persona.Id).Select(p => p.Slot).SingleAsync());
         }
 

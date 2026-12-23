@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Tests
 {

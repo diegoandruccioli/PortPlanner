@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {

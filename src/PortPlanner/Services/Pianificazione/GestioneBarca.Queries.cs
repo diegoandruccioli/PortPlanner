@@ -5,8 +5,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Pianificazione
 {

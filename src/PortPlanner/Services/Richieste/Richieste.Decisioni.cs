@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Avvisi;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Services.Richieste
 {

@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using PortPlanner.Domain;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Areas.Dipendente.Profilo;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {

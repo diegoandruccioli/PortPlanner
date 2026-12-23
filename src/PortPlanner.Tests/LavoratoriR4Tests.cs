@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Tests
 {

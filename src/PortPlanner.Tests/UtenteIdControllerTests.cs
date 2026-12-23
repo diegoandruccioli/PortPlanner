@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Logging.Abstractions;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Areas;
@@ -13,6 +12,7 @@ using PortPlanner.Web.Infrastructure;
 using Capogruppo = PortPlanner.Web.Areas.Capogruppo;
 using Dipendente = PortPlanner.Web.Areas.Dipendente;
 using Supervisore = PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {

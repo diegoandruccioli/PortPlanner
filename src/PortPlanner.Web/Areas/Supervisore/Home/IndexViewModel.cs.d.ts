@@ -1,4 +1,4 @@
-//#hash:+JT+pmMipCU=
+//#hash:DK9upARKRg0=
 declare module Supervisore.Home.Server {
 	/** La Live home del supervisore: Vista Live di oggi e griglia dei prossimi giorni. */
 	interface indexViewModel {

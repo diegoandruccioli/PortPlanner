@@ -5,9 +5,11 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Anagrafica
 {

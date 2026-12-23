@@ -2,11 +2,12 @@ using System;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Disponibilita;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Infrastructure;
 using DisponibilitaViewModel = PortPlanner.Web.Areas.Dipendente.Disponibilita.IndexViewModel;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {

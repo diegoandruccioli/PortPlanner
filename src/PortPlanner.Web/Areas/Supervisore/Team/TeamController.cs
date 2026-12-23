@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -7,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {

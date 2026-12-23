@@ -2,9 +2,13 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Notifiche;
+using PortPlanner.Services.Avvisi;
+using PortPlanner.Services.Disponibilita;
 
 namespace PortPlanner.Tests
 {

@@ -7,9 +7,9 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Anagrafica
 {

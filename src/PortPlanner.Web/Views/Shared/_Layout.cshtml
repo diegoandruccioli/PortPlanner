@@ -134,11 +134,11 @@ else
         </script>
     }
 
-    @if (identitaCorrente?.Profilo == PortPlanner.Domain.Profilo.Supervisore || identitaCorrente?.Profilo == PortPlanner.Domain.Profilo.Capogruppo)
+    @if (identitaCorrente?.Profilo == PortPlanner.Services.Shared.Profilo.Supervisore || identitaCorrente?.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo)
     {
         <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
         <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
-        @if (identitaCorrente.Profilo == PortPlanner.Domain.Profilo.Capogruppo)
+        @if (identitaCorrente.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo)
         {
             <script>
                 PortPlanner.tempoReale({

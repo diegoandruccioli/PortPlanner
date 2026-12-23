@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Web.Areas;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Features.Dashboard
 {
