@@ -30,10 +30,26 @@ namespace PortPlanner.Services.Anagrafica
         public Slot[] Preferenze { get; set; } = Array.Empty<Slot>();
     }
 
-    public record DatiLavoratoreQuery(Guid DipendenteId);
-    public record SalvaLavoratoreCommand(Guid? DipendenteId, DatiLavoratore Dati, DateOnly Oggi);
-    public record SalvaLavoratoreDTO(Guid? Id, Dictionary<string, string> Errori, DatiLavoratore Precedenti,
-        string Versione = null, string NomeCompleto = null);
+    public class DatiLavoratoreQuery
+    {
+        public Guid DipendenteId { get; set; }
+    }
+
+    public class SalvaLavoratoreCommand
+    {
+        public Guid? DipendenteId { get; set; }
+        public DatiLavoratore Dati { get; set; }
+        public DateOnly Oggi { get; set; }
+    }
+
+    public class SalvaLavoratoreDTO
+    {
+        public Guid? Id { get; set; }
+        public Dictionary<string, string> Errori { get; set; }
+        public DatiLavoratore Precedenti { get; set; }
+        public string Versione { get; set; }
+        public string NomeCompleto { get; set; }
+    }
 
     public partial class AnagraficaService
     {
@@ -51,7 +67,7 @@ namespace PortPlanner.Services.Anagrafica
             var dati = cmd.Dati;
             var d = cmd.DipendenteId.HasValue ? await CaricaLavoratore(cmd.DipendenteId.Value, true) : null;
             if (cmd.DipendenteId.HasValue && d == null)
-                return new(null, errori, null);
+                return new SalvaLavoratoreDTO { Errori = errori };
 
             var precedenti = d == null ? null : LeggiDati(d);
             if (precedenti != null && dati.Versione != precedenti.Versione)
@@ -80,7 +96,7 @@ namespace PortPlanner.Services.Anagrafica
             if (d == null && DisponibilitaService.ErrorePreferenze(dati.Preferenze) is string errorePreferenze)
                 errori[nameof(dati.Preferenze)] = errorePreferenze;
             if (errori.Count != 0)
-                return new(null, errori, null);
+                return new SalvaLavoratoreDTO { Errori = errori };
 
             if (d == null)
             {
@@ -111,8 +127,14 @@ namespace PortPlanner.Services.Anagrafica
             var versione = LeggiDati(await CaricaLavoratore(d.Id, false)).Versione;
             if (precedenti != null)
                 precedenti.Versione = versione;
-            return new(d.Id, errori, precedenti,
-                precedenti == null ? VersioneCreazione(versione, dati.Preferenze) : versione, d.Utente.NomeCompleto);
+            return new SalvaLavoratoreDTO
+            {
+                Id = d.Id,
+                Errori = errori,
+                Precedenti = precedenti,
+                Versione = precedenti == null ? VersioneCreazione(versione, dati.Preferenze) : versione,
+                NomeCompleto = d.Utente.NomeCompleto
+            };
         }
 
         private Task<Dipendente> CaricaLavoratore(Guid id, bool tracciato)

@@ -42,7 +42,7 @@ namespace PortPlanner.Tests
             using var db = Contesto();
             var servizio = Anagrafica(db);
             var dati = Dati(tipo);
-            var risultato = await servizio.Handle(new SalvaLavoratoreCommand(null, dati, Oggi));
+            var risultato = await servizio.Handle(new SalvaLavoratoreCommand { Dati = dati, Oggi = Oggi });
             Assert.Empty(risultato.Errori);
             var id = risultato.Id.Value;
             var d = await db.Dipendenti.Include(x => x.Utente).SingleAsync(x => x.Id == id);
@@ -58,7 +58,7 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoPatente.Valida, dettaglio.Patenti[0].Stato);
             Assert.Equal(StatoPatente.InScadenza, dettaglio.Patenti[1].Stato);
 
-            var duplicato = await servizio.Handle(new SalvaLavoratoreCommand(null, dati, Oggi));
+            var duplicato = await servizio.Handle(new SalvaLavoratoreCommand { Dati = dati, Oggi = Oggi });
             Assert.Contains("Email", duplicato.Errori.Keys);
             Assert.Equal(1, await db.Utenti.CountAsync(u => u.Email == d.Utente.Email));
             await servizio.Handle(new EliminaLavoratoreCommand(id, null, risultato.Versione, Istante, true));
@@ -70,26 +70,48 @@ namespace PortPlanner.Tests
         {
             using var db = Contesto();
             var servizio = Anagrafica(db);
-            var creato = await servizio.Handle(new SalvaLavoratoreCommand(null, Dati(TipoContratto.AContratto), Oggi));
+            var creato = await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                Dati = Dati(TipoContratto.AContratto),
+                Oggi = Oggi
+            });
             var id = creato.Id.Value;
-            var dati = await servizio.Query(new DatiLavoratoreQuery(id));
+            var dati = await servizio.Query(new DatiLavoratoreQuery { DipendenteId = id });
             dati.Email = " nuova@portplanner.it ";
             dati.TipoContratto = TipoContratto.AChiamata;
             dati.OreSettimanali = 36;
             dati.RuoloPrincipale = Ruolo.Muletista;
             dati.Gru = null;
             dati.Muletto = Oggi.AddDays(-1);
-            var aggiornato = await servizio.Handle(new SalvaLavoratoreCommand(id, dati, Oggi));
+            var aggiornato = await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                DipendenteId = id,
+                Dati = dati,
+                Oggi = Oggi
+            });
             Assert.Empty(aggiornato.Errori);
-            Assert.NotEmpty((await servizio.Handle(new SalvaLavoratoreCommand(id, dati, Oggi))).Errori);
+            Assert.NotEmpty((await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                DipendenteId = id,
+                Dati = dati,
+                Oggi = Oggi
+            })).Errori);
             var dettaglio = await servizio.Query(new DettaglioDipendenteQuery(id, Oggi));
             Assert.Equal("nuova@portplanner.it", dettaglio.Email);
             Assert.Equal(TipoContratto.AContratto, dettaglio.TipoContratto);
             Assert.Equal(36, dettaglio.OreSettimanali);
             Assert.Null(dettaglio.Patenti[0].Stato);
             Assert.Equal(StatoPatente.Scaduta, dettaglio.Patenti[1].Stato);
-            Assert.Empty((await servizio.Handle(new SalvaLavoratoreCommand(id, aggiornato.Precedenti, Oggi))).Errori);
-            Assert.Equal("gui.bassi@portplanner.it", (await servizio.Query(new DatiLavoratoreQuery(id))).Email);
+            Assert.Empty((await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                DipendenteId = id,
+                Dati = aggiornato.Precedenti,
+                Oggi = Oggi
+            })).Errori);
+            Assert.Equal("gui.bassi@portplanner.it", (await servizio.Query(new DatiLavoratoreQuery
+            {
+                DipendenteId = id
+            })).Email);
         }
 
         [Fact]
@@ -97,7 +119,11 @@ namespace PortPlanner.Tests
         {
             using var db = Contesto();
             var servizio = Anagrafica(db);
-            var id = (await servizio.Handle(new SalvaLavoratoreCommand(null, Dati(TipoContratto.AChiamata), Oggi))).Id.Value;
+            var id = (await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                Dati = Dati(TipoContratto.AChiamata),
+                Oggi = Oggi
+            })).Id.Value;
             var prima = await servizio.Query(new AnteprimaEliminazioneQuery(id, Istante));
             var team = await db.Team.FirstAsync();
             var supervisore = await db.Utenti.SingleAsync(u => u.IsSupervisore);
@@ -133,7 +159,11 @@ namespace PortPlanner.Tests
             using var db = Contesto();
             var gate = new TeamMutationGate();
             var servizio = Anagrafica(db, gate);
-            var d = (await servizio.Handle(new SalvaLavoratoreCommand(null, Dati(TipoContratto.AContratto), Oggi))).Id.Value;
+            var d = (await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                Dati = Dati(TipoContratto.AContratto),
+                Oggi = Oggi
+            })).Id.Value;
             var team = await new TeamService(db, gate).Handle(new CreaTeamCommand { Nome = "Team R4", CapogruppoId = d });
             Guid? sostituto = null;
             if (!ultimo)
@@ -161,7 +191,7 @@ namespace PortPlanner.Tests
             var servizio = Anagrafica(db);
             var dati = Dati(TipoContratto.AContratto);
             dati.Muletto = null;
-            var id = (await servizio.Handle(new SalvaLavoratoreCommand(null, dati, Oggi))).Id.Value;
+            var id = (await servizio.Handle(new SalvaLavoratoreCommand { Dati = dati, Oggi = Oggi })).Id.Value;
             var team = await db.Team.FirstAsync();
             var collega = team.CapogruppoId.Value;
             var barca = await db.Barche.FirstAsync();
@@ -211,7 +241,11 @@ namespace PortPlanner.Tests
             using var db = Contesto();
             var gate = new TeamMutationGate();
             var servizio = Anagrafica(db, gate);
-            var id = (await servizio.Handle(new SalvaLavoratoreCommand(null, Dati(TipoContratto.AContratto), Oggi))).Id.Value;
+            var id = (await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                Dati = Dati(TipoContratto.AContratto),
+                Oggi = Oggi
+            })).Id.Value;
             var preview = await servizio.Query(new AnteprimaEliminazioneQuery(id, Istante));
             var team = await db.Team.FirstAsync();
             await new TeamService(db, gate).Handle(new ModificaAppartenenzaTeamCommand

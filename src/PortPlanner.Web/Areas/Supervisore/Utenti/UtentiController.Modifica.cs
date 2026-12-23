@@ -20,7 +20,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Modifica(Guid id, DateOnly? settimana)
         {
-            var dati = await _anagrafica.Query(new DatiLavoratoreQuery(id));
+            var dati = await _anagrafica.Query(new DatiLavoratoreQuery { DipendenteId = id });
             if (dati == null)
                 return NotFound();
             return await MostraModulo(id, dati, settimana);
@@ -32,7 +32,12 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (!ModelState.IsValid)
                 return await MostraModulo(id, dati);
 
-            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand(id, dati, Oggi));
+            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand
+            {
+                DipendenteId = id,
+                Dati = dati,
+                Oggi = Oggi
+            });
             if (risultato.Errori.Count != 0)
             {
                 foreach (var errore in risultato.Errori)
@@ -66,7 +71,12 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return Conflict("Questa modifica non può più essere annullata.");
 
             var dati = JsonSerializer.Deserialize<DatiLavoratore>(json);
-            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand(id, dati, Oggi));
+            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand
+            {
+                DipendenteId = id,
+                Dati = dati,
+                Oggi = Oggi
+            });
             if (!risultato.Id.HasValue)
                 return Conflict("I dati sono cambiati e non possono essere ripristinati.");
             TempData["MessaggioLavoratore"] = "Dati precedenti ripristinati.";
