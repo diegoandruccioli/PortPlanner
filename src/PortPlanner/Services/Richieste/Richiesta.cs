@@ -3,8 +3,9 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Richieste
 {
     // La richiesta mantiene separati richiedente, destinatario e decisore per conservare la storia della decisione.
     public class Richiesta
@@ -70,5 +71,16 @@ namespace PortPlanner.Domain
             AssegnazionePersona = null;
             AssegnazionePersonaId = null;
         }
+    }
+
+    // Gli stati distinguono le decisioni esplicite dalle richieste ritirate o scadute automaticamente.
+    public enum StatoRichiesta
+    {
+        InAttesa = 0,
+        Accettata = 1,
+        Rifiutata = 2,
+        Scaduta = 3,
+        Ritirata = 4,
+        Annullata = 5
     }
 }

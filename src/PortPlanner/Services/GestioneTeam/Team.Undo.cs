@@ -7,6 +7,7 @@ using PortPlanner.Services.Pianificazione;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Domain;
 using PortPlanner.Services.Shared;
+using PortPlanner.Services.Richieste;
 
 namespace PortPlanner.Services.GestioneTeam
 {
