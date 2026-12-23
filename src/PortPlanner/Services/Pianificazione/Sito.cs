@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Pianificazione
 {
     // Un posto dove lavora una gru. Ce ne sono quattro, fissi.
     public class Sito

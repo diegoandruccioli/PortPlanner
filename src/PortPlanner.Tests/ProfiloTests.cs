@@ -6,6 +6,7 @@ using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
 using DipendentePersona = PortPlanner.Services.Shared.Dipendente;
 using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Tests
 {

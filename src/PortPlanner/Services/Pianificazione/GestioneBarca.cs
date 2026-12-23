@@ -1,8 +1,9 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Shared;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Pianificazione
 {
     // Livello "3.0": un team gestisce la barca per tutto il periodo e il suo capogruppo sceglie quando lavorare.
     // La chiave è la barca stessa, così una barca ha al massimo una gestione.

@@ -7,6 +7,7 @@ using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Services.Assenze
 {

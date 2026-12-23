@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Pianificazione
 {
     // Una nave in porto. Sta su un solo sito, dal giorno di arrivo al giorno di partenza (compresi).
     public class Barca
@@ -33,5 +34,16 @@ namespace PortPlanner.Domain
 
         public ICollection<AssegnazioneTeam> AssegnazioniTeam { get; set; } = new List<AssegnazioneTeam>();
         public ICollection<SlotNonLavorativo> SlotNonLavorativi { get; set; } = new List<SlotNonLavorativo>();
+    }
+
+    // Cosa trasporta la barca. L'elenco è chiuso: se serve un tipo nuovo si aggiunge qui.
+    public enum TipoMerce
+    {
+        Container = 0,
+        RinfuseSolide = 1,
+        RinfuseLiquide = 2,
+        MerciVarie = 3,
+        Rotabili = 4,
+        ProdottiForestali = 5
     }
 }

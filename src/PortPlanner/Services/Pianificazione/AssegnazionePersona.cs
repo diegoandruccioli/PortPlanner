@@ -2,8 +2,9 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using PortPlanner.Services.Shared;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Pianificazione
 {
     // Livello "2.1": una persona che lavora nello slot di un team, con il ruolo che fa in quel turno.
     // Non deve per forza essere del team: il supervisore può aggiungere anche persone di altri team o senza team.

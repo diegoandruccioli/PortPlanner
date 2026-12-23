@@ -1,8 +1,9 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Shared;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Pianificazione
 {
     // Uno slot di una barca in cui il team gestore non deve lavorare. Lo decide il supervisore,
     // dalla gestione della barca (3.0) o dal menu dello slot (2.0). Un giorno bloccato sono quattro righe.
