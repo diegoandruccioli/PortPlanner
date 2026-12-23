@@ -217,7 +217,7 @@ namespace PortPlanner.Tests
             };
             db.Richieste.Add(richiesta);
             await db.SaveChangesAsync();
-            var turni = await servizio.Query(new TurniLavoratoreQuery(id, Istante));
+            var turni = await servizio.Query(new TurniLavoratoreQuery { DipendenteId = id, Istante = Istante });
             Assert.Single(turni.Passati);
             Assert.Equal(6, turni.Futuri.Count);
             Assert.Equal(Oggi.AddDays(4), turni.Futuri.Take(5).Last().Data);

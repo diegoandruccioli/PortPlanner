@@ -31,7 +31,11 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return NotFound();
 
             var istante = Orologio.Adesso;
-            ViewData["Turni"] = await _anagrafica.Query(new TurniLavoratoreQuery(id, istante));
+            ViewData["Turni"] = await _anagrafica.Query(new TurniLavoratoreQuery
+            {
+                DipendenteId = id,
+                Istante = istante
+            });
             ViewData["Vincoli"] = await _validazione.Query(new RiepilogoVincoliQuery { DipendenteId = id, Data = Oggi, Istante = istante });
             ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery { DipendenteId = id, Data = Oggi, Istante = istante });
             ViewData["CambioContratto"] = await _anagrafica.Query(

@@ -74,7 +74,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (dipendente == null)
                 return NotFound();
 
-            var turni = await _anagrafica.Query(new TurniLavoratoreQuery(dipendente.Id, istante, perimetro));
+            var turni = await _anagrafica.Query(new TurniLavoratoreQuery
+            {
+                DipendenteId = dipendente.Id,
+                Istante = istante,
+                Perimetro = perimetro
+            });
             if (turni == null)
                 return NotFound();
 
