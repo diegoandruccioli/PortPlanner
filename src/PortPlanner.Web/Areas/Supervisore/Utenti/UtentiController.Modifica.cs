@@ -87,7 +87,9 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         private async Task<IActionResult> MostraModulo(Guid? id, DatiLavoratore dati, DateOnly? settimana = null)
         {
-            var dettaglio = id.HasValue ? await _anagrafica.Query(new DettaglioDipendenteQuery(id.Value, Oggi)) : null;
+            var dettaglio = id.HasValue
+                ? await _anagrafica.Query(new DettaglioDipendenteQuery { DipendenteId = id.Value, Oggi = Oggi })
+                : null;
             if (id.HasValue && dettaglio == null)
                 return NotFound();
             if (dettaglio != null)

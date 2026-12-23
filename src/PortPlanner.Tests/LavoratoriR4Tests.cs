@@ -52,7 +52,7 @@ namespace PortPlanner.Tests
             Assert.True(d.Utente.IsMatchWithPassword(DataGenerator.PasswordDiProva));
             Assert.Equal(ore, d.OreSettimanali);
             Assert.Equal(Slot.Dalle6Alle12, (await db.PreferenzeSlot.SingleAsync(p => p.DipendenteId == id)).Slot);
-            var dettaglio = await servizio.Query(new DettaglioDipendenteQuery(id, Oggi));
+            var dettaglio = await servizio.Query(new DettaglioDipendenteQuery { DipendenteId = id, Oggi = Oggi });
             Assert.Equal(Ruolo.Gruista, dettaglio.Ruoli[0]);
             Assert.Contains(Ruolo.Muletista, dettaglio.Ruoli);
             Assert.Equal(StatoPatente.Valida, dettaglio.Patenti[0].Stato);
@@ -96,7 +96,7 @@ namespace PortPlanner.Tests
                 Dati = dati,
                 Oggi = Oggi
             })).Errori);
-            var dettaglio = await servizio.Query(new DettaglioDipendenteQuery(id, Oggi));
+            var dettaglio = await servizio.Query(new DettaglioDipendenteQuery { DipendenteId = id, Oggi = Oggi });
             Assert.Equal("nuova@portplanner.it", dettaglio.Email);
             Assert.Equal(TipoContratto.AContratto, dettaglio.TipoContratto);
             Assert.Equal(36, dettaglio.OreSettimanali);

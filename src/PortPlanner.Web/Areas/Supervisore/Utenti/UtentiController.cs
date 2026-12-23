@@ -26,7 +26,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Dettaglio(Guid id, DateOnly? settimana)
         {
-            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery(id, Orologio.Oggi));
+            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery
+            {
+                DipendenteId = id,
+                Oggi = Orologio.Oggi
+            });
             if (dipendente == null)
                 return NotFound();
 

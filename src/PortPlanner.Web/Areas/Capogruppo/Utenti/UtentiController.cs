@@ -70,7 +70,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             var istante = Orologio.Adesso;
             var oggi = Orologio.OggiAl(istante);
-            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery(id, oggi, perimetro));
+            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery
+            {
+                DipendenteId = id,
+                Oggi = oggi,
+                Perimetro = perimetro
+            });
             if (dipendente == null)
                 return NotFound();
 

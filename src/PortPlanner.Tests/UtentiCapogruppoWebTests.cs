@@ -186,7 +186,12 @@ namespace PortPlanner.Tests
                 Assert.Empty(elenco.Dipendenti);
                 Assert.Empty(elenco.TeamDisponibili);
                 Assert.Equal(0, elenco.NumeroTotaleLavoratori);
-                Assert.Null(await service.Query(new DettaglioDipendenteQuery(anna.Id, oggi, perimetro)));
+                Assert.Null(await service.Query(new DettaglioDipendenteQuery
+                {
+                    DipendenteId = anna.Id,
+                    Oggi = oggi,
+                    Perimetro = perimetro
+                }));
                 Assert.Null(await service.Query(new TurniLavoratoreQuery
                 {
                     DipendenteId = anna.Id,
