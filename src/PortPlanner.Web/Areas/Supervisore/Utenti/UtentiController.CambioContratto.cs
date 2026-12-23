@@ -19,9 +19,16 @@ namespace PortPlanner.Web.Areas.Supervisore
         {
             try
             {
-                var risultato = await _anagrafica.Handle(new CambiaContrattoCommand(
-                    id, nuovoTipo, oreSettimanali, versione,
-                    Orologio.Oggi, Orologio.Adesso, Identita.NomeCompleto));
+                var risultato = await _anagrafica.Handle(new CambiaContrattoCommand
+                {
+                    DipendenteId = id,
+                    NuovoTipo = nuovoTipo,
+                    OreSettimanali = oreSettimanali,
+                    Versione = versione,
+                    Oggi = Orologio.Oggi,
+                    Istante = Orologio.Adesso,
+                    Mittente = Identita.NomeCompleto
+                });
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
                 await PubblicaNotificheCambiate(id, Array.Empty<Guid>());
@@ -56,8 +63,14 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             try
             {
-                await _anagrafica.Handle(new AnnullaCambioContrattoCommand(
-                    id, snapshot, versione, Orologio.Oggi, Orologio.Adesso));
+                await _anagrafica.Handle(new AnnullaCambioContrattoCommand
+                {
+                    DipendenteId = id,
+                    Snapshot = snapshot,
+                    Versione = versione,
+                    Oggi = Orologio.Oggi,
+                    Istante = Orologio.Adesso
+                });
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
                 await PubblicaNotificheCambiate(id, Array.Empty<Guid>());

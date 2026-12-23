@@ -67,7 +67,11 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (!lavoratore.HasValue)
                 return View(modello);
 
-            var dettaglio = await _anagrafica.Query(new DettaglioDipendenteQuery(lavoratore.Value, oggi));
+            var dettaglio = await _anagrafica.Query(new DettaglioDipendenteQuery
+            {
+                DipendenteId = lavoratore.Value,
+                Oggi = oggi
+            });
             if (dettaglio == null)
                 return NotFound();
 

@@ -26,16 +26,24 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Dettaglio(Guid id, DateOnly? settimana)
         {
-            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery(id, Orologio.Oggi));
+            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery
+            {
+                DipendenteId = id,
+                Oggi = Orologio.Oggi
+            });
             if (dipendente == null)
                 return NotFound();
 
             var istante = Orologio.Adesso;
-            ViewData["Turni"] = await _anagrafica.Query(new TurniLavoratoreQuery(id, istante));
+            ViewData["Turni"] = await _anagrafica.Query(new TurniLavoratoreQuery
+            {
+                DipendenteId = id,
+                Istante = istante
+            });
             ViewData["Vincoli"] = await _validazione.Query(new RiepilogoVincoliQuery { DipendenteId = id, Data = Oggi, Istante = istante });
             ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery { DipendenteId = id, Data = Oggi, Istante = istante });
             ViewData["CambioContratto"] = await _anagrafica.Query(
-                new AnteprimaCambioContrattoQuery(id, Oggi, istante));
+                new AnteprimaCambioContrattoQuery { DipendenteId = id, Oggi = Oggi, Istante = istante });
             await CaricaDisponibilita(id, dipendente.TipoContratto, settimana);
             return View(dipendente);
         }

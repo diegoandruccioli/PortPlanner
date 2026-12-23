@@ -11,7 +11,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> ConfermaEliminazione(Guid id, string ritorno)
         {
-            var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery(id, Orologio.Adesso));
+            var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Orologio.Adesso });
             ViewData["Ritorno"] = ritorno;
             return dati == null ? NotFound() : View(dati);
         }
@@ -23,7 +23,13 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return BadRequest();
             try
             {
-                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand(id, sostitutoId, versione, Orologio.Adesso));
+                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand
+                {
+                    Id = id,
+                    SostitutoId = sostitutoId,
+                    Versione = versione,
+                    Istante = Orologio.Adesso
+                });
                 if (nome == null)
                     return NotFound();
                 await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
@@ -33,7 +39,11 @@ namespace PortPlanner.Web.Areas.Supervisore
             catch (InvalidOperationException ex)
             {
                 ModelState.AddModelError("", ex.Message);
-                var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery(id, Orologio.Adesso));
+                var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery
+                {
+                    Id = id,
+                    Istante = Orologio.Adesso
+                });
                 ViewData["Ritorno"] = ritorno;
                 Response.StatusCode = 409;
                 return dati == null ? NotFound() : View("ConfermaEliminazione", dati);
@@ -49,7 +59,13 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             try
             {
-                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand(id, null, versione, Orologio.Adesso, true));
+                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand
+                {
+                    Id = id,
+                    Versione = versione,
+                    Istante = Orologio.Adesso,
+                    AnnullaCreazione = true
+                });
                 if (nome == null)
                     return NotFound();
                 await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());

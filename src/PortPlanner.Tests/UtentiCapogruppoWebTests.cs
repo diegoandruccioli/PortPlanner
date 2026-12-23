@@ -178,16 +178,26 @@ namespace PortPlanner.Tests
             var service = ServiziDiTest.Anagrafica(Db);
             foreach (var perimetro in new[]
             {
-                new PerimetroTeamCapogruppo(luigi.TeamId.Value, anna.Id),
-                new PerimetroTeamCapogruppo(anna.TeamId.Value, luigi.Id)
+                new PerimetroTeamCapogruppo { TeamId = luigi.TeamId.Value, CapogruppoId = anna.Id },
+                new PerimetroTeamCapogruppo { TeamId = anna.TeamId.Value, CapogruppoId = luigi.Id }
             })
             {
                 var elenco = await service.Query(new ElencoDipendentiQuery { Oggi = oggi, Perimetro = perimetro });
                 Assert.Empty(elenco.Dipendenti);
                 Assert.Empty(elenco.TeamDisponibili);
                 Assert.Equal(0, elenco.NumeroTotaleLavoratori);
-                Assert.Null(await service.Query(new DettaglioDipendenteQuery(anna.Id, oggi, perimetro)));
-                Assert.Null(await service.Query(new TurniLavoratoreQuery(anna.Id, Orologio.Adesso, perimetro)));
+                Assert.Null(await service.Query(new DettaglioDipendenteQuery
+                {
+                    DipendenteId = anna.Id,
+                    Oggi = oggi,
+                    Perimetro = perimetro
+                }));
+                Assert.Null(await service.Query(new TurniLavoratoreQuery
+                {
+                    DipendenteId = anna.Id,
+                    Istante = Orologio.Adesso,
+                    Perimetro = perimetro
+                }));
             }
         }
 

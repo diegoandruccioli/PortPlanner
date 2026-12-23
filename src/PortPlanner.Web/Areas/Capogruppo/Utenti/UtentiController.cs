@@ -34,7 +34,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         private PerimetroTeamCapogruppo Perimetro() =>
             Identita.TeamId is { } team && Identita.DipendenteId is { } capogruppo
-                ? new PerimetroTeamCapogruppo(team, capogruppo) : null;
+                ? new PerimetroTeamCapogruppo { TeamId = team, CapogruppoId = capogruppo } : null;
 
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -70,11 +70,21 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             var istante = Orologio.Adesso;
             var oggi = Orologio.OggiAl(istante);
-            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery(id, oggi, perimetro));
+            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery
+            {
+                DipendenteId = id,
+                Oggi = oggi,
+                Perimetro = perimetro
+            });
             if (dipendente == null)
                 return NotFound();
 
-            var turni = await _anagrafica.Query(new TurniLavoratoreQuery(dipendente.Id, istante, perimetro));
+            var turni = await _anagrafica.Query(new TurniLavoratoreQuery
+            {
+                DipendenteId = dipendente.Id,
+                Istante = istante,
+                Perimetro = perimetro
+            });
             if (turni == null)
                 return NotFound();
 
