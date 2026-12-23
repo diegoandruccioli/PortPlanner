@@ -7,7 +7,10 @@ using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Validazione
 {
-    public record ViciniAlLimiteStraordinariQuery(int Anno);
+    public class ViciniAlLimiteStraordinariQuery
+    {
+        public int Anno { get; set; }
+    }
 
     public partial class ValidazioneService
     {

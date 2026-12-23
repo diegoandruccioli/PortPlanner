@@ -340,7 +340,7 @@ namespace PortPlanner.Tests
             var validazione = ServiziDiTest.Validazione(contesto);
             var testiOreSettimanali = turni
                 .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
-                    new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))
+                    new DatiContratto { Tipo = TipoContratto.AContratto, OreSettimanali = 38 }, turni, t.Data, t.Slot))
                 .Where(a => a.Tipo == TipoAvviso.OreSettimanali)
                 .Select(a => a.Testo)
                 .Distinct()
@@ -349,7 +349,7 @@ namespace PortPlanner.Tests
             Assert.True(testiOreSettimanali.Count > 1);
             var tipiOreSettimanali = turni
                 .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
-                    new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))
+                    new DatiContratto { Tipo = TipoContratto.AContratto, OreSettimanali = 38 }, turni, t.Data, t.Slot))
                 .Where(a => a.Tipo == TipoAvviso.OreSettimanali)
                 .Select(a => a.Tipo)
                 .Distinct()

@@ -8,8 +8,14 @@ using PortPlanner.Infrastructure;
 namespace PortPlanner.Services.Validazione
 {
     // Quello che serve sapere del contratto per le regole su ore e riposi.
-    public record DatiContratto(TipoContratto Tipo, int? OreSettimanali, int StraordinariPregressi = 0,
-        int? AnnoStraordinariPregressi = null, DateOnly? DataCambioContratto = null);
+    public class DatiContratto
+    {
+        public TipoContratto Tipo { get; set; }
+        public int? OreSettimanali { get; set; }
+        public int StraordinariPregressi { get; set; }
+        public int? AnnoStraordinariPregressi { get; set; }
+        public DateOnly? DataCambioContratto { get; set; }
+    }
 
     // Ore settimanali, straordinari, riposo settimanale e lavoro notturno.
     // Valgono solo per chi è a contratto: per i chiamati nessuna di queste produce avvisi.

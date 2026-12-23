@@ -47,7 +47,10 @@ namespace PortPlanner.Web.Areas.Supervisore
             var lunedi = dataSelezionata.InizioSettimana();
             var domenica = lunedi.AddDays(6);
             var dataRiferimento = oggi >= lunedi && oggi <= domenica ? oggi : lunedi;
-            var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery(dataRiferimento.Year)) : null;
+            var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery
+            {
+                Anno = dataRiferimento.Year
+            }) : null;
             var elenco = await _anagrafica.Query(new ElencoDipendentiQuery
             {
                 Ricerca = ricerca, TipoContratto = tipoContratto, DipendenteIds = ids, Pagina = pagina, Oggi = oggi

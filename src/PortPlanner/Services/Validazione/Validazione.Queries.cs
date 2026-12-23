@@ -122,7 +122,12 @@ namespace PortPlanner.Services.Validazione
         public bool IncludiSettimaneDelMese { get; set; }
     }
 
-    public record SettimanaOreDTO(DateOnly Lunedi, int Ore, int Straordinari);
+    public class SettimanaOreDTO
+    {
+        public DateOnly Lunedi { get; set; }
+        public int Ore { get; set; }
+        public int Straordinari { get; set; }
+    }
 
     public class RiepilogoOreDTO
     {
@@ -159,7 +164,12 @@ namespace PortPlanner.Services.Validazione
         public DateOnly Prima { get; set; }
     }
 
-    public record TurnoConAvvisoDTO(DateOnly Data, Slot Slot, IReadOnlyList<string> Avvisi);
+    public class TurnoConAvvisoDTO
+    {
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public IReadOnlyList<string> Avvisi { get; set; }
+    }
 
     public class AvvisiTurniFuturiQuery
     {
@@ -372,9 +382,12 @@ namespace PortPlanner.Services.Validazione
                 StraordinariPerMese = perMese,
                 SettimaneDelMese = qry.IncludiSettimaneDelMese
                     ? turniMese.GroupBy(t => t.Data.InizioSettimana()).OrderBy(g => g.Key)
-                        .Select(g => new SettimanaOreDTO(g.Key,
-                            RegoleContrattuali.OreNellaSettimana(g, g.Key),
-                            straordinariSettimane[g.Key].Sum(s => s.Ore))).ToArray()
+                        .Select(g => new SettimanaOreDTO
+                        {
+                            Lunedi = g.Key,
+                            Ore = RegoleContrattuali.OreNellaSettimana(g, g.Key),
+                            Straordinari = straordinariSettimane[g.Key].Sum(s => s.Ore)
+                        }).ToArray()
                     : Array.Empty<SettimanaOreDTO>()
             };
         }
@@ -410,7 +423,7 @@ namespace PortPlanner.Services.Validazione
                     .Select(a => a.Testo)
                     .Distinct()
                     .ToList();
-                return new TurnoConAvvisoDTO(t.Data, t.Slot, avvisi);
+                return new TurnoConAvvisoDTO { Data = t.Data, Slot = t.Slot, Avvisi = avvisi };
             }).Where(t => t.Avvisi.Count > 0).ToList();
         }
 
@@ -518,8 +531,14 @@ namespace PortPlanner.Services.Validazione
         private Task<DatiContratto> Contratto(Guid dipendenteId) =>
             _dbContext.Dipendenti
                 .Where(d => d.Id == dipendenteId)
-                .Select(d => new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi,
-                    d.AnnoStraordinariPregressi, d.DataCambioContratto))
+                .Select(d => new DatiContratto
+                {
+                    Tipo = d.TipoContratto,
+                    OreSettimanali = d.OreSettimanali,
+                    StraordinariPregressi = d.StraordinariPregressi,
+                    AnnoStraordinariPregressi = d.AnnoStraordinariPregressi,
+                    DataCambioContratto = d.DataCambioContratto
+                })
                 .SingleAsync();
 
         private Task<Dictionary<Guid, DatiContratto>> Contratti(List<Guid> ids) =>
@@ -528,8 +547,14 @@ namespace PortPlanner.Services.Validazione
                 .Select(d => new
                 {
                     d.Id,
-                    Dati = new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi,
-                        d.AnnoStraordinariPregressi, d.DataCambioContratto)
+                    Dati = new DatiContratto
+                    {
+                        Tipo = d.TipoContratto,
+                        OreSettimanali = d.OreSettimanali,
+                        StraordinariPregressi = d.StraordinariPregressi,
+                        AnnoStraordinariPregressi = d.AnnoStraordinariPregressi,
+                        DataCambioContratto = d.DataCambioContratto
+                    }
                 })
                 .ToDictionaryAsync(d => d.Id, d => d.Dati);
 

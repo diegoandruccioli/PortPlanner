@@ -432,7 +432,7 @@ namespace PortPlanner.Tests
                 .CountAsync(p => p.DipendenteId == dipendente.Id
                     && p.AssegnazioneTeam.Data < primaData));
             Assert.Equal(6, RegoleContrattuali.StraordinariNellAnno(
-                new DatiContratto(TipoContratto.AContratto, 36),
+                new DatiContratto { Tipo = TipoContratto.AContratto, OreSettimanali = 36 },
                 Enumerable.Range(0, 7).Select(i =>
                     (primaData.AddDays(-12 + i), Slot.Dalle6Alle12)).ToList(),
                 primaData.Year));
