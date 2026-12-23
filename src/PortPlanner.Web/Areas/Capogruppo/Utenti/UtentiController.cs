@@ -34,7 +34,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         private PerimetroTeamCapogruppo Perimetro() =>
             Identita.TeamId is { } team && Identita.DipendenteId is { } capogruppo
-                ? new PerimetroTeamCapogruppo(team, capogruppo) : null;
+                ? new PerimetroTeamCapogruppo { TeamId = team, CapogruppoId = capogruppo } : null;
 
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

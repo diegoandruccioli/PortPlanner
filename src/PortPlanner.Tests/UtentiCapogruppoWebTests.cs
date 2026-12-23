@@ -178,8 +178,8 @@ namespace PortPlanner.Tests
             var service = ServiziDiTest.Anagrafica(Db);
             foreach (var perimetro in new[]
             {
-                new PerimetroTeamCapogruppo(luigi.TeamId.Value, anna.Id),
-                new PerimetroTeamCapogruppo(anna.TeamId.Value, luigi.Id)
+                new PerimetroTeamCapogruppo { TeamId = luigi.TeamId.Value, CapogruppoId = anna.Id },
+                new PerimetroTeamCapogruppo { TeamId = anna.TeamId.Value, CapogruppoId = luigi.Id }
             })
             {
                 var elenco = await service.Query(new ElencoDipendentiQuery { Oggi = oggi, Perimetro = perimetro });
