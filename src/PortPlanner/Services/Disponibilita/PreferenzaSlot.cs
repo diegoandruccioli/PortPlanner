@@ -2,8 +2,9 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using PortPlanner.Services.Shared;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Disponibilita
 {
     // Rappresenta uno slot preferito da un lavoratore, indipendentemente dal contratto.
     public class PreferenzaSlot

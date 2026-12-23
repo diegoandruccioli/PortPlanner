@@ -12,6 +12,8 @@ using PortPlanner.Web.Areas.Capogruppo;
 using PortPlanner.Web.Areas.Dipendente;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Services.Shared;
+using PortPlanner.Services.Notifiche;
+using PortPlanner.Services.Avvisi;
 
 namespace PortPlanner.Tests
 {
@@ -864,7 +866,7 @@ namespace PortPlanner.Tests
                     d.DipendenteId == dipendente.Id && d.Data == giorno.Data);
                 statoModificato = !giorno.Disponibile;
                 if (riga == null)
-                    db.DisponibilitaGiorni.Add(new PortPlanner.Domain.DisponibilitaGiorno
+                    db.DisponibilitaGiorni.Add(new PortPlanner.Services.Disponibilita.DisponibilitaGiorno
                     {
                         DipendenteId = dipendente.Id, Data = giorno.Data, Disponibile = statoModificato
                     });

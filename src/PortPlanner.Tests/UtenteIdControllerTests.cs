@@ -13,6 +13,7 @@ using PortPlanner.Web.Infrastructure;
 using Capogruppo = PortPlanner.Web.Areas.Capogruppo;
 using Dipendente = PortPlanner.Web.Areas.Dipendente;
 using Supervisore = PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {

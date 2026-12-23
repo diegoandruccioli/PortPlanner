@@ -2,8 +2,9 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using PortPlanner.Services.Shared;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Disponibilita
 {
     // Rappresenta la disponibilità dichiarata da un lavoratore a chiamata per un giorno.
     public class DisponibilitaGiorno

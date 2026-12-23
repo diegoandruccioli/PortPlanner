@@ -2,8 +2,9 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using PortPlanner.Services.Shared;
+using PortPlanner.Domain;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Services.Assenze
 {
     // Un'assenza registra il periodo, il tipo e l'esito della richiesta o della registrazione.
     public class Assenza
@@ -35,5 +36,21 @@ namespace PortPlanner.Domain
         public Utente Decisore { get; set; }
 
         public DateTimeOffset? DecisaIl { get; set; }
+    }
+
+    // Stati possibili per una richiesta di ferie o permesso e per una malattia registrata.
+    public enum StatoAssenza
+    {
+        InAttesa,
+        Approvata,
+        Rifiutata
+    }
+
+    // Tipi di assenza gestiti dal dominio.
+    public enum TipoAssenza
+    {
+        Ferie,
+        Permesso,
+        Malattia
     }
 }

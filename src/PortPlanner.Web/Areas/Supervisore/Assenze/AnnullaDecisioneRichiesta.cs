@@ -1,5 +1,6 @@
 using System;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Web.Areas.Supervisore.Assenze
 {

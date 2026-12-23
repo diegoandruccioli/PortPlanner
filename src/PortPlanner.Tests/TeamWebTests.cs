@@ -20,6 +20,7 @@ using PortPlanner.Web;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {

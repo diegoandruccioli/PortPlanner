@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Infrastructure
 {

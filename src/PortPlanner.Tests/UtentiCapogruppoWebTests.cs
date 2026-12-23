@@ -6,6 +6,7 @@ using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {

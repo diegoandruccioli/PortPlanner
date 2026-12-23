@@ -7,6 +7,9 @@ using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Notifiche;
+using PortPlanner.Services.Avvisi;
+using PortPlanner.Services.Disponibilita;
 
 namespace PortPlanner.Tests
 {

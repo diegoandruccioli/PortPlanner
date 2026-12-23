@@ -15,6 +15,8 @@ using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
 
 namespace PortPlanner.Tests
 {

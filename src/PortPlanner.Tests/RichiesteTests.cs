@@ -9,6 +9,7 @@ using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Notifiche;
 
 namespace PortPlanner.Tests
 {
