@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 

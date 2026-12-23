@@ -1,11 +1,11 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
 using OreViewModel = PortPlanner.Web.Areas.Dipendente.Ore.IndexViewModel;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;

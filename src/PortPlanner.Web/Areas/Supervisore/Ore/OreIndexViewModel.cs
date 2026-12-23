@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {

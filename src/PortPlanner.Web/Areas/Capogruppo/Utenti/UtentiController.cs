@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Disponibilita;
@@ -11,6 +10,7 @@ using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {

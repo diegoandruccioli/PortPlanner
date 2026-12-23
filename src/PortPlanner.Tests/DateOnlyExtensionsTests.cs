@@ -1,5 +1,5 @@
 using System.Globalization;
-using PortPlanner.Domain;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Tests
 {

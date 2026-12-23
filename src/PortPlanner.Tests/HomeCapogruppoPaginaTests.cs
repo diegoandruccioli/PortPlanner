@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Capogruppo;

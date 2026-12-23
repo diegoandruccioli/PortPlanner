@@ -1,6 +1,5 @@
 using System;
 using PortPlanner.Services.Shared;
-using PortPlanner.Domain;
 
 namespace PortPlanner.Services.Notifiche
 {

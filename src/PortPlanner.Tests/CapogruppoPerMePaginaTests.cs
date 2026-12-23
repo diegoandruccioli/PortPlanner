@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;

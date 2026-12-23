@@ -1,4 +1,3 @@
-using PortPlanner.Domain;
 namespace PortPlanner.Services.Shared
 {
     // Le quattro fasce della giornata, ognuna da 6 ore.

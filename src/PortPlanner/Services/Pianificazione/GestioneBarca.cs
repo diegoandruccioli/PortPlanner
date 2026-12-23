@@ -1,7 +1,6 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Shared;
-using PortPlanner.Domain;
 
 namespace PortPlanner.Services.Pianificazione
 {

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Areas.Dipendente.Notifiche;

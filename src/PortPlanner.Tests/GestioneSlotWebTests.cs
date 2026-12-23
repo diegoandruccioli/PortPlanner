@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;

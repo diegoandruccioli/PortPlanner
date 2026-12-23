@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Infrastructure
 {
     // Le festività nazionali italiane e i giorni non feriali delle griglie (D39).
     // Il patrono del porto non è incluso: è un punto aperto.

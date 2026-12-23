@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace PortPlanner.Domain
+namespace PortPlanner.Infrastructure
 {
     // Le piccole operazioni sulle date che il Core e il Web usano in più punti.
     public static class DateOnlyExtensions

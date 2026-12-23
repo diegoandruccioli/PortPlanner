@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using PortPlanner.Domain;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Avvisi
 {
