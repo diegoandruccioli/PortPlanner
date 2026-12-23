@@ -43,7 +43,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             ViewData["Vincoli"] = await _validazione.Query(new RiepilogoVincoliQuery { DipendenteId = id, Data = Oggi, Istante = istante });
             ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery { DipendenteId = id, Data = Oggi, Istante = istante });
             ViewData["CambioContratto"] = await _anagrafica.Query(
-                new AnteprimaCambioContrattoQuery(id, Oggi, istante));
+                new AnteprimaCambioContrattoQuery { DipendenteId = id, Oggi = Oggi, Istante = istante });
             await CaricaDisponibilita(id, dipendente.TipoContratto, settimana);
             return View(dipendente);
         }
