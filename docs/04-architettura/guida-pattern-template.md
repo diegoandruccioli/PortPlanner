@@ -188,7 +188,7 @@ public class TemplateDbContext : DbContext {
 `Guid Id` con `[Key]` e `[DatabaseGenerated]`, solo proprietà, l'unica logica è un metodo sull'entità. Nessuna relazione scritta, nessun indice, nessun `[Required]`/`[MaxLength]`.
 
 **Da noi.**
-- Oggi: 36 file in `Domain/` (`namespace PortPlanner.Domain`), `DbContext` con 15 configurazioni Fluent (11 `DeleteBehavior.Restrict`) e logica (`ScollegaRichiesteDaAssegnazioni`).
+- Oggi: entità ed enum in `Services/<Gruppo>/` (`namespace PortPlanner.Services.<Gruppo>`, le condivise in `Services/Shared/`), `DbContext` con 15 configurazioni Fluent (11 `DeleteBehavior.Restrict`) e logica (`ScollegaRichiesteDaAssegnazioni`).
 - Dopo:
   ```csharp
   namespace PortPlanner.Services.Shared;     // file Services/Shared/Team.cs

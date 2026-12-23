@@ -82,7 +82,7 @@ Dal 17/12/2026 il codice si riporta il più possibile sul template del corso e s
 - **Nomi:** entità, proprietà ed enum in italiano come nei documenti (`Dipendente`, `Barca`, `Slot.Dalle6Alle12`); terminologia tecnica in inglese come nelle slide (`Controller`, `ViewModel`, `Dependency Injection`).
 - **Oggi e adesso:** `Orologio.Oggi` e `Orologio.Adesso` (`PortPlanner.Web/Infrastructure`), nel fuso di Roma come le richieste. Mai `DateTime.Today` o `DateTimeOffset.Now` nei controller e nelle view; il Core riceve la data dal chiamante.
 - **Nome di una persona:** `Utente.NomeCompleto`, non `Nome` e `Cognome` messi insieme a mano. Non è una colonna: va usata dopo aver caricato l'utente, non in un `Where` o `OrderBy` sul database.
-- **Un'entità per file**, in `src/PortPlanner/Domain/`; i servizi in `Services/`, con le operazioni come coppie Query o Command e DTO (`Query(qry)`, `Handle(cmd)`).
+- **Un'entità per file**, in `src/PortPlanner/Services/<Funzione>/` (quelle condivise in `Services/Shared/`); i servizi in `Services/`, con le operazioni come coppie Query o Command e DTO (`Query(qry)`, `Handle(cmd)`).
 - **Il seed** parte da `Startup` (`DataGenerator.Initialize`) con date relative a oggi; i test creano un `DbContext` vuoto e chiamano il seed con una data fissa.
 - **Test:** ogni regola di dominio ha il suo test nel progetto `PortPlanner.Tests`. Il database in memoria non fa rispettare indici né vincoli, quindi le regole (un solo team per slot, una persona su un solo sito per slot, barche che non si sovrappongono) vanno controllate nei servizi e provate. Un test nuovo conviene farlo fallire una volta apposta per essere sicuri che sappia accorgersi del problema.
 - **File toccati da tutti** (`VociMenu.cs`, `_Layout.cshtml`, `Startup.cs`): modifiche brevi e PR rapide, `git pull --rebase origin main` spesso. Se due PR conflittano, chi arriva dopo risolve.
@@ -95,7 +95,7 @@ Per non toccare in tre gli stessi file, il codice è diviso in due modi: le **pa
 |---|---|
 | Pagina del supervisore o del capogruppo | `PortPlanner.Web/Areas/<Profilo>/<Voce>/`: controller `partial` con azioni `public virtual`, che deriva da `SupervisoreBaseController` o `CapogruppoBaseController`, e le sue view |
 | Voce di menu | `PortPlanner.Web/Infrastructure/VociMenu.cs` (quelle previste ci sono già, con una pagina segnaposto da riempire) |
-| Entità | `PortPlanner/Domain/`, un file per entità |
+| Entità | `PortPlanner/Services/<Funzione>/`, un file per entità; quelle usate da più funzioni in `Services/Shared/` |
 | `DbSet` | `PortPlanner/Services/<Funzione>/<Funzione>.DbContext.cs` |
 | Relazioni EF | `PortPlanner/Services/<Funzione>/<Funzione>.Relazioni.cs`, una classe `IEntityTypeConfiguration<T>` per entità: vengono trovate da sole |
 | Registrazione di un servizio applicativo | `PortPlanner.Web/Container.cs`, nel metodo `Container.RegisterTypes` |
