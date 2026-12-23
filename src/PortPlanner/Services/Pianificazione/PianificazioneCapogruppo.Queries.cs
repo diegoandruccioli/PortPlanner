@@ -54,7 +54,13 @@ namespace PortPlanner.Services.Pianificazione
 
     // Di un altro team si conosce solo il nome, e solo sulle barche gestite.
     // Le anomalie sono solo quelle delle persone del team, e solo sugli slot scelti o imposti.
-    public record SegmentoPianificazioneDTO(Slot Slot, StatoSegmento Stato, string AltroTeam, List<string> Anomalie);
+    public class SegmentoPianificazioneDTO
+    {
+        public Slot Slot { get; set; }
+        public StatoSegmento Stato { get; set; }
+        public string AltroTeam { get; set; }
+        public List<string> Anomalie { get; set; }
+    }
 
     public partial class PianificazioneService
     {
@@ -96,7 +102,13 @@ namespace PortPlanner.Services.Pianificazione
                 var anomalieDelloSlot = stato is StatoSegmento.Scelto or StatoSegmento.Imposto
                     ? anomalie.GetValueOrDefault((barca.Id, data, slot)) ?? new List<string>()
                     : new List<string>();
-                return new SegmentoPianificazioneDTO(slot, stato, altroTeam, anomalieDelloSlot);
+                return new SegmentoPianificazioneDTO
+                {
+                    Slot = slot,
+                    Stato = stato,
+                    AltroTeam = altroTeam,
+                    Anomalie = anomalieDelloSlot
+                };
             }
 
             return new PianificazioneCapogruppoDTO

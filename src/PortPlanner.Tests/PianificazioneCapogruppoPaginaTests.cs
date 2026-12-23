@@ -24,7 +24,13 @@ namespace PortPlanner.Tests
         private static readonly Guid DiAltri = Guid.NewGuid();
 
         private static SegmentoPianificazioneDTO Segmento(Slot slot, StatoSegmento stato, string altroTeam = null, params string[] anomalie) =>
-            new(slot, stato, altroTeam, anomalie.ToList());
+            new SegmentoPianificazioneDTO
+            {
+                Slot = slot,
+                Stato = stato,
+                AltroTeam = altroTeam,
+                Anomalie = anomalie.ToList()
+            };
 
         // Due siti con un solo giorno: sul primo la barca gestita con quattro stati diversi, sul secondo una di altri,
         // con uno slot del team imposto dal supervisore e gli altri vuoti.
