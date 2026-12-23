@@ -122,7 +122,14 @@ namespace PortPlanner.Services.Pianificazione
                     {
                         Id = sito.Id,
                         Nome = sito.Nome,
-                        Barche = delSito.Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, GestitaDalTeam(b))).ToList(),
+                        Barche = delSito.Select(b => new BarcaCapogruppoDTO
+                        {
+                            Id = b.Id,
+                            Nome = b.Nome,
+                            Arrivo = b.Arrivo,
+                            Partenza = b.Partenza,
+                            GestitaDalTeam = GestitaDalTeam(b)
+                        }).ToList(),
                         Giorni = giorni.Select(data =>
                         {
                             // Su un sito c'è al massimo una barca al giorno.

@@ -40,7 +40,17 @@ namespace PortPlanner.Tests
             {
                 Id = Guid.NewGuid(),
                 Nome = nome,
-                Barche = new() { new BarcaCapogruppoDTO(barca, gestita ? "Barca A" : "Barca B", Oggi, Oggi, gestita) },
+                Barche = new()
+                {
+                    new BarcaCapogruppoDTO
+                    {
+                        Id = barca,
+                        Nome = gestita ? "Barca A" : "Barca B",
+                        Arrivo = Oggi,
+                        Partenza = Oggi,
+                        GestitaDalTeam = gestita
+                    }
+                },
                 Giorni = new() { new GiornoPianificazioneCapogruppoDTO { Data = Oggi, BarcaId = barca, Segmenti = segmenti.ToList() } }
             };
 

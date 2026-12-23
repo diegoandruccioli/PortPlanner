@@ -27,7 +27,12 @@ namespace PortPlanner.Tests
         private static readonly Guid DiAltri = Guid.NewGuid();
 
         private static List<SegmentoDTO> Quattro(params StatoSegmento[] stati) => stati
-            .Select((stato, i) => new SegmentoDTO((Slot)i, stato, stato == StatoSegmento.AltroTeam ? "Team 3" : null))
+            .Select((stato, i) => new SegmentoDTO
+            {
+                Slot = (Slot)i,
+                Stato = stato,
+                AltroTeam = stato == StatoSegmento.AltroTeam ? "Team 3" : null
+            })
             .ToList();
 
         // Due siti: sul primo la barca gestita, sul secondo una di altri senza slot del team.
@@ -39,7 +44,17 @@ namespace PortPlanner.Tests
                 Nome = nome,
                 Attenuata = !gestita,
                 TeamAlLavoroAdesso = gestita,
-                Barche = new() { new BarcaCapogruppoDTO(barca, gestita ? "Barca A" : "Barca B", Oggi, Oggi, gestita) },
+                Barche = new()
+                {
+                    new BarcaCapogruppoDTO
+                    {
+                        Id = barca,
+                        Nome = gestita ? "Barca A" : "Barca B",
+                        Arrivo = Oggi,
+                        Partenza = Oggi,
+                        GestitaDalTeam = gestita
+                    }
+                },
                 Giorni = new() { new GiornoCapogruppoDTO { Data = Oggi, BarcaId = barca, Segmenti = segmenti } }
             };
 
@@ -99,12 +114,35 @@ namespace PortPlanner.Tests
         [Fact]
         public void I_riquadri_elencano_tutti_i_siti_dello_slot_e_una_riga_per_barca()
         {
-            var home = Home(new DaPianificareDTO(Gestita, "Barca A", "Sito 1", Oggi, 4));
+            var home = Home(new DaPianificareDTO
+            {
+                BarcaId = Gestita,
+                Barca = "Barca A",
+                Sito = "Sito 1",
+                Arrivo = Oggi,
+                SlotDaScegliere = 4
+            });
             home.ProssimoTurno = new TurnoDelTeamDTO
             {
                 Data = Oggi.AddDays(2),
                 Slot = Slot.Dalle12Alle18,
-                Dove = new() { new(Guid.NewGuid(), "Sito 1", Gestita, "Barca A"), new(Guid.NewGuid(), "Sito 2", DiAltri, "Barca B") }
+                Dove = new()
+                {
+                    new PostoDTO
+                    {
+                        SitoId = Guid.NewGuid(),
+                        Sito = "Sito 1",
+                        BarcaId = Gestita,
+                        Barca = "Barca A"
+                    },
+                    new PostoDTO
+                    {
+                        SitoId = Guid.NewGuid(),
+                        Sito = "Sito 2",
+                        BarcaId = DiAltri,
+                        Barca = "Barca B"
+                    }
+                }
             };
 
             var pagina = HomeIndexViewModel.Crea(home, Indirizzi);
