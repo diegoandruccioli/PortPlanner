@@ -85,30 +85,65 @@ namespace PortPlanner.Services.GestioneTeam
             var turni = await db.AssegnazioniTeam.AsNoTracking()
                 .Where(a => a.BarcaId == chiave.BarcaId && a.Data == chiave.Data && a.Slot == chiave.Slot)
                 .OrderBy(a => a.Id)
-                .Select(a => new RigaTurno(a.Id, a.TeamId, a.Origine))
+                .Select(a => new RigaTurno { Id = a.Id, TeamId = a.TeamId, Origine = a.Origine })
                 .ToArrayAsync();
             var idTurni = idTurniDaVerificare.Concat(turni.Select(a => a.Id)).Distinct().ToArray();
             var persone = await db.AssegnazioniPersone.AsNoTracking()
                 .Where(p => idTurni.Contains(p.AssegnazioneTeamId))
                 .OrderBy(p => p.Id)
-                .Select(p => new RigaPersona(p.Id, p.AssegnazioneTeamId, p.DipendenteId, p.Ruolo, p.NonSvolto))
+                .Select(p => new RigaPersona
+                {
+                    Id = p.Id,
+                    AssegnazioneTeamId = p.AssegnazioneTeamId,
+                    DipendenteId = p.DipendenteId,
+                    Ruolo = p.Ruolo,
+                    NonSvolto = p.NonSvolto
+                })
                 .ToArrayAsync();
             var bloccato = await db.SlotNonLavorativi.AsNoTracking()
                 .AnyAsync(s => s.BarcaId == chiave.BarcaId && s.Data == chiave.Data && s.Slot == chiave.Slot);
             var teamGestoreId = await db.GestioniBarche.AsNoTracking()
                 .Where(g => g.BarcaId == chiave.BarcaId).Select(g => g.TeamGestoreId).SingleOrDefaultAsync();
-            return new StatoSlot(turni, persone, bloccato, teamGestoreId, idTurni);
+            return new StatoSlot
+            {
+                Turni = turni,
+                Persone = persone,
+                Bloccato = bloccato,
+                TeamGestoreId = teamGestoreId,
+                IdTurniDaVerificare = idTurni
+            };
         }
 
-        private sealed record RigaTurno(Guid Id, Guid TeamId, OrigineAssegnazione Origine);
-        private sealed record RigaPersona(Guid Id, Guid AssegnazioneTeamId, Guid DipendenteId, Ruolo Ruolo, bool NonSvolto);
-
-        private sealed record StatoSlot(
-            RigaTurno[] Turni, RigaPersona[] Persone, bool Bloccato, Guid? TeamGestoreId, Guid[] IdTurniDaVerificare)
+        private sealed class RigaTurno
         {
+            public Guid Id { get; set; }
+            public Guid TeamId { get; set; }
+            public OrigineAssegnazione Origine { get; set; }
+        }
+
+        private sealed class RigaPersona
+        {
+            public Guid Id { get; set; }
+            public Guid AssegnazioneTeamId { get; set; }
+            public Guid DipendenteId { get; set; }
+            public Ruolo Ruolo { get; set; }
+            public bool NonSvolto { get; set; }
+        }
+
+        private sealed class StatoSlot
+        {
+            public RigaTurno[] Turni { get; set; }
+            public RigaPersona[] Persone { get; set; }
+            public bool Bloccato { get; set; }
+            public Guid? TeamGestoreId { get; set; }
+            public Guid[] IdTurniDaVerificare { get; set; }
+
             public bool CoincideCon(StatoSlot altro) =>
                 Bloccato == altro.Bloccato && TeamGestoreId == altro.TeamGestoreId
-                && Turni.SequenceEqual(altro.Turni) && Persone.SequenceEqual(altro.Persone);
+                && Turni.Select(t => (t.Id, t.TeamId, t.Origine))
+                    .SequenceEqual(altro.Turni.Select(t => (t.Id, t.TeamId, t.Origine)))
+                && Persone.Select(p => (p.Id, p.AssegnazioneTeamId, p.DipendenteId, p.Ruolo, p.NonSvolto))
+                    .SequenceEqual(altro.Persone.Select(p => (p.Id, p.AssegnazioneTeamId, p.DipendenteId, p.Ruolo, p.NonSvolto)));
         }
     }
 }
