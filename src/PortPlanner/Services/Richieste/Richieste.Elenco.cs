@@ -44,7 +44,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<ElencoRichiesteDTO> Query(RichiesteRicevuteQuery qry)
         {
-            var oggi = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(qry.Istante, RichiesteTempo.FusoOrario).DateTime);
+            var oggi = RichiesteTempo.OggiAl(qry.Istante);
             var accessibili = RichiesteVisibili(qry.CapogruppoId);
             var scelte = await accessibili.Select(r => new
             {

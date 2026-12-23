@@ -13,6 +13,6 @@ namespace PortPlanner.Web.Infrastructure
         public static DateOnly Oggi => OggiAl(Adesso);
 
         public static DateOnly OggiAl(DateTimeOffset istante) =>
-            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(istante, RichiesteTempo.FusoOrario).DateTime);
+            RichiesteTempo.OggiAl(istante);
     }
 }

@@ -10,6 +10,10 @@ namespace PortPlanner.Infrastructure
         // Il fuso in cui si contano i giorni e le ore del porto.
         public static TimeZoneInfo FusoOrario { get; } = TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
 
+        // La data del porto in un dato istante.
+        public static DateOnly OggiAl(DateTimeOffset istante) =>
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(istante, FusoOrario).DateTime);
+
         public static DateTimeOffset InizioSlot(DateOnly data, Slot slot)
         {
             var oraLocale = data.ToDateTime(TimeOnly.FromTimeSpan(TimeSpan.FromHours(slot.OraInizio())));
