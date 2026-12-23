@@ -104,7 +104,11 @@ namespace PortPlanner.Tests
             var (id, dipendenteId) = await NuovoTurno(db, Giorno);
             var servizio = ServiziDiTest.Pianificazione(db);
 
-            var anteprima = await servizio.Query(new NonSvoltoAnteprimaQuery(id, DopoIlTurno));
+            var anteprima = await servizio.Query(new NonSvoltoAnteprimaQuery
+            {
+                AssegnazionePersonaId = id,
+                Istante = DopoIlTurno
+            });
             await servizio.Handle(new SegnaNonSvoltoCommand { AssegnazionePersonaId = id, Istante = DopoIlTurno });
             var dopo = await ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
@@ -125,7 +129,11 @@ namespace PortPlanner.Tests
             var (id, _) = await NuovoTurno(db, Oggi.AddDays(3));
 
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
-                ServiziDiTest.Pianificazione(db).Query(new NonSvoltoAnteprimaQuery(id, DopoIlTurno)));
+                ServiziDiTest.Pianificazione(db).Query(new NonSvoltoAnteprimaQuery
+                {
+                    AssegnazionePersonaId = id,
+                    Istante = DopoIlTurno
+                }));
         }
 
         [Fact]

@@ -104,7 +104,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         {
             try
             {
-                var a = await _pianificazione.Query(new NonSvoltoAnteprimaQuery(id, Orologio.Adesso));
+                var a = await _pianificazione.Query(new NonSvoltoAnteprimaQuery
+                {
+                    AssegnazionePersonaId = id,
+                    Istante = Orologio.Adesso
+                });
                 var giorno = a.Data.ToString("ddd d MMM", Italiano);
                 return Json(new
                 {
