@@ -67,11 +67,13 @@ namespace PortPlanner.Web.Areas.Dipendente
                 Istante = istante,
                 IncludiSettimaneDelMese = true
             });
-            var turni = await _turni.Query(new TurniRiepilogoOreQuery(
-                dipendenteId,
-                inizioSettimana < inizioAnno ? inizioSettimana : inizioAnno,
-                fineSettimana > fineAnno ? fineSettimana : fineAnno,
-                istante));
+            var turni = await _turni.Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = dipendenteId,
+                Dal = inizioSettimana < inizioAnno ? inizioSettimana : inizioAnno,
+                Al = fineSettimana > fineAnno ? fineSettimana : fineAnno,
+                Istante = istante
+            });
 
             return View(new OreViewModel
             {

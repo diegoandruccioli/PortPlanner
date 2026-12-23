@@ -93,7 +93,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 { DipendenteId = dipendente.Id, Data = oggi, Istante = istante });
             ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery
                 { DipendenteId = dipendente.Id, Data = oggi, Istante = istante });
-            var turniAnno = await _turni.Query(new TurniRiepilogoOreQuery(dipendente.Id, new DateOnly(oggi.Year, 1, 1), oggi, istante));
+            var turniAnno = await _turni.Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = dipendente.Id,
+                Dal = new DateOnly(oggi.Year, 1, 1),
+                Al = oggi,
+                Istante = istante
+            });
             ViewData["OreSvolteAnno"] = turniAnno.Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore);
             ViewData["AssenzeLavoratore"] = await _assenze.Query(new AssenzeDipendenteQuery { DipendenteId = dipendente.Id });
             ViewData["Preferenze"] = await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = dipendente.Id });

@@ -55,7 +55,13 @@ namespace PortPlanner.Tests
                 a => a.DipendenteId == anna.Id);
             Assert.Equal(assenza.Tipo, membro.Assenza.Tipo);
             Assert.Equal(assenza.Periodo, membro.Assenza.Periodo);
-            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery(anna.Id, oggi.InizioSettimana(), oggi.FineSettimana(), istante));
+            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = anna.Id,
+                Dal = oggi.InizioSettimana(),
+                Al = oggi.FineSettimana(),
+                Istante = istante
+            });
             Assert.Equal(turni.Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore), membro.OreSvolte);
             Assert.Equal(turni.Sum(t => t.Ore), membro.OreAssegnate);
             Assert.True(membro.OreAssegnate > membro.OreSvolte);
