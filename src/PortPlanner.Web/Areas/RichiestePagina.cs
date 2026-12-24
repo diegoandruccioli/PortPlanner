@@ -14,8 +14,12 @@ namespace PortPlanner.Web.Areas
         public Guid? Destinatario { get; set; }
     }
 
-    public record RichiestePagina(ElencoRichiesteDTO Elenco, FiltriRichieste Filtri, bool Supervisore)
+    public class RichiestePagina
     {
+        public ElencoRichiesteDTO Elenco { get; set; }
+        public FiltriRichieste Filtri { get; set; }
+        public bool Supervisore { get; set; }
+
         public static IReadOnlyList<StatoRichiesta> Schede { get; } = new[]
         {
             StatoRichiesta.InAttesa, StatoRichiesta.Accettata, StatoRichiesta.Rifiutata, StatoRichiesta.Scaduta

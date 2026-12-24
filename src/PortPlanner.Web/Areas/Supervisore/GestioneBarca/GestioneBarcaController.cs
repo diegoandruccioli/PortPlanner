@@ -81,6 +81,14 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
     }
 
-    public record DatiGestioneBarca(Guid BarcaId, string Versione, AzioneGestioneBarca Azione,
-        DateOnly? Data, Slot? Slot, Guid? NuovoTeamId, bool Confermato);
+    public class DatiGestioneBarca
+    {
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public AzioneGestioneBarca Azione { get; set; }
+        public DateOnly? Data { get; set; }
+        public Slot? Slot { get; set; }
+        public Guid? NuovoTeamId { get; set; }
+        public bool Confermato { get; set; }
+    }
 }

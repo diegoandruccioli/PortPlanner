@@ -87,5 +87,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
     }
 
-    public record DatiSceltaBarca(Guid BarcaId, string Versione, DateOnly Data, Slot? Slot);
+    public class DatiSceltaBarca
+    {
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot? Slot { get; set; }
+    }
 }

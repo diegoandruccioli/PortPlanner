@@ -127,7 +127,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return await Esegui(cmd, async () =>
             {
                 var esito = await _pianificazione.Handle(cmd);
-                var gettone = _annulla.Registra(UtenteId, new RitiroDaToast(teamId, esito.RichiestaId));
+                var gettone = _annulla.Registra(UtenteId,
+                    new RitiroDaToast { TeamId = teamId, RichiestaId = esito.RichiestaId });
 
                 return new { gettone, esito.CapogruppoDestinatario, esito.TeamDestinatario };
             });
@@ -171,7 +172,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
             }
         }
 
-        private sealed record RitiroDaToast(Guid TeamId, Guid RichiestaId);
+        private sealed class RitiroDaToast
+        {
+            public Guid TeamId { get; set; }
+            public Guid RichiestaId { get; set; }
+        }
 
         // Il browser dice barca, giorno, slot e persone; il team è sempre quello di chi è collegato.
         private async Task<IActionResult> EseguiSulMioTeam<TComando>(TComando cmd, Func<Task<EsitoPersonaDTO>> comando)
