@@ -7,7 +7,12 @@ using Orologio = PortPlanner.Web.Infrastructure.Orologio;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
-    public record ModuloLavoratoreViewModel(Guid? Id, string Team, DatiLavoratore Dati);
+    public class ModuloLavoratoreViewModel
+    {
+        public Guid? Id { get; set; }
+        public string Team { get; set; }
+        public DatiLavoratore Dati { get; set; }
+    }
 
     public partial class UtentiController
     {
@@ -15,7 +20,7 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         [HttpGet]
         public virtual IActionResult Nuovo() =>
-            View("Modulo", new ModuloLavoratoreViewModel(null, null, new DatiLavoratore { DataAssunzione = Oggi }));
+            View("Modulo", new ModuloLavoratoreViewModel { Dati = new DatiLavoratore { DataAssunzione = Oggi } });
 
         [HttpGet]
         public virtual async Task<IActionResult> Modifica(Guid id, DateOnly? settimana)
@@ -97,7 +102,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 dati.TipoContratto = dettaglio.TipoContratto;
                 await CaricaDisponibilita(id.Value, dettaglio.TipoContratto, settimana);
             }
-            return View("Modulo", new ModuloLavoratoreViewModel(id, dettaglio?.Team, dati));
+            return View("Modulo", new ModuloLavoratoreViewModel { Id = id, Team = dettaglio?.Team, Dati = dati });
         }
     }
 }

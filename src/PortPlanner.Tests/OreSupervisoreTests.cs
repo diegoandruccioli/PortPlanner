@@ -87,8 +87,16 @@ namespace PortPlanner.Tests
                 Al = domenica > fineAnno ? domenica : fineAnno,
                 Istante = istante
             });
-            var riepilogo = new RiepilogoIndividualeOreViewModel(
-                persona.Utente.Nome, persona.TipoContratto, lunedi, domenica, dataRiferimento, ore, turni);
+            var riepilogo = new RiepilogoIndividualeOreViewModel
+            {
+                NomeCompleto = persona.Utente.Nome,
+                Contratto = persona.TipoContratto,
+                Lunedi = lunedi,
+                Domenica = domenica,
+                DataRiferimento = dataRiferimento,
+                Ore = ore,
+                Turni = turni
+            };
             Assert.Equal(straordinariAttesi, ore.StraordinariAnno);
             Assert.Equal(anno == 2026 ? 18 : 12, ore.OreSettimana);
             Assert.Equal(anno == 2026 ? 12 : 6, ore.OreMese);
@@ -238,7 +246,16 @@ namespace PortPlanner.Tests
                 Al = domenica,
                 Istante = istante
             });
-            var riepilogo = new RiepilogoIndividualeOreViewModel("Marta Pini", persona.TipoContratto, lunedi, domenica, lunedi, ore, turni);
+            var riepilogo = new RiepilogoIndividualeOreViewModel
+            {
+                NomeCompleto = "Marta Pini",
+                Contratto = persona.TipoContratto,
+                Lunedi = lunedi,
+                Domenica = domenica,
+                DataRiferimento = lunedi,
+                Ore = ore,
+                Turni = turni
+            };
             Assert.Equal(new[] { StatoTurnoRiepilogo.Svolto, StatoTurnoRiepilogo.NonSvolto, StatoTurnoRiepilogo.InCorso, StatoTurnoRiepilogo.Previsto },
                 riepilogo.TurniSettimana.Select(t => t.Stato));
             Assert.Equal(0, riepilogo.TurniSettimana[1].Ore);
