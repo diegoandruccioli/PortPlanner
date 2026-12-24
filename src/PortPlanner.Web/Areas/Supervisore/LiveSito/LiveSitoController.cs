@@ -28,7 +28,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (live == null)
                 return NotFound();
 
-            ViewData["LiveSito"] = new LiveSitoViewModel(live);
+            ViewData["LiveSito"] = new LiveSitoViewModel { Live = live };
             return View("~/Areas/Supervisore/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url));
         }
     }

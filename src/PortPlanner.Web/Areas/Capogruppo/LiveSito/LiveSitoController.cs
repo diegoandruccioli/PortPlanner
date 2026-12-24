@@ -43,8 +43,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
                     Oggi = oggi
                 })
                 : null;
-            ViewData["LiveSito"] = new LiveSitoViewModel(live, live.Turno?.Team.Id == team,
-                gestita == live.BarcaId ? gestita : null);
+            ViewData["LiveSito"] = new LiveSitoViewModel
+            {
+                Live = live,
+                IlTuoTeam = live.Turno?.Team.Id == team,
+                BarcaDaPianificare = gestita == live.BarcaId ? gestita : null
+            };
             return View("~/Areas/Capogruppo/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url, team));
         }
     }
