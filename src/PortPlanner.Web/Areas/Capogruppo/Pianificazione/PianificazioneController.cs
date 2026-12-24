@@ -41,7 +41,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return View(PianificazioneViewModel.Crea(pianificazione, oggi, Identita.TeamNome, new IndirizziPianificazione
             {
                 Slot = (barcaId, data, slot) =>
-                    Url.Action(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, Provenienza.Pianificazione, periodo)),
+                    Url.Action(MVC.Capogruppo.GestioneSlot.Index(
+                        barcaId, data, slot, Provenienza.Pianificazione, periodo)),
                 Barca = barcaId =>
                     Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId, Provenienza.Pianificazione, periodo)),
                 Periodo = data => Url.Action(MVC.Capogruppo.Pianificazione.Index(data.PerIndirizzo()))
