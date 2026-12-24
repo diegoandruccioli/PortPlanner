@@ -12,20 +12,61 @@ namespace PortPlanner.Services.Richieste
 {
     public enum GiorniRichieste { Prossimi7, Oggi, Prossimi31, Tutti }
 
-    public record RichiesteRicevuteQuery(Guid? CapogruppoId, DateTimeOffset Istante,
-        StatoRichiesta Stato = StatoRichiesta.InAttesa, GiorniRichieste Giorni = GiorniRichieste.Prossimi7,
-        string Persona = null, Guid? TeamRichiedente = null, Guid? TeamPersona = null, Guid? Destinatario = null);
+    public class RichiesteRicevuteQuery
+    {
+        public Guid? CapogruppoId { get; set; }
+        public DateTimeOffset Istante { get; set; }
+        public StatoRichiesta Stato { get; set; } = StatoRichiesta.InAttesa;
+        public GiorniRichieste Giorni { get; set; } = GiorniRichieste.Prossimi7;
+        public string Persona { get; set; }
+        public Guid? TeamRichiedente { get; set; }
+        public Guid? TeamPersona { get; set; }
+        public Guid? Destinatario { get; set; }
+    }
 
-    public record ContaRichiesteInAttesaQuery(Guid? CapogruppoId);
-    public record OpzioneRichiestaDTO(Guid Id, string Nome);
-    public record RigaRichiestaDTO(Guid Id, string Persona, Ruolo Ruolo, string TeamPersona, string TeamRichiedente,
-        string Richiedente, bool InviataDalSupervisore, string Destinatario, string TeamDestinatario,
-        string Barca, string Sito, DateOnly Data, Slot Slot, StatoRichiesta Stato, string Decisore,
-        bool DecisaDalSupervisore, DateTimeOffset? DecisaIl, AssenzaDelGiornoDTO AssenzaDestinatario,
-        bool TurnoSovrapposto, IReadOnlyList<string> Avvisi);
-    public record ElencoRichiesteDTO(IReadOnlyList<RigaRichiestaDTO> Righe, IReadOnlyDictionary<StatoRichiesta, int> Contatori,
-        IReadOnlyList<OpzioneRichiestaDTO> TeamRichiedenti, IReadOnlyList<OpzioneRichiestaDTO> TeamPersone,
-        IReadOnlyList<OpzioneRichiestaDTO> Destinatari);
+    public class ContaRichiesteInAttesaQuery
+    {
+        public Guid? CapogruppoId { get; set; }
+    }
+
+    public class OpzioneRichiestaDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+    }
+
+    public class RigaRichiestaDTO
+    {
+        public Guid Id { get; set; }
+        public string Persona { get; set; }
+        public Ruolo Ruolo { get; set; }
+        public string TeamPersona { get; set; }
+        public string TeamRichiedente { get; set; }
+        public string Richiedente { get; set; }
+        public bool InviataDalSupervisore { get; set; }
+        public string Destinatario { get; set; }
+        public string TeamDestinatario { get; set; }
+        public string Barca { get; set; }
+        public string Sito { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public StatoRichiesta Stato { get; set; }
+        public string Decisore { get; set; }
+        public bool DecisaDalSupervisore { get; set; }
+        public DateTimeOffset? DecisaIl { get; set; }
+        public AssenzaDelGiornoDTO AssenzaDestinatario { get; set; }
+        public bool TurnoSovrapposto { get; set; }
+        public IReadOnlyList<string> Avvisi { get; set; }
+    }
+
+    public class ElencoRichiesteDTO
+    {
+        public IReadOnlyList<RigaRichiestaDTO> Righe { get; set; }
+        public IReadOnlyDictionary<StatoRichiesta, int> Contatori { get; set; }
+        public IReadOnlyList<OpzioneRichiestaDTO> TeamRichiedenti { get; set; }
+        public IReadOnlyList<OpzioneRichiestaDTO> TeamPersone { get; set; }
+        public IReadOnlyList<OpzioneRichiestaDTO> Destinatari { get; set; }
+    }
 
     public partial class RichiesteService
     {
@@ -44,7 +85,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<ElencoRichiesteDTO> Query(RichiesteRicevuteQuery qry)
         {
-            var oggi = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(qry.Istante, RichiesteTempo.FusoOrario).DateTime);
+            var oggi = RichiesteTempo.OggiAl(qry.Istante);
             var accessibili = RichiesteVisibili(qry.CapogruppoId);
             var scelte = await accessibili.Select(r => new
             {
@@ -114,19 +155,52 @@ namespace PortPlanner.Services.Richieste
                 var avvisi = !qry.CapogruppoId.HasValue && r.Stato == StatoRichiesta.InAttesa && r.DipendenteId is Guid persona
                     ? await AvvisiService.ValutaVincoli(_validazione, persona, r.Data, r.Slot, qry.Istante)
                     : new List<string>();
-                righe.Add(new(r.Id, r.Persona?.NomeCompleto ?? "Persona non più disponibile", r.Ruolo, r.TeamPersona,
-                    r.TeamRichiedente, r.Richiedente?.NomeCompleto, r.Richiedente?.IsSupervisore == true,
-                    r.Destinatario?.NomeCompleto, r.TeamDestinatario, r.Barca, r.Sito, r.Data, r.Slot, r.Stato,
-                    r.Decisore?.NomeCompleto, r.Decisore?.IsSupervisore == true, r.DecisaIl,
-                    assenze.FirstOrDefault(a => a.DipendenteId == r.Capogruppo),
-                    sovrapposizioni.Contains((r.DipendenteId.GetValueOrDefault(), r.TeamPersonaId.GetValueOrDefault(), r.Data, r.Slot)), avvisi));
+                righe.Add(new RigaRichiestaDTO
+                {
+                    Id = r.Id,
+                    Persona = r.Persona?.NomeCompleto ?? "Persona non più disponibile",
+                    Ruolo = r.Ruolo,
+                    TeamPersona = r.TeamPersona,
+                    TeamRichiedente = r.TeamRichiedente,
+                    Richiedente = r.Richiedente?.NomeCompleto,
+                    InviataDalSupervisore = r.Richiedente?.IsSupervisore == true,
+                    Destinatario = r.Destinatario?.NomeCompleto,
+                    TeamDestinatario = r.TeamDestinatario,
+                    Barca = r.Barca,
+                    Sito = r.Sito,
+                    Data = r.Data,
+                    Slot = r.Slot,
+                    Stato = r.Stato,
+                    Decisore = r.Decisore?.NomeCompleto,
+                    DecisaDalSupervisore = r.Decisore?.IsSupervisore == true,
+                    DecisaIl = r.DecisaIl,
+                    AssenzaDestinatario = assenze.FirstOrDefault(a => a.DipendenteId == r.Capogruppo),
+                    TurnoSovrapposto = sovrapposizioni.Contains(
+                        (r.DipendenteId.GetValueOrDefault(), r.TeamPersonaId.GetValueOrDefault(), r.Data, r.Slot)),
+                    Avvisi = avvisi
+                });
             }
 
-            return new(righe, contatori,
-                Opzioni(scelte.Select(r => new OpzioneRichiestaDTO(r.TeamRichiedente, r.NomeRichiedente))),
-                Opzioni(scelte.Select(r => new OpzioneRichiestaDTO(r.TeamPersona.GetValueOrDefault(), r.NomeTeamPersona))),
-                Opzioni(scelte.Select(r => new OpzioneRichiestaDTO(r.DestinatarioId.GetValueOrDefault(),
-                    new Utente { Nome = r.NomeDestinatario, Cognome = r.CognomeDestinatario }.NomeCompleto))));
+            return new ElencoRichiesteDTO
+            {
+                Righe = righe,
+                Contatori = contatori,
+                TeamRichiedenti = Opzioni(scelte.Select(r => new OpzioneRichiestaDTO
+                {
+                    Id = r.TeamRichiedente,
+                    Nome = r.NomeRichiedente
+                })),
+                TeamPersone = Opzioni(scelte.Select(r => new OpzioneRichiestaDTO
+                {
+                    Id = r.TeamPersona.GetValueOrDefault(),
+                    Nome = r.NomeTeamPersona
+                })),
+                Destinatari = Opzioni(scelte.Select(r => new OpzioneRichiestaDTO
+                {
+                    Id = r.DestinatarioId.GetValueOrDefault(),
+                    Nome = new Utente { Nome = r.NomeDestinatario, Cognome = r.CognomeDestinatario }.NomeCompleto
+                }))
+            };
         }
 
         private static List<OpzioneRichiestaDTO> Opzioni(IEnumerable<OpzioneRichiestaDTO> opzioni) =>

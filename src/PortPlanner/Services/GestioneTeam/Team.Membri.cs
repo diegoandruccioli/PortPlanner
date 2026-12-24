@@ -22,7 +22,11 @@ namespace PortPlanner.Services.GestioneTeam
         public string Mittente { get; set; }
     }
 
-    public record EsitoAppartenenzaTeam(Guid? TeamSelezionatoId, string Messaggio);
+    public class EsitoAppartenenzaTeam
+    {
+        public Guid? TeamSelezionatoId { get; set; }
+        public string Messaggio { get; set; }
+    }
 
     public partial class TeamService
     {
@@ -97,7 +101,11 @@ namespace PortPlanner.Services.GestioneTeam
                             .Where(p => p.DipendenteId == persona.Id))
                             assegnato.TeamDipendenteDopoId = destinazione?.Id;
                     });
-                return new EsitoAppartenenzaTeam(destinazione?.Id, $"{provenienza.Nome} eliminato");
+                return new EsitoAppartenenzaTeam
+                {
+                    TeamSelezionatoId = destinazione?.Id,
+                    Messaggio = $"{provenienza.Nome} eliminato"
+                };
             }
 
             var undo = new TeamUndoSnapshot
@@ -124,7 +132,11 @@ namespace PortPlanner.Services.GestioneTeam
             Completa(undo);
             await _dbContext.SaveChangesAsync();
             dopoSalvataggio?.Invoke(undo);
-            return new EsitoAppartenenzaTeam(destinazione?.Id ?? provenienza.Id, messaggio);
+            return new EsitoAppartenenzaTeam
+            {
+                TeamSelezionatoId = destinazione?.Id ?? provenienza.Id,
+                Messaggio = messaggio
+            };
         }
 
         private async Task<Team> CaricaTeamAttivo(Guid? id, Guid? versione)

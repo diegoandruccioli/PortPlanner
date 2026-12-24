@@ -80,8 +80,13 @@ namespace PortPlanner.Tests
             });
             var inizioAnno = new DateOnly(dataRiferimento.Year, 1, 1);
             var fineAnno = new DateOnly(dataRiferimento.Year, 12, 31);
-            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery(persona.Id,
-                lunedi < inizioAnno ? lunedi : inizioAnno, domenica > fineAnno ? domenica : fineAnno, istante));
+            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = persona.Id,
+                Dal = lunedi < inizioAnno ? lunedi : inizioAnno,
+                Al = domenica > fineAnno ? domenica : fineAnno,
+                Istante = istante
+            });
             var riepilogo = new RiepilogoIndividualeOreViewModel(
                 persona.Utente.Nome, persona.TipoContratto, lunedi, domenica, dataRiferimento, ore, turni);
             Assert.Equal(straordinariAttesi, ore.StraordinariAnno);
@@ -167,10 +172,13 @@ namespace PortPlanner.Tests
             persona.AnnoStraordinariPregressi = Oggi.Year;
             await db.SaveChangesAsync();
             var validazione = ServiziDiTest.Validazione(db);
-            Assert.DoesNotContain(persona.Id, await validazione.Query(new ViciniAlLimiteStraordinariQuery(Oggi.Year)));
+            Assert.DoesNotContain(persona.Id, await validazione.Query(new ViciniAlLimiteStraordinariQuery
+            {
+                Anno = Oggi.Year
+            }));
             persona.StraordinariPregressi++;
             await db.SaveChangesAsync();
-            var ids = await validazione.Query(new ViciniAlLimiteStraordinariQuery(Oggi.Year));
+            var ids = await validazione.Query(new ViciniAlLimiteStraordinariQuery { Anno = Oggi.Year });
             var anagrafica = ServiziDiTest.Anagrafica(db);
             var elenco = await anagrafica.Query(new ElencoDipendentiQuery { DipendenteIds = ids, Oggi = Oggi });
             Assert.Contains(elenco.Dipendenti, d => d.Id == persona.Id);
@@ -223,7 +231,13 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = persona.Id, Data = lunedi, Istante = istante, IncludiSettimaneDelMese = true
             });
-            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery(persona.Id, lunedi, domenica, istante));
+            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = persona.Id,
+                Dal = lunedi,
+                Al = domenica,
+                Istante = istante
+            });
             var riepilogo = new RiepilogoIndividualeOreViewModel("Marta Pini", persona.TipoContratto, lunedi, domenica, lunedi, ore, turni);
             Assert.Equal(new[] { StatoTurnoRiepilogo.Svolto, StatoTurnoRiepilogo.NonSvolto, StatoTurnoRiepilogo.InCorso, StatoTurnoRiepilogo.Previsto },
                 riepilogo.TurniSettimana.Select(t => t.Stato));
@@ -257,7 +271,10 @@ namespace PortPlanner.Tests
             Assert.Equal(18, ore.OreMese);
             Assert.Equal(6, ore.StraordinariAnno);
             Assert.Equal(6, ore.StraordinariPerMese[0]);
-            Assert.Equal(new SettimanaOreDTO(lunedi, 18, 6), Assert.Single(ore.SettimaneDelMese));
+            var settimana = Assert.Single(ore.SettimaneDelMese);
+            Assert.Equal(lunedi, settimana.Lunedi);
+            Assert.Equal(18, settimana.Ore);
+            Assert.Equal(6, settimana.Straordinari);
         }
     }
 }

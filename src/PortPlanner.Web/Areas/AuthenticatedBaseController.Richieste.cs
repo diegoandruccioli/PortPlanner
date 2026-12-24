@@ -16,7 +16,10 @@ namespace PortPlanner.Web.Areas
         protected async Task PreparaRichieste(Guid? capogruppo)
         {
             var scadenza = await Richieste.Handle(new ScadiRichiesteCommand { Istante = Orologio.Adesso });
-            ViewData["RichiesteInAttesa"] = await Richieste.Query(new ContaRichiesteInAttesaQuery(capogruppo));
+            ViewData["RichiesteInAttesa"] = await Richieste.Query(new ContaRichiesteInAttesaQuery
+            {
+                CapogruppoId = capogruppo
+            });
             if (scadenza.Richieste.Count > 0)
                 await Pubblica(new AvvisiCambiatiEvent());
         }
@@ -28,8 +31,17 @@ namespace PortPlanner.Web.Areas
             if (!Enum.IsDefined(filtri.Giorni))
                 filtri.Giorni = GiorniRichieste.Prossimi7;
 
-            var elenco = await Richieste.Query(new RichiesteRicevuteQuery(capogruppo, Orologio.Adesso,
-                filtri.Stato, filtri.Giorni, filtri.Persona, filtri.TeamRichiedente, filtri.TeamPersona, filtri.Destinatario));
+            var elenco = await Richieste.Query(new RichiesteRicevuteQuery
+            {
+                CapogruppoId = capogruppo,
+                Istante = Orologio.Adesso,
+                Stato = filtri.Stato,
+                Giorni = filtri.Giorni,
+                Persona = filtri.Persona,
+                TeamRichiedente = filtri.TeamRichiedente,
+                TeamPersona = filtri.TeamPersona,
+                Destinatario = filtri.Destinatario
+            });
             return View("Index", new RichiestePagina(elenco, filtri, !capogruppo.HasValue));
         }
 

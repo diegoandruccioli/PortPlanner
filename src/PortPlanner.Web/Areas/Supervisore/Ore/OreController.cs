@@ -47,7 +47,10 @@ namespace PortPlanner.Web.Areas.Supervisore
             var lunedi = dataSelezionata.InizioSettimana();
             var domenica = lunedi.AddDays(6);
             var dataRiferimento = oggi >= lunedi && oggi <= domenica ? oggi : lunedi;
-            var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery(dataRiferimento.Year)) : null;
+            var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery
+            {
+                Anno = dataRiferimento.Year
+            }) : null;
             var elenco = await _anagrafica.Query(new ElencoDipendentiQuery
             {
                 Ricerca = ricerca, TipoContratto = tipoContratto, DipendenteIds = ids, Pagina = pagina, Oggi = oggi
@@ -81,8 +84,13 @@ namespace PortPlanner.Web.Areas.Supervisore
             });
             var inizioAnno = new DateOnly(dataRiferimento.Year, 1, 1);
             var fineAnno = new DateOnly(dataRiferimento.Year, 12, 31);
-            var turni = await _turni.Query(new TurniRiepilogoOreQuery(dettaglio.Id,
-                lunedi < inizioAnno ? lunedi : inizioAnno, domenica > fineAnno ? domenica : fineAnno, istante));
+            var turni = await _turni.Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = dettaglio.Id,
+                Dal = lunedi < inizioAnno ? lunedi : inizioAnno,
+                Al = domenica > fineAnno ? domenica : fineAnno,
+                Istante = istante
+            });
             return View(modello with
             {
                 Riepilogo = new RiepilogoIndividualeOreViewModel(dettaglio.NomeCompleto, dettaglio.TipoContratto,

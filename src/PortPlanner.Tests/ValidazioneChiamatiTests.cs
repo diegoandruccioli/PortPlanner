@@ -100,7 +100,12 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_contratto_scaduto_e_un_avviso_forte_ma_il_giorno_di_fine_vale_ancora()
         {
-            var validita = new ValiditaPersona(Giorno.AddYears(-1), Giorno, new List<Services.Assenze.AssenzaDelGiornoDTO>());
+            var validita = new ValiditaPersona
+            {
+                Inizio = Giorno.AddYears(-1),
+                Fine = Giorno,
+                Assenze = new List<Services.Assenze.AssenzaDelGiornoDTO>()
+            };
 
             Assert.Empty(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false));
 
@@ -113,7 +118,11 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_contratto_non_ancora_iniziato_e_un_avviso_forte()
         {
-            var validita = new ValiditaPersona(Giorno, null, new List<Services.Assenze.AssenzaDelGiornoDTO>());
+            var validita = new ValiditaPersona
+            {
+                Inizio = Giorno,
+                Assenze = new List<Services.Assenze.AssenzaDelGiornoDTO>()
+            };
 
             var avviso = Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno.AddDays(-1), turnoAssegnato: false));
             Assert.Equal(TipoAvviso.ContrattoNonValido, avviso.Tipo);
@@ -128,7 +137,7 @@ namespace PortPlanner.Tests
             {
                 new() { Tipo = TipoAssenza.Ferie, Dal = Giorno, Al = Giorno.AddDays(4) }
             };
-            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+            var validita = new ValiditaPersona { Inizio = Giorno.AddYears(-1), Assenze = assenze };
 
             var candidato = Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false));
             var assegnato = Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: true));
@@ -149,7 +158,7 @@ namespace PortPlanner.Tests
                 new() { Tipo = TipoAssenza.Ferie, Dal = Giorno, Al = Giorno.AddDays(9) },
                 new() { Tipo = TipoAssenza.Malattia, Dal = Giorno, Al = Giorno }
             };
-            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+            var validita = new ValiditaPersona { Inizio = Giorno.AddYears(-1), Assenze = assenze };
 
             Assert.StartsWith("In malattia", Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo);
         }
@@ -157,7 +166,11 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_primo_giorno_di_contratto_non_da_avvisi()
         {
-            var validita = new ValiditaPersona(Giorno, null, new List<Services.Assenze.AssenzaDelGiornoDTO>());
+            var validita = new ValiditaPersona
+            {
+                Inizio = Giorno,
+                Assenze = new List<Services.Assenze.AssenzaDelGiornoDTO>()
+            };
 
             Assert.Empty(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false));
         }
@@ -165,7 +178,11 @@ namespace PortPlanner.Tests
         [Fact]
         public void Senza_data_di_fine_il_contratto_non_scade_mai()
         {
-            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, new List<Services.Assenze.AssenzaDelGiornoDTO>());
+            var validita = new ValiditaPersona
+            {
+                Inizio = Giorno.AddYears(-1),
+                Assenze = new List<Services.Assenze.AssenzaDelGiornoDTO>()
+            };
 
             Assert.Empty(RegoleContrattuali.ValutaValidita(validita, Giorno.AddYears(50), turnoAssegnato: false));
         }
@@ -182,7 +199,7 @@ namespace PortPlanner.Tests
             };
             if (invertiOrdine)
                 assenze.Reverse();
-            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+            var validita = new ValiditaPersona { Inizio = Giorno.AddYears(-1), Assenze = assenze };
 
             var testo = Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo;
 
@@ -197,7 +214,7 @@ namespace PortPlanner.Tests
                 new() { Tipo = TipoAssenza.Malattia, Dal = Giorno, Al = Giorno.AddDays(1) },
                 new() { Tipo = TipoAssenza.Malattia, Dal = Giorno, Al = Giorno.AddDays(6) }
             };
-            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+            var validita = new ValiditaPersona { Inizio = Giorno.AddYears(-1), Assenze = assenze };
 
             var testo = Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo;
 
@@ -211,7 +228,7 @@ namespace PortPlanner.Tests
             {
                 new() { Tipo = TipoAssenza.Ferie, Dal = Giorno.AddDays(-4), Al = Giorno }
             };
-            var validita = new ValiditaPersona(Giorno.AddYears(-1), null, assenze);
+            var validita = new ValiditaPersona { Inizio = Giorno.AddYears(-1), Assenze = assenze };
 
             Assert.Equal("In ferie 21 – 25 nov", Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: false)).Testo);
             Assert.Equal("In ferie 21 – 25 nov · turno scoperto", Assert.Single(RegoleContrattuali.ValutaValidita(validita, Giorno, turnoAssegnato: true)).Testo);

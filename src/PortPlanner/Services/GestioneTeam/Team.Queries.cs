@@ -38,7 +38,12 @@ namespace PortPlanner.Services.GestioneTeam
         public List<TeamMembroDTO> Membri { get; set; } = new();
     }
 
-    public record RichiestaBloccanteDTO(StatoRichiesta Stato, DateOnly Data, Slot Slot);
+    public class RichiestaBloccanteDTO
+    {
+        public StatoRichiesta Stato { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+    }
 
     public class TeamMembroDTO
     {
@@ -75,7 +80,7 @@ namespace PortPlanner.Services.GestioneTeam
                 var richiesteTeam = richieste.Where(r => r.TeamRichiedenteId == t.Id).ToList();
                 var bloccanti = richiesteTeam.Where(r => RichiesteTempo.BloccaEliminazioneTeam(r, qry.Istante))
                     .OrderBy(r => r.Data).ThenBy(r => r.Slot)
-                    .Select(r => new RichiestaBloccanteDTO(r.Stato, r.Data, r.Slot)).ToList();
+                    .Select(r => new RichiestaBloccanteDTO { Stato = r.Stato, Data = r.Data, Slot = r.Slot }).ToList();
 
                 return new TeamElencoDTO
                 {
@@ -151,10 +156,30 @@ namespace PortPlanner.Services.GestioneTeam
         public Ruolo Ruolo { get; set; }
     }
 
-    public record DatiMembriTeamQuery(DateOnly DataRiferimento, DateTimeOffset Istante);
-    public record TurnoMembroDTO(DateOnly Data, Slot Slot, string Barca, Guid TeamId);
-    public record CandidatoMembroDTO(Guid Id, string Nome, Guid? TeamId, Ruolo Ruolo,
-        bool IdoneoCapogruppo, PatenteRuoloDTO Patente, List<TurnoMembroDTO> TurniFuturi);
+    public class DatiMembriTeamQuery
+    {
+        public DateOnly DataRiferimento { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
+
+    public class TurnoMembroDTO
+    {
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public string Barca { get; set; }
+        public Guid TeamId { get; set; }
+    }
+
+    public class CandidatoMembroDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public Guid? TeamId { get; set; }
+        public Ruolo Ruolo { get; set; }
+        public bool IdoneoCapogruppo { get; set; }
+        public PatenteRuoloDTO Patente { get; set; }
+        public List<TurnoMembroDTO> TurniFuturi { get; set; }
+    }
 
     public partial class TeamService
     {
@@ -173,10 +198,22 @@ namespace PortPlanner.Services.GestioneTeam
                 }).ToListAsync();
             var perPersona = turni.Where(t => RichiesteTempo.InizioSlot(t.Data, t.Slot) > qry.Istante)
                 .OrderBy(t => t.Data).ThenBy(t => t.Slot).ThenBy(t => t.Nome).ToLookup(t => t.DipendenteId);
-            return persone.Select(p => new CandidatoMembroDTO(p.Id, p.Utente.NomeCompleto, p.TeamId, p.RuoloPrincipale,
-                    p.TipoContratto == TipoContratto.AContratto,
-                    PianificazioneService.PatentePer(p, p.RuoloPrincipale, qry.DataRiferimento),
-                    perPersona[p.Id].Select(t => new TurnoMembroDTO(t.Data, t.Slot, t.Nome, t.TeamId)).ToList()))
+            return persone.Select(p => new CandidatoMembroDTO
+            {
+                Id = p.Id,
+                Nome = p.Utente.NomeCompleto,
+                TeamId = p.TeamId,
+                Ruolo = p.RuoloPrincipale,
+                IdoneoCapogruppo = p.TipoContratto == TipoContratto.AContratto,
+                Patente = PianificazioneService.PatentePer(p, p.RuoloPrincipale, qry.DataRiferimento),
+                TurniFuturi = perPersona[p.Id].Select(t => new TurnoMembroDTO
+                {
+                    Data = t.Data,
+                    Slot = t.Slot,
+                    Barca = t.Nome,
+                    TeamId = t.TeamId
+                }).ToList()
+            })
                 .OrderBy(p => p.TeamId.HasValue)
                 .ThenBy(p => PianificazioneService.GruppoPatente(p.Patente)).ToList();
         }

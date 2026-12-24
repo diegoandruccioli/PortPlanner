@@ -37,7 +37,13 @@ namespace PortPlanner.Tests
                 Turno(barca.Id, paolo, oggi, Slot.Dalle6Alle12));
             await db.SaveChangesAsync();
 
-            var risultato = await ServiziDiTest.Team(db).Query(new TeamCapogruppoQuery(anna.TeamId.Value, anna.Id, oggi, istante));
+            var risultato = await ServiziDiTest.Team(db).Query(new TeamCapogruppoQuery
+            {
+                TeamId = anna.TeamId.Value,
+                CapogruppoId = anna.Id,
+                Oggi = oggi,
+                Istante = istante
+            });
             var membriAttesi = await db.Dipendenti.Include(d => d.Utente).Where(d => d.TeamId == anna.TeamId).ToListAsync();
             Assert.Equal(membriAttesi.Select(d => d.Utente.NomeCompleto).Order(),
                 risultato.Membri.Select(m => m.Nome).Order());
@@ -55,14 +61,26 @@ namespace PortPlanner.Tests
                 a => a.DipendenteId == anna.Id);
             Assert.Equal(assenza.Tipo, membro.Assenza.Tipo);
             Assert.Equal(assenza.Periodo, membro.Assenza.Periodo);
-            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery(anna.Id, oggi.InizioSettimana(), oggi.FineSettimana(), istante));
+            var turni = await ServiziDiTest.Turni(db).Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = anna.Id,
+                Dal = oggi.InizioSettimana(),
+                Al = oggi.FineSettimana(),
+                Istante = istante
+            });
             Assert.Equal(turni.Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore), membro.OreSvolte);
             Assert.Equal(turni.Sum(t => t.Ore), membro.OreAssegnate);
             Assert.True(membro.OreAssegnate > membro.OreSvolte);
             Assert.Contains(turni, t => t.Stato == StatoTurnoRiepilogo.NonSvolto && t.Ore == 0);
 
             var altroTeam = await db.Team.FirstAsync(t => t.Id != anna.TeamId);
-            Assert.Null(await ServiziDiTest.Team(db).Query(new TeamCapogruppoQuery(altroTeam.Id, anna.Id, oggi, istante)));
+            Assert.Null(await ServiziDiTest.Team(db).Query(new TeamCapogruppoQuery
+            {
+                TeamId = altroTeam.Id,
+                CapogruppoId = anna.Id,
+                Oggi = oggi,
+                Istante = istante
+            }));
         }
 
         private static AssegnazioneTeam Turno(Guid barcaId, Dipendente persona, DateOnly data, Slot slot, bool nonSvolto = false) =>

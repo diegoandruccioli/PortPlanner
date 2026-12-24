@@ -100,9 +100,21 @@ namespace PortPlanner.Tests
                 IncludiSettimaneDelMese = true
             });
             var turniSettimana = await ServiziDiTest.Turni(Db).Query(
-                new TurniRiepilogoOreQuery(dipendente.Id, inizioSettimana, fineSettimana, istante));
+                new TurniRiepilogoOreQuery
+                {
+                    DipendenteId = dipendente.Id,
+                    Dal = inizioSettimana,
+                    Al = fineSettimana,
+                    Istante = istante
+                });
             var turniMese = await ServiziDiTest.Turni(Db).Query(
-                new TurniRiepilogoOreQuery(dipendente.Id, inizioMese, fineMese, istante));
+                new TurniRiepilogoOreQuery
+                {
+                    DipendenteId = dipendente.Id,
+                    Dal = inizioMese,
+                    Al = fineMese,
+                    Istante = istante
+                });
             var giornateSettimana = turniSettimana
                 .Where(t => t.Stato != StatoTurnoRiepilogo.NonSvolto).Select(t => t.Data).Distinct().Count();
             var giornateMese = turniMese

@@ -13,7 +13,10 @@ namespace PortPlanner.Services.Shared
     }
 
     // I dati di adesso di chi è già collegato, per tenere aggiornato il cookie.
-    public record AccountCollegatoQuery(Guid UtenteId);
+    public class AccountCollegatoQuery
+    {
+        public Guid UtenteId { get; set; }
+    }
 
     // Chi ha fatto il login: i dati che finiscono nel cookie.
     public class UtenteAutenticatoDTO

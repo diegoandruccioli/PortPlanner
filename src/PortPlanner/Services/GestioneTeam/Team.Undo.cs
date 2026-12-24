@@ -436,7 +436,7 @@ namespace PortPlanner.Services.GestioneTeam
                     foreach (var proprieta in prima.Properties.Where(p => !voce.Property(p.Name).IsModified))
                         dopo[proprieta] = prima[proprieta];
                 }
-                righe.Add(new RigaUndo(voce, prima, dopo));
+                righe.Add(new RigaUndo { Voce = voce, Prima = prima, Dopo = dopo });
             }
 
             try
@@ -469,7 +469,12 @@ namespace PortPlanner.Services.GestioneTeam
             }
         }
 
-        private sealed record RigaUndo(EntityEntry Voce, PropertyValues Prima, PropertyValues Dopo);
+        private sealed class RigaUndo
+        {
+            public EntityEntry Voce { get; set; }
+            public PropertyValues Prima { get; set; }
+            public PropertyValues Dopo { get; set; }
+        }
 
         private static bool ValoriUguali(PropertyValues osservati, PropertyValues attesi) =>
             osservati == null || attesi == null ? osservati == attesi

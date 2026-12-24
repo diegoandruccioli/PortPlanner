@@ -104,8 +104,11 @@ namespace PortPlanner.Services.Anagrafica
             var bloccante = team != null && team.CapogruppoId == d.Id && nuovoTipo == TipoContratto.AChiamata
                 ? team.Nome
                 : null;
-            var contrattoIpotetico = new DatiContratto(nuovoTipo,
-                nuovoTipo == TipoContratto.AContratto ? 36 : null);
+            var contrattoIpotetico = new DatiContratto
+            {
+                Tipo = nuovoTipo,
+                OreSettimanali = nuovoTipo == TipoContratto.AContratto ? 36 : null
+            };
             var turniAnteprima = await _validazione.Query(new AvvisiTurniFuturiQuery
             {
                 DipendenteId = d.Id,
@@ -162,8 +165,11 @@ namespace PortPlanner.Services.Anagrafica
                 throw new InvalidOperationException(
                     $"Per passare {d.Utente.NomeCompleto} a chiamata scegli prima un nuovo capogruppo del {team.Nome}.");
 
-            var contrattoIpotetico = new DatiContratto(cmd.NuovoTipo,
-                cmd.NuovoTipo == TipoContratto.AContratto ? cmd.OreSettimanali : null);
+            var contrattoIpotetico = new DatiContratto
+            {
+                Tipo = cmd.NuovoTipo,
+                OreSettimanali = cmd.NuovoTipo == TipoContratto.AContratto ? cmd.OreSettimanali : null
+            };
             var turniAnteprima = await _validazione.Query(new AvvisiTurniFuturiQuery
             {
                 DipendenteId = d.Id,

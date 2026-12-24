@@ -233,7 +233,11 @@ namespace PortPlanner.Tests
             var team = TeamSeed(db, "Team 2");
             persona.TipoContratto = TipoContratto.AChiamata;
             await db.SaveChangesAsync();
-            var candidati = await servizio.Query(new DatiMembriTeamQuery(Oggi, RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)));
+            var candidati = await servizio.Query(new DatiMembriTeamQuery
+            {
+                DataRiferimento = Oggi,
+                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
+            });
             Assert.False(candidati.Single(c => c.Id == persona.Id).IdoneoCapogruppo);
             Assert.DoesNotContain(await servizio.PersoneSenzaTeam(), p => p.Id == persona.Id);
             await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
@@ -670,7 +674,9 @@ namespace PortPlanner.Tests
             if (blocca)
             {
                 var riga = Assert.Single(anteprima.RichiesteBloccanti);
-                Assert.Equal(new RichiestaBloccanteDTO(stato, richiesta.Data, richiesta.Slot), riga);
+                Assert.Equal(stato, riga.Stato);
+                Assert.Equal(richiesta.Data, riga.Data);
+                Assert.Equal(richiesta.Slot, riga.Slot);
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     servizio.Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = prima.Istante }));
             }
