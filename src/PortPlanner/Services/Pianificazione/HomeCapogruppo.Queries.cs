@@ -45,10 +45,23 @@ namespace PortPlanner.Services.Pianificazione
         public List<PostoDTO> Dove { get; set; }
     }
 
-    public record PostoDTO(Guid SitoId, string Sito, Guid BarcaId, string Barca);
+    public class PostoDTO
+    {
+        public Guid SitoId { get; set; }
+        public string Sito { get; set; }
+        public Guid BarcaId { get; set; }
+        public string Barca { get; set; }
+    }
 
     // Il conteggio vale per tutta la permanenza della barca, non solo per i giorni della griglia.
-    public record DaPianificareDTO(Guid BarcaId, string Barca, string Sito, DateOnly Arrivo, int SlotDaScegliere);
+    public class DaPianificareDTO
+    {
+        public Guid BarcaId { get; set; }
+        public string Barca { get; set; }
+        public string Sito { get; set; }
+        public DateOnly Arrivo { get; set; }
+        public int SlotDaScegliere { get; set; }
+    }
 
     public class SitoCapogruppoDTO
     {
@@ -66,7 +79,14 @@ namespace PortPlanner.Services.Pianificazione
         public List<GiornoCapogruppoDTO> Giorni { get; set; }
     }
 
-    public record BarcaCapogruppoDTO(Guid Id, string Nome, DateOnly Arrivo, DateOnly Partenza, bool GestitaDalTeam);
+    public class BarcaCapogruppoDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public DateOnly Arrivo { get; set; }
+        public DateOnly Partenza { get; set; }
+        public bool GestitaDalTeam { get; set; }
+    }
 
     public class GiornoCapogruppoDTO
     {
@@ -92,7 +112,12 @@ namespace PortPlanner.Services.Pianificazione
     }
 
     // Di un altro team si conosce solo il nome, e solo sulle barche gestite.
-    public record SegmentoDTO(Slot Slot, StatoSegmento Stato, string AltroTeam = null);
+    public class SegmentoDTO
+    {
+        public Slot Slot { get; set; }
+        public StatoSegmento Stato { get; set; }
+        public string AltroTeam { get; set; }
+    }
 
     public partial class PianificazioneService
     {
@@ -152,7 +177,7 @@ namespace PortPlanner.Services.Pianificazione
 
                 var bloccato = barca?.SlotNonLavorativi.Any(x => x.Data == data && x.Slot == slot) == true;
                 var (stato, altroTeam) = SegmentoDelTeam(qry.TeamId, barca != null && GestitaDalTeam(barca), assegnazione, bloccato, Iniziato(data, slot));
-                return new(slot, stato, altroTeam);
+                return new SegmentoDTO { Slot = slot, Stato = stato, AltroTeam = altroTeam };
             }
 
             var nomiSiti = siti.ToDictionary(s => s.Id, s => s.Nome);
@@ -169,7 +194,13 @@ namespace PortPlanner.Services.Pianificazione
                     Slot = g.Key.Slot,
                     Dove = siti
                         .SelectMany(s => g.Where(x => x.Barca.SitoId == s.Id))
-                        .Select(x => new PostoDTO(x.Barca.SitoId, nomiSiti[x.Barca.SitoId], x.Barca.Id, x.Barca.Nome))
+                        .Select(x => new PostoDTO
+                        {
+                            SitoId = x.Barca.SitoId,
+                            Sito = nomiSiti[x.Barca.SitoId],
+                            BarcaId = x.Barca.Id,
+                            Barca = x.Barca.Nome
+                        })
                         .ToList()
                 })
                 .ToList();
@@ -186,7 +217,14 @@ namespace PortPlanner.Services.Pianificazione
                         .SelectMany(i => Enum.GetValues<Slot>().Select(s => Segmento(b, primo.AddDays(i), s)))
                         .Count(s => s.Stato == StatoSegmento.DaScegliere);
 
-                    return new DaPianificareDTO(b.Id, b.Nome, nomiSiti[b.SitoId], b.Arrivo, daScegliere);
+                    return new DaPianificareDTO
+                    {
+                        BarcaId = b.Id,
+                        Barca = b.Nome,
+                        Sito = nomiSiti[b.SitoId],
+                        Arrivo = b.Arrivo,
+                        SlotDaScegliere = daScegliere
+                    };
                 })
                 .Where(d => d.SlotDaScegliere > 0)
                 .ToList();
@@ -223,7 +261,14 @@ namespace PortPlanner.Services.Pianificazione
                             .SelectMany(g => g.Segmenti)
                             .All(s => s.Stato is not (StatoSegmento.Scelto or StatoSegmento.Imposto)),
                         Barche = delSito
-                            .Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, GestitaDalTeam(b)))
+                            .Select(b => new BarcaCapogruppoDTO
+                            {
+                                Id = b.Id,
+                                Nome = b.Nome,
+                                Arrivo = b.Arrivo,
+                                Partenza = b.Partenza,
+                                GestitaDalTeam = GestitaDalTeam(b)
+                            })
                             .ToList(),
                         Giorni = giorniDelSito
                     };

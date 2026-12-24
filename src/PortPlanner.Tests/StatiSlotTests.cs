@@ -113,7 +113,7 @@ namespace PortPlanner.Tests
 
             async Task<(int DaScegliere, bool GestitaHome, bool GestitaPian, int DaScegliereHome)> Leggi()
             {
-                var scheda = await servizio.Query(new GestioneBarcaQuery(barcaId, istante));
+                var scheda = await servizio.Query(new GestioneBarcaQuery { BarcaId = barcaId, Istante = istante });
                 var home = await servizio.Query(new HomeCapogruppoQuery { TeamId = teamId, Oggi = oggi, Istante = istante, Giorni = 7 });
                 var pian = await servizio.Query(new PianificazioneCapogruppoQuery { TeamId = teamId, Da = oggi, Giorni = 7, Istante = istante });
                 return (scheda.SlotDaScegliere,

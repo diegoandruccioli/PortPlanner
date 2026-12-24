@@ -21,7 +21,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> Index(Guid barcaId, string da, string dal)
         {
-            var barca = await _pianificazione.Query(new GestioneBarcaQuery(barcaId, Orologio.Adesso));
+            var barca = await _pianificazione.Query(new GestioneBarcaQuery
+            {
+                BarcaId = barcaId,
+                Istante = Orologio.Adesso
+            });
             if (barca == null)
                 return NotFound();
 
@@ -62,8 +66,18 @@ namespace PortPlanner.Web.Areas.Supervisore
         private static GestisciBarcaCommand Comando(DatiGestioneBarca dati)
         {
             var istante = Orologio.Adesso;
-            return new(dati.BarcaId, dati.Versione, dati.Azione, dati.Data, dati.Slot, dati.NuovoTeamId,
-                Orologio.OggiAl(istante), istante, dati.Confermato);
+            return new GestisciBarcaCommand
+            {
+                BarcaId = dati.BarcaId,
+                Versione = dati.Versione,
+                Azione = dati.Azione,
+                Data = dati.Data,
+                Slot = dati.Slot,
+                NuovoTeamId = dati.NuovoTeamId,
+                Oggi = Orologio.OggiAl(istante),
+                Istante = istante,
+                Confermato = dati.Confermato
+            };
         }
     }
 

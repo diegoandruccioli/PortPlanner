@@ -24,7 +24,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
                 return Forbid();
 
-            var barca = await _pianificazione.Query(new GestioneBarcaQuery(barcaId, Orologio.Adesso, team, capogruppo));
+            var barca = await _pianificazione.Query(new GestioneBarcaQuery
+            {
+                BarcaId = barcaId,
+                Istante = Orologio.Adesso,
+                TeamId = team,
+                CapogruppoId = capogruppo
+            });
             if (barca == null)
                 return NotFound();
 
@@ -44,8 +50,17 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return Esegui(async () =>
             {
                 var istante = Orologio.Adesso;
-                var esito = await _pianificazione.Handle(new ScegliSlotBarcaCommand(dati.BarcaId, dati.Versione, dati.Data,
-                    dati.Slot.Value, team, capogruppo, Orologio.OggiAl(istante), istante));
+                var esito = await _pianificazione.Handle(new ScegliSlotBarcaCommand
+                {
+                    BarcaId = dati.BarcaId,
+                    Versione = dati.Versione,
+                    Data = dati.Data,
+                    Slot = dati.Slot.Value,
+                    TeamId = team,
+                    CapogruppoId = capogruppo,
+                    Oggi = Orologio.OggiAl(istante),
+                    Istante = istante
+                });
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return new { esito.Team, esito.Aggiunto, gettone };

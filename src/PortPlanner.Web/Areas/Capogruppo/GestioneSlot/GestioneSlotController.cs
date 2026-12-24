@@ -37,7 +37,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (da == Provenienza.GestioneBarca)
             {
                 if (dettaglio.Origine != OrigineAssegnazione.Capogruppo || Identita.DipendenteId is not Guid capo ||
-                    !await _pianificazione.Query(new VerificaGestoreBarcaQuery(barcaId, teamId, capo)))
+                    !await _pianificazione.Query(new VerificaGestoreBarcaQuery
+                    {
+                        BarcaId = barcaId,
+                        TeamId = teamId,
+                        CapogruppoId = capo
+                    }))
                     return NotFound();
 
                 ViewData["DallaGestioneBarca"] = true;
