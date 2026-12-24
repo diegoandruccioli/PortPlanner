@@ -63,10 +63,22 @@ namespace PortPlanner.Web.Areas.Supervisore
                 {
                     DipendenteId = persona.Id, Data = dataRiferimento, Istante = istante
                 });
-                righe.Add(new RigaOreViewModel(persona, ore));
+                righe.Add(new RigaOreViewModel { Persona = persona, Ore = ore });
             }
-            var modello = new OreIndexViewModel(ricerca, tipoContratto, viciniAlLimite,
-                lunedi, domenica, dataRiferimento, elenco.Pagina, elenco.NumeroPagine, elenco.TotaleElementi, righe, assenze);
+            var modello = new OreIndexViewModel
+            {
+                Ricerca = ricerca,
+                TipoContratto = tipoContratto,
+                ViciniAlLimite = viciniAlLimite,
+                Lunedi = lunedi,
+                Domenica = domenica,
+                DataRiferimento = dataRiferimento,
+                Pagina = elenco.Pagina,
+                NumeroPagine = elenco.NumeroPagine,
+                Totale = elenco.TotaleElementi,
+                Righe = righe,
+                Assenze = assenze
+            };
             if (!lavoratore.HasValue)
                 return View(modello);
 
@@ -91,11 +103,17 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Al = domenica > fineAnno ? domenica : fineAnno,
                 Istante = istante
             });
-            return View(modello with
+            modello.Riepilogo = new RiepilogoIndividualeOreViewModel
             {
-                Riepilogo = new RiepilogoIndividualeOreViewModel(dettaglio.NomeCompleto, dettaglio.TipoContratto,
-                    lunedi, domenica, dataRiferimento, riepilogo, turni)
-            });
+                NomeCompleto = dettaglio.NomeCompleto,
+                Contratto = dettaglio.TipoContratto,
+                Lunedi = lunedi,
+                Domenica = domenica,
+                DataRiferimento = dataRiferimento,
+                Ore = riepilogo,
+                Turni = turni
+            };
+            return View(modello);
         }
 
         // Conferma 106: l'effetto sulle ore, calcolato dal server, prima di segnare il turno.

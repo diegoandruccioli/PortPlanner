@@ -42,7 +42,12 @@ namespace PortPlanner.Web.Areas
                 TeamPersona = filtri.TeamPersona,
                 Destinatario = filtri.Destinatario
             });
-            return View("Index", new RichiestePagina(elenco, filtri, !capogruppo.HasValue));
+            return View("Index", new RichiestePagina
+            {
+                Elenco = elenco,
+                Filtri = filtri,
+                Supervisore = !capogruppo.HasValue
+            });
         }
 
         protected Task<IActionResult> DecidiRichiesta(Guid id, bool accetta) => EseguiDecisione(async () =>
@@ -53,7 +58,12 @@ namespace PortPlanner.Web.Areas
                 ? await Richieste.Handle(new AccettaRichiestaCommand { RichiestaId = id, DecisoreId = utente, Istante = istante })
                 : await Richieste.Handle(new RifiutaRichiestaCommand { RichiestaId = id, DecisoreId = utente, Istante = istante });
             var store = HttpContext.RequestServices.GetRequiredService<AnnullaSlotStore>();
-            var gettone = store.Registra(utente, new AnnullaDecisioneRichiesta(esito.Id, esito.DecisioneId.Value, accetta));
+            var gettone = store.Registra(utente, new AnnullaDecisioneRichiesta
+            {
+                RichiestaId = esito.Id,
+                DecisioneId = esito.DecisioneId.Value,
+                Accettata = accetta
+            });
             await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
             return new { gettone };
         });
@@ -93,6 +103,11 @@ namespace PortPlanner.Web.Areas
             }
         }
 
-        private sealed record AnnullaDecisioneRichiesta(Guid RichiestaId, Guid DecisioneId, bool Accettata);
+        private sealed class AnnullaDecisioneRichiesta
+        {
+            public Guid RichiestaId { get; set; }
+            public Guid DecisioneId { get; set; }
+            public bool Accettata { get; set; }
+        }
     }
 }

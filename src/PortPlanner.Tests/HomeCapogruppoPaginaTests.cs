@@ -18,10 +18,12 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
 
-        private static readonly IndirizziHome Indirizzi = new(
-            sito => $"sito/{sito}",
-            barca => $"barca/{barca}",
-            (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}");
+        private static readonly IndirizziHome Indirizzi = new()
+        {
+            Sito = sito => $"sito/{sito}",
+            Barca = barca => $"barca/{barca}",
+            Slot = (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}"
+        };
 
         private static readonly Guid Gestita = Guid.NewGuid();
         private static readonly Guid DiAltri = Guid.NewGuid();
@@ -148,7 +150,9 @@ namespace PortPlanner.Tests
             var pagina = HomeIndexViewModel.Crea(home, Indirizzi);
 
             Assert.Equal("Gio 19 nov · 12 – 18 · Barca A · Sito 1, Barca B · Sito 2", pagina.ProssimoTurno);
-            Assert.Equal(new DaPianificareViewModel("Barca A · 4 slot da scegliere", $"barca/{Gestita}"), pagina.DaPianificare.Single());
+            var daPianificare = pagina.DaPianificare.Single();
+            Assert.Equal("Barca A · 4 slot da scegliere", daPianificare.Testo);
+            Assert.Equal($"barca/{Gestita}", daPianificare.Url);
         }
 
         [Fact]

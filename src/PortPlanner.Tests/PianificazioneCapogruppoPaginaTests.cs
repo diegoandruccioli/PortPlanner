@@ -15,10 +15,12 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
 
-        private static readonly IndirizziPianificazione Indirizzi = new(
-            (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}",
-            barca => $"barca/{barca}",
-            data => $"periodo/{data:yyyy-MM-dd}");
+        private static readonly IndirizziPianificazione Indirizzi = new()
+        {
+            Slot = (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}",
+            Barca = barca => $"barca/{barca}",
+            Periodo = data => $"periodo/{data:yyyy-MM-dd}"
+        };
 
         private static readonly Guid Gestita = Guid.NewGuid();
         private static readonly Guid DiAltri = Guid.NewGuid();

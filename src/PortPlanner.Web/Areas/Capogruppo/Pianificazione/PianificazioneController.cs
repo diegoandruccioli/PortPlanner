@@ -38,10 +38,15 @@ namespace PortPlanner.Web.Areas.Capogruppo
             // Le pagine di dettaglio ricordano da dove si arriva e quale periodo si guardava.
             var periodo = inizio.PerIndirizzo();
 
-            return View(PianificazioneViewModel.Crea(pianificazione, oggi, Identita.TeamNome, new IndirizziPianificazione(
-                (barcaId, data, slot) => Url.Action(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, Provenienza.Pianificazione, periodo)),
-                barcaId => Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId, Provenienza.Pianificazione, periodo)),
-                data => Url.Action(MVC.Capogruppo.Pianificazione.Index(data.PerIndirizzo())))));
+            return View(PianificazioneViewModel.Crea(pianificazione, oggi, Identita.TeamNome, new IndirizziPianificazione
+            {
+                Slot = (barcaId, data, slot) =>
+                    Url.Action(MVC.Capogruppo.GestioneSlot.Index(
+                        barcaId, data, slot, Provenienza.Pianificazione, periodo)),
+                Barca = barcaId =>
+                    Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId, Provenienza.Pianificazione, periodo)),
+                Periodo = data => Url.Action(MVC.Capogruppo.Pianificazione.Index(data.PerIndirizzo()))
+            }));
         }
     }
 }
