@@ -57,7 +57,17 @@ namespace PortPlanner.Tests
         }));
 
         private async Task<GestisciBarcaCommand> Modifica(AzioneGestioneBarca azione, Slot? slot = null, Guid? team = null) =>
-            new(_barca, (await Scheda()).Versione, azione, Giorno, slot, team, Oggi, Ora);
+            new GestisciBarcaCommand
+            {
+                BarcaId = _barca,
+                Versione = (await Scheda()).Versione,
+                Azione = azione,
+                Data = Giorno,
+                Slot = slot,
+                NuovoTeamId = team,
+                Oggi = Oggi,
+                Istante = Ora
+            };
 
         private async Task<EsitoGestioneBarcaDTO> Gestore(Guid team)
         {
@@ -66,7 +76,17 @@ namespace PortPlanner.Tests
         }
 
         private async Task<ScegliSlotBarcaCommand> Scelta(Slot fascia = Fascia) =>
-            new(_barca, (await Scheda()).Versione, Giorno, fascia, _primo, _capo, Oggi, Ora);
+            new ScegliSlotBarcaCommand
+            {
+                BarcaId = _barca,
+                Versione = (await Scheda()).Versione,
+                Data = Giorno,
+                Slot = fascia,
+                TeamId = _primo,
+                CapogruppoId = _capo,
+                Oggi = Oggi,
+                Istante = Ora
+            };
 
         private Task<bool> Annulla(EsitoGestioneBarcaDTO esito, DateTimeOffset? istante = null) => Esegui(async s =>
         {
@@ -119,7 +139,8 @@ namespace PortPlanner.Tests
             Assert.Equal(1, anteprima.Imposti);
             Assert.Equal(avvisi, anteprima.Avvisati);
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
-            var esito = await Esegui(s => s.Handle(cmd with { Confermato = true }));
+            cmd.Confermato = true;
+            var esito = await Esegui(s => s.Handle(cmd));
             var scheda = await Scheda();
             Assert.Equal(_secondo, scheda.Gestore.Id);
             Assert.Null(scheda.Giorni[0].Celle[(int)Fascia].Origine);
@@ -187,7 +208,8 @@ namespace PortPlanner.Tests
 
             var blocco = await Modifica(AzioneGestioneBarca.Blocca, Fascia);
             Assert.True((await Esegui(s => s.Query(blocco))).Conferma);
-            var esito = await Esegui(s => s.Handle(blocco with { Confermato = true }));
+            blocco.Confermato = true;
+            var esito = await Esegui(s => s.Handle(blocco));
             var notifiche = db.Notifiche.AsNoTracking()
                 .Where(n => dipendenteIds.Contains(n.DipendenteId) && n.Tipo == TipoNotifica.TurnoRimosso)
                 .ToList();
@@ -213,7 +235,8 @@ namespace PortPlanner.Tests
             Assert.NotEmpty(dipendenteIds);
 
             var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
-            var esito = await Esegui(s => s.Handle(cambio with { Confermato = true }));
+            cambio.Confermato = true;
+            var esito = await Esegui(s => s.Handle(cambio));
             var notifiche = db.Notifiche.AsNoTracking()
                 .Where(n => dipendenteIds.Contains(n.DipendenteId) && n.Tipo == TipoNotifica.TurnoRimosso)
                 .ToList();
@@ -260,7 +283,8 @@ namespace PortPlanner.Tests
             Assert.Equal(1, anteprima.Pendenti);
             Assert.Equal(1, anteprima.Accettate);
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
-            var esito = await Esegui(s => s.Handle(cmd with { Confermato = true }));
+            cmd.Confermato = true;
+            var esito = await Esegui(s => s.Handle(cmd));
 
             Assert.Equal(4, db.SlotNonLavorativi.Count(b => b.BarcaId == _barca));
             Assert.Equal(OrigineAssegnazione.Supervisore, db.AssegnazioniTeam.Single(t => t.BarcaId == _barca).Origine);
@@ -285,7 +309,8 @@ namespace PortPlanner.Tests
         {
             await Gestore(_primo);
             var istante = RichiesteTempo.InizioSlot(Giorno, Fascia).AddMinutes(-20);
-            var cmd = (await Scelta()) with { Istante = istante };
+            var cmd = await Scelta();
+            cmd.Istante = istante;
             var esito = await Esegui(s => s.Handle(cmd));
             using var db = new PortPlannerDbContext(_db);
             var persone = db.AssegnazioniPersone.Where(p => p.AssegnazioneTeam.BarcaId == _barca).ToList();
@@ -360,7 +385,8 @@ namespace PortPlanner.Tests
             var scelta = await Scelta();
             await Esegui(s => s.Handle(scelta));
             var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
-            var esito = await Esegui(s => s.Handle(cambio with { Confermato = true }));
+            cambio.Confermato = true;
+            var esito = await Esegui(s => s.Handle(cambio));
 
             var membro = esito.Annulla.Slot.Single().Turno.Persone.First(p => p.DipendenteId != _capo);
             await TrasferisciMembro(membro.DipendenteId);
@@ -436,8 +462,12 @@ namespace PortPlanner.Tests
                 && p.AssegnazioneTeam.BarcaId == _barca && p.AssegnazioneTeam.Slot == Fascia);
         }
 
-        private async Task<EsitoGestioneBarcaDTO> BloccaFascia() =>
-            await Esegui(async s => await s.Handle((await Modifica(AzioneGestioneBarca.Blocca, Fascia)) with { Confermato = true }));
+        private async Task<EsitoGestioneBarcaDTO> BloccaFascia()
+        {
+            var cmd = await Modifica(AzioneGestioneBarca.Blocca, Fascia);
+            cmd.Confermato = true;
+            return await Esegui(s => s.Handle(cmd));
+        }
 
         [Fact]
         public async Task Annullando_il_blocco_una_persona_storica_resta_senza_data()
@@ -487,7 +517,8 @@ namespace PortPlanner.Tests
             var altro = await AggiungiDaAltroTeam();
 
             var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
-            var esito = await Esegui(s => s.Handle(cambio with { Confermato = true }));
+            cambio.Confermato = true;
+            var esito = await Esegui(s => s.Handle(cambio));
             Assert.False(NelTurno(altro));
             await Annulla(esito, Ora.AddHours(1));
 
@@ -695,13 +726,19 @@ namespace PortPlanner.Tests
                 db.SaveChanges();
             }
             var cmd = await Scelta();
-            cmd = caso switch
+            switch (caso)
             {
-                "iniziato" => cmd with { Istante = RichiesteTempo.InizioSlot(Giorno, Fascia) },
-                "altro capogruppo" => cmd with { TeamId = _secondo, CapogruppoId = _altroCapo },
-                "fuori permanenza" => cmd with { Data = Giorno.AddDays(-1) },
-                _ => cmd
-            };
+                case "iniziato":
+                    cmd.Istante = RichiesteTempo.InizioSlot(Giorno, Fascia);
+                    break;
+                case "altro capogruppo":
+                    cmd.TeamId = _secondo;
+                    cmd.CapogruppoId = _altroCapo;
+                    break;
+                case "fuori permanenza":
+                    cmd.Data = Giorno.AddDays(-1);
+                    break;
+            }
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
         }
 
@@ -729,7 +766,8 @@ namespace PortPlanner.Tests
                 BarcaId = _barca, TeamId = _primo, Data = Giorno, Slot = Fascia, Oggi = Oggi, Istante = Ora
             }));
             var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
-            await Esegui(s => s.Handle(cambio with { Confermato = true }));
+            cambio.Confermato = true;
+            await Esegui(s => s.Handle(cambio));
             var cella = (await Scheda()).Giorni[0].Celle[(int)Fascia];
             Assert.True(cella.Bloccata);
             Assert.Equal(OrigineAssegnazione.Supervisore, cella.Origine);
@@ -754,7 +792,8 @@ namespace PortPlanner.Tests
                 try { await azione(); return true; }
                 catch (OperazioneNonConsentitaException) { return false; }
             }
-            var esiti = await Task.WhenAll(Esito(() => Esegui(s => s.Handle(cambio with { Confermato = true }))),
+            cambio.Confermato = true;
+            var esiti = await Task.WhenAll(Esito(() => Esegui(s => s.Handle(cambio))),
                 Esito(() => Esegui(s => s.Handle(scelta))));
             Assert.Single(esiti.Where(x => x));
             var corrente = (await Scheda()).Gestore.Id;
@@ -778,10 +817,12 @@ namespace PortPlanner.Tests
             db.SaveChanges();
             var cmd = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
-            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd with { BarcaId = Guid.NewGuid() })));
+            cmd.BarcaId = Guid.NewGuid();
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(cmd)));
             await Gestore(_primo);
             var blocco = await Modifica(AzioneGestioneBarca.Blocca);
-            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(blocco with { Oggi = Giorno.AddDays(1) })));
+            blocco.Oggi = Giorno.AddDays(1);
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Esegui(s => s.Handle(blocco)));
         }
     }
 }
