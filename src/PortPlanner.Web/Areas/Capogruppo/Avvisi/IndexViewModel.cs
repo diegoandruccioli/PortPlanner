@@ -28,6 +28,8 @@ namespace PortPlanner.Web.Areas.Capogruppo.Avvisi
             TipoAvvisoInformativo.EsitoRichiesta => "fa-solid fa-circle-info",
             TipoAvvisoInformativo.CambioContratto => "fa-solid fa-file-contract",
             TipoAvvisoInformativo.MembroAggiuntoAlTeam => "fa-solid fa-user-plus",
+            TipoAvvisoInformativo.TeamGestoreAssegnato => "fa-solid fa-anchor",
+            TipoAvvisoInformativo.TeamGestoreRimosso => "fa-solid fa-right-from-bracket",
             _ => "fa-regular fa-bell"
         };
     }

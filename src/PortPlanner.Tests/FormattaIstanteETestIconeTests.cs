@@ -93,14 +93,14 @@ namespace PortPlanner.Tests
         [Fact]
         public void IconaPerTipo_AvvisiConIconaDiRiserva_SonoQuelliNoti()
         {
-            // Fallback noto: questi due tipi non hanno un'icona propria e mostrano la campanella.
+            // Ogni tipo di avviso ha un'icona propria: chi ne aggiunge uno nuovo deve darne una anche a lui.
             var inRiserva = Enum.GetValues<TipoAvvisoInformativo>()
                 .Where(t => AvvisiVm.IconaPerTipo(t) == IconaDiRiserva)
                 .Select(t => t.ToString())
                 .OrderBy(n => n)
                 .ToList();
 
-            Assert.Equal(new List<string> { "TeamGestoreAssegnato", "TeamGestoreRimosso" }, inRiserva);
+            Assert.Equal(new List<string>(), inRiserva);
         }
     }
 }
