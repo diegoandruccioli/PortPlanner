@@ -143,9 +143,9 @@ return new UsersIndexDTO {
 ```
 `Paging` (`{Page=1, PageSize=128, OrderBy, OrderByDescending, OneMoreItem}`) e le estensioni `ApplyPaging`/`ApplyOrder` stanno in `Infrastructure/Paging.cs` e usano `System.Linq.Dynamic.Core` per ordinare con il nome di una proprietà come stringa.
 
-**Da noi.** Oggi ogni elenco pagina a mano (10 elementi fissi, tutto in memoria, `Math.Clamp`). Dopo: `ApplyPaging` e `Count` come sopra. Il default sarà 25 per pagina (come il template); le paginazioni «con persone senza team in fondo» e simili si perdono.
+**Da noi.** `ElencoDipendentiQuery` ha un `Paging` e usa `ApplyPaging` e `Count`; l'unica differenza è che la sorgente è una lista in memoria (`AsQueryable()`, quindi niente `ToListAsync`/`CountAsync`), pre-ordinata per cognome e nome come secondo criterio. `ApplyPaging` pagina anche senza `OrderBy` (D-12 corretto). Il default è 25 per pagina.
 
-**Non copiare.** D-12: se `OrderBy` è vuoto `ApplyPaging` non pagina. Mettete sempre un ordinamento di default nel costruttore del ViewModel. D-13: `Contains(…, StringComparison)` va con InMemory; se cambia il provider si rivede.
+**Non copiare.** D-12: nel template, se `OrderBy` è vuoto `ApplyPaging` non pagina. Mettete sempre un ordinamento di default nel costruttore del ViewModel. D-13: `Contains(…, StringComparison)` va con InMemory; se cambia il provider si rivede.
 
 ---
 
@@ -330,7 +330,7 @@ await utilities.postJson(radice.dataset.urlSegna!, dati);
 **Verificato:** `RedirectToAction(Actions.X())` ritorna un `RedirectToRouteResult`, non un `RedirectToActionResult`; i due test `TeamWebTests` e `UtenteIdControllerTests` controllano questo tipo.
 
 **Scostamenti noti** (voluti o temporanei):
-- 12 `asp-action` con `asp-all-route-data` (`Ore/Index.cshtml` e `_ElencoUtenti.cshtml`) e `IndirizzoScheda` in `_RichiesteRicevute` con 6 `AddRouteValue`: restano fino alla paginazione (sezione 11).
+- `IndirizzoScheda` in `_RichiesteRicevute` con 6 `AddRouteValue`: sono schede, non paginazione.
 - Ternario tipizzato `cap ? MVC.Capogruppo... : MVC.Supervisore...` nelle partial condivise tra aree: si tiene, il template non ha aree condivise.
 - `VociMenu` usa un'azione tipizzata e `GetAwaiter().GetResult()`, come `IndexViewModel` del template.
 - `ViewData["IndirizzoAnnullaAvvisoServer"]`: sparisce con la PR 22.
@@ -409,9 +409,9 @@ public class IndexViewModel : PagingViewModel { public string Filter { get; set;
 ```
 Valori di default: pagina 1, 25 elementi, `{15, 25, 50, 100}`. L'ordinamento iniziale si imposta nel costruttore del figlio. Serve `SimplePropertyModelUnbinder` per ricostruire l'URL dal ViewModel (`MVC.X.Y(model)` → query string): registrato **una volta**, con attributi `[Include]`, `[ParseDate]`, `[IgnoreUnbind]` per collezioni, date ed esclusioni.
 
-**Da noi.** Oggi paginazione a mano con 9-10 filtri come `<input>`. Dopo: ViewModel che eredita da `PagingViewModel`, `Query` con `Paging`, tabella con `OrderbyUrl`/`OrderbyCss`, i due partial. Si perdono «persone senza team in fondo» e il clamp; il default da 10 a 25.
+**Da noi.** Utenti (supervisore e capogruppo) e Ore hanno un ViewModel che eredita da `PagingViewModel`, i due partial e la `Query` con `Paging`; Ore non ha intestazioni ordinabili. `OrderBy`, `Page` e `PageSize` arrivano dall'indirizzo: `ToXxxQuery` riporta ai predefiniti i valori non ammessi. L'unbinder è registrato in un costruttore `static` del controller. `GetRoute()` usa `GetResult()` come il template: SG4MVC restituisce `Task.FromResult`, quindi non blocca.
 
-**Non copiare.** D-03 (`GetResult()`), D-12 (ordinamento vuoto), D-15 (`onit.navigate…`), D-21 (unbinder registrato a ogni richiesta). Se `PageSize <= 0` o `Page <= 0`, correggere i valori.
+**Non copiare.** D-12 (ordinamento vuoto), D-15 (`onit.navigate…`), D-21 (unbinder registrato a ogni richiesta). Nelle intestazioni non mettere l'indirizzo in `href="javascript:..."`: il browser lo decodifica e un apostrofo o una `&` nei filtri rompono il link; si usa `href="@url" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;"`. Il `select` di `_PagingPartialFilter` non ha `name`: sta dentro il form dei filtri e non va inviato.
 
 ---
 
