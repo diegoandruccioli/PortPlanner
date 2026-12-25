@@ -1,4 +1,5 @@
 @using System.Globalization
+@using Microsoft.AspNetCore.Routing
 @using PortPlanner.Services.Anagrafica
 @using PortPlanner.Web.Areas.Supervisore
 @using PortPlanner.Services.Shared
@@ -8,8 +9,6 @@
     var italiano = CultureInfo.GetCultureInfo("it-IT");
     var assenti = Model.Assenze.SelectMany(g => g.Value).Select(a => a.DipendenteId).ToHashSet();
     var assentiVisibili = Model.Righe.Where(r => assenti.Contains(r.Persona.Id)).Select(r => r.Persona.NomeCompleto).ToList();
-    var da = (Model.Pagina - 1) * ElencoDipendentiDTO.ElementiPerPaginaFissi + 1;
-    var a = da + Model.Righe.Count - 1;
     var filtriAttivi = !string.IsNullOrWhiteSpace(Model.Ricerca) || Model.TipoContratto.HasValue || Model.ViciniAlLimite;
 }
 
@@ -21,39 +20,45 @@
 <nav class="d-flex align-items-center gap-3 mb-3" aria-label="Settimana">
     @if (Model.Lunedi >= DateOnly.MinValue.AddDays(7))
     {
-        <a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi.AddDays(-7), 1)" class="btn btn-outline-secondary" aria-label="Settimana precedente"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+        <a href="@UrlSettimana(Model.Lunedi.AddDays(-7))" class="btn btn-outline-secondary" aria-label="Settimana precedente"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
     }
     <span class="fw-semibold">@Model.Lunedi.ToString("d MMM yyyy", italiano) – @Model.Domenica.ToString("d MMM yyyy", italiano)</span>
     @if (Model.Domenica < OreIndexViewModel.UltimaDomenica)
     {
-        <a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi.AddDays(7), 1)" class="btn btn-outline-secondary" aria-label="Settimana successiva"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+        <a href="@UrlSettimana(Model.Lunedi.AddDays(7))" class="btn btn-outline-secondary" aria-label="Settimana successiva"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
     }
 </nav>
 
 <form action="@Url.Action(MVC.Supervisore.Ore.Index())" method="get" class="card card-body mb-3" aria-label="Filtri ore">
-    <input type="hidden" name="settimana" value="@Model.Lunedi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+    <input type="hidden" asp-for="Settimana" />
+    <input type="hidden" asp-for="OrderBy" />
+    <input type="hidden" asp-for="OrderByDescending" />
+    <input type="hidden" asp-for="PageSize" />
     <div class="row g-2 align-items-end">
         <div class="col-md-4">
-            <label for="ricercaOre" class="form-label">Cerca per nome e cognome</label>
-            <input id="ricercaOre" type="search" name="ricerca" class="form-control" value="@Model.Ricerca" />
+            <label asp-for="Ricerca" class="form-label">Cerca per nome e cognome</label>
+            <input type="search" asp-for="Ricerca" class="form-control" />
         </div>
         <div class="col-md-3">
-            <label for="contrattoOre" class="form-label">Contratto</label>
-            <select id="contrattoOre" name="tipoContratto" class="form-select">
+            <label asp-for="TipoContratto" class="form-label">Contratto</label>
+            <select asp-for="TipoContratto" class="form-select">
                 <option value="">Tutti</option>
-                <option value="AContratto" selected="@(Model.TipoContratto == TipoContratto.AContratto)">A contratto</option>
-                <option value="AChiamata" selected="@(Model.TipoContratto == TipoContratto.AChiamata)">A chiamata</option>
+                <option value="AContratto">A contratto</option>
+                <option value="AChiamata">A chiamata</option>
             </select>
         </div>
         <div class="col-md-auto py-2">
-            <label class="form-check-label"><input class="form-check-input" type="checkbox" name="viciniAlLimite" value="true" checked="@Model.ViciniAlLimite" /> Vicini al limite annuo (80%)</label>
+            <label class="form-check-label"><input class="form-check-input" type="checkbox" asp-for="ViciniAlLimite" /> Vicini al limite annuo (80%)</label>
         </div>
         <div class="col-md-auto">
             <button type="submit" class="btn btn-primary">Filtra</button>
             @if (filtriAttivi)
             {
-                <a href="@Url.Action(MVC.Supervisore.Ore.Index(null, Model.Lunedi, false, null, 1, null))" class="btn btn-outline-secondary">Cancella filtri</a>
+                <a href="@UrlSenzaFiltri()" class="btn btn-outline-secondary">Cancella filtri</a>
             }
+        </div>
+        <div class="col-md-auto ms-auto d-flex align-items-center gap-1">
+            <partial name="@MVC.Shared.Views._PagingPartialFilter" model="Model" />
         </div>
     </div>
 </form>
@@ -71,7 +76,7 @@
 }
 
 <section class="card" aria-label="Ore per lavoratore">
-    @if (Model.Righe.Count == 0)
+    @if (Model.TotalItems == 0)
     {
         <p class="card-body mb-0">Nessun lavoratore corrisponde ai filtri.</p>
     }
@@ -89,16 +94,20 @@
                     </tr>
                 </thead>
                 <tbody>
+                    @if (Model.Righe.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="5">Nessun elemento in questa pagina</td>
+                        </tr>
+                    }
                     @foreach (var riga in Model.Righe)
                     {
                         var ore = riga.Ore;
                         var monte = ore.MonteOre;
-                        var parametri = Model.Parametri(Model.Lunedi, Model.Pagina);
-                        parametri["lavoratore"] = riga.Persona.Id.ToString();
                         <tr class="position-relative">
                             <th scope="row">
                                 <span class="badge rounded-pill bg-body-secondary text-body me-1" aria-hidden="true">@riga.Persona.Nome[0]@riga.Persona.Cognome[0]</span>
-                                <a asp-action="Index" asp-all-route-data="@parametri" class="stretched-link link-body-emphasis text-decoration-none">@riga.Persona.NomeCompleto</a>
+                                <a href="@UrlLavoratore(riga.Persona.Id)" class="stretched-link link-body-emphasis text-decoration-none">@riga.Persona.NomeCompleto</a>
                                 @if (assenti.Contains(riga.Persona.Id))
                                 {
                                     <span class="badge text-bg-info"><i class="fa-solid fa-calendar-minus" aria-hidden="true"></i> Assenza approvata</span>
@@ -144,34 +153,50 @@
                         </tr>
                     }
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5">
+                            <nav class="navbar navbar-expand justify-content-center" aria-label="Pagine lavoratori">
+                                <ul class="navbar-nav flex-wrap"><partial name="@MVC.Shared.Views._PagingPartial" model="Model" /></ul>
+                            </nav>
+                        </td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
     }
-    <footer class="card-body d-flex flex-wrap gap-2 justify-content-between align-items-center">
-        <span class="text-body-secondary">@(Model.Totale == 0 ? "0 lavoratori" : $"{da}–{a} di {Model.Totale} lavoratori")</span>
-        @if (Model.NumeroPagine > 1)
-        {
-            <nav aria-label="Pagine lavoratori">
-                <ul class="pagination pagination-sm mb-0">
-                    @if (Model.Pagina > 1)
-                    {
-                        <li class="page-item"><a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi, Model.Pagina - 1)" class="page-link" aria-label="Pagina precedente">‹</a></li>
-                    }
-                    <li class="page-item active"><span class="page-link" aria-current="page">@Model.Pagina di @Model.NumeroPagine</span></li>
-                    @if (Model.Pagina < Model.NumeroPagine)
-                    {
-                        <li class="page-item"><a asp-action="Index" asp-all-route-data="@Model.Parametri(Model.Lunedi, Model.Pagina + 1)" class="page-link" aria-label="Pagina successiva">›</a></li>
-                    }
-                </ul>
-            </nav>
-        }
-    </footer>
 </section>
 
 @if (Model.Riepilogo != null)
 {
     <partial name="_RiepilogoOre" model="Model.Riepilogo" />
     <partial name="_ConfermaEAvviso" />
+}
+
+@functions {
+    // Indirizzo della pagina corrente con qualche valore cambiato.
+    string UrlCon(Action<RouteValueDictionary> modifica)
+    {
+        var route = Model.GetRoute();
+        modifica(route.GetRouteValueDictionary());
+        return Url.Action(route);
+    }
+
+    string UrlSettimana(DateOnly lunedi) => UrlCon(valori =>
+    {
+        valori["Settimana"] = lunedi.PerIndirizzo();
+        valori["Page"] = 1;
+    });
+
+    string UrlLavoratore(Guid id) => UrlCon(valori => valori["Lavoratore"] = id);
+
+    string UrlSenzaFiltri() => UrlCon(valori =>
+    {
+        valori.Remove("Ricerca");
+        valori.Remove("TipoContratto");
+        valori.Remove("ViciniAlLimite");
+        valori["Page"] = 1;
+    });
 }
 
 @section scripts {
@@ -183,15 +208,15 @@
             window.addEventListener("load", () => {
                 const finestra = document.getElementById("riepilogoIndividualeOre");
                 const url = new URL(window.location.href);
-                const lavoratore = url.searchParams.get("lavoratore");
-                url.searchParams.delete("lavoratore");
+                const lavoratore = url.searchParams.get("Lavoratore");
+                url.searchParams.delete("Lavoratore");
                 finestra.addEventListener("hidden.bs.modal", () => {
                     // Mentre si chiede conferma di un'azione la finestra si nasconde, ma il lavoratore resta nell'indirizzo.
                     if (finestra.dataset.inConferma)
                         return;
                     history.replaceState(null, "", url);
                     const riga = Array.from(document.querySelectorAll("a.stretched-link"))
-                        .find(link => new URL(link.href).searchParams.get("lavoratore") === lavoratore);
+                        .find(link => new URL(link.href).searchParams.get("Lavoratore") === lavoratore);
                     riga?.focus();
                 });
                 bootstrap.Modal.getOrCreateInstance(finestra).show();

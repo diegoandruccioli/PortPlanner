@@ -1,7 +1,6 @@
     <script>
         document.getElementById("filtriUtenti").addEventListener("change", function (event) {
-            if (event.target.matches('input[type="checkbox"], select')) {
-                this.querySelector('input[name="pagina"]').value = "1";
+            if (event.target.matches('input[type="checkbox"], select[name]')) {
                 this.submit();
             }
         });

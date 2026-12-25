@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
@@ -15,14 +16,6 @@ namespace PortPlanner.Services.Anagrafica
         InScadenza,
         Scaduta,
         SenzaPatente
-    }
-
-    public enum OrdinamentoDipendenti
-    {
-        Cognome,
-        Ruolo,
-        Team,
-        Patente
     }
 
     public class ElencoDipendentiQuery
@@ -38,18 +31,12 @@ namespace PortPlanner.Services.Anagrafica
         public StatoFiltroPatente? StatoPatente { get; set; }
         public bool SoloConAvvisi { get; set; }
         public bool ConAvvisiSuiTurni { get; set; }
-        public OrdinamentoDipendenti Ordinamento { get; set; } = OrdinamentoDipendenti.Cognome;
-        public bool Decrescente { get; set; }
-        public int Pagina { get; set; } = 1;
+        public Paging Paging { get; set; }
         public required DateOnly Oggi { get; set; }
     }
 
     public class ElencoDipendentiDTO
     {
-        public const int ElementiPerPaginaFissi = 10;
-
-        public int Pagina { get; set; }
-        public int NumeroPagine { get; set; }
         public int TotaleElementi { get; set; }
         public int NumeroTotaleLavoratori { get; set; }
         public int NumeroSenzaTeam { get; set; }
@@ -71,14 +58,26 @@ namespace PortPlanner.Services.Anagrafica
         public string Cognome { get; set; }
         public string NomeCompleto { get; set; }
         public List<Ruolo> Ruoli { get; set; }
+        public Ruolo RuoloPrincipale => Ruoli[0];
         public Guid? TeamId { get; set; }
         public string TeamNome { get; set; }
         public bool IsCapogruppo { get; set; }
         public TipoContratto TipoContratto { get; set; }
         public List<PatenteElencoDTO> Patenti { get; set; }
+        // Chiave di ordinamento per patente: prima la gru, poi il muletto.
+        public int PrioritaPatente => Priorita(TipoPatente.Gru) * 10 + Priorita(TipoPatente.Muletto);
         public List<string> AnomalieAnagrafiche { get; set; }
         public bool HaAnomaliaAnagrafica => AnomalieAnagrafiche.Count > 0;
         public int NumeroAvvisiTurni { get; set; }
+
+        private int Priorita(TipoPatente tipo) =>
+            Patenti.SingleOrDefault(p => p.Tipo == tipo)?.Stato switch
+            {
+                StatoPatente.Valida => 0,
+                StatoPatente.InScadenza => 1,
+                StatoPatente.Scaduta => 2,
+                _ => 3
+            };
     }
 
     public class PatenteElencoDTO
@@ -174,9 +173,8 @@ namespace PortPlanner.Services.Anagrafica
             if (qry.ConAvvisiSuiTurni)
                 righe = righe.Where(r => r.NumeroAvvisiTurni > 0).ToList();
 
-            var ordinati = Ordina(righe, qry.Ordinamento, qry.Decrescente).ToList();
-            var numeroPagine = Math.Max(1, (int)Math.Ceiling(ordinati.Count / (double)ElencoDipendentiDTO.ElementiPerPaginaFissi));
-            var pagina = Math.Clamp(qry.Pagina, 1, numeroPagine);
+            // L'ordinamento dinamico è stabile: questo fa da secondo criterio.
+            var ordinabili = righe.OrderBy(r => r.Cognome).ThenBy(r => r.Nome).ThenBy(r => r.Id).AsQueryable();
             var team = qry.Perimetro != null ? new List<FiltroTeamDTO>() : await _dbContext.Team.AsNoTracking()
                 .Where(t => t.DataArchiviazione == null)
                 .OrderBy(t => t.Nome)
@@ -185,14 +183,11 @@ namespace PortPlanner.Services.Anagrafica
 
             return new ElencoDipendentiDTO
             {
-                Pagina = pagina,
-                NumeroPagine = numeroPagine,
-                TotaleElementi = ordinati.Count,
+                TotaleElementi = ordinabili.Count(),
                 NumeroTotaleLavoratori = dipendenti.Count,
                 NumeroSenzaTeam = dipendenti.Count(d => d.TeamId == null),
                 TeamDisponibili = team,
-                Dipendenti = ordinati.Skip((pagina - 1) * ElencoDipendentiDTO.ElementiPerPaginaFissi)
-                    .Take(ElencoDipendentiDTO.ElementiPerPaginaFissi).ToList()
+                Dipendenti = ordinabili.ApplyPaging(qry.Paging).ToList()
             };
         }
 
@@ -227,42 +222,6 @@ namespace PortPlanner.Services.Anagrafica
             };
 
             return patenti.Any(p => (!tipo.HasValue || p.Tipo == tipo.Value) && p.Stato == statoDominio);
-        }
-
-        private static IEnumerable<DipendenteElencoDTO> Ordina(IEnumerable<DipendenteElencoDTO> righe,
-            OrdinamentoDipendenti ordinamento, bool decrescente)
-        {
-            var elenco = righe.ToList();
-            return ordinamento switch
-            {
-                OrdinamentoDipendenti.Ruolo => decrescente
-                    ? elenco.OrderByDescending(d => d.Ruoli[0]).ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id)
-                    : elenco.OrderBy(d => d.Ruoli[0]).ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id),
-                OrdinamentoDipendenti.Team => decrescente
-                    ? elenco.OrderBy(d => d.TeamNome == null).ThenByDescending(d => d.TeamNome).ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id)
-                    : elenco.OrderBy(d => d.TeamNome == null).ThenBy(d => d.TeamNome).ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id),
-                OrdinamentoDipendenti.Patente => decrescente
-                    ? elenco.OrderByDescending(d => (PrioritaPatente(d, TipoPatente.Gru), PrioritaPatente(d, TipoPatente.Muletto)))
-                        .ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id)
-                    : elenco.OrderBy(d => (PrioritaPatente(d, TipoPatente.Gru), PrioritaPatente(d, TipoPatente.Muletto)))
-                        .ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id),
-                _ => decrescente
-                    ? elenco.OrderByDescending(d => d.Cognome).ThenByDescending(d => d.Nome).ThenBy(d => d.Id)
-                    : elenco.OrderBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id)
-            };
-        }
-
-        private static int PrioritaPatente(DipendenteElencoDTO dipendente, TipoPatente tipo)
-        {
-            var patente = dipendente.Patenti.SingleOrDefault(p => p.Tipo == tipo);
-            if (patente == null) return 3;
-            return patente.Stato switch
-            {
-                StatoPatente.Valida => 0,
-                StatoPatente.InScadenza => 1,
-                StatoPatente.Scaduta => 2,
-                _ => 3
-            };
         }
     }
 }

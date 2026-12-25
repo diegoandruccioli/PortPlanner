@@ -36,14 +36,14 @@ namespace PortPlanner.Tests
             var lunedi = oggi.InizioSettimana();
             var controller = Controller(db);
 
-            var corrente = await controller.Index("Pini", oggi, false, null);
+            var corrente = await controller.Index(new OreIndexViewModel { Ricerca = "Pini", Settimana = oggi.PerIndirizzo() });
             var paginaCorrente = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(corrente).Model);
             Assert.Equal(oggi, paginaCorrente.DataRiferimento);
             Assert.Equal(lunedi, paginaCorrente.Lunedi);
 
             var dataPassata = oggi.AddDays(-14);
             var lunediPassato = dataPassata.AddDays(-(((int)dataPassata.DayOfWeek + 6) % 7));
-            var passata = await controller.Index("Pini", dataPassata, false, null);
+            var passata = await controller.Index(new OreIndexViewModel { Ricerca = "Pini", Settimana = dataPassata.PerIndirizzo() });
             var paginaPassata = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(passata).Model);
             Assert.Equal(lunediPassato, paginaPassata.DataRiferimento);
             Assert.Equal(lunediPassato, paginaPassata.Lunedi);
@@ -115,7 +115,7 @@ namespace PortPlanner.Tests
             var oggi = Orologio.Oggi;
             var lunedi = oggi.InizioSettimana();
             var controller = Controller(db);
-            var risultato = await controller.Index("Pini", oggi, false, null);
+            var risultato = await controller.Index(new OreIndexViewModel { Ricerca = "Pini", Settimana = oggi.PerIndirizzo() });
             var pagina = Assert.IsType<OreIndexViewModel>(Assert.IsType<ViewResult>(risultato).Model);
             Assert.Equal(lunedi, pagina.Lunedi);
             Assert.Equal(oggi, pagina.DataRiferimento);
@@ -192,10 +192,9 @@ namespace PortPlanner.Tests
             Assert.Contains(elenco.Dipendenti, d => d.Id == persona.Id);
             var chiamati = await anagrafica.Query(new ElencoDipendentiQuery
             {
-                DipendenteIds = ids, Oggi = Oggi, TipoContratto = TipoContratto.AChiamata, Pagina = 20
+                DipendenteIds = ids, Oggi = Oggi, TipoContratto = TipoContratto.AChiamata
             });
             Assert.Empty(chiamati.Dipendenti);
-            Assert.Equal(1, chiamati.Pagina);
         }
 
         [Fact]

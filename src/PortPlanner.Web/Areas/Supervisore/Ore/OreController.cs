@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -23,6 +22,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         private readonly TurniService _turni;
         private readonly PianificazioneService _pianificazione;
 
+        static OreController()
+        {
+            ModelUnbinderHelpers.ModelUnbinders.Add(typeof(OreIndexViewModel), new SimplePropertyModelUnbinder());
+        }
+
         public OreController(AnagraficaService anagrafica, ValidazioneService validazione, AssenzeService assenze,
             TurniService turni, PianificazioneService pianificazione)
         {
@@ -34,27 +38,24 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(string ricerca, DateOnly? settimana,
-            bool viciniAlLimite, TipoContratto? tipoContratto, int pagina = 1, Guid? lavoratore = null)
+        public virtual async Task<IActionResult> Index(OreIndexViewModel model)
         {
             var istante = Orologio.Adesso;
             var oggi = Orologio.OggiAl(istante);
-            var dataSelezionata = settimana ?? oggi;
-            if (ModelState.GetFieldValidationState(nameof(settimana)) == ModelValidationState.Invalid ||
+            var dataSelezionata = oggi;
+            if ((!string.IsNullOrWhiteSpace(model.Settimana) &&
+                    !DateOnly.TryParse(model.Settimana, CultureInfo.InvariantCulture, out dataSelezionata)) ||
                 dataSelezionata > OreIndexViewModel.UltimaDomenica)
                 return BadRequest("Seleziona una data che appartiene a una settimana completa.");
 
             var lunedi = dataSelezionata.InizioSettimana();
             var domenica = lunedi.AddDays(6);
             var dataRiferimento = oggi >= lunedi && oggi <= domenica ? oggi : lunedi;
-            var ids = viciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery
+            var ids = model.ViciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery
             {
                 Anno = dataRiferimento.Year
             }) : null;
-            var elenco = await _anagrafica.Query(new ElencoDipendentiQuery
-            {
-                Ricerca = ricerca, TipoContratto = tipoContratto, DipendenteIds = ids, Pagina = pagina, Oggi = oggi
-            });
+            var elenco = await _anagrafica.Query(model.ToElencoDipendentiQuery(oggi, ids));
             var assenze = await _assenze.Query(new AssenzeDelPeriodoQuery { Dal = lunedi, Al = domenica });
             var righe = new List<RigaOreViewModel>();
             foreach (var persona in elenco.Dipendenti)
@@ -65,26 +66,19 @@ namespace PortPlanner.Web.Areas.Supervisore
                 });
                 righe.Add(new RigaOreViewModel { Persona = persona, Ore = ore });
             }
-            var modello = new OreIndexViewModel
-            {
-                Ricerca = ricerca,
-                TipoContratto = tipoContratto,
-                ViciniAlLimite = viciniAlLimite,
-                Lunedi = lunedi,
-                Domenica = domenica,
-                DataRiferimento = dataRiferimento,
-                Pagina = elenco.Pagina,
-                NumeroPagine = elenco.NumeroPagine,
-                Totale = elenco.TotaleElementi,
-                Righe = righe,
-                Assenze = assenze
-            };
-            if (!lavoratore.HasValue)
-                return View(modello);
+            model.Settimana = lunedi.PerIndirizzo();
+            model.Lunedi = lunedi;
+            model.Domenica = domenica;
+            model.DataRiferimento = dataRiferimento;
+            model.TotalItems = elenco.TotaleElementi;
+            model.Righe = righe;
+            model.Assenze = assenze;
+            if (!model.Lavoratore.HasValue)
+                return View(model);
 
             var dettaglio = await _anagrafica.Query(new DettaglioDipendenteQuery
             {
-                DipendenteId = lavoratore.Value,
+                DipendenteId = model.Lavoratore.Value,
                 Oggi = oggi
             });
             if (dettaglio == null)
@@ -103,7 +97,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Al = domenica > fineAnno ? domenica : fineAnno,
                 Istante = istante
             });
-            modello.Riepilogo = new RiepilogoIndividualeOreViewModel
+            model.Riepilogo = new RiepilogoIndividualeOreViewModel
             {
                 NomeCompleto = dettaglio.NomeCompleto,
                 Contratto = dettaglio.TipoContratto,
@@ -113,7 +107,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Ore = riepilogo,
                 Turni = turni
             };
-            return View(modello);
+            return View(model);
         }
 
         // Conferma 106: l'effetto sulle ore, calcolato dal server, prima di segnare il turno.

@@ -22,6 +22,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
         private readonly TurniService _turni;
         private readonly ValidazioneService _validazione;
 
+        static UtentiController()
+        {
+            ModelUnbinderHelpers.ModelUnbinders.Add(typeof(UtentiIndexViewModel), new SimplePropertyModelUnbinder());
+        }
+
         public UtentiController(AnagraficaService anagrafica, AssenzeService assenze, DisponibilitaService disponibilita,
             TurniService turni, ValidazioneService validazione)
         {
@@ -38,26 +43,16 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public virtual async Task<IActionResult> Index(string ricerca, Ruolo? ruolo, TipoContratto? tipoContratto,
-            string filtroPatente, TipoPatente? tipoPatente, StatoFiltroPatente? statoPatente,
-            bool soloConAvvisi, bool conAvvisiSuiTurni, OrdinamentoDipendenti ordinamento, bool decrescente, int pagina = 1)
+        public virtual async Task<IActionResult> Index(UtentiIndexViewModel model)
         {
             var perimetro = Perimetro();
             if (perimetro == null)
-                return View();
+                return View((UtentiIndexViewModel)null);
 
-            if (!string.IsNullOrWhiteSpace(filtroPatente))
-                (tipoPatente, statoPatente) = UtentiIndexViewModel.DecodificaFiltroPatente(filtroPatente);
+            var elenco = await _anagrafica.Query(model.ToElencoDipendentiQuery(Orologio.Oggi, perimetro));
+            model.SetElenco(elenco);
 
-            var qry = new ElencoDipendentiQuery
-            {
-                Perimetro = perimetro, Ricerca = ricerca, Ruolo = ruolo, TipoContratto = tipoContratto,
-                TipoPatente = tipoPatente, StatoPatente = statoPatente, SoloConAvvisi = soloConAvvisi,
-                ConAvvisiSuiTurni = conAvvisiSuiTurni,
-                Ordinamento = Enum.IsDefined(ordinamento) ? ordinamento : OrdinamentoDipendenti.Cognome,
-                Decrescente = decrescente, Pagina = pagina, Oggi = Orologio.Oggi
-            };
-            return View(UtentiIndexViewModel.Da(await _anagrafica.Query(qry), qry));
+            return View(model);
         }
 
         [HttpGet]
