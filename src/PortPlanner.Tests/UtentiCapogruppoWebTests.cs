@@ -22,40 +22,40 @@ namespace PortPlanner.Tests
             using var client = await Collegato(Anna);
             var anna = await Persona(Anna);
             var esterno = await Persona(Luigi);
-            for (var i = 1; i <= 8; i++)
+            for (var i = 1; i <= 12; i++)
                 Db.Dipendenti.Add(new Dipendente
                 {
                     TeamId = anna.TeamId, RuoloPrincipale = Ruolo.Operaio,
                     TipoContratto = TipoContratto.AContratto, OreSettimanali = 36,
                     DataInizioContratto = Orologio.Oggi.AddYears(-1),
-                    Utente = new Utente { Nome = "Membro", Cognome = $"Zeta{i}", Email = $"zeta{i}@portplanner.it" }
+                    Utente = new Utente { Nome = "Membro", Cognome = $"Zeta{i:00}", Email = $"zeta{i}@portplanner.it" }
                 });
             await Db.SaveChangesAsync();
 
-            var prima = await Leggi(client, $"{Pagina}?team={esterno.TeamId}");
-            var seconda = await Leggi(client, $"{Pagina}?pagina=2");
-            Assert.Equal(10, Nomi(prima).Length);
-            Assert.Equal(new[] { "Membro Zeta6", "Membro Zeta7", "Membro Zeta8" }, Nomi(seconda));
+            var prima = await Leggi(client, $"{Pagina}?TeamFiltro={esterno.TeamId}&PageSize=15");
+            var seconda = await Leggi(client, $"{Pagina}?Page=2&PageSize=15");
+            Assert.Equal(15, Nomi(prima).Length);
+            Assert.Equal(new[] { "Membro Zeta11", "Membro Zeta12" }, Nomi(seconda));
             Assert.Empty(Nomi(prima).Intersect(Nomi(seconda)));
-            Assert.Contains("1–10 di 13 risultati su 13 lavoratori", prima);
-            Assert.Contains("11–13 di 13 risultati su 13 lavoratori", seconda);
+            Assert.Contains("17 risultati su 17 lavoratori", prima);
+            Assert.Contains("17 risultati su 17 lavoratori", seconda);
             Assert.Contains("Anna Conti", Nomi(prima));
             Assert.DoesNotContain(esterno.Utente.NomeCompleto, prima);
             Assert.DoesNotContain("Team 3", prima);
-            Assert.DoesNotContain("name=\"team\"", prima);
+            Assert.DoesNotContain("name=\"TeamFiltro\"", prima);
             Assert.DoesNotContain("Nuovo lavoratore", prima);
             Assert.DoesNotContain("aria-label=\"Modifica", prima);
             Assert.DoesNotContain("aria-label=\"Elimina", prima);
 
-            var decrescente = await Leggi(client, $"{Pagina}?decrescente=true");
-            Assert.Equal("Membro Zeta8", Nomi(decrescente)[0]);
-            var secondari = await Leggi(client, $"{Pagina}?ruolo=Muletista&tipoContratto=AContratto");
+            var decrescente = await Leggi(client, $"{Pagina}?OrderByDescending=true");
+            Assert.Equal("Membro Zeta12", Nomi(decrescente)[0]);
+            var secondari = await Leggi(client, $"{Pagina}?Ruolo=Muletista&TipoContratto=AContratto");
             Assert.Contains("Anna Conti", Nomi(secondari));
-            var patente = await Leggi(client, $"{Pagina}?soloConAvvisi=true&filtroPatente=Muletto%3AScaduta");
+            var patente = await Leggi(client, $"{Pagina}?SoloConAvvisi=true&FiltroPatente=Muletto%3AScaduta");
             Assert.Equal(new[] { "Giorgio Neri" }, Nomi(patente));
-            var ricerca = await Leggi(client, $"{Pagina}?ricerca=Luigi%20Marini&conAvvisiSuiTurni=true&team={esterno.TeamId}");
+            var ricerca = await Leggi(client, $"{Pagina}?Ricerca=Luigi%20Marini&ConAvvisiSuiTurni=true&TeamFiltro={esterno.TeamId}");
             Assert.Empty(Nomi(ricerca));
-            Assert.Contains("0 risultati su 13 lavoratori", ricerca);
+            Assert.Contains("0 risultati su 17 lavoratori", ricerca);
             Assert.Contains("Cancella filtri", ricerca);
         }
 

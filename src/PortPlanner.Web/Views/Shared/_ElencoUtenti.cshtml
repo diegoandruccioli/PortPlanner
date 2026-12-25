@@ -20,14 +20,14 @@
 }
 <section class="mb-3" aria-label="Ricerca e filtri lavoratori">
     <form id="filtriUtenti" method="get" action="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">
-            <input type="hidden" name="ordinamento" value="@Model.Ordinamento" />
-            <input type="hidden" name="decrescente" value="@Model.Decrescente.ToString().ToLowerInvariant()" />
-            <input type="hidden" name="pagina" value="1" />
+            <input type="hidden" asp-for="OrderBy" />
+            <input type="hidden" asp-for="OrderByDescending" />
+            <input type="hidden" asp-for="PageSize" />
             <div class="utenti-riga-filtri">
                 <div class="utenti-filtro-ricerca">
-                    <label class="visually-hidden" for="ricerca">Cerca per nome o cognome</label>
+                    <label class="visually-hidden" asp-for="Ricerca">Cerca per nome o cognome</label>
                     <div class="input-group">
-                        <input class="form-control" id="ricerca" name="ricerca" value="@Model.Ricerca" placeholder="Cerca per nome" />
+                        <input class="form-control" asp-for="Ricerca" placeholder="Cerca per nome" />
                         <button class="btn btn-primary" type="submit" aria-label="Cerca lavoratori">
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                         </button>
@@ -35,75 +35,78 @@
                 </div>
                 <div class="utenti-filtro-avvisi">
                     <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filtri avvisi">
-                        <input class="btn-check" type="checkbox" id="soloConAvvisi" name="soloConAvvisi" value="true" checked="@Model.SoloConAvvisi" autocomplete="off" />
-                        <label class="btn btn-sm btn-outline-primary rounded-pill" for="soloConAvvisi"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Solo con avvisi</label>
-                        <input class="btn-check" type="checkbox" id="conAvvisiSuiTurni" name="conAvvisiSuiTurni" value="true" checked="@Model.ConAvvisiSuiTurni" autocomplete="off" />
-                        <label class="btn btn-sm btn-outline-primary rounded-pill" for="conAvvisiSuiTurni"><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>Con avvisi sui turni</label>
+                        <input class="btn-check" type="checkbox" asp-for="SoloConAvvisi" autocomplete="off" />
+                        <label class="btn btn-sm btn-outline-primary rounded-pill" for="SoloConAvvisi"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Solo con avvisi</label>
+                        <input class="btn-check" type="checkbox" asp-for="ConAvvisiSuiTurni" autocomplete="off" />
+                        <label class="btn btn-sm btn-outline-primary rounded-pill" for="ConAvvisiSuiTurni"><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>Con avvisi sui turni</label>
                     </div>
                 </div>
                 <div class="utenti-filtro-patente">
-                    <label class="visually-hidden" for="filtroPatente">Patente</label>
-                    <select class="form-select" id="filtroPatente" name="filtroPatente">
-                        <option value="" selected="@(string.IsNullOrEmpty(Model.FiltroPatente))">Patente: tutte</option>
-                        <option value="*:Valida" selected="@(Model.FiltroPatente == "*:Valida")">Qualsiasi tipo · valida</option>
-                        <option value="*:InScadenza" selected="@(Model.FiltroPatente == "*:InScadenza")">Qualsiasi tipo · in scadenza</option>
-                        <option value="*:Scaduta" selected="@(Model.FiltroPatente == "*:Scaduta")">Qualsiasi tipo · scaduta</option>
-                        <option value="*:SenzaPatente" selected="@(Model.FiltroPatente == "*:SenzaPatente")">Nessuna patente</option>
+                    <label class="visually-hidden" asp-for="FiltroPatente">Patente</label>
+                    <select class="form-select" asp-for="FiltroPatente">
+                        <option value="">Patente: tutte</option>
+                        <option value="*:Valida">Qualsiasi tipo · valida</option>
+                        <option value="*:InScadenza">Qualsiasi tipo · in scadenza</option>
+                        <option value="*:Scaduta">Qualsiasi tipo · scaduta</option>
+                        <option value="*:SenzaPatente">Nessuna patente</option>
                         @foreach (var tipo in Enum.GetValues<TipoPatente>())
                         {
                             var nomeTipo = tipo == TipoPatente.Gru ? "Gru" : "Muletto";
-                            <option value="@tipo:*" selected="@(Model.FiltroPatente == $"{tipo}:*")">@nomeTipo · qualsiasi stato</option>
-                            <option value="@tipo:Valida" selected="@(Model.FiltroPatente == $"{tipo}:Valida")">@nomeTipo · valida</option>
-                            <option value="@tipo:InScadenza" selected="@(Model.FiltroPatente == $"{tipo}:InScadenza")">@nomeTipo · in scadenza</option>
-                            <option value="@tipo:Scaduta" selected="@(Model.FiltroPatente == $"{tipo}:Scaduta")">@nomeTipo · scaduta</option>
-                            <option value="@tipo:SenzaPatente" selected="@(Model.FiltroPatente == $"{tipo}:SenzaPatente")">Senza patente @nomeTipo</option>
+                            <option value="@tipo:*">@nomeTipo · qualsiasi stato</option>
+                            <option value="@tipo:Valida">@nomeTipo · valida</option>
+                            <option value="@tipo:InScadenza">@nomeTipo · in scadenza</option>
+                            <option value="@tipo:Scaduta">@nomeTipo · scaduta</option>
+                            <option value="@tipo:SenzaPatente">Senza patente @nomeTipo</option>
                         }
                     </select>
                 </div>
                 @if (!Model.SolaLettura)
                 {
                     <div class="utenti-filtro-team">
-                        <label class="visually-hidden" for="team">Team</label>
-                        <select class="form-select" id="team" name="team">
+                        <label class="visually-hidden" asp-for="TeamFiltro">Team</label>
+                        <select class="form-select" asp-for="TeamFiltro">
                             <option value="">Team: tutti</option>
-                            <option value="senza" selected="@(Model.TeamFiltro == "senza")">Senza team (@Model.NumeroSenzaTeam)</option>
+                            <option value="senza">Senza team (@Model.NumeroSenzaTeam)</option>
                             @foreach (var team in Model.TeamDisponibili)
                             {
-                                <option value="@team.Id" selected="@(Model.TeamFiltro == team.Id.ToString())">@team.Nome (@team.NumeroLavoratori)</option>
+                                <option value="@team.Id">@team.Nome (@team.NumeroLavoratori)</option>
                             }
                         </select>
                     </div>
                 }
                 <div class="utenti-filtro-ruolo">
-                    <label class="visually-hidden" for="ruolo">Ruolo</label>
-                    <select class="form-select" id="ruolo" name="ruolo">
+                    <label class="visually-hidden" asp-for="Ruolo">Ruolo</label>
+                    <select class="form-select" asp-for="Ruolo">
                         <option value="">Ruolo: tutti</option>
                         @foreach (var ruolo in Enum.GetValues<Ruolo>())
                         {
-                            <option value="@ruolo" selected="@(Model.Ruolo == ruolo)">@ruolo</option>
+                            <option value="@ruolo">@ruolo</option>
                         }
                     </select>
                 </div>
                 <div class="utenti-filtro-contratto">
-                    <label class="visually-hidden" for="tipoContratto">Contratto</label>
-                    <select class="form-select" id="tipoContratto" name="tipoContratto">
+                    <label class="visually-hidden" asp-for="TipoContratto">Contratto</label>
+                    <select class="form-select" asp-for="TipoContratto">
                         <option value="">Contratto: tutti</option>
                         @foreach (var contratto in Enum.GetValues<TipoContratto>())
                         {
-                            <option value="@contratto" selected="@(Model.TipoContratto == contratto)">
+                            <option value="@contratto">
                                 @(contratto == TipoContratto.AContratto ? "A contratto" : "A chiamata")
                             </option>
                         }
                     </select>
                 </div>
             </div>
+            <div class="d-flex justify-content-end align-items-center gap-1 mt-2">
+                <partial name="@MVC.Shared.Views._PagingPartialFilter" model="Model" />
+            </div>
     </form>
 </section>
 
-@if (Model.TotaleElementi == 0)
+@if (Model.TotalItems == 0)
 {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" aria-live="polite">
-        <span class="text-body-secondary">@Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
+        <span class="text-body-secondary">@Model.TotalItems risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
         @if (HaFiltriAttivi())
         {
             <a class="btn btn-outline-secondary btn-sm" href="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">Cancella filtri</a>
@@ -126,8 +129,6 @@
 }
 else
 {
-    var primo = (Model.Pagina - 1) * ElencoDipendentiDTO.ElementiPerPaginaFissi + 1;
-    var ultimo = primo + Model.Dipendenti.Count - 1;
     <section class="card" aria-label="Elenco lavoratori">
         <div class="overflow-x-auto">
             <table class="table table-hover align-middle mb-0">
@@ -141,28 +142,34 @@ else
                 <thead class="table-light">
                     <tr>
                         <th scope="col">
-                            <a class="link-body-emphasis text-decoration-none" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Cognome)">
-                                Lavoratore <i class="@IconaOrdinamento(OrdinamentoDipendenti.Cognome)" aria-hidden="true"></i>
+                            <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.Cognome)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
+                                Lavoratore <i class="@Model.OrderbyCss(Context, r => r.Cognome)" aria-hidden="true"></i>
                             </a>
                         </th>
                         <th scope="col">
-                            <a class="link-body-emphasis text-decoration-none" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Ruolo)">
-                                Ruoli <i class="@IconaOrdinamento(OrdinamentoDipendenti.Ruolo)" aria-hidden="true"></i>
+                            <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.RuoloPrincipale)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
+                                Ruoli <i class="@Model.OrderbyCss(Context, r => r.RuoloPrincipale)" aria-hidden="true"></i>
                             </a>
                         </th>
                         <th scope="col">
-                            <a class="link-body-emphasis text-decoration-none" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Team)">
-                                Team <i class="@IconaOrdinamento(OrdinamentoDipendenti.Team)" aria-hidden="true"></i>
+                            <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.TeamNome)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
+                                Team <i class="@Model.OrderbyCss(Context, r => r.TeamNome)" aria-hidden="true"></i>
                             </a>
                         </th>
                         <th scope="col">
-                            <a class="link-body-emphasis text-decoration-none" asp-action="Index" asp-all-route-data="@Model.ParametriOrdinamento(OrdinamentoDipendenti.Patente)">
-                                Patenti <i class="@IconaOrdinamento(OrdinamentoDipendenti.Patente)" aria-hidden="true"></i>
+                            <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.PrioritaPatente)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
+                                Patenti <i class="@Model.OrderbyCss(Context, r => r.PrioritaPatente)" aria-hidden="true"></i>
                             </a>
                         </th>
                     </tr>
                 </thead>
                 <tbody>
+                    @if (Model.Dipendenti.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="4">Nessun elemento in questa pagina</td>
+                        </tr>
+                    }
                     @foreach (var dipendente in Model.Dipendenti)
                     {
                         <tr class="position-relative">
@@ -253,65 +260,30 @@ else
                         </tr>
                     }
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4">
+                            <nav class="navbar navbar-expand justify-content-center" aria-label="Paginazione lavoratori">
+                                <ul class="navbar-nav flex-wrap"><partial name="@MVC.Shared.Views._PagingPartial" model="Model" /></ul>
+                            </nav>
+                        </td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
         <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 utenti-piede-tabella">
             <div class="d-flex flex-wrap align-items-center gap-2" aria-live="polite">
-                <span class="text-body-secondary">@(primo)–@(ultimo) di @Model.TotaleElementi risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
+                <span class="text-body-secondary">@Model.TotalItems risultati su @Model.NumeroTotaleLavoratori lavoratori</span>
                 @if (HaFiltriAttivi())
                 {
                     <a class="btn btn-outline-secondary btn-sm" href="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">Cancella filtri</a>
                 }
             </div>
-            <nav aria-label="Paginazione lavoratori">
-                <ul class="pagination mb-0">
-                    <li class="page-item @(Model.Pagina <= 1 ? "disabled" : "")">
-                        @if (Model.Pagina <= 1)
-                        {
-                            <span class="page-link" aria-label="Pagina precedente" aria-disabled="true"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></span>
-                        }
-                        else
-                        {
-                            <a class="page-link" aria-label="Pagina precedente" asp-action="Index" asp-all-route-data="@Model.ParametriPagina(Model.Pagina - 1)"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
-                        }
-                    </li>
-                    @for (var pagina = 1; pagina <= Model.NumeroPagine; pagina++)
-                    {
-                        <li class="page-item @(Model.Pagina == pagina ? "active" : "")">
-                            @if (Model.Pagina == pagina)
-                            {
-                                <span class="page-link" aria-current="page">@pagina</span>
-                            }
-                            else
-                            {
-                                <a class="page-link" asp-action="Index" asp-all-route-data="@Model.ParametriPagina(pagina)">@pagina</a>
-                            }
-                        </li>
-                    }
-                    <li class="page-item @(Model.Pagina >= Model.NumeroPagine ? "disabled" : "")">
-                        @if (Model.Pagina >= Model.NumeroPagine)
-                        {
-                            <span class="page-link" aria-label="Pagina successiva" aria-disabled="true"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span>
-                        }
-                        else
-                        {
-                            <a class="page-link" aria-label="Pagina successiva" asp-action="Index" asp-all-route-data="@Model.ParametriPagina(Model.Pagina + 1)"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
-                        }
-                    </li>
-                </ul>
-            </nav>
         </div>
     </section>
 }
 
 @functions {
-    string IconaOrdinamento(OrdinamentoDipendenti ordinamento)
-    {
-        if (Model.Ordinamento != ordinamento)
-            return "fa-solid fa-sort text-body-secondary";
-        return Model.Decrescente ? "fa-solid fa-sort-down" : "fa-solid fa-sort-up";
-    }
-
     bool HaFiltriAttivi() =>
         !string.IsNullOrWhiteSpace(Model.Ricerca)
         || Model.SoloConAvvisi

@@ -15,6 +15,12 @@ namespace PortPlanner.Tests
 
         private static ElencoDipendentiQuery QueryBase() => new() { Oggi = Oggi };
 
+        private static ElencoDipendentiQuery Pagina(int pagina, string orderBy = null, bool decrescente = false) => new()
+        {
+            Oggi = Oggi,
+            Paging = new Paging { Page = pagina, PageSize = 10, OrderBy = orderBy, OrderByDescending = decrescente }
+        };
+
         private static async Task<ElencoDipendentiDTO> Elenco(PortPlannerDbContext contesto, ElencoDipendentiQuery qry = null) =>
             await ServiziDiTest.Anagrafica(contesto).Query(qry ?? QueryBase());
 
@@ -35,21 +41,19 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Paginazione_fissa_a_dieci_e_pagina_richiesta_limitata()
+        public async Task Paginazione_con_pagina_e_dimensione_richieste()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var prima = await Elenco(contesto);
-            var seconda = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 2 });
-            var ultima = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 99 });
+            var tutti = await Elenco(contesto);
+            var seconda = await Elenco(contesto, Pagina(2));
+            var oltre = await Elenco(contesto, Pagina(99));
 
-            Assert.Equal(25, prima.TotaleElementi);
-            Assert.Equal(25, prima.NumeroTotaleLavoratori);
-            Assert.Equal(1, prima.NumeroSenzaTeam);
-            Assert.Equal(3, prima.NumeroPagine);
-            Assert.Equal(10, prima.Dipendenti.Count);
-            Assert.Equal(10, seconda.Dipendenti.Count);
-            Assert.Equal(3, ultima.Pagina);
-            Assert.Equal(5, ultima.Dipendenti.Count);
+            Assert.Equal(25, tutti.Dipendenti.Count);
+            Assert.Equal(25, tutti.NumeroTotaleLavoratori);
+            Assert.Equal(1, tutti.NumeroSenzaTeam);
+            Assert.Equal(25, seconda.TotaleElementi);
+            Assert.Equal(tutti.Dipendenti.Skip(10).Take(10).Select(d => d.Id), seconda.Dipendenti.Select(d => d.Id));
+            Assert.Empty(oltre.Dipendenti);
         }
 
         [Fact]
@@ -154,7 +158,10 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
             var asc = await Elenco(contesto);
-            var desc = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Decrescente = true });
+            var desc = await Elenco(contesto, new ElencoDipendentiQuery
+            {
+                Oggi = Oggi, Paging = new Paging { OrderBy = nameof(DipendenteElencoDTO.Cognome), OrderByDescending = true }
+            });
             var cognomi = asc.Dipendenti.Select(d => d.Cognome).ToList();
 
             Assert.Equal(cognomi.OrderBy(c => c, StringComparer.Ordinal), cognomi);
@@ -165,25 +172,29 @@ namespace PortPlanner.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public async Task Lavoratori_senza_team_restano_in_fondo(bool decrescente)
+        public async Task Lavoratori_senza_team_vanno_in_cima_in_ordine_crescente(bool decrescente)
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var tutteLePagine = await TuttiIrisultati(contesto, OrdinamentoDipendenti.Team, decrescente);
-            Assert.Null(tutteLePagine[^1].TeamId);
-            Assert.All(tutteLePagine.Take(tutteLePagine.Count - 1), d => Assert.NotNull(d.TeamId));
+            var tutti = await TuttiIrisultati(contesto, nameof(DipendenteElencoDTO.TeamNome), decrescente);
+            Assert.Null((decrescente ? tutti[^1] : tutti[0]).TeamId);
+            Assert.Single(tutti, d => d.TeamId == null);
         }
 
         [Fact]
         public async Task Ordinamento_di_ogni_colonna_e_deterministico_con_valori_duplicati()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var nonOrdinati = await TuttiIrisultati(contesto, OrdinamentoDipendenti.Cognome, false);
+            var nonOrdinati = await TuttiIrisultati(contesto, nameof(DipendenteElencoDTO.Cognome), false);
 
             Assert.Contains(nonOrdinati.GroupBy(d => d.Ruoli[0]), g => g.Count() > 1);
             Assert.Contains(nonOrdinati.GroupBy(d => d.TeamId), g => g.Count() > 1);
             Assert.Contains(nonOrdinati.GroupBy(d => d.Patenti.FirstOrDefault()?.Stato), g => g.Count() > 1);
 
-            foreach (var ordinamento in Enum.GetValues<OrdinamentoDipendenti>())
+            foreach (var ordinamento in new[]
+            {
+                nameof(DipendenteElencoDTO.Cognome), nameof(DipendenteElencoDTO.RuoloPrincipale),
+                nameof(DipendenteElencoDTO.TeamNome), nameof(DipendenteElencoDTO.PrioritaPatente)
+            })
             foreach (var decrescente in new[] { false, true })
             {
                 var effettivi = await TuttiIrisultati(contesto, ordinamento, decrescente);
@@ -196,9 +207,9 @@ namespace PortPlanner.Tests
         public async Task Pagine_consecutive_sono_disgiunte_e_coprono_tutti_i_lavoratori()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var prima = await Elenco(contesto);
-            var seconda = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 2 });
-            var terza = await Elenco(contesto, new ElencoDipendentiQuery { Oggi = Oggi, Pagina = 3 });
+            var prima = await Elenco(contesto, Pagina(1));
+            var seconda = await Elenco(contesto, Pagina(2));
+            var terza = await Elenco(contesto, Pagina(3));
             var idPrima = prima.Dipendenti.Select(d => d.Id).ToHashSet();
             var idSeconda = seconda.Dipendenti.Select(d => d.Id).ToHashSet();
             var idTerza = terza.Dipendenti.Select(d => d.Id).ToHashSet();
@@ -415,41 +426,38 @@ namespace PortPlanner.Tests
         }
 
         private static async Task<List<DipendenteElencoDTO>> TuttiIrisultati(PortPlannerDbContext contesto,
-            OrdinamentoDipendenti ordinamento, bool decrescente)
+            string orderBy, bool decrescente)
         {
             var risultati = new List<DipendenteElencoDTO>();
             for (var pagina = 1; ; pagina++)
             {
-                var elenco = await Elenco(contesto, new ElencoDipendentiQuery
-                {
-                    Oggi = Oggi, Pagina = pagina, Ordinamento = ordinamento, Decrescente = decrescente
-                });
+                var elenco = await Elenco(contesto, Pagina(pagina, orderBy, decrescente));
                 risultati.AddRange(elenco.Dipendenti);
-                if (pagina >= elenco.NumeroPagine)
+                if (risultati.Count >= elenco.TotaleElementi)
                     return risultati;
             }
         }
 
         private static List<DipendenteElencoDTO> OrdinaAtteso(List<DipendenteElencoDTO> righe,
-            OrdinamentoDipendenti ordinamento, bool decrescente) => ordinamento switch
+            string orderBy, bool decrescente)
         {
-            OrdinamentoDipendenti.Ruolo => (decrescente
+            var ordinati = orderBy switch
+            {
+                nameof(DipendenteElencoDTO.RuoloPrincipale) => decrescente
                     ? righe.OrderByDescending(d => d.Ruoli[0])
-                    : righe.OrderBy(d => d.Ruoli[0]))
-                .ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id).ToList(),
-            OrdinamentoDipendenti.Team => (decrescente
-                    ? righe.OrderBy(d => d.TeamNome == null).ThenByDescending(d => d.TeamNome)
-                    : righe.OrderBy(d => d.TeamNome == null).ThenBy(d => d.TeamNome))
-                .ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id).ToList(),
-            OrdinamentoDipendenti.Patente => (decrescente
+                    : righe.OrderBy(d => d.Ruoli[0]),
+                nameof(DipendenteElencoDTO.TeamNome) => decrescente
+                    ? righe.OrderByDescending(d => d.TeamNome)
+                    : righe.OrderBy(d => d.TeamNome),
+                nameof(DipendenteElencoDTO.PrioritaPatente) => decrescente
                     ? righe.OrderByDescending(PrioritaPatenti)
-                    : righe.OrderBy(PrioritaPatenti))
-                .ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id).ToList(),
-            _ => (decrescente
-                    ? righe.OrderByDescending(d => d.Cognome).ThenByDescending(d => d.Nome)
-                    : righe.OrderBy(d => d.Cognome).ThenBy(d => d.Nome))
-                .ThenBy(d => d.Id).ToList()
-        };
+                    : righe.OrderBy(PrioritaPatenti),
+                _ => decrescente
+                    ? righe.OrderByDescending(d => d.Cognome)
+                    : righe.OrderBy(d => d.Cognome)
+            };
+            return ordinati.ThenBy(d => d.Cognome).ThenBy(d => d.Nome).ThenBy(d => d.Id).ToList();
+        }
 
         private static (int Gru, int Muletto) PrioritaPatenti(DipendenteElencoDTO dipendente) =>
             (PrioritaPatente(dipendente, TipoPatente.Gru), PrioritaPatente(dipendente, TipoPatente.Muletto));

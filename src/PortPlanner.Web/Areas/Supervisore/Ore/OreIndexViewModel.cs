@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
+using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Turni;
@@ -34,32 +35,64 @@ namespace PortPlanner.Web.Areas.Supervisore
             turni.Where(t => t.Stato != StatoTurnoRiepilogo.NonSvolto).Select(t => t.Data).Distinct().Count();
     }
 
-    public class OreIndexViewModel
+    public class OreIndexViewModel : PagingViewModel
     {
+        public OreIndexViewModel()
+        {
+            OrderBy = nameof(DipendenteElencoDTO.Cognome);
+            OrderByDescending = false;
+            Righe = Array.Empty<RigaOreViewModel>();
+        }
+
         public string Ricerca { get; set; }
         public TipoContratto? TipoContratto { get; set; }
         public bool ViciniAlLimite { get; set; }
+        // Stringa "yyyy-MM-dd": un DateOnly nell'indirizzo uscirebbe nel formato MM/dd/yyyy.
+        public string Settimana { get; set; }
+        [IgnoreUnbind]
+        public Guid? Lavoratore { get; set; }
+        [IgnoreUnbind]
         public DateOnly Lunedi { get; set; }
+        [IgnoreUnbind]
         public DateOnly Domenica { get; set; }
+        [IgnoreUnbind]
         public DateOnly DataRiferimento { get; set; }
-        public int Pagina { get; set; }
-        public int NumeroPagine { get; set; }
-        public int Totale { get; set; }
         public IReadOnlyList<RigaOreViewModel> Righe { get; set; }
         public IReadOnlyDictionary<DateOnly, List<AssenzaDelGiornoDTO>> Assenze { get; set; }
 
         public static DateOnly UltimaDomenica { get; } =
             DateOnly.MaxValue.InizioSettimana().AddDays(-1);
 
+        [IgnoreUnbind]
         public RiepilogoIndividualeOreViewModel Riepilogo { get; set; }
 
-        public Dictionary<string, string> Parametri(DateOnly settimana, int pagina) => new()
+        public ElencoDipendentiQuery ToElencoDipendentiQuery(DateOnly oggi, IReadOnlyCollection<Guid> ids)
         {
-            ["ricerca"] = Ricerca,
-            ["tipoContratto"] = TipoContratto?.ToString(),
-            ["viciniAlLimite"] = ViciniAlLimite ? "true" : null,
-            ["settimana"] = settimana.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            ["pagina"] = pagina.ToString(CultureInfo.InvariantCulture)
-        };
+            // I valori arrivano dall'indirizzo: quelli non ammessi tornano al predefinito.
+            if (!UtentiIndexViewModel.Ordinamenti.Contains(OrderBy))
+                OrderBy = nameof(DipendenteElencoDTO.Cognome);
+            if (Page <= 0)
+                Page = 1;
+            if (PageSize <= 0)
+                PageSize = 25;
+
+            return new ElencoDipendentiQuery
+            {
+                Ricerca = Ricerca,
+                TipoContratto = TipoContratto,
+                DipendenteIds = ids,
+                Paging = new Paging
+                {
+                    OrderBy = OrderBy,
+                    OrderByDescending = OrderByDescending,
+                    Page = Page,
+                    PageSize = PageSize
+                },
+                Oggi = oggi
+            };
+        }
+
+        // SG4MVC restituisce Task.FromResult: GetResult non blocca.
+        public override IActionResult GetRoute() => MVC.Supervisore.Ore.Index(this).GetAwaiter().GetResult();
     }
 }

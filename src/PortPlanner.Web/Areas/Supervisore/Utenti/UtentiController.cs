@@ -16,6 +16,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         private readonly DisponibilitaService _disponibilita;
         private readonly ValidazioneService _validazione;
 
+        static UtentiController()
+        {
+            ModelUnbinderHelpers.ModelUnbinders.Add(typeof(UtentiIndexViewModel), new SimplePropertyModelUnbinder());
+        }
+
         public UtentiController(AnagraficaService anagrafica, DisponibilitaService disponibilita, ValidazioneService validazione)
         {
             _anagrafica = anagrafica;
@@ -49,37 +54,12 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(string ricerca, string team, Ruolo? ruolo,
-            TipoContratto? tipoContratto, string filtroPatente, TipoPatente? tipoPatente, StatoFiltroPatente? statoPatente,
-            bool soloConAvvisi, bool conAvvisiSuiTurni, OrdinamentoDipendenti ordinamento,
-            bool decrescente, int pagina = 1)
+        public virtual async Task<IActionResult> Index(UtentiIndexViewModel model)
         {
-            if (!string.IsNullOrWhiteSpace(filtroPatente))
-            {
-                (tipoPatente, statoPatente) = UtentiIndexViewModel.DecodificaFiltroPatente(filtroPatente);
-            }
+            var elenco = await _anagrafica.Query(model.ToElencoDipendentiQuery(Orologio.Oggi, null));
+            model.SetElenco(elenco);
 
-            var senzaTeam = string.Equals(team, "senza", StringComparison.OrdinalIgnoreCase);
-            Guid? teamId = Guid.TryParse(team, out var idTeam) ? idTeam : null;
-            var qry = new ElencoDipendentiQuery
-            {
-                Ricerca = ricerca,
-                TeamId = teamId,
-                SenzaTeam = senzaTeam,
-                Ruolo = ruolo,
-                TipoContratto = tipoContratto,
-                TipoPatente = tipoPatente,
-                StatoPatente = statoPatente,
-                SoloConAvvisi = soloConAvvisi,
-                ConAvvisiSuiTurni = conAvvisiSuiTurni,
-                Ordinamento = Enum.IsDefined(ordinamento) ? ordinamento : OrdinamentoDipendenti.Cognome,
-                Decrescente = decrescente,
-                Pagina = pagina,
-                Oggi = Orologio.Oggi
-            };
-
-            var elenco = await _anagrafica.Query(qry);
-            return View(UtentiIndexViewModel.Da(elenco, qry));
+            return View(model);
         }
     }
 }

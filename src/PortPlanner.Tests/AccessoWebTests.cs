@@ -57,15 +57,14 @@ namespace PortPlanner.Tests
         {
             using var client = await CollegatoSenzaGettone(Supervisore);
             var html = WebUtility.HtmlDecode(await client.GetStringAsync(
-                "/Supervisore/Ore?ricerca=Luigi%20Marini&tipoContratto=AChiamata&settimana=2027-01-02&pagina=12"));
+                "/Supervisore/Ore?Ricerca=Luigi%20Marini&TipoContratto=AChiamata&Settimana=2027-01-02&Page=1"));
             Assert.Contains("Luigi Marini</a>", html);
             Assert.Contains("Nessuno straordinario (a chiamata)", html);
-            Assert.Contains("settimana=2026-12-21", html);
-            Assert.Contains("settimana=2027-01-04", html);
-            Assert.Contains("settimana=2026-12-28", html);
-            Assert.Contains("tipoContratto=AChiamata", html);
-            Assert.Contains("1–1 di 1 lavoratori", html);
-            var link = Regex.Match(html, "href=\"([^\"]+[?&]lavoratore=[^\"]+)\"").Groups[1].Value;
+            Assert.Contains("Settimana=2026-12-21", html);
+            Assert.Contains("Settimana=2027-01-04", html);
+            Assert.Contains("Settimana=2026-12-28", html);
+            Assert.Contains("TipoContratto=AChiamata", html);
+            var link = Regex.Match(html, "href=\"([^\"]+[?&]Lavoratore=[^\"]+)\"").Groups[1].Value;
             var dettaglio = WebUtility.HtmlDecode(await client.GetStringAsync(link));
             Assert.Contains("Riepilogo ore di Luigi Marini", dettaglio);
             Assert.Contains("schedaOreSettimana", dettaglio);
@@ -78,12 +77,11 @@ namespace PortPlanner.Tests
         public async Task Ore_paginate_mantengono_i_filtri_e_gestiscono_zero_risultati()
         {
             using var client = await CollegatoSenzaGettone(Supervisore);
-            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync("/Supervisore/Ore?tipoContratto=AContratto&settimana=2026-11-18"));
-            Assert.Contains("1–10 di ", pagina);
-            Assert.Contains("pagina=2", pagina);
-            Assert.Contains("tipoContratto=AContratto", pagina);
-            Assert.Contains("settimana=2026-11-16", pagina);
-            var vuota = await client.GetStringAsync("/Supervisore/Ore?tipoContratto=AChiamata&viciniAlLimite=true&settimana=2026-11-18");
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync("/Supervisore/Ore?TipoContratto=AContratto&Settimana=2026-11-18&PageSize=15"));
+            Assert.Contains("Page=2", pagina);
+            Assert.Contains("TipoContratto=AContratto", pagina);
+            Assert.Contains("Settimana=2026-11-16", pagina);
+            var vuota = await client.GetStringAsync("/Supervisore/Ore?TipoContratto=AChiamata&ViciniAlLimite=true&Settimana=2026-11-18");
             Assert.Contains("Nessun lavoratore corrisponde ai filtri", vuota);
         }
 
