@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Web.Areas;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Features.Dashboard
 {
@@ -10,10 +10,15 @@ namespace PortPlanner.Web.Features.Dashboard
         [HttpGet]
         public virtual IActionResult Index()
         {
-            if (Identita.Profilo == Profilo.Dipendente)
-                return RedirectToAction("Index", "Turni", new { area = "Dipendente" });
-
-            return RedirectToAction("Index", "Home", new { area = Identita.Profilo.ToString() });
+            switch (Identita.Profilo)
+            {
+                case Profilo.Supervisore:
+                    return RedirectToAction(MVC.Supervisore.Home.Index());
+                case Profilo.Capogruppo:
+                    return RedirectToAction(MVC.Capogruppo.Home.Index());
+                default:
+                    return RedirectToAction(MVC.Dipendente.Turni.Index());
+            }
         }
     }
 }

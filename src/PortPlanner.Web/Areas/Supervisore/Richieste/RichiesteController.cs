@@ -9,13 +9,13 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual Task<IActionResult> Index(FiltriRichieste filtri) => ElencoRichieste(filtri, null);
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost]
         public virtual Task<IActionResult> Accetta([FromBody] Guid id) => DecidiRichiesta(id, true);
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost]
         public virtual Task<IActionResult> Rifiuta([FromBody] Guid id) => DecidiRichiesta(id, false);
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost]
         public virtual Task<IActionResult> Annulla([FromBody] string gettone) => AnnullaRichiestaDecisa(gettone);
     }
 }

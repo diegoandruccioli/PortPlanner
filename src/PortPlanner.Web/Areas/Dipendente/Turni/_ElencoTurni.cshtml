@@ -1,5 +1,5 @@
 @model PortPlanner.Web.Areas.Dipendente.IndexViewModel
-@using PortPlanner.Domain
+@using PortPlanner.Services.Shared
 @if (!Model.AChiamata && !Model.TurniOggi.Any() && !Model.ProssimiTurni.Any())
 {
     <section class="pp-turni-vuoto text-center" aria-labelledby="titoloVuoto">

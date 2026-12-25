@@ -1,9 +1,10 @@
-@using PortPlanner.Domain
 @using PortPlanner.Services.Disponibilita
+@using PortPlanner.Services.Shared
 @model Guid
 @{
     var preferenze = (PreferenzeSlotDTO)ViewData["Preferenze"];
     var disponibilita = ViewData["Disponibilita"] as DisponibilitaSettimanaDTO;
+    var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
 }
 <section class="card card-body mt-3">
     <h2 class="h5">Preferenze di slot</h2>
@@ -25,7 +26,7 @@
 {
     <section class="card card-body mt-3">
         <h2 class="h5">Disponibilità settimanale</h2>
-        <form method="get" asp-action="Dettaglio" class="d-flex gap-2 mb-3">
+        <form method="get" action="@Url.Action(cap ? MVC.Capogruppo.Utenti.Dettaglio() : MVC.Supervisore.Utenti.Dettaglio())" class="d-flex gap-2 mb-3">
             <input type="hidden" name="id" value="@Model" />
             <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@disponibilita.InizioSettimana.ToString("yyyy-MM-dd")" />
             <button type="submit" class="btn btn-outline-secondary">Mostra</button>

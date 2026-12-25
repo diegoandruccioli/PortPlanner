@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -7,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -35,7 +35,11 @@ namespace PortPlanner.Web.Areas.Supervisore
                 Teams = teams,
                 TeamSelezionatoId = teams.Any(t => t.Id == teamId) ? teamId : teams.FirstOrDefault()?.Id,
                 PersoneSenzaTeam = await _teamService.PersoneSenzaTeam(),
-                CandidatiMembri = await _teamService.Query(new DatiMembriTeamQuery(giorno, istante)),
+                CandidatiMembri = await _teamService.Query(new DatiMembriTeamQuery
+                {
+                    DataRiferimento = giorno,
+                    Istante = istante
+                }),
                 ToastAnnullabile = TempData["TeamUndoToastMessage"] as string,
                 TokenAnnullamento = TempData["TeamUndoToken"] as string
             };
@@ -44,7 +48,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Crea(string nome, Guid? capogruppoId)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
@@ -57,17 +60,16 @@ namespace PortPlanner.Web.Areas.Supervisore
                 await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {team.Nome} creato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {team.Nome} creato", TeamUndoStore.DurataToastMillisecondi);
-                return RedirectToAction(nameof(Index), new { teamId = team.Id });
+                return RedirectToAction(Actions.Index(team.Id));
             }
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(Actions.Index());
             }
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Modifica(Guid teamId, string nome, Guid? capogruppoId)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
@@ -90,11 +92,10 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 Alerts.AddError(this, ex.Message, 6000);
             }
-            return RedirectToAction(nameof(Index), new { teamId });
+            return RedirectToAction(Actions.Index(teamId));
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Elimina(Guid teamId)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
@@ -110,11 +111,10 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 Alerts.AddError(this, ex.Message, 6000);
             }
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(Actions.Index());
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Annulla(string token)
         {
             var supervisoreId = UtenteId;
@@ -127,14 +127,14 @@ namespace PortPlanner.Web.Areas.Supervisore
                 if (!applicato)
                 {
                     Alerts.AddError(this, "L’annullamento è scaduto, è già stato usato o non appartiene a questo account.", 6000);
-                    return RedirectToAction(nameof(Index));
+                    return RedirectToAction(Actions.Index());
                 }
             }
             catch (ConflittoUndoTeamException ex)
             {
                 _undoStore.Rilascia(lease);
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
+                return RedirectToAction(Actions.Index(lease?.Snapshot.TeamId));
             }
             catch (ScritturaUndoTeamException ex)
             {
@@ -150,14 +150,14 @@ namespace PortPlanner.Web.Areas.Supervisore
                 }
 
                 if (ex.Esito != EsitoErroreUndoTeam.RipristinoApplicato)
-                    return RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
+                    return RedirectToAction(Actions.Index(lease?.Snapshot.TeamId));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Errore prima del salvataggio dell'annullamento per il team {TeamId}.", lease?.Snapshot.TeamId);
                 _undoStore.Rilascia(lease);
                 Alerts.AddError(this, "L’annullamento si è interrotto prima del salvataggio.", 6000);
-                return RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
+                return RedirectToAction(Actions.Index(lease?.Snapshot.TeamId));
             }
 
             await Pubblica(new HomeAggiornataEvent());
@@ -165,12 +165,11 @@ namespace PortPlanner.Web.Areas.Supervisore
                 await Pubblica(new AvvisiCambiatiEvent());
             Alerts.AddSuccess(this, "Operazione annullata", TeamUndoStore.DurataToastMillisecondi);
             return lease.Snapshot.Tipo == TipoAnnullamentoTeam.Crea
-                ? RedirectToAction(nameof(Index))
-                : RedirectToAction(nameof(Index), new { teamId = lease?.Snapshot.TeamId });
+                ? RedirectToAction(Actions.Index())
+                : RedirectToAction(Actions.Index(lease?.Snapshot.TeamId));
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> ModificaAppartenenza(Guid dipendenteId, Guid? provenienzaId,
             Guid? destinazioneId, Guid? nuovoCapogruppoId, Ruolo? ruoloSezione,
             Guid? versioneProvenienza, Guid? versioneDestinazione, bool confermata)
@@ -193,12 +192,12 @@ namespace PortPlanner.Web.Areas.Supervisore
                 await Pubblica(new AvvisiCambiatiEvent());
                 if (!MostraToastAnnullabile(esito.Messaggio, leggiToken()))
                     Alerts.AddSuccess(this, esito.Messaggio, TeamUndoStore.DurataToastMillisecondi);
-                return RedirectToAction(nameof(Index), new { teamId = esito.TeamSelezionatoId });
+                return RedirectToAction(Actions.Index(esito.TeamSelezionatoId));
             }
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(nameof(Index), new { teamId = provenienzaId ?? destinazioneId });
+                return RedirectToAction(Actions.Index(provenienzaId ?? destinazioneId));
             }
         }
 

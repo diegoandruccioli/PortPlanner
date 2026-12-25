@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -17,9 +17,6 @@ namespace PortPlanner.Tests
 
         private static Dipendente Persona(PortPlannerDbContext contesto, string nome) =>
             contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Nome == nome);
-
-        private static DisponibilitaService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new AssenzeService(contesto));
 
         private static List<DisponibilitaGiornoDTO> Giorni(DateOnly inizioSettimana, Func<int, bool> disponibile = null) =>
             Enumerable.Range(0, 7)
@@ -66,7 +63,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             await RimuoviVincoliDellaSettimana(contesto, luigi.Id);
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
 
             var salvata = await servizio.Handle(new SalvaDisponibilitaCommand
             {
@@ -98,7 +95,7 @@ namespace PortPlanner.Tests
             var anna = Persona(contesto, "Anna");
 
             var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Servizio(contesto).Handle(new SalvaDisponibilitaCommand
+                ServiziDiTest.Disponibilita(contesto).Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = anna.Id,
                     InizioSettimana = SettimanaTest,
@@ -125,7 +122,7 @@ namespace PortPlanner.Tests
                 Stato = StatoAssenza.Approvata
             });
             await contesto.SaveChangesAsync();
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
 
             var settimana = await servizio.Query(new DisponibilitaSettimanaQuery
             {
@@ -159,7 +156,7 @@ namespace PortPlanner.Tests
                 .First(a => a.DipendenteId == luigi.Id && !a.NonSvolto);
             turno.AssegnazioneTeam.Data = SettimanaTest.AddDays(3);
             await contesto.SaveChangesAsync();
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
 
             var settimana = await servizio.Query(new DisponibilitaSettimanaQuery
             {
@@ -189,7 +186,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var anna = Persona(contesto, "Anna");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
 
             var preferenzeLuigi = await servizio.Handle(new SalvaPreferenzeSlotCommand
             {
@@ -215,7 +212,7 @@ namespace PortPlanner.Tests
             var luigi = Persona(contesto, "Luigi");
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Servizio(contesto).Handle(new SalvaPreferenzeSlotCommand
+                ServiziDiTest.Disponibilita(contesto).Handle(new SalvaPreferenzeSlotCommand
                 {
                     DipendenteId = luigi.Id,
                     Slot = new() { Slot.Dalle6Alle12, Slot.Dalle6Alle12 }
@@ -230,7 +227,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
 
-            var result = await Servizio(contesto).Query(new DisponibilitaSettimanaQuery
+            var result = await ServiziDiTest.Disponibilita(contesto).Query(new DisponibilitaSettimanaQuery
             {
                 DipendenteId = luigi.Id,
                 InizioSettimana = SettimanaTest
@@ -248,7 +245,7 @@ namespace PortPlanner.Tests
             var luigi = Persona(contesto, "Luigi");
             var oggi = SettimanaTest.AddDays(3);
 
-            var settimana = await Servizio(contesto).Query(new DisponibilitaSettimanaQuery
+            var settimana = await ServiziDiTest.Disponibilita(contesto).Query(new DisponibilitaSettimanaQuery
             {
                 DipendenteId = luigi.Id,
                 InizioSettimana = SettimanaTest,
@@ -267,7 +264,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var inizioNonLunedi = SettimanaTest.AddDays(1);
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 servizio.Query(new DisponibilitaSettimanaQuery
@@ -293,7 +290,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             await RimuoviVincoliDellaSettimana(contesto, luigi.Id);
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
             var statoPrecedente = await servizio.Handle(new SalvaDisponibilitaCommand
             {
                 DipendenteId = luigi.Id,
@@ -324,7 +321,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
             var precedenti = new List<Slot> { Slot.Dalle0Alle6, Slot.Dalle12Alle18 };
             var dopoSalvataggio = new List<Slot> { Slot.Dalle6Alle12 };
             await servizio.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = luigi.Id, Slot = precedenti });
@@ -347,7 +344,7 @@ namespace PortPlanner.Tests
             var fuoriIntervallo = Oggi.InizioSettimana().AddDays(91);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Servizio(contesto).Handle(new SalvaDisponibilitaCommand
+                ServiziDiTest.Disponibilita(contesto).Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = luigi.Id,
                     InizioSettimana = fuoriIntervallo,
@@ -366,7 +363,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
             var settimanaPassata = new DateOnly(2026, 11, 9);
-            var servizio = Servizio(contesto);
+            var servizio = ServiziDiTest.Disponibilita(contesto);
 
             var letta = await servizio.Query(new DisponibilitaSettimanaQuery
             {

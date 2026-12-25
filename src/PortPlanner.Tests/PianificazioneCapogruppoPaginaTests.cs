@@ -2,10 +2,10 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Capogruppo;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -15,16 +15,24 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
 
-        private static readonly IndirizziPianificazione Indirizzi = new(
-            (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}",
-            barca => $"barca/{barca}",
-            data => $"periodo/{data:yyyy-MM-dd}");
+        private static readonly IndirizziPianificazione Indirizzi = new()
+        {
+            Slot = (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}",
+            Barca = barca => $"barca/{barca}",
+            Periodo = data => $"periodo/{data:yyyy-MM-dd}"
+        };
 
         private static readonly Guid Gestita = Guid.NewGuid();
         private static readonly Guid DiAltri = Guid.NewGuid();
 
         private static SegmentoPianificazioneDTO Segmento(Slot slot, StatoSegmento stato, string altroTeam = null, params string[] anomalie) =>
-            new(slot, stato, altroTeam, anomalie.ToList());
+            new SegmentoPianificazioneDTO
+            {
+                Slot = slot,
+                Stato = stato,
+                AltroTeam = altroTeam,
+                Anomalie = anomalie.ToList()
+            };
 
         // Due siti con un solo giorno: sul primo la barca gestita con quattro stati diversi, sul secondo una di altri,
         // con uno slot del team imposto dal supervisore e gli altri vuoti.
@@ -34,7 +42,17 @@ namespace PortPlanner.Tests
             {
                 Id = Guid.NewGuid(),
                 Nome = nome,
-                Barche = new() { new BarcaCapogruppoDTO(barca, gestita ? "Barca A" : "Barca B", Oggi, Oggi, gestita) },
+                Barche = new()
+                {
+                    new BarcaCapogruppoDTO
+                    {
+                        Id = barca,
+                        Nome = gestita ? "Barca A" : "Barca B",
+                        Arrivo = Oggi,
+                        Partenza = Oggi,
+                        GestitaDalTeam = gestita
+                    }
+                },
                 Giorni = new() { new GiornoPianificazioneCapogruppoDTO { Data = Oggi, BarcaId = barca, Segmenti = segmenti.ToList() } }
             };
 

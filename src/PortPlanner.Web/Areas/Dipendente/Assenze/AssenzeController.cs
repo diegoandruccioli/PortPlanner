@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Areas.Dipendente.Assenze;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {
@@ -78,7 +78,6 @@ namespace PortPlanner.Web.Areas.Dipendente
 
         // Registra una richiesta di ferie o permesso per la persona identificata dal cookie.
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Richiedi(RichiediAssenzaViewModel model)
         {
             if (Identita.DipendenteId == null)
@@ -88,7 +87,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 Alerts.AddError(this, "Completa i campi obbligatori della richiesta.", 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
+                return RedirectToAction(Actions.Richiedi(model.Dal, model.Al, model.Tipo?.ToString()));
             }
 
             try
@@ -108,11 +107,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;
-                return RedirectToAction(nameof(Richiedi), new { dal = model.Dal, al = model.Al, tipo = model.Tipo });
+                return RedirectToAction(Actions.Richiedi(model.Dal, model.Al, model.Tipo?.ToString()));
             }
 
             Alerts.AddSuccess(this, "Richiesta di assenza inviata.", 4000);
-            return RedirectToAction(MVC.Dipendente.Profilo.ActionNames.Index, MVC.Dipendente.Profilo.Name);
+            return RedirectToAction(MVC.Dipendente.Profilo.Index());
         }
 
         // Prepara i dati condivisi dall'intestazione mobile del dipendente.

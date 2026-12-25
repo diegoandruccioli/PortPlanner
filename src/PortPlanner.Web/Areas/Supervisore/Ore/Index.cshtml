@@ -1,7 +1,7 @@
 @using System.Globalization
-@using PortPlanner.Domain
 @using PortPlanner.Services.Anagrafica
 @using PortPlanner.Web.Areas.Supervisore
+@using PortPlanner.Services.Shared
 @model OreIndexViewModel
 @{
     ViewData["Title"] = "Ore e straordinari";
@@ -30,7 +30,7 @@
     }
 </nav>
 
-<form asp-action="Index" method="get" class="card card-body mb-3" aria-label="Filtri ore">
+<form action="@Url.Action(MVC.Supervisore.Ore.Index())" method="get" class="card card-body mb-3" aria-label="Filtri ore">
     <input type="hidden" name="settimana" value="@Model.Lunedi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
     <div class="row g-2 align-items-end">
         <div class="col-md-4">
@@ -52,7 +52,7 @@
             <button type="submit" class="btn btn-primary">Filtra</button>
             @if (filtriAttivi)
             {
-                <a asp-action="Index" asp-route-settimana="@Model.Lunedi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-outline-secondary">Cancella filtri</a>
+                <a href="@Url.Action(MVC.Supervisore.Ore.Index(null, Model.Lunedi, false, null, 1, null))" class="btn btn-outline-secondary">Cancella filtri</a>
             }
         </div>
     </div>

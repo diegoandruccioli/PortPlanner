@@ -67,13 +67,22 @@ Prima di aprire la PR controlla:
 - [ ] la schermata corrisponde al mockup (vedi sotto)
 - [ ] se hai cambiato una regola di dominio, hai aggiornato `docs/` nella stessa PR
 
+## Allineamento al template
+
+Dal 17/12/2026 il codice si riporta il più possibile sul template del corso e sul modo di sviluppare dei laboratori. La guida [guida-pattern-template.md](docs/04-architettura/guida-pattern-template.md) dice, per ogni pattern, com'è nel template, com'è da noi e come deve diventare, e elenca i **difetti del template che non vanno copiati** (D-01…D-25).
+
+- Ogni PR di allineamento cambia **un pattern solo** e tocca **solo i file elencati nell'issue**. Se serve un file fuori lista, ci si ferma e si chiede.
+- Prima di partire si rifanno i conteggi dell'issue (`grep`): cambiano a ogni PR.
+- Il codice nuovo si scrive già con il pattern nuovo, così non si crea lavoro da rifare.
+- Se la guida e il codice si contraddicono, o la guida non copre un caso, si chiede nell'issue prima di scegliere.
+
 ## Convenzioni di codice
 
 - **Commenti:** in italiano, con `//`, a frase compiuta e con il punto finale. Niente tag XML (`///`, `<summary>`, `<param>`): spiegano il perché, non ripetono il nome. I file del template che hanno commenti in inglese si sistemano quando li si tocca per altro, senza una PR apposta.
 - **Nomi:** entità, proprietà ed enum in italiano come nei documenti (`Dipendente`, `Barca`, `Slot.Dalle6Alle12`); terminologia tecnica in inglese come nelle slide (`Controller`, `ViewModel`, `Dependency Injection`).
 - **Oggi e adesso:** `Orologio.Oggi` e `Orologio.Adesso` (`PortPlanner.Web/Infrastructure`), nel fuso di Roma come le richieste. Mai `DateTime.Today` o `DateTimeOffset.Now` nei controller e nelle view; il Core riceve la data dal chiamante.
 - **Nome di una persona:** `Utente.NomeCompleto`, non `Nome` e `Cognome` messi insieme a mano. Non è una colonna: va usata dopo aver caricato l'utente, non in un `Where` o `OrderBy` sul database.
-- **Un'entità per file**, in `src/PortPlanner/Domain/`; i servizi in `Services/`, con le operazioni come coppie Query o Command e DTO (`Query(qry)`, `Handle(cmd)`).
+- **Un'entità per file**, in `src/PortPlanner/Services/<Funzione>/` (quelle condivise in `Services/Shared/`); i servizi in `Services/`, con le operazioni come coppie Query o Command e DTO (`Query(qry)`, `Handle(cmd)`).
 - **Il seed** parte da `Startup` (`DataGenerator.Initialize`) con date relative a oggi; i test creano un `DbContext` vuoto e chiamano il seed con una data fissa.
 - **Test:** ogni regola di dominio ha il suo test nel progetto `PortPlanner.Tests`. Il database in memoria non fa rispettare indici né vincoli, quindi le regole (un solo team per slot, una persona su un solo sito per slot, barche che non si sovrappongono) vanno controllate nei servizi e provate. Un test nuovo conviene farlo fallire una volta apposta per essere sicuri che sappia accorgersi del problema.
 - **File toccati da tutti** (`VociMenu.cs`, `_Layout.cshtml`, `Startup.cs`): modifiche brevi e PR rapide, `git pull --rebase origin main` spesso. Se due PR conflittano, chi arriva dopo risolve.
@@ -86,15 +95,16 @@ Per non toccare in tre gli stessi file, il codice è diviso in due modi: le **pa
 |---|---|
 | Pagina del supervisore o del capogruppo | `PortPlanner.Web/Areas/<Profilo>/<Voce>/`: controller `partial` con azioni `public virtual`, che deriva da `SupervisoreBaseController` o `CapogruppoBaseController`, e le sue view |
 | Voce di menu | `PortPlanner.Web/Infrastructure/VociMenu.cs` (quelle previste ci sono già, con una pagina segnaposto da riempire) |
-| Entità | `PortPlanner/Domain/`, un file per entità |
+| Entità | `PortPlanner/Services/<Funzione>/`, un file per entità; quelle usate da più funzioni in `Services/Shared/` |
 | `DbSet` | `PortPlanner/Services/<Funzione>/<Funzione>.DbContext.cs` |
 | Relazioni EF | `PortPlanner/Services/<Funzione>/<Funzione>.Relazioni.cs`, una classe `IEntityTypeConfiguration<T>` per entità: vengono trovate da sole |
-| Registrazione di un servizio | `PortPlanner.Web/Container.<Funzione>.cs` |
+| Registrazione di un servizio applicativo | `PortPlanner.Web/Container.cs`, nel metodo `Container.RegisterTypes` |
 | Stile | `PortPlanner.Web/wwwroot/css/site.<funzione>.scss`, già importato in `site.scss`; la barra laterale sta in `site.layout.scss` |
 
 - **Protezione per profilo:** nelle aree basta derivare dal controller base, che ha già `[Area]` e `[Authorize(Roles = ...)]`. Fuori dalle aree si usano le costanti di `Profili` (`[Authorize(Roles = Profili.Supervisore)]`), mai stringhe scritte a mano. Un test controlla che ogni controller di un'area derivi dalla sua base.
 - **Namespace nelle aree:** uno solo per area (`PortPlanner.Web.Areas.Supervisore`), senza il nome della cartella: un namespace `...Team` coprirebbe l'entità `Team`.
 - **Pagina nuova:** si aggiunge il suo indirizzo agli elenchi di `AccessoWebTests`.
+- **Servizi applicativi:** le registrazioni si fanno esclusivamente in `Container.RegisterTypes`, raggruppate per funzione. Il `PortPlannerDbContext` si registra separatamente in `Startup`.
 
 ## Mockup e specifiche vengono prima del codice
 

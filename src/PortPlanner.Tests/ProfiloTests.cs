@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
-using DipendentePersona = PortPlanner.Domain.Dipendente;
+using DipendentePersona = PortPlanner.Services.Shared.Dipendente;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Tests
 {
@@ -15,9 +16,6 @@ namespace PortPlanner.Tests
 
         private static DipendentePersona Persona(PortPlannerDbContext contesto, string cognome) =>
             contesto.Dipendenti.Include(d => d.Utente).Single(d => d.Utente.Cognome == cognome);
-
-        private static ProfiloService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto));
 
         private static ProfiloQuery Query(DipendentePersona dipendente) => new()
         {
@@ -32,7 +30,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var neri = Persona(contesto, "Neri");
 
-            var profilo = await Servizio(contesto).Query(Query(neri));
+            var profilo = await ServiziDiTest.Profilo(contesto).Query(Query(neri));
 
             Assert.Equal(24, profilo.OreSettimana);
             Assert.Equal(36, profilo.OreSettimanali);
@@ -73,7 +71,7 @@ namespace PortPlanner.Tests
                 }));
             await contesto.SaveChangesAsync();
 
-            var profilo = await Servizio(contesto).Query(Query(neri));
+            var profilo = await ServiziDiTest.Profilo(contesto).Query(Query(neri));
 
             Assert.Equal(42, profilo.OreSettimana);
             Assert.Equal(6, profilo.StraordinariSettimana);
@@ -86,7 +84,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var marini = Persona(contesto, "Marini");
 
-            var profilo = await Servizio(contesto).Query(Query(marini));
+            var profilo = await ServiziDiTest.Profilo(contesto).Query(Query(marini));
 
             Assert.Equal(TipoContratto.AChiamata, profilo.TipoContratto);
             Assert.Null(profilo.OreSettimana);
@@ -104,7 +102,7 @@ namespace PortPlanner.Tests
             contesto.Patenti.RemoveRange(patenti);
             await contesto.SaveChangesAsync();
 
-            var profilo = await Servizio(contesto).Query(Query(sara));
+            var profilo = await ServiziDiTest.Profilo(contesto).Query(Query(sara));
 
             Assert.Equal(sara.Telefono, profilo.Telefono);
             Assert.Equal(sara.Utente.Email, profilo.Email);

@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -19,9 +19,13 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId)
+        public virtual async Task<IActionResult> Index(Guid barcaId, string da, string dal)
         {
-            var barca = await _pianificazione.Query(new GestioneBarcaQuery(barcaId, Orologio.Adesso));
+            var barca = await _pianificazione.Query(new GestioneBarcaQuery
+            {
+                BarcaId = barcaId,
+                Istante = Orologio.Adesso
+            });
             if (barca == null)
                 return NotFound();
 
@@ -30,13 +34,11 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Anteprima([FromBody] DatiGestioneBarca dati) =>
             dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest())
                 : Esegui(() => _pianificazione.Query(Comando(dati)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Modifica([FromBody] DatiGestioneBarca dati) =>
             dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest()) : Esegui(async () =>
             {
@@ -47,7 +49,6 @@ namespace PortPlanner.Web.Areas.Supervisore
             });
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Annulla([FromBody] string gettone)
         {
             if (_annulla.Prendi(gettone, UtenteId) is not AnnullaGestioneBarcaDTO { TeamId: null } comando)
@@ -65,11 +66,29 @@ namespace PortPlanner.Web.Areas.Supervisore
         private static GestisciBarcaCommand Comando(DatiGestioneBarca dati)
         {
             var istante = Orologio.Adesso;
-            return new(dati.BarcaId, dati.Versione, dati.Azione, dati.Data, dati.Slot, dati.NuovoTeamId,
-                Orologio.OggiAl(istante), istante, dati.Confermato);
+            return new GestisciBarcaCommand
+            {
+                BarcaId = dati.BarcaId,
+                Versione = dati.Versione,
+                Azione = dati.Azione,
+                Data = dati.Data,
+                Slot = dati.Slot,
+                NuovoTeamId = dati.NuovoTeamId,
+                Oggi = Orologio.OggiAl(istante),
+                Istante = istante,
+                Confermato = dati.Confermato
+            };
         }
     }
 
-    public record DatiGestioneBarca(Guid BarcaId, string Versione, AzioneGestioneBarca Azione,
-        DateOnly? Data, Slot? Slot, Guid? NuovoTeamId, bool Confermato);
+    public class DatiGestioneBarca
+    {
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public AzioneGestioneBarca Azione { get; set; }
+        public DateOnly? Data { get; set; }
+        public Slot? Slot { get; set; }
+        public Guid? NuovoTeamId { get; set; }
+        public bool Confermato { get; set; }
+    }
 }

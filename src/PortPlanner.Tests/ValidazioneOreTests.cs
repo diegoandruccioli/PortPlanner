@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -11,9 +11,17 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Lunedi = new(2026, 11, 16);
         private static readonly DateTimeOffset IstanteDiProva = new(2026, 11, 16, 0, 0, 0, TimeSpan.Zero);
-        private static readonly DatiContratto A36 = new(TipoContratto.AContratto, 36);
-        private static readonly DatiContratto A38 = new(TipoContratto.AContratto, 38);
-        private static readonly DatiContratto Chiamata = new(TipoContratto.AChiamata, null);
+        private static readonly DatiContratto A36 = new DatiContratto
+        {
+            Tipo = TipoContratto.AContratto,
+            OreSettimanali = 36
+        };
+        private static readonly DatiContratto A38 = new DatiContratto
+        {
+            Tipo = TipoContratto.AContratto,
+            OreSettimanali = 38
+        };
+        private static readonly DatiContratto Chiamata = new DatiContratto { Tipo = TipoContratto.AChiamata };
 
         // Un turno in ognuno dei giorni indicati, contati da lunedì.
         private static List<(DateOnly Data, Slot Slot)> Turni(Slot slot, params int[] giorni) =>
@@ -70,7 +78,13 @@ namespace PortPlanner.Tests
         [Fact]
         public void Il_saldo_iniziale_conta_solo_nel_suo_anno()
         {
-            var contratto = new DatiContratto(TipoContratto.AContratto, 36, 52, 2026);
+            var contratto = new DatiContratto
+            {
+                Tipo = TipoContratto.AContratto,
+                OreSettimanali = 36,
+                StraordinariPregressi = 52,
+                AnnoStraordinariPregressi = 2026
+            };
 
             Assert.Equal(52, RegoleContrattuali.StraordinariNellAnno(contratto, Turni(Slot.Dalle6Alle12, 0), 2026));
             Assert.Equal(0, RegoleContrattuali.StraordinariNellAnno(contratto, Turni(Slot.Dalle6Alle12, 0), 2027));
@@ -80,7 +94,7 @@ namespace PortPlanner.Tests
         public void Senza_data_del_cambio_i_straordinari_restano_identici()
         {
             var turni = Turni(Slot.Dalle6Alle12, 0, 1, 2, 3, 4, 5, 6);
-            var contratto = new DatiContratto(TipoContratto.AContratto, 36);
+            var contratto = new DatiContratto { Tipo = TipoContratto.AContratto, OreSettimanali = 36 };
 
             Assert.Equal(RegoleContrattuali.Straordinari(turni, 36).Sum(s => s.Ore),
                 RegoleContrattuali.StraordinariNellAnno(contratto, turni, 2026));
@@ -101,8 +115,12 @@ namespace PortPlanner.Tests
                 (Lunedi.AddDays(5), Slot.Dalle6Alle12),
                 (Lunedi.AddDays(6), Slot.Dalle6Alle12)
             };
-            var contratto = new DatiContratto(TipoContratto.AContratto, 36,
-                DataCambioContratto: Lunedi);
+            var contratto = new DatiContratto
+            {
+                Tipo = TipoContratto.AContratto,
+                OreSettimanali = 36,
+                DataCambioContratto = Lunedi
+            };
 
             Assert.Equal(6, RegoleContrattuali.StraordinariNellAnno(contratto, turni, 2026));
         }
@@ -118,7 +136,13 @@ namespace PortPlanner.Tests
         [Fact]
         public void Oltre_il_limite_annuo_arriva_anche_l_avviso_sugli_straordinari()
         {
-            var contratto = new DatiContratto(TipoContratto.AContratto, 38, 250, 2026);
+            var contratto = new DatiContratto
+            {
+                Tipo = TipoContratto.AContratto,
+                OreSettimanali = 38,
+                StraordinariPregressi = 250,
+                AnnoStraordinariPregressi = 2026
+            };
             var sei = Turni(Slot.Dalle6Alle12, 0, 1, 2, 3, 4, 5);
 
             Assert.Contains(TipoAvviso.StraordinariAnnui, Tipi(contratto, sei, 6, Slot.Dalle6Alle12));
@@ -217,7 +241,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(6, risposta.Righe.Count);
@@ -231,7 +255,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
             RigaVincoloDTO Riga(TipoAvviso tipo) => risposta.Righe.Single(r => r.Tipo == tipo);
 
@@ -251,7 +275,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Neri"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(24, risposta.OreSettimana);
@@ -266,7 +290,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var risposta = await new ValidazioneService(contesto).Query(
+            var risposta = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = IdDi(contesto, "Marini"), Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Null(risposta.MonteOre);
@@ -280,10 +304,10 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri");
 
-            var prima = await new ValidazioneService(contesto).Query(
+            var prima = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = Oggi, Istante = IstanteDiProva });
             dipendente.DataCambioContratto = Oggi.AddDays(100);
-            var dopo = await new ValidazioneService(contesto).Query(
+            var dopo = await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = Oggi, Istante = IstanteDiProva });
 
             Assert.Equal(52, prima.StraordinariAnno);

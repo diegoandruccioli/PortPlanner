@@ -3,14 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
-using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
+using PortPlanner.Web.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {
-    // Base dell'area Dipendente: gli altri profili tornano alla propria home.
+    // Base dell'area Dipendente: chi ha un altro profilo viene respinto.
     [Area("Dipendente")]
-    [Authorize]
+    [Authorize(Roles = Profili.Dipendente)]
     public partial class DipendenteBaseController : AuthenticatedBaseController
     {
         public const string SnapshotDisponibilitaTempDataKey = "DipendenteSnapshotDisponibilita";
@@ -22,12 +22,6 @@ namespace PortPlanner.Web.Areas.Dipendente
             base.OnActionExecuting(context);
             if (context.Result != null || Identita == null)
                 return;
-
-            if (Identita.Profilo != PortPlanner.Domain.Profilo.Dipendente)
-            {
-                context.Result = RedirectToAction("Index", "Home", new { area = Identita.Profilo.ToString() });
-                return;
-            }
 
             if (Identita.DipendenteId != null)
             {

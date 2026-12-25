@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -18,7 +18,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot slot)
+        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot slot, string da)
         {
             var dettaglio = await _pianificazione.Query(new GestioneSlotQuery { BarcaId = barcaId, Data = data, Slot = slot });
             if (dettaglio == null)
@@ -26,14 +26,7 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             // Senza un team non c'è niente da comporre: si torna al giorno.
             if (dettaglio.TeamId == null)
-                return RedirectToAction("Index", "DettaglioGiorno",
-                    new
-                {
-                    area = "Supervisore",
-                    barcaId,
-                    data = data.PerIndirizzo(),
-                    da = Provenienza.Leggi(Request.Query[Provenienza.Parametro])
-                });
+                return RedirectToAction(await MVC.Supervisore.DettaglioGiorno.Index(barcaId, data, Provenienza.Leggi(da)));
 
             return View(dettaglio);
         }
@@ -65,22 +58,18 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Annulla([FromBody] AnnullaPersonaCommand cmd) =>
             Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
 

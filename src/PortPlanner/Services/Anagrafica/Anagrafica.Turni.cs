@@ -3,14 +3,34 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
-using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Anagrafica
 {
-    public record TurniLavoratoreQuery(Guid DipendenteId, DateTimeOffset Istante, PerimetroTeamCapogruppo Perimetro = null);
-    public record TurnoLavoratoreDTO(DateOnly Data, Slot Slot, Guid BarcaId, string Barca, string Sito, Ruolo Ruolo, string Anomalia);
-    public record TurniLavoratoreDTO(IReadOnlyList<TurnoLavoratoreDTO> Futuri, IReadOnlyList<TurnoLavoratoreDTO> Passati);
+    public class TurniLavoratoreQuery
+    {
+        public Guid DipendenteId { get; set; }
+        public DateTimeOffset Istante { get; set; }
+        public PerimetroTeamCapogruppo Perimetro { get; set; }
+    }
+
+    public class TurnoLavoratoreDTO
+    {
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public Guid BarcaId { get; set; }
+        public string Barca { get; set; }
+        public string Sito { get; set; }
+        public Ruolo Ruolo { get; set; }
+        public string Anomalia { get; set; }
+    }
+
+    public class TurniLavoratoreDTO
+    {
+        public IReadOnlyList<TurnoLavoratoreDTO> Futuri { get; set; }
+        public IReadOnlyList<TurnoLavoratoreDTO> Passati { get; set; }
+    }
 
     public partial class AnagraficaService
     {
@@ -46,10 +66,19 @@ namespace PortPlanner.Services.Anagrafica
                     if (patente?.StatoAl(a.Data) == StatoPatente.Scaduta)
                         anomalia = string.Join(" · ", new[] { anomalia, $"Patente {patente.Tipo} scaduta" }.Where(t => t != null));
                 }
-                (futuro ? futuri : passati).Add(new(a.Data, a.Slot, a.BarcaId, a.Barca, a.Sito, a.Ruolo, anomalia));
+                (futuro ? futuri : passati).Add(new TurnoLavoratoreDTO
+                {
+                    Data = a.Data,
+                    Slot = a.Slot,
+                    BarcaId = a.BarcaId,
+                    Barca = a.Barca,
+                    Sito = a.Sito,
+                    Ruolo = a.Ruolo,
+                    Anomalia = anomalia
+                });
             }
             passati.Reverse();
-            return new(futuri, passati);
+            return new TurniLavoratoreDTO { Futuri = futuri, Passati = passati };
         }
     }
 }

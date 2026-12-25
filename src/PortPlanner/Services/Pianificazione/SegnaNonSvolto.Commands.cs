@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Pianificazione
 {
@@ -28,10 +28,24 @@ namespace PortPlanner.Services.Pianificazione
     }
 
     // Per la conferma 106: l'effetto sulle ore prima di segnare.
-    public record NonSvoltoAnteprimaQuery(Guid AssegnazionePersonaId, DateTimeOffset Istante);
+    public class NonSvoltoAnteprimaQuery
+    {
+        public Guid AssegnazionePersonaId { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
 
-    public record NonSvoltoAnteprimaDTO(string NomeDipendente, DateOnly Data, Slot Slot, string Barca, string Sito,
-        int OreSettimanaPrima, int OreSettimanaDopo, int OreMesePrima, int OreMeseDopo);
+    public class NonSvoltoAnteprimaDTO
+    {
+        public string NomeDipendente { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public string Barca { get; set; }
+        public string Sito { get; set; }
+        public int OreSettimanaPrima { get; set; }
+        public int OreSettimanaDopo { get; set; }
+        public int OreMesePrima { get; set; }
+        public int OreMeseDopo { get; set; }
+    }
 
     public class EsitoNonSvoltoDTO
     {
@@ -53,10 +67,18 @@ namespace PortPlanner.Services.Pianificazione
             {
                 DipendenteId = turno.DipendenteId, Data = turno.AssegnazioneTeam.Data, Istante = qry.Istante
             });
-            return new NonSvoltoAnteprimaDTO(turno.Dipendente.Utente.NomeCompleto, turno.AssegnazioneTeam.Data,
-                turno.AssegnazioneTeam.Slot, turno.AssegnazioneTeam.Barca.Nome, turno.AssegnazioneTeam.Barca.Sito.Nome,
-                ore.OreSettimana, Math.Max(0, ore.OreSettimana - SlotExtensions.OreDiUnoSlot),
-                ore.OreMese, Math.Max(0, ore.OreMese - SlotExtensions.OreDiUnoSlot));
+            return new NonSvoltoAnteprimaDTO
+            {
+                NomeDipendente = turno.Dipendente.Utente.NomeCompleto,
+                Data = turno.AssegnazioneTeam.Data,
+                Slot = turno.AssegnazioneTeam.Slot,
+                Barca = turno.AssegnazioneTeam.Barca.Nome,
+                Sito = turno.AssegnazioneTeam.Barca.Sito.Nome,
+                OreSettimanaPrima = ore.OreSettimana,
+                OreSettimanaDopo = Math.Max(0, ore.OreSettimana - SlotExtensions.OreDiUnoSlot),
+                OreMesePrima = ore.OreMese,
+                OreMeseDopo = Math.Max(0, ore.OreMese - SlotExtensions.OreDiUnoSlot)
+            };
         }
 
         // Si può segnare solo un turno già iniziato (passato o in corso); un turno futuro è ancora «previsto».

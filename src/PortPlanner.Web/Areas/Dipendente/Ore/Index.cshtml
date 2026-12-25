@@ -1,0 +1,122 @@
+@model PortPlanner.Web.Areas.Dipendente.Ore.IndexViewModel
+@{
+    Layout = "_LayoutDipendente";
+    ViewData["Title"] = "Le mie ore";
+    ViewData["NomeDipendente"] = Model.NomeCompleto;
+    ViewData["InizialiDipendente"] = Model.Iniziali;
+    ViewData["DipendenteAChiamata"] = Model.AChiamata;
+    var ore = Model.Riepilogo;
+}
+
+<section class="container py-3" aria-labelledby="titoloOreDipendente">
+    <a class="btn btn-link px-0" href="@Url.Action(MVC.Dipendente.Turni.Index())">
+        <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i>
+        Turni
+    </a>
+    <h1 class="h3 mb-3" id="titoloOreDipendente">Le mie ore</h1>
+
+    <nav class="nav nav-tabs mb-3" aria-label="Periodo delle ore">
+        <a class="nav-link @(Model.Periodo == "settimana" ? "active" : null)"
+           aria-current="@(Model.Periodo == "settimana" ? "page" : null)"
+           href="@Url.Action(MVC.Dipendente.Ore.Index("settimana", Model.DataRiferimento))">Settimana</a>
+        <a class="nav-link @(Model.Periodo == "mese" ? "active" : null)"
+           aria-current="@(Model.Periodo == "mese" ? "page" : null)"
+           href="@Url.Action(MVC.Dipendente.Ore.Index("mese", Model.DataRiferimento))">Mese</a>
+        <a class="nav-link @(Model.Periodo == "anno" ? "active" : null)"
+           aria-current="@(Model.Periodo == "anno" ? "page" : null)"
+           href="@Url.Action(MVC.Dipendente.Ore.Index("anno", Model.DataRiferimento))">Anno</a>
+    </nav>
+
+    @if (Model.AChiamata)
+    {
+        @if (Model.Periodo == "settimana")
+        {
+            <section class="card mb-3" aria-labelledby="riepilogoSettimana">
+                <div class="card-body">
+                    <h2 class="h6 text-body-secondary" id="riepilogoSettimana">@Model.EtichettaSettimana</h2>
+                    <p class="h2 mb-2">@ore.OreSettimana h</p>
+                    <p class="mb-0">@Model.Giornate(Model.TurniSettimana) giornate previste, 1 turno al giorno</p>
+                </div>
+            </section>
+            <section class="card mb-3" aria-labelledby="riepilogoMeseChiamato">
+                <div class="card-body">
+                    <h2 class="h6 text-body-secondary" id="riepilogoMeseChiamato">@Model.EtichettaMese</h2>
+                    <p class="h4 mb-0">@ore.OreMese h · @Model.Giornate(Model.TurniMese) giornate pianificate</p>
+                    <p class="small text-body-secondary mt-2 mb-0">I chiamati non hanno straordinari: contano ore e giornate.</p>
+                </div>
+            </section>
+        }
+        else if (Model.Periodo == "mese")
+        {
+            <section class="card mb-3" aria-labelledby="riepilogoMeseChiamato">
+                <div class="card-body">
+                    <h2 class="h6 text-body-secondary" id="riepilogoMeseChiamato">@Model.EtichettaMese</h2>
+                    <p class="h2 mb-0">@ore.OreMese h</p>
+                    <p class="mb-0">@Model.Giornate(Model.TurniMese) giornate pianificate</p>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="card mb-3" aria-labelledby="riepilogoAnnoChiamato">
+                <div class="card-body">
+                    <h2 class="h6 text-body-secondary" id="riepilogoAnnoChiamato">@Model.DataRiferimento.Year</h2>
+                    <p class="h2 mb-0">@ore.OreAnno h</p>
+                    <p class="mb-0">@Model.Giornate(Model.TurniAnno) giornate pianificate</p>
+                </div>
+            </section>
+        }
+    }
+    else if (Model.Periodo == "settimana")
+    {
+        <section class="card mb-3" aria-labelledby="riepilogoSettimana">
+            <div class="card-body">
+                <h2 class="h6 text-body-secondary" id="riepilogoSettimana">@Model.EtichettaSettimana</h2>
+                <p class="h2 mb-2">@ore.OreSettimana di @ore.MonteOre h</p>
+                <progress class="w-100 mb-2" value="@Math.Min(ore.OreSettimana, ore.MonteOre.Value)" max="@ore.MonteOre.Value"
+                          aria-label="Ore pianificate nella settimana"></progress>
+                <p class="small text-body-secondary mb-0">Straordinari della settimana: @ore.StraordinariSettimana h</p>
+            </div>
+        </section>
+        <section class="card mb-3" aria-labelledby="riepilogoStraordinariAnno">
+            <div class="card-body">
+                <h2 class="h6 text-body-secondary" id="riepilogoStraordinariAnno">STRAORDINARI NELL'ANNO</h2>
+                <p class="h4 mb-2">@ore.StraordinariAnno di @ore.LimiteStraordinari h</p>
+                <progress class="w-100" value="@Math.Min(ore.StraordinariAnno, ore.LimiteStraordinari.Value)"
+                          max="@ore.LimiteStraordinari.Value" aria-label="Limite annuale degli straordinari"></progress>
+            </div>
+        </section>
+    }
+    else if (Model.Periodo == "mese")
+    {
+        <section class="card mb-3" aria-labelledby="riepilogoMeseContratto">
+            <div class="card-body">
+                <h2 class="h6 text-body-secondary" id="riepilogoMeseContratto">@Model.EtichettaMese</h2>
+                <p class="h2 mb-2">@ore.OreMese h</p>
+                <p class="small text-body-secondary mb-0">
+                    Straordinari del mese: @ore.StraordinariPerMese[Model.DataRiferimento.Month - 1] h
+                </p>
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="card mb-3" aria-labelledby="riepilogoAnnoContratto">
+            <div class="card-body">
+                <h2 class="h6 text-body-secondary" id="riepilogoAnnoContratto">@Model.DataRiferimento.Year</h2>
+                <p class="h2 mb-2">@ore.OreAnno h</p>
+                <p class="h4 mb-2">@ore.StraordinariAnno di @ore.LimiteStraordinari h</p>
+                <progress class="w-100" value="@Math.Min(ore.StraordinariAnno, ore.LimiteStraordinari.Value)"
+                          max="@ore.LimiteStraordinari.Value" aria-label="Limite annuale degli straordinari"></progress>
+            </div>
+        </section>
+    }
+
+    <h2 class="h5 mt-4">@(Model.Periodo switch
+        {
+            "settimana" => "Turni della settimana",
+            "mese" => "Turni del mese",
+            _ => "Turni dell'anno"
+        })</h2>
+    <partial name="_ElencoTurniOre" model="Model.TurniPeriodo" />
+</section>

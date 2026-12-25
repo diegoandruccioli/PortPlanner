@@ -1,6 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
-using PortPlanner.Domain;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Web.Areas.Dipendente.Assenze
 {

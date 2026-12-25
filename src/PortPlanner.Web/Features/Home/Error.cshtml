@@ -1,0 +1,10 @@
+@{
+    Layout = "_LayoutHtml";
+    ViewData["Title"] = "Errore";
+}
+<div class="text-center py-5 px-3">
+    <p class="display-4 text-danger" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></p>
+    <h1 class="h3">Errore</h1>
+    <p class="text-secondary">Si è verificato un errore. Torna alla home.</p>
+    <a class="btn btn-primary" href="@Url.Action(MVC.Dashboard.Index())">Torna alla home</a>
+</div>

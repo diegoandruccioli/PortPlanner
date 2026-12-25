@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -129,7 +129,7 @@ namespace PortPlanner.Tests
         public async Task Marco_Bruno_alle_18_24_e_poi_alle_0_6_ha_solo_dodici_ore_consecutive()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new ValidazioneService(contesto);
+            var servizio = ServiziDiTest.Validazione(contesto);
 
             var risposta = await servizio.Query(new ValutaTurnoQuery
             {
@@ -148,7 +148,7 @@ namespace PortPlanner.Tests
         public async Task Giorgio_Neri_il_venerdi_ha_dodici_ore_consecutive_e_riposo_nei_limiti()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new ValidazioneService(contesto);
+            var servizio = ServiziDiTest.Validazione(contesto);
 
             var risposta = await servizio.Query(new ValutaTurnoQuery
             {
@@ -167,7 +167,7 @@ namespace PortPlanner.Tests
         public async Task Un_candidato_non_ancora_assegnato_riceve_gli_avvisi_che_avrebbe()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new ValidazioneService(contesto);
+            var servizio = ServiziDiTest.Validazione(contesto);
 
             // Anna Conti lavora oggi dalle 6 alle 12: aggiungere le 12-18 le darebbe 12 ore di fila.
             var risposta = await servizio.Query(new ValutaTurnoQuery
@@ -185,7 +185,7 @@ namespace PortPlanner.Tests
         public async Task Un_turno_segnato_non_svolto_non_conta()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new ValidazioneService(contesto);
+            var servizio = ServiziDiTest.Validazione(contesto);
             var marco = IdDi(contesto, "Bruno");
 
             // Marco non ha lavorato lo slot 0-6 del giorno dopo: il suo 18-24 torna a essere un turno solo.
@@ -210,7 +210,7 @@ namespace PortPlanner.Tests
         public async Task Il_vincolo_e_sulla_persona_anche_se_i_turni_sono_su_siti_e_team_diversi()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new ValidazioneService(contesto);
+            var servizio = ServiziDiTest.Validazione(contesto);
 
             // Luigi Marini (a chiamata) lavora venerdì 12-18 sulla Barca B: aggiungere venerdì 6-12 su un altro sito
             // gli darebbe lo stesso 12 ore consecutive.

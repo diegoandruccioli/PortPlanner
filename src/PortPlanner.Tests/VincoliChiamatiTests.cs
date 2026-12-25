@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Disponibilita;
 
 namespace PortPlanner.Tests
 {
@@ -22,7 +24,7 @@ namespace PortPlanner.Tests
             contesto.Dipendenti.Single(d => d.Utente.Cognome == cognome).Id;
 
         private static async Task<RiepilogoVincoliDTO> Riepilogo(PortPlannerDbContext contesto, string cognome) =>
-            await new ValidazioneService(contesto).Query(
+            await ServiziDiTest.Validazione(contesto).Query(
                 new RiepilogoVincoliQuery { DipendenteId = IdDi(contesto, cognome), Data = Oggi, Istante = IstanteDiProva });
 
         // Aggiunge un turno di Luigi Marini nello stesso team e sulla stessa barca di uno dei suoi turni del seed.
@@ -148,7 +150,7 @@ namespace PortPlanner.Tests
             var oggi = Orologio.Oggi;
             await AggiungiTurno(db, oggi, Slot.Dalle0Alle6);
             await AggiungiTurno(db, oggi, Slot.Dalle6Alle12);
-            var atteso = (await new ValidazioneService(db).Query(new RiepilogoVincoliQuery
+            var atteso = (await ServiziDiTest.Validazione(db).Query(new RiepilogoVincoliQuery
             {
                 DipendenteId = IdDi(db, "Marini"), Data = oggi, Istante = DateTimeOffset.UtcNow
             })).RigheConAvviso;

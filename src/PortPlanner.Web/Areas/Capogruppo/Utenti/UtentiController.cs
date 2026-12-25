@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Disponibilita;
@@ -10,6 +9,8 @@ using PortPlanner.Services.Turni;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {
@@ -33,7 +34,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         private PerimetroTeamCapogruppo Perimetro() =>
             Identita.TeamId is { } team && Identita.DipendenteId is { } capogruppo
-                ? new PerimetroTeamCapogruppo(team, capogruppo) : null;
+                ? new PerimetroTeamCapogruppo { TeamId = team, CapogruppoId = capogruppo } : null;
 
         [HttpGet]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -69,11 +70,21 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             var istante = Orologio.Adesso;
             var oggi = Orologio.OggiAl(istante);
-            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery(id, oggi, perimetro));
+            var dipendente = await _anagrafica.Query(new DettaglioDipendenteQuery
+            {
+                DipendenteId = id,
+                Oggi = oggi,
+                Perimetro = perimetro
+            });
             if (dipendente == null)
                 return NotFound();
 
-            var turni = await _anagrafica.Query(new TurniLavoratoreQuery(dipendente.Id, istante, perimetro));
+            var turni = await _anagrafica.Query(new TurniLavoratoreQuery
+            {
+                DipendenteId = dipendente.Id,
+                Istante = istante,
+                Perimetro = perimetro
+            });
             if (turni == null)
                 return NotFound();
 
@@ -82,7 +93,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 { DipendenteId = dipendente.Id, Data = oggi, Istante = istante });
             ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery
                 { DipendenteId = dipendente.Id, Data = oggi, Istante = istante });
-            var turniAnno = await _turni.Query(new TurniRiepilogoOreQuery(dipendente.Id, new DateOnly(oggi.Year, 1, 1), oggi, istante));
+            var turniAnno = await _turni.Query(new TurniRiepilogoOreQuery
+            {
+                DipendenteId = dipendente.Id,
+                Dal = new DateOnly(oggi.Year, 1, 1),
+                Al = oggi,
+                Istante = istante
+            });
             ViewData["OreSvolteAnno"] = turniAnno.Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore);
             ViewData["AssenzeLavoratore"] = await _assenze.Query(new AssenzeDipendenteQuery { DipendenteId = dipendente.Id });
             ViewData["Preferenze"] = await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = dipendente.Id });

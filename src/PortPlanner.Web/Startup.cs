@@ -89,7 +89,10 @@ namespace PortPlanner.Web
         private static async Task AggiornaAccesso(CookieValidatePrincipalContext context)
         {
             var utente = Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-                ? await context.HttpContext.RequestServices.GetRequiredService<SharedService>().Query(new AccountCollegatoQuery(id))
+                ? await context.HttpContext.RequestServices.GetRequiredService<SharedService>().Query(new AccountCollegatoQuery
+                {
+                    UtenteId = id
+                })
                 : null;
 
             if (utente == null)

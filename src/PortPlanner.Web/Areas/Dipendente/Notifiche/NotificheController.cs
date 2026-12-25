@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Areas.Dipendente.Notifiche;
 using NotificheViewModel = PortPlanner.Web.Areas.Dipendente.Notifiche.IndexViewModel;
 using PortPlanner.Web.Infrastructure;
 using JsonSerializer = System.Text.Json.JsonSerializer;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {
@@ -90,7 +90,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Apri(Guid id)
         {
             if (Identita.DipendenteId == null)
@@ -117,7 +116,6 @@ namespace PortPlanner.Web.Areas.Dipendente
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SegnaTutteLette(string filtro)
         {
             if (Identita.DipendenteId == null)
@@ -137,11 +135,10 @@ namespace PortPlanner.Web.Areas.Dipendente
                 Alerts.AddSuccess(this, "Notifiche segnate come lette", 4000);
             }
 
-            return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+            return RedirectToAction(Actions.Index(FiltroValido(filtro)));
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaSegnaTutteLette(string filtro)
         {
             if (Identita.DipendenteId == null)
@@ -159,7 +156,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (snapshot == null || snapshot.DipendenteId != dipendenteId)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+                return RedirectToAction(Actions.Index(FiltroValido(filtro)));
             }
 
             try
@@ -169,11 +166,11 @@ namespace PortPlanner.Web.Areas.Dipendente
             catch (InvalidOperationException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
-                return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+                return RedirectToAction(Actions.Index(FiltroValido(filtro)));
             }
 
             Alerts.AddSuccess(this, "Notifiche ripristinate come non lette.", 4000);
-            return RedirectToAction(nameof(Index), new { filtro = FiltroValido(filtro) });
+            return RedirectToAction(Actions.Index(FiltroValido(filtro)));
         }
 
         private static string FiltroValido(string filtro) =>
@@ -188,6 +185,9 @@ namespace PortPlanner.Web.Areas.Dipendente
 
         private static string DestinazioneNotifica(NotificaDTO notifica)
         {
+            if (notifica.Tipo == TipoNotifica.CorrezioneOre)
+                return "/Dipendente/Ore";
+
             if (!string.IsNullOrWhiteSpace(notifica.Link)
                 && notifica.Link.StartsWith("/", StringComparison.Ordinal)
                 && !notifica.Link.StartsWith("//", StringComparison.Ordinal))

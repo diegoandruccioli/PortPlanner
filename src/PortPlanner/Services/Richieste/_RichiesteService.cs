@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Avvisi;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Richieste
 {
@@ -503,7 +506,7 @@ namespace PortPlanner.Services.Richieste
         {
             using var operazione = await _mutationGate.EntraAsync();
             // La scadenza è esplicita e automatica: non registra un decisore né una decisione.
-            var oggi = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(cmd.Istante, RichiesteTempo.FusoOrario).DateTime);
+            var oggi = RichiesteTempo.OggiAl(cmd.Istante);
             var inAttesa = await ConPartecipanti(_dbContext.Richieste
                 .Where(r => r.Stato == StatoRichiesta.InAttesa && r.Data <= oggi)).ToListAsync();
             var scadute = inAttesa.Where(r => RichiesteTempo.DeveScadere(r, cmd.Istante)).ToList();

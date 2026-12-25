@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Net;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,10 +53,8 @@ namespace PortPlanner.Tests
         protected static async Task<HttpClient> Collegato(WebApplicationFactory<Program> app, string email)
         {
             var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var accesso = await client.GetStringAsync("/Login/Login");
             using var risposta = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = Gettone(accesso),
                 ["Email"] = email,
                 ["Password"] = DataGenerator.PasswordDiProva,
                 ["RememberMe"] = "false"
@@ -65,10 +62,6 @@ namespace PortPlanner.Tests
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             return client;
         }
-
-        /// <summary>Il token antiforgery del primo campo nascosto della pagina.</summary>
-        protected static string Gettone(string html) =>
-            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]*)\"").Groups[1].Value;
 
         public void Dispose()
         {

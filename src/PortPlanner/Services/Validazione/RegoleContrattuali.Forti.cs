@@ -1,13 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using PortPlanner.Domain;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Validazione
 {
     // Quello che serve sapere di una persona per gli avvisi forti: il periodo del contratto e le assenze approvate.
-    public record ValiditaPersona(DateOnly Inizio, DateOnly? Fine, IReadOnlyList<AssenzaDelGiornoDTO> Assenze);
+    public class ValiditaPersona
+    {
+        public DateOnly Inizio { get; set; }
+        public DateOnly? Fine { get; set; }
+        public IReadOnlyList<AssenzaDelGiornoDTO> Assenze { get; set; }
+    }
 
     // Gli avvisi forti: ferie, permesso, malattia e contratto scaduto o non ancora iniziato. Come gli altri non
     // bloccano mai, ma mettono il candidato in fondo all'elenco e chiedono una conferma.

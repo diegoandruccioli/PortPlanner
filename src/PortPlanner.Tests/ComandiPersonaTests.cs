@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
@@ -13,6 +12,8 @@ using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Tests
 {
@@ -35,8 +36,8 @@ namespace PortPlanner.Tests
         private async Task<EsitoPersonaDTO> Esegui(Func<PianificazioneService, Task<EsitoPersonaDTO>> comando)
         {
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            return await comando(new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto, _gate),
-                new AssenzeService(contesto), new AvvisiService(contesto), _gate));
+            return await comando(new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto), new RichiesteService(contesto, _gate),
+                ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto), _gate));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
@@ -878,8 +879,8 @@ namespace PortPlanner.Tests
             guasto.Attivo = true;
             await using (var contesto = ContestoDiTest.Apri(opzioni))
             {
-                var servizio = new PianificazioneService(contesto, new ValidazioneService(contesto),
-                    new RichiesteService(contesto, gate), new AssenzeService(contesto), new AvvisiService(contesto), gate);
+                var servizio = new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto),
+                    new RichiesteService(contesto, gate), ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto), gate);
                 await Assert.ThrowsAsync<DbUpdateException>(() => servizio.Handle(new SostituisciPersonaCommand
                 {
                     BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,

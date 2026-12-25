@@ -1,9 +1,7 @@
 using System.Net;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 
@@ -18,10 +16,6 @@ namespace PortPlanner.Tests
         // Autentica Sara Fontana e restituisce un client senza redirect automatici.
         private Task<HttpClient> AccediComeSaraAsync() => Collegato("sara.fontana@portplanner.it");
 
-        // Estrae il token antifalsificazione da una pagina.
-        private static string Token(string html) =>
-            Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
-
         // Invia una richiesta autenticata includendo un eventuale identificativo client contraffatto.
         private static async Task<HttpResponseMessage> InviaRichiestaAsync(
             HttpClient client,
@@ -32,10 +26,8 @@ namespace PortPlanner.Tests
             string motivo,
             string dipendenteId = null)
         {
-            var html = await client.GetStringAsync(pagina);
             var campi = new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = Token(html),
                 ["Tipo"] = tipo,
                 ["Dal"] = dal,
                 ["Al"] = al,
@@ -150,7 +142,7 @@ namespace PortPlanner.Tests
             var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = dipendente.Id,
                     Tipo = TipoAssenza.Ferie,
@@ -183,7 +175,7 @@ namespace PortPlanner.Tests
                 var altroDipendente = await contesto.Dipendenti
                     .Include(d => d.Utente)
                     .FirstAsync(d => d.Utente.Email != "sara.fontana@portplanner.it");
-                await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+                await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = altroDipendente.Id,
                     Tipo = TipoAssenza.Ferie,
@@ -235,7 +227,7 @@ namespace PortPlanner.Tests
                 .ToListAsync();
             var dal = turni.Min();
             var al = turni.Max();
-            var conteggio = await new AssenzeService(contesto).Query(new TurniCoinvoltiAssenzaQuery
+            var conteggio = await ServiziDiTest.Assenze(contesto).Query(new TurniCoinvoltiAssenzaQuery
             {
                 DipendenteId = dipendenteId,
                 Dal = dal,

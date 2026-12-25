@@ -1,10 +1,9 @@
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
-using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Tests
 {
@@ -12,12 +11,14 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
-        private static PianificazioneService Servizio(PortPlannerDbContext db) =>
-            new(db, new ValidazioneService(db), new RichiesteService(db), new AssenzeService(db), new AvvisiService(db));
-
         private static Task<LiveSitoDTO> Live(PortPlannerDbContext db, int sito, int ora, int minuti = 0, Guid? team = null) =>
-            Servizio(db).Query(new LiveSitoQuery(db.Siti.Single(s => s.Ordine == sito).Id, Oggi,
-                RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(ora).AddMinutes(minuti), team));
+            ServiziDiTest.Pianificazione(db).Query(new LiveSitoQuery
+            {
+                SitoId = db.Siti.Single(s => s.Ordine == sito).Id,
+                Data = Oggi,
+                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddHours(ora).AddMinutes(minuti),
+                TeamCheConsulta = team
+            });
 
         [Theory]
         [InlineData(0, 0, Slot.Dalle0Alle6)]
@@ -42,7 +43,7 @@ namespace PortPlanner.Tests
         {
             using var db = ContestoDiTest.ConSeed();
             var live = await Live(db, 1, 9, 30);
-            var dettaglio = await Servizio(db).Query(new DettaglioGiornoQuery
+            var dettaglio = await ServiziDiTest.Pianificazione(db).Query(new DettaglioGiornoQuery
             {
                 BarcaId = live.BarcaId.Value, Data = Oggi, Istante = live.OraLocale
             });
@@ -76,7 +77,8 @@ namespace PortPlanner.Tests
             Assert.NotNull(live.Barca);
             Assert.Null(live.Turno);
             Assert.Equal(nonLavorativo, live.NonLavorativo);
-            Assert.Equal(new ProssimoSlotLiveDTO(Oggi.AddDays(giorniDopo), slot, team), live.Prossimo);
+            Assert.Equal((Oggi.AddDays(giorniDopo), slot, team),
+                (live.Prossimo.Data, live.Prossimo.Slot, live.Prossimo.Team));
         }
 
         [Fact]
@@ -94,8 +96,12 @@ namespace PortPlanner.Tests
                 TeamId = db.Team.Single(t => t.Nome == "Team 1").Id
             });
             db.SaveChanges();
-            var live = await Servizio(db).Query(new LiveSitoQuery(barca.SitoId, barca.Partenza,
-                RichiesteTempo.InizioSlot(barca.Partenza, Slot.Dalle18Alle24)));
+            var live = await ServiziDiTest.Pianificazione(db).Query(new LiveSitoQuery
+            {
+                SitoId = barca.SitoId,
+                Data = barca.Partenza,
+                Istante = RichiesteTempo.InizioSlot(barca.Partenza, Slot.Dalle18Alle24)
+            });
             Assert.Equal("Barca A", live.Barca);
             Assert.Null(live.Turno);
             Assert.Null(live.Prossimo);
@@ -118,8 +124,12 @@ namespace PortPlanner.Tests
         public async Task Un_sito_inesistente_non_ha_dati()
         {
             using var db = ContestoDiTest.ConSeed();
-            Assert.Null(await Servizio(db).Query(new LiveSitoQuery(Guid.NewGuid(), Oggi,
-                RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12))));
+            Assert.Null(await ServiziDiTest.Pianificazione(db).Query(new LiveSitoQuery
+            {
+                SitoId = Guid.NewGuid(),
+                Data = Oggi,
+                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12)
+            }));
         }
 
         [Theory]

@@ -1,11 +1,9 @@
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
-using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -105,8 +103,7 @@ namespace PortPlanner.Tests
         public async Task Con_il_gestore_archiviato_la_scheda_barca_lo_conta_e_le_pagine_del_capogruppo_no()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
+            var servizio = ServiziDiTest.Pianificazione(contesto);
             var oggi = ContestoDiTest.Oggi;
             var istante = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(oggi.ToDateTime(new TimeOnly(9, 30)), RichiesteTempo.FusoOrario), TimeSpan.Zero);
 
@@ -116,7 +113,7 @@ namespace PortPlanner.Tests
 
             async Task<(int DaScegliere, bool GestitaHome, bool GestitaPian, int DaScegliereHome)> Leggi()
             {
-                var scheda = await servizio.Query(new GestioneBarcaQuery(barcaId, istante));
+                var scheda = await servizio.Query(new GestioneBarcaQuery { BarcaId = barcaId, Istante = istante });
                 var home = await servizio.Query(new HomeCapogruppoQuery { TeamId = teamId, Oggi = oggi, Istante = istante, Giorni = 7 });
                 var pian = await servizio.Query(new PianificazioneCapogruppoQuery { TeamId = teamId, Da = oggi, Giorni = 7, Istante = istante });
                 return (scheda.SlotDaScegliere,

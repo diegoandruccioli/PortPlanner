@@ -11,30 +11,39 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpGet]
         public virtual async Task<IActionResult> ConfermaEliminazione(Guid id, string ritorno)
         {
-            var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery(id, Orologio.Adesso));
+            var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Orologio.Adesso });
             ViewData["Ritorno"] = ritorno;
             return dati == null ? NotFound() : View(dati);
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Elimina(Guid id, Guid? sostitutoId, string versione, string ritorno)
         {
             if (!ModelState.IsValid)
                 return BadRequest();
             try
             {
-                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand(id, sostitutoId, versione, Orologio.Adesso));
+                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand
+                {
+                    Id = id,
+                    SostitutoId = sostitutoId,
+                    Versione = versione,
+                    Istante = Orologio.Adesso
+                });
                 if (nome == null)
                     return NotFound();
                 await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
                 TempData["LavoratoreEliminato"] = $"{nome} eliminato";
-                return Url.IsLocalUrl(ritorno) ? LocalRedirect(ritorno) : RedirectToAction(nameof(Index));
+                return Url.IsLocalUrl(ritorno) ? LocalRedirect(ritorno) : RedirectToAction(Actions.Index());
             }
             catch (InvalidOperationException ex)
             {
                 ModelState.AddModelError("", ex.Message);
-                var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery(id, Orologio.Adesso));
+                var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery
+                {
+                    Id = id,
+                    Istante = Orologio.Adesso
+                });
                 ViewData["Ritorno"] = ritorno;
                 Response.StatusCode = 409;
                 return dati == null ? NotFound() : View("ConfermaEliminazione", dati);
@@ -42,7 +51,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaCreazione(Guid id)
         {
             if (TempData["LavoratoreCreatoId"] as string != ChiaveUndo(id) ||
@@ -51,12 +59,18 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             try
             {
-                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand(id, null, versione, Orologio.Adesso, true));
+                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand
+                {
+                    Id = id,
+                    Versione = versione,
+                    Istante = Orologio.Adesso,
+                    AnnullaCreazione = true
+                });
                 if (nome == null)
                     return NotFound();
                 await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
                 TempData["LavoratoreEliminato"] = "Creazione annullata.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(Actions.Index());
             }
             catch (InvalidOperationException ex)
             {

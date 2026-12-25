@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Tests
 {
@@ -100,7 +102,8 @@ namespace PortPlanner.Tests
             Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.GetAsync(Dettaglio(Guid.NewGuid()))).StatusCode);
             foreach (var azione in new[] { "Disponibilita", "Turni", "Ore", "Vincoli", "Assenze" })
                 Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.GetAsync($"{Pagina}/{azione}?id={luigi.Id}")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.PostAsync($"{Pagina}/SalvaDisponibilita?id={luigi.Id}", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await altroTeam.PostAsync($"{Pagina}/SalvaDisponibilita",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["id"] = luigi.Id.ToString() }))).StatusCode);
         }
 
         [Theory]
@@ -172,19 +175,29 @@ namespace PortPlanner.Tests
             var anna = await Persona(Anna);
             var luigi = await Persona(Luigi);
             var oggi = Orologio.Oggi;
-            var service = new AnagraficaService(Db, new ValidazioneService(Db));
+            var service = ServiziDiTest.Anagrafica(Db);
             foreach (var perimetro in new[]
             {
-                new PerimetroTeamCapogruppo(luigi.TeamId.Value, anna.Id),
-                new PerimetroTeamCapogruppo(anna.TeamId.Value, luigi.Id)
+                new PerimetroTeamCapogruppo { TeamId = luigi.TeamId.Value, CapogruppoId = anna.Id },
+                new PerimetroTeamCapogruppo { TeamId = anna.TeamId.Value, CapogruppoId = luigi.Id }
             })
             {
                 var elenco = await service.Query(new ElencoDipendentiQuery { Oggi = oggi, Perimetro = perimetro });
                 Assert.Empty(elenco.Dipendenti);
                 Assert.Empty(elenco.TeamDisponibili);
                 Assert.Equal(0, elenco.NumeroTotaleLavoratori);
-                Assert.Null(await service.Query(new DettaglioDipendenteQuery(anna.Id, oggi, perimetro)));
-                Assert.Null(await service.Query(new TurniLavoratoreQuery(anna.Id, Orologio.Adesso, perimetro)));
+                Assert.Null(await service.Query(new DettaglioDipendenteQuery
+                {
+                    DipendenteId = anna.Id,
+                    Oggi = oggi,
+                    Perimetro = perimetro
+                }));
+                Assert.Null(await service.Query(new TurniLavoratoreQuery
+                {
+                    DipendenteId = anna.Id,
+                    Istante = Orologio.Adesso,
+                    Perimetro = perimetro
+                }));
             }
         }
 

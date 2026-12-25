@@ -1,10 +1,14 @@
 using System;
 using System.Linq;
-using PortPlanner.Domain;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Anagrafica
 {
-    public record PerimetroTeamCapogruppo(Guid TeamId, Guid CapogruppoId);
+    public class PerimetroTeamCapogruppo
+    {
+        public Guid TeamId { get; set; }
+        public Guid CapogruppoId { get; set; }
+    }
 
     public partial class AnagraficaService
     {

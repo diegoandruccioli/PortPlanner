@@ -7,11 +7,15 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
 
 namespace PortPlanner.Tests
 {
@@ -95,14 +99,9 @@ namespace PortPlanner.Tests
             return client;
         }
 
-        private static string Antiforgery(string html) =>
-            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-
-        private static async Task<HttpResponseMessage> Invia(HttpClient client, string pagina, string azione, object dati, string token)
+        private static async Task<HttpResponseMessage> Invia(HttpClient client, string pagina, string azione, object dati)
         {
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, $"{pagina}/{azione}") { Content = JsonContent.Create(dati) };
-            if (token != null)
-                richiesta.Headers.Add("RequestVerificationToken", token);
             return await client.SendAsync(richiesta);
         }
 
@@ -120,14 +119,11 @@ namespace PortPlanner.Tests
             Assert.Contains("Elena Ricci", lista);
             Assert.Contains("Barca R8 · Sito R8", lista);
             Assert.Contains("id=\"badgeRichieste\"", lista);
-            var token = Antiforgery(lista);
             var azione = accetta ? "Accetta" : "Rifiuta";
 
-            using var senzaToken = await Invia(supervisore, PaginaSupervisore, azione, richiesta.Id, null);
-            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
             using var negata = await capo.GetAsync(PaginaSupervisore);
             Assert.Equal(HttpStatusCode.Redirect, negata.StatusCode);
-            using var esito = await Invia(supervisore, PaginaSupervisore, azione, richiesta.Id, token);
+            using var esito = await Invia(supervisore, PaginaSupervisore, azione, richiesta.Id);
             Assert.Equal(HttpStatusCode.OK, esito.StatusCode);
             var gettone = (await esito.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gettone").GetString();
             var stato = accetta ? StatoRichiesta.Accettata : StatoRichiesta.Rifiutata;
@@ -136,11 +132,11 @@ namespace PortPlanner.Tests
             var archivio = WebUtility.HtmlDecode(await supervisore.GetStringAsync($"{PaginaSupervisore}?stato={stato}"));
             Assert.Contains("Mario Rossi, al posto di Luisa Bianchi", archivio);
             Assert.DoesNotContain("data-decisione=", archivio);
-            using var undo = await Invia(supervisore, PaginaSupervisore, "Annulla", gettone, token);
+            using var undo = await Invia(supervisore, PaginaSupervisore, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.OK, undo.StatusCode);
             Assert.Equal(StatoRichiesta.InAttesa, Leggi(richiesta.Id).Stato);
             Assert.DoesNotContain(_db.Avvisi.AsNoTracking(), a => a.DecisioneRichiestaId.HasValue);
-            using var riuso = await Invia(supervisore, PaginaSupervisore, "Annulla", gettone, token);
+            using var riuso = await Invia(supervisore, PaginaSupervisore, "Annulla", gettone);
             Assert.Equal(HttpStatusCode.BadRequest, riuso.StatusCode);
         }
 

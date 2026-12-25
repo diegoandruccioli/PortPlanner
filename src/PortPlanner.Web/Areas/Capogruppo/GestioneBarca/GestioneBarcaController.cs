@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {
@@ -19,12 +19,18 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId)
+        public virtual async Task<IActionResult> Index(Guid barcaId, string da, string dal)
         {
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
                 return Forbid();
 
-            var barca = await _pianificazione.Query(new GestioneBarcaQuery(barcaId, Orologio.Adesso, team, capogruppo));
+            var barca = await _pianificazione.Query(new GestioneBarcaQuery
+            {
+                BarcaId = barcaId,
+                Istante = Orologio.Adesso,
+                TeamId = team,
+                CapogruppoId = capogruppo
+            });
             if (barca == null)
                 return NotFound();
 
@@ -33,7 +39,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Scegli([FromBody] DatiSceltaBarca dati)
         {
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
@@ -45,8 +50,17 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return Esegui(async () =>
             {
                 var istante = Orologio.Adesso;
-                var esito = await _pianificazione.Handle(new ScegliSlotBarcaCommand(dati.BarcaId, dati.Versione, dati.Data,
-                    dati.Slot.Value, team, capogruppo, Orologio.OggiAl(istante), istante));
+                var esito = await _pianificazione.Handle(new ScegliSlotBarcaCommand
+                {
+                    BarcaId = dati.BarcaId,
+                    Versione = dati.Versione,
+                    Data = dati.Data,
+                    Slot = dati.Slot.Value,
+                    TeamId = team,
+                    CapogruppoId = capogruppo,
+                    Oggi = Orologio.OggiAl(istante),
+                    Istante = istante
+                });
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return new { esito.Team, esito.Aggiunto, gettone };
@@ -54,7 +68,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Annulla([FromBody] string gettone)
         {
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
@@ -74,5 +87,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
     }
 
-    public record DatiSceltaBarca(Guid BarcaId, string Versione, DateOnly Data, Slot? Slot);
+    public class DatiSceltaBarca
+    {
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot? Slot { get; set; }
+    }
 }

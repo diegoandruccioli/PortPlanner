@@ -1,6 +1,6 @@
-@using PortPlanner.Domain
 @using PortPlanner.Services.Pianificazione
 @using PortPlanner.Web.Infrastructure
+@using PortPlanner.Services.Shared
 @model (Guid BarcaId, DateOnly Giorno, CellaBarcaDTO Cella)
 @{
     var cella = Model.Cella;
@@ -34,10 +34,8 @@
         var dal = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]) == Provenienza.Pianificazione
             ? Provenienza.PeriodoPianificazione(Context.Request)
             : null;
-        <a class="btn btn-sm btn-outline-primary bg-body mb-1"
-           asp-area="Capogruppo" asp-controller="GestioneSlot" asp-action="Index"
-           asp-route-barcaId="@Model.BarcaId" asp-route-data="@Model.Giorno.PerIndirizzo()" asp-route-slot="@cella.Slot"
-           asp-route-da="@Provenienza.GestioneBarca" asp-route-dal="@dal">Persone</a>
+        var persone = Url.Action(await MVC.Capogruppo.GestioneSlot.Index(Model.BarcaId, Model.Giorno, cella.Slot, Provenienza.GestioneBarca, dal));
+        <a class="btn btn-sm btn-outline-primary bg-body mb-1" href="@persone">Persone</a>
     }
     @if (cella.Stato == StatoSegmento.AltroTeam)
     {

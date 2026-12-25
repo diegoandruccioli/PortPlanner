@@ -12,13 +12,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 ? ElencoRichieste(filtri, capogruppo)
                 : Task.FromResult<IActionResult>(Forbid());
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost]
         public virtual Task<IActionResult> Accetta([FromBody] Guid id) => DecidiRichiesta(id, true);
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost]
         public virtual Task<IActionResult> Rifiuta([FromBody] Guid id) => DecidiRichiesta(id, false);
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost]
         public virtual Task<IActionResult> Annulla([FromBody] string gettone) => AnnullaRichiestaDecisa(gettone);
     }
 }

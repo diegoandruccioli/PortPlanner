@@ -1,21 +1,22 @@
-@using PortPlanner.Domain
 @using PortPlanner.Services.Anagrafica
 @using PortPlanner.Services.Validazione
 @using System.Globalization
+@using PortPlanner.Services.Shared
 @model DettaglioDipendenteDTO
 @{
+    var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
     var solaLettura = ViewData["SolaLettura"] is true;
     var contratto = Model.TipoContratto == TipoContratto.AContratto ? "A contratto" : "A chiamata";
     var cambio = solaLettura ? null : ViewData["CambioContratto"] as AnteprimaCambioContrattoDTO;
 }
 
-<a asp-action="Index">← @(solaLettura ? "Utenti" : "Gestione utenti")</a>
+<a href="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">← @(solaLettura ? "Utenti" : "Gestione utenti")</a>
 <header class="my-3">
     @if (!solaLettura)
     {
         <div class="float-end d-flex gap-2">
-            <a asp-action="Modifica" asp-route-id="@Model.Id" class="btn btn-primary">Modifica</a>
-            <a asp-action="ConfermaEliminazione" asp-route-id="@Model.Id" class="btn btn-outline-danger">Elimina</a>
+            <a href="@Url.Action(MVC.Supervisore.Utenti.Modifica(Model.Id, null))" class="btn btn-primary">Modifica</a>
+            <a href="@Url.Action(MVC.Supervisore.Utenti.ConfermaEliminazione(Model.Id, null))" class="btn btn-outline-danger">Elimina</a>
         </div>
     }
     <h1 class="h4">@Model.NomeCompleto
@@ -38,10 +39,10 @@
 {
     var prefisso = $"lavoratore:{Model.Id}";
     ViewData["MessaggioAvvisoServer"] = messaggio;
-    ViewData["IdAnnullaAvvisoServer"] = Model.Id;
-    ViewData["AzioneAnnullaAvvisoServer"] = TempData.Peek("LavoratoreUndoId") as string == prefisso ? "AnnullaModifica"
-        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? "AnnullaCreazione"
-        : TempData.Peek("ContrattoUndoId") as string == prefisso ? "AnnullaCambioContratto" : null;
+    var annulla = TempData.Peek("LavoratoreUndoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaModifica(Model.Id)
+        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaCreazione(Model.Id)
+        : TempData.Peek("ContrattoUndoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaCambioContratto(Model.Id) : null;
+    ViewData["IndirizzoAnnullaAvvisoServer"] = annulla == null ? null : Url.Action(annulla);
     @await Html.PartialAsync("_ConfermaEAvviso")
 }
 @if (Model.Anomalie.Count > 0)
@@ -119,7 +120,7 @@
             {
                 <p>Capogruppo: @Model.Capogruppo</p>
             }
-            <a asp-controller="Team" asp-action="Index">@(solaLettura ? "Il mio team" : "Gestione team")</a>
+            <a href="@Url.Action(cap ? MVC.Capogruppo.Team.Index() : MVC.Supervisore.Team.Index(null))">@(solaLettura ? "Il mio team" : "Gestione team")</a>
         </section>
         @await Html.PartialAsync("_TurniLavoratore")
         @if (solaLettura)
@@ -147,11 +148,11 @@
                     <div class="alert alert-warning mx-3 mt-3">
                         <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>
                         @Model.NomeCompleto è capogruppo del @cambio.TeamCapogruppoBloccante: scegli prima un nuovo capogruppo da Gestione team
-                        <a asp-controller="Team" asp-action="Index" class="ms-1">Gestione team</a>
+                        <a href="@Url.Action(MVC.Supervisore.Team.Index())" class="ms-1">Gestione team</a>
                     </div>
                 }
-                <form asp-action="CambiaContratto" asp-route-id="@Model.Id" method="post">
-                    @Html.AntiForgeryToken()
+                <form action="@Url.Action(MVC.Supervisore.Utenti.CambiaContratto())" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
                     <input type="hidden" name="nuovoTipo" value="@cambio.NuovoTipo" />
                     <input type="hidden" name="versione" value="@cambio.Versione" />
                     <div class="modal-body">

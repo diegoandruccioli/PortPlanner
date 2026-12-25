@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Logging.Abstractions;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Areas;
@@ -13,6 +12,7 @@ using PortPlanner.Web.Infrastructure;
 using Capogruppo = PortPlanner.Web.Areas.Capogruppo;
 using Dipendente = PortPlanner.Web.Areas.Dipendente;
 using Supervisore = PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {
@@ -182,9 +182,11 @@ namespace PortPlanner.Tests
             var oggi = new DateOnly(2030, 1, 10);
             var model = new Dipendente.Assenze.RichiediAssenzaViewModel { Tipo = TipoAssenza.Ferie, Dal = oggi, Al = oggi };
 
-            var redirect = Assert.IsType<RedirectToActionResult>(await controller.Richiedi(model));
+            var redirect = Assert.IsType<RedirectToRouteResult>(await controller.Richiedi(model));
 
-            Assert.Equal(nameof(Dipendente.AssenzeController.Richiedi), redirect.ActionName);
+            Assert.Equal("Richiedi", redirect.RouteValues["action"]);
+            Assert.Equal("Assenze", redirect.RouteValues["controller"]);
+            Assert.Equal("Dipendente", redirect.RouteValues["area"]);
         }
 
         // ---------- TeamController: niente più Guid.Empty, errore come negli altri controller ----------
@@ -194,7 +196,7 @@ namespace PortPlanner.Tests
         public async Task Team_index_senza_utente_valido_lancia(string claim)
         {
             using var db = new PortPlannerDbContext(ContestoDiTest.Opzioni());
-            var controller = Con(new Supervisore.TeamController(new TeamService(db), new TeamUndoStore(),
+            var controller = Con(new Supervisore.TeamController(ServiziDiTest.Team(db), new TeamUndoStore(),
                 NullLogger<Supervisore.TeamController>.Instance), claim);
             controller.TempData = new TempDataDictionary(controller.HttpContext, new TempDataVuoti());
 

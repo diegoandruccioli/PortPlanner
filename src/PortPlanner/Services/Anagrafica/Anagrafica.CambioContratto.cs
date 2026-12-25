@@ -5,36 +5,86 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Notifiche;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Disponibilita;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Anagrafica
 {
-    public record AnteprimaCambioContrattoQuery(Guid DipendenteId, DateOnly Oggi, DateTimeOffset Istante);
+    public class AnteprimaCambioContrattoQuery
+    {
+        public Guid DipendenteId { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
 
-    public record AnteprimaCambioContrattoDTO(Guid Id, string Nome, TipoContratto TipoAttuale, int? OreAttuali,
-        TipoContratto NuovoTipo, string TeamCapogruppoBloccante, int TurniFuturi,
-        IReadOnlyList<TurnoConAvvisoDTO> TurniConAvviso, int DisponibilitaDaCancellare, string Versione);
+    public class AnteprimaCambioContrattoDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public TipoContratto TipoAttuale { get; set; }
+        public int? OreAttuali { get; set; }
+        public TipoContratto NuovoTipo { get; set; }
+        public string TeamCapogruppoBloccante { get; set; }
+        public int TurniFuturi { get; set; }
+        public IReadOnlyList<TurnoConAvvisoDTO> TurniConAvviso { get; set; }
+        public int DisponibilitaDaCancellare { get; set; }
+        public string Versione { get; set; }
+    }
 
-    public record CambiaContrattoCommand(Guid DipendenteId, TipoContratto NuovoTipo, int? OreSettimanali,
-        string Versione, DateOnly Oggi, DateTimeOffset Istante, string Mittente);
+    public class CambiaContrattoCommand
+    {
+        public Guid DipendenteId { get; set; }
+        public TipoContratto NuovoTipo { get; set; }
+        public int? OreSettimanali { get; set; }
+        public string Versione { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+        public string Mittente { get; set; }
+    }
 
-    public record CambiaContrattoDTO(string Nome, TipoContratto NuovoTipo, int? OreSettimanali,
-        int TurniConAvviso, string Versione, string Snapshot);
+    public class CambiaContrattoDTO
+    {
+        public string Nome { get; set; }
+        public TipoContratto NuovoTipo { get; set; }
+        public int? OreSettimanali { get; set; }
+        public int TurniConAvviso { get; set; }
+        public string Versione { get; set; }
+        public string Snapshot { get; set; }
+    }
 
-    public record AnnullaCambioContrattoCommand(Guid DipendenteId, string Snapshot, string Versione,
-        DateOnly Oggi, DateTimeOffset Istante);
+    public class AnnullaCambioContrattoCommand
+    {
+        public Guid DipendenteId { get; set; }
+        public string Snapshot { get; set; }
+        public string Versione { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
 
-    public record RigaDisponibilitaCambioSnapshot(DateOnly Data, bool Disponibile);
+    public class RigaDisponibilitaCambioSnapshot
+    {
+        public DateOnly Data { get; set; }
+        public bool Disponibile { get; set; }
+    }
 
-    public record CambioContrattoSnapshotDTO(Guid DipendenteId, TipoContratto ContrattoPrecedente,
-        int? OrePrecedenti, TipoContratto? TipoPrecedente, int? OreSettimanaliPrecedenti,
-        DateOnly? DataCambioPrecedente, int StraordinariPregressi, int? AnnoStraordinariPregressi,
-        IReadOnlyList<RigaDisponibilitaCambioSnapshot> DisponibilitaCancellata,
-        Guid? IdNotifica, Guid? IdAvviso);
+    public class CambioContrattoSnapshotDTO
+    {
+        public Guid DipendenteId { get; set; }
+        public TipoContratto ContrattoPrecedente { get; set; }
+        public int? OrePrecedenti { get; set; }
+        public TipoContratto? TipoPrecedente { get; set; }
+        public int? OreSettimanaliPrecedenti { get; set; }
+        public DateOnly? DataCambioPrecedente { get; set; }
+        public int StraordinariPregressi { get; set; }
+        public int? AnnoStraordinariPregressi { get; set; }
+        public IReadOnlyList<RigaDisponibilitaCambioSnapshot> DisponibilitaCancellata { get; set; }
+        public Guid? IdNotifica { get; set; }
+        public Guid? IdAvviso { get; set; }
+    }
 
     public partial class AnagraficaService
     {
@@ -54,8 +104,11 @@ namespace PortPlanner.Services.Anagrafica
             var bloccante = team != null && team.CapogruppoId == d.Id && nuovoTipo == TipoContratto.AChiamata
                 ? team.Nome
                 : null;
-            var contrattoIpotetico = new DatiContratto(nuovoTipo,
-                nuovoTipo == TipoContratto.AContratto ? 36 : null);
+            var contrattoIpotetico = new DatiContratto
+            {
+                Tipo = nuovoTipo,
+                OreSettimanali = nuovoTipo == TipoContratto.AContratto ? 36 : null
+            };
             var turniAnteprima = await _validazione.Query(new AvvisiTurniFuturiQuery
             {
                 DipendenteId = d.Id,
@@ -70,11 +123,20 @@ namespace PortPlanner.Services.Anagrafica
                 ? await _dbContext.DisponibilitaGiorni.CountAsync(r =>
                     r.DipendenteId == d.Id && r.Data >= qry.Oggi)
                 : 0;
-            var anteprima = new AnteprimaCambioContrattoDTO(d.Id, d.Utente.NomeCompleto, d.TipoContratto,
-                d.OreSettimanali, nuovoTipo, bloccante, turniFuturi, turniAnteprima,
-                disponibilitaDaCancellare, null);
-            var versione = CalcolaVersioneAnteprima(d, team, anteprima);
-            return anteprima with { Versione = versione };
+            var anteprima = new AnteprimaCambioContrattoDTO
+            {
+                Id = d.Id,
+                Nome = d.Utente.NomeCompleto,
+                TipoAttuale = d.TipoContratto,
+                OreAttuali = d.OreSettimanali,
+                NuovoTipo = nuovoTipo,
+                TeamCapogruppoBloccante = bloccante,
+                TurniFuturi = turniFuturi,
+                TurniConAvviso = turniAnteprima,
+                DisponibilitaDaCancellare = disponibilitaDaCancellare
+            };
+            anteprima.Versione = CalcolaVersioneAnteprima(d, team, anteprima);
+            return anteprima;
         }
 
         public async Task<CambiaContrattoDTO> Handle(CambiaContrattoCommand cmd)
@@ -103,8 +165,11 @@ namespace PortPlanner.Services.Anagrafica
                 throw new InvalidOperationException(
                     $"Per passare {d.Utente.NomeCompleto} a chiamata scegli prima un nuovo capogruppo del {team.Nome}.");
 
-            var contrattoIpotetico = new DatiContratto(cmd.NuovoTipo,
-                cmd.NuovoTipo == TipoContratto.AContratto ? cmd.OreSettimanali : null);
+            var contrattoIpotetico = new DatiContratto
+            {
+                Tipo = cmd.NuovoTipo,
+                OreSettimanali = cmd.NuovoTipo == TipoContratto.AContratto ? cmd.OreSettimanali : null
+            };
             var turniAnteprima = await _validazione.Query(new AvvisiTurniFuturiQuery
             {
                 DipendenteId = d.Id,
@@ -119,13 +184,21 @@ namespace PortPlanner.Services.Anagrafica
                 ? await _dbContext.DisponibilitaGiorni.CountAsync(r =>
                     r.DipendenteId == d.Id && r.Data >= cmd.Oggi)
                 : 0;
-            var anteprima = new AnteprimaCambioContrattoDTO(d.Id, d.Utente.NomeCompleto, d.TipoContratto,
-                d.OreSettimanali, cmd.NuovoTipo,
-                team != null && team.CapogruppoId == d.Id && cmd.NuovoTipo == TipoContratto.AChiamata
+            var anteprima = new AnteprimaCambioContrattoDTO
+            {
+                Id = d.Id,
+                Nome = d.Utente.NomeCompleto,
+                TipoAttuale = d.TipoContratto,
+                OreAttuali = d.OreSettimanali,
+                NuovoTipo = cmd.NuovoTipo,
+                TeamCapogruppoBloccante = team != null && team.CapogruppoId == d.Id && cmd.NuovoTipo == TipoContratto.AChiamata
                     ? team.Nome
                     : null,
-                turniFuturi, turniAnteprima, disponibilitaDaCancellare, null);
-            anteprima = anteprima with { Versione = CalcolaVersioneAnteprima(d, team, anteprima) };
+                TurniFuturi = turniFuturi,
+                TurniConAvviso = turniAnteprima,
+                DisponibilitaDaCancellare = disponibilitaDaCancellare
+            };
+            anteprima.Versione = CalcolaVersioneAnteprima(d, team, anteprima);
             if (cmd.Versione != anteprima.Versione)
                 throw new InvalidOperationException("Le conseguenze sono cambiate. Verifica di nuovo i dati prima di confermare.");
 
@@ -141,7 +214,7 @@ namespace PortPlanner.Services.Anagrafica
                 .Where(r => r.DipendenteId == d.Id && r.Data >= cmd.Oggi)
                 .ToListAsync();
             var disponibilitaCancellata = righeDisponibilita
-                .Select(r => new RigaDisponibilitaCambioSnapshot(r.Data, r.Disponibile))
+                .Select(r => new RigaDisponibilitaCambioSnapshot { Data = r.Data, Disponibile = r.Disponibile })
                 .ToList();
 
             if (d.TipoContratto == TipoContratto.AContratto)
@@ -208,17 +281,33 @@ namespace PortPlanner.Services.Anagrafica
             if (team != null)
                 team.Versione = Guid.NewGuid();
 
-            var snapshot = new CambioContrattoSnapshotDTO(d.Id, contrattoPrecedente, orePrecedenti,
-                tipoPrecedente, oreSettimanaliPrecedenti, dataCambioPrecedente,
-                pregressiPrecedenti, annoPregressiPrecedente, disponibilitaCancellata,
-                notifica.Id, avviso?.Id);
+            var snapshot = new CambioContrattoSnapshotDTO
+            {
+                DipendenteId = d.Id,
+                ContrattoPrecedente = contrattoPrecedente,
+                OrePrecedenti = orePrecedenti,
+                TipoPrecedente = tipoPrecedente,
+                OreSettimanaliPrecedenti = oreSettimanaliPrecedenti,
+                DataCambioPrecedente = dataCambioPrecedente,
+                StraordinariPregressi = pregressiPrecedenti,
+                AnnoStraordinariPregressi = annoPregressiPrecedente,
+                DisponibilitaCancellata = disponibilitaCancellata,
+                IdNotifica = notifica.Id,
+                IdAvviso = avviso?.Id
+            };
             await _dbContext.SaveChangesAsync();
             _gate.RegistraAnagrafica(d.Id);
 
             var versione = CalcolaVersioneCorrente(d, team);
-            return new(d.Utente.NomeCompleto, d.TipoContratto, d.OreSettimanali,
-                anteprima.TurniConAvviso.Count, versione,
-                JsonSerializer.Serialize(snapshot));
+            return new CambiaContrattoDTO
+            {
+                Nome = d.Utente.NomeCompleto,
+                NuovoTipo = d.TipoContratto,
+                OreSettimanali = d.OreSettimanali,
+                TurniConAvviso = anteprima.TurniConAvviso.Count,
+                Versione = versione,
+                Snapshot = JsonSerializer.Serialize(snapshot)
+            };
         }
 
         public async Task<CambiaContrattoDTO> Handle(AnnullaCambioContrattoCommand cmd)
@@ -306,8 +395,15 @@ namespace PortPlanner.Services.Anagrafica
 
             await _dbContext.SaveChangesAsync();
             _gate.RegistraAnagrafica(d.Id);
-            return new(d.Utente.NomeCompleto, d.TipoContratto, d.OreSettimanali,
-                0, CalcolaVersioneCorrente(d, team), cmd.Snapshot);
+            return new CambiaContrattoDTO
+            {
+                Nome = d.Utente.NomeCompleto,
+                NuovoTipo = d.TipoContratto,
+                OreSettimanali = d.OreSettimanali,
+                TurniConAvviso = 0,
+                Versione = CalcolaVersioneCorrente(d, team),
+                Snapshot = cmd.Snapshot
+            };
         }
 
         private string CalcolaVersioneAnteprima(Dipendente d, Team team, AnteprimaCambioContrattoDTO anteprima)

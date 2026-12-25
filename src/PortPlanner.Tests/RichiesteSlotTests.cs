@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Tests
 {
@@ -22,15 +23,11 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed(_opzioni, Oggi);
         }
 
-        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
-
         // Ogni comando ha il suo contesto, come una richiesta web.
         private async Task<EsitoSlotDTO> Esegui(Func<PianificazioneService, Task<EsitoSlotDTO>> comando)
         {
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            return await comando(Servizio(contesto));
+            return await comando(ServiziDiTest.Pianificazione(contesto));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
@@ -125,7 +122,7 @@ namespace PortPlanner.Tests
             Assert.Equal(richiesta.AssegnazionePersonaId, ricollegata.AssegnazionePersonaIdStorico);
 
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            var annullata = await new RichiesteService(contesto).Handle(new AnnullaAccettazioneCommand
+            var annullata = await ServiziDiTest.Richieste(contesto).Handle(new AnnullaAccettazioneCommand
             {
                 RichiestaId = richiesta.Id,
                 DecisoreId = richiesta.DecisoreId.Value,
@@ -193,7 +190,7 @@ namespace PortPlanner.Tests
             async Task<int> OreConRichieste()
             {
                 using var contesto = ContestoDiTest.Apri(_opzioni);
-                var ore = await new ValidazioneService(contesto).Query(
+                var ore = await ServiziDiTest.Validazione(contesto).Query(
                     new RiepilogoOreQuery { DipendenteId = persona.Value, Data = cmd.Data, Istante = cmd.Istante });
                 return ore.OreSettimanaConRichieste;
             }
@@ -210,7 +207,7 @@ namespace PortPlanner.Tests
             var cmd = InAttesa(new RimuoviTeamCommand());
             using var contesto = ContestoDiTest.Apri(_opzioni);
 
-            var pagina = await Servizio(contesto).Query(
+            var pagina = await ServiziDiTest.Pianificazione(contesto).Query(
                 new DettaglioGiornoQuery { BarcaId = cmd.BarcaId, Data = cmd.Data, Istante = cmd.Istante });
 
             Assert.Equal(1, pagina.Slot.Single(s => s.Slot == Slot.Dalle12Alle18).RichiesteInAttesa);

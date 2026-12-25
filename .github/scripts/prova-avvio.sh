@@ -49,13 +49,7 @@ echo "L'app risponde."
 accedi() {
   local email="$1" password="$2"
   : >"$BARATTOLO"
-  local pagina token
-  pagina="$(curl -s -c "$BARATTOLO" "$URL/Login/Login")"
-  token="$(echo "$pagina" | grep -o 'name="__RequestVerificationToken" type="hidden" value="[^"]*"' | sed 's/.*value="//;s/"$//' | head -1)"
-  [ -n "$token" ] || fallisci "token antiforgery non trovato nella pagina di login"
-
   curl -s -b "$BARATTOLO" -c "$BARATTOLO" -o /dev/null -w '%{redirect_url}' \
-    --data-urlencode "__RequestVerificationToken=$token" \
     --data-urlencode "Email=$email" \
     --data-urlencode "Password=$password" \
     --data-urlencode "RememberMe=false" \

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {
@@ -24,7 +24,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot? slot, string da)
+        public virtual async Task<IActionResult> Index(Guid barcaId, DateOnly data, Slot? slot, string da, string dal)
         {
             // Il capogruppo è sempre un membro del suo team.
             if (Identita.TeamId is not { } teamId)
@@ -37,7 +37,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (da == Provenienza.GestioneBarca)
             {
                 if (dettaglio.Origine != OrigineAssegnazione.Capogruppo || Identita.DipendenteId is not Guid capo ||
-                    !await _pianificazione.Query(new VerificaGestoreBarcaQuery(barcaId, teamId, capo)))
+                    !await _pianificazione.Query(new VerificaGestoreBarcaQuery
+                    {
+                        BarcaId = barcaId,
+                        TeamId = teamId,
+                        CapogruppoId = capo
+                    }))
                     return NotFound();
 
                 ViewData["DallaGestioneBarca"] = true;
@@ -96,22 +101,18 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaCommand cmd) =>
             EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaCommand cmd) =>
             EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaCommand cmd) =>
             EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Richiedi([FromBody] RichiediDipendenteCommand cmd)
         {
             if (Identita.TeamId is not { } teamId)
@@ -126,14 +127,14 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return await Esegui(cmd, async () =>
             {
                 var esito = await _pianificazione.Handle(cmd);
-                var gettone = _annulla.Registra(UtenteId, new RitiroDaToast(teamId, esito.RichiestaId));
+                var gettone = _annulla.Registra(UtenteId,
+                    new RitiroDaToast { TeamId = teamId, RichiestaId = esito.RichiestaId });
 
                 return new { gettone, esito.CapogruppoDestinatario, esito.TeamDestinatario };
             });
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> Annulla([FromBody] RichiestaDiAnnullamento richiesta)
         {
             if (Identita.TeamId is not { } teamId)
@@ -171,7 +172,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
             }
         }
 
-        private sealed record RitiroDaToast(Guid TeamId, Guid RichiestaId);
+        private sealed class RitiroDaToast
+        {
+            public Guid TeamId { get; set; }
+            public Guid RichiestaId { get; set; }
+        }
 
         // Il browser dice barca, giorno, slot e persone; il team è sempre quello di chi è collegato.
         private async Task<IActionResult> EseguiSulMioTeam<TComando>(TComando cmd, Func<Task<EsitoPersonaDTO>> comando)

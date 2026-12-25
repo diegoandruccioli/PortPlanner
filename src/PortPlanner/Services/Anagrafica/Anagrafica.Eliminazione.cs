@@ -5,19 +5,48 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Anagrafica
 {
-    public record AnteprimaEliminazioneQuery(Guid Id, DateTimeOffset Istante);
-    public record CandidatoCapogruppoDTO(Guid Id, string Nome);
-    public record AnteprimaEliminazioneDTO(Guid Id, string Nome, string Team, int TurniFuturi,
-        int RichiestePendenti, int TurniPassati, bool ArchiviaTeam, bool RichiedeSostituto,
-        IReadOnlyList<CandidatoCapogruppoDTO> Candidati, string Versione);
-    public record EliminaLavoratoreCommand(Guid Id, Guid? SostitutoId, string Versione, DateTimeOffset Istante,
-        bool AnnullaCreazione = false);
+    public class AnteprimaEliminazioneQuery
+    {
+        public Guid Id { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
+
+    public class CandidatoCapogruppoDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+    }
+
+    public class AnteprimaEliminazioneDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public string Team { get; set; }
+        public int TurniFuturi { get; set; }
+        public int RichiestePendenti { get; set; }
+        public int TurniPassati { get; set; }
+        public bool ArchiviaTeam { get; set; }
+        public bool RichiedeSostituto { get; set; }
+        public IReadOnlyList<CandidatoCapogruppoDTO> Candidati { get; set; }
+        public string Versione { get; set; }
+    }
+
+    public class EliminaLavoratoreCommand
+    {
+        public Guid Id { get; set; }
+        public Guid? SostitutoId { get; set; }
+        public string Versione { get; set; }
+        public DateTimeOffset Istante { get; set; }
+        public bool AnnullaCreazione { get; set; }
+    }
 
     public partial class AnagraficaService
     {
@@ -151,7 +180,7 @@ namespace PortPlanner.Services.Anagrafica
                 RichiesteTempo.FineSlot(p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot) <= istante);
             var candidati = isCapogruppo ? team.Membri.Where(m => m.Id != id && m.TipoContratto == TipoContratto.AContratto)
                 .OrderBy(m => m.Utente.Cognome).ThenBy(m => m.Id)
-                .Select(m => new CandidatoCapogruppoDTO(m.Id, m.Utente.NomeCompleto)).ToArray()
+                .Select(m => new CandidatoCapogruppoDTO { Id = m.Id, Nome = m.Utente.NomeCompleto }).ToArray()
                 : Array.Empty<CandidatoCapogruppoDTO>();
             var versione = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
             {
@@ -166,8 +195,19 @@ namespace PortPlanner.Services.Anagrafica
                         r.RichiedenteId, r.DestinatarioId, r.DecisoreId, r.Data, r.Slot, r.BarcaId, r.Ruolo }),
                 futuri, pendenti, passati, candidati
             })));
-            return (new(id, d.Utente.NomeCompleto, team?.Nome, futuri, pendenti, passati, archivia,
-                isCapogruppo && !archivia, candidati, versione), d, team, riferimenti, persone, richieste);
+            return (new AnteprimaEliminazioneDTO
+            {
+                Id = id,
+                Nome = d.Utente.NomeCompleto,
+                Team = team?.Nome,
+                TurniFuturi = futuri,
+                RichiestePendenti = pendenti,
+                TurniPassati = passati,
+                ArchiviaTeam = archivia,
+                RichiedeSostituto = isCapogruppo && !archivia,
+                Candidati = candidati,
+                Versione = versione
+            }, d, team, riferimenti, persone, richieste);
         }
     }
 }

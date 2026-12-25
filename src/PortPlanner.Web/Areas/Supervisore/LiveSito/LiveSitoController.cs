@@ -19,11 +19,16 @@ namespace PortPlanner.Web.Areas.Supervisore
         public virtual async Task<IActionResult> Index(Guid sitoId)
         {
             var istante = Orologio.Adesso;
-            var live = await _pianificazione.Query(new LiveSitoQuery(sitoId, Orologio.OggiAl(istante), istante));
+            var live = await _pianificazione.Query(new LiveSitoQuery
+            {
+                SitoId = sitoId,
+                Data = Orologio.OggiAl(istante),
+                Istante = istante
+            });
             if (live == null)
                 return NotFound();
 
-            ViewData["LiveSito"] = new LiveSitoViewModel(live);
+            ViewData["LiveSito"] = new LiveSitoViewModel { Live = live };
             return View("~/Areas/Supervisore/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url));
         }
     }

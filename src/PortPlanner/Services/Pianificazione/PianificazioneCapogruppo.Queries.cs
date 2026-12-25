@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
-using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Pianificazione
 {
@@ -54,7 +54,13 @@ namespace PortPlanner.Services.Pianificazione
 
     // Di un altro team si conosce solo il nome, e solo sulle barche gestite.
     // Le anomalie sono solo quelle delle persone del team, e solo sugli slot scelti o imposti.
-    public record SegmentoPianificazioneDTO(Slot Slot, StatoSegmento Stato, string AltroTeam, List<string> Anomalie);
+    public class SegmentoPianificazioneDTO
+    {
+        public Slot Slot { get; set; }
+        public StatoSegmento Stato { get; set; }
+        public string AltroTeam { get; set; }
+        public List<string> Anomalie { get; set; }
+    }
 
     public partial class PianificazioneService
     {
@@ -96,7 +102,13 @@ namespace PortPlanner.Services.Pianificazione
                 var anomalieDelloSlot = stato is StatoSegmento.Scelto or StatoSegmento.Imposto
                     ? anomalie.GetValueOrDefault((barca.Id, data, slot)) ?? new List<string>()
                     : new List<string>();
-                return new SegmentoPianificazioneDTO(slot, stato, altroTeam, anomalieDelloSlot);
+                return new SegmentoPianificazioneDTO
+                {
+                    Slot = slot,
+                    Stato = stato,
+                    AltroTeam = altroTeam,
+                    Anomalie = anomalieDelloSlot
+                };
             }
 
             return new PianificazioneCapogruppoDTO
@@ -110,7 +122,14 @@ namespace PortPlanner.Services.Pianificazione
                     {
                         Id = sito.Id,
                         Nome = sito.Nome,
-                        Barche = delSito.Select(b => new BarcaCapogruppoDTO(b.Id, b.Nome, b.Arrivo, b.Partenza, GestitaDalTeam(b))).ToList(),
+                        Barche = delSito.Select(b => new BarcaCapogruppoDTO
+                        {
+                            Id = b.Id,
+                            Nome = b.Nome,
+                            Arrivo = b.Arrivo,
+                            Partenza = b.Partenza,
+                            GestitaDalTeam = GestitaDalTeam(b)
+                        }).ToList(),
                         Giorni = giorni.Select(data =>
                         {
                             // Su un sito c'è al massimo una barca al giorno.

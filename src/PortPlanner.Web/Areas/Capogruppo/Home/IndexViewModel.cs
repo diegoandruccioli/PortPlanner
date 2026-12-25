@@ -2,20 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {
     // Gli indirizzi delle pagine raggiunte dalla Home. Arrivano da fuori, così il modello si prova senza avviare l'app.
-    public record IndirizziHome(
-        Func<Guid, string> Sito,
-        Func<Guid, string> Barca,
-        Func<Guid, DateOnly, Slot, string> Slot);
+    public class IndirizziHome
+    {
+        public Func<Guid, string> Sito { get; set; }
+        public Func<Guid, string> Barca { get; set; }
+        public Func<Guid, DateOnly, Slot, string> Slot { get; set; }
+    }
 
     // La Live home del capogruppo: Vista Live, riquadri e griglia con la programmazione del suo team.
-    public class IndexViewModel
+    public class HomeIndexViewModel
     {
         private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
 
@@ -31,11 +33,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         public List<DaPianificareViewModel> DaPianificare { get; set; }
 
-        public static IndexViewModel Crea(HomeCapogruppoDTO home, IndirizziHome indirizzi)
+        public static HomeIndexViewModel Crea(HomeCapogruppoDTO home, IndirizziHome indirizzi)
         {
             var oggi = home.Giorni[0];
 
-            return new IndexViewModel
+            return new HomeIndexViewModel
             {
                 SitiAdesso = home.Siti.Select(sito => new SitoAdessoViewModel
                 {
@@ -52,8 +54,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 AdessoInTurno = home.AdessoInTurno is { } adesso
                     ? $"{Posti(adesso)} ({Orario(adesso.Slot)})"
                     : null,
-                DaPianificare = home.DaPianificare.Select(d => new DaPianificareViewModel(
-                    $"{d.Barca} · {d.SlotDaScegliere} slot da scegliere", indirizzi.Barca(d.BarcaId))).ToList()
+                DaPianificare = home.DaPianificare.Select(d => new DaPianificareViewModel
+                {
+                    Testo = $"{d.Barca} · {d.SlotDaScegliere} slot da scegliere",
+                    Url = indirizzi.Barca(d.BarcaId)
+                }).ToList()
             };
         }
 
@@ -135,7 +140,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
         public string ToJson() => JsonPerPagina.Serializza(this);
     }
 
-    public record DaPianificareViewModel(string Testo, string Url);
+    public class DaPianificareViewModel
+    {
+        public string Testo { get; set; }
+        public string Url { get; set; }
+    }
 
     public class SitoAdessoViewModel
     {

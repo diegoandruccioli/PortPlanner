@@ -1,12 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -14,10 +13,6 @@ namespace PortPlanner.Tests
     public class PianificazioneCapogruppoTests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
-
-        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
 
         private static Task<PianificazioneCapogruppoDTO> Pianificazione(PortPlannerDbContext contesto, string team = "Team 2",
             int daOggi = 0, int giorni = 31, int ora = 9, bool anomalie = true) =>
@@ -29,7 +24,7 @@ namespace PortPlanner.Tests
             var locale = Oggi.ToDateTime(new TimeOnly(ora, 30));
             var istante = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(locale, RichiesteTempo.FusoOrario), TimeSpan.Zero);
 
-            return Servizio(contesto).Query(new PianificazioneCapogruppoQuery
+            return ServiziDiTest.Pianificazione(contesto).Query(new PianificazioneCapogruppoQuery
             {
                 TeamId = teamId, Da = da, Giorni = giorni, Istante = istante, ConAnomalie = anomalie
             });

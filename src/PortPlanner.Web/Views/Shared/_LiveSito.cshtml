@@ -1,8 +1,9 @@
-@using PortPlanner.Domain
+@using PortPlanner.Services.Shared
 @model PortPlanner.Web.Areas.LiveSitoViewModel
 @{
     var live = Model.Live;
     var turno = live.Turno;
+    var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
     var titolo = live.BarcaId.HasValue ? $"{live.Sito} · {live.Barca}" : live.Sito;
     string Fascia(Slot slot) => $"{slot.OraInizio()} – {slot.OraFine()}";
     var gruppi = new[] { (Ruolo.Gruista, "Gruisti"), (Ruolo.Muletista, "Mulettisti"), (Ruolo.Operaio, "Operai") };
@@ -18,7 +19,7 @@
                         <strong class="text-body">Slot @Fascia(live.Slot)</strong> · adesso @live.OraLocale.ToString("HH:mm")
                     </p>
                 </div>
-                <a class="btn-close" aria-label="Chiudi Live sito" asp-controller="Home" asp-action="Index"></a>
+                <a class="btn-close" aria-label="Chiudi Live sito" href="@Url.Action(cap ? MVC.Capogruppo.Home.Index() : MVC.Supervisore.Home.Index())"></a>
             </div>
             <div class="modal-body">
                 @if (live.NonLavorativo)
@@ -107,7 +108,7 @@
             @if (Model.BarcaDaPianificare is Guid barcaId)
             {
                 <div class="modal-footer justify-content-start">
-                    <a class="btn btn-primary" asp-area="Capogruppo" asp-controller="GestioneBarca" asp-action="Index" asp-route-barcaId="@barcaId">
+                    <a class="btn btn-primary" href="@Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId, null, null))">
                         <i class="fa-solid fa-calendar-days me-1" aria-hidden="true"></i>Pianifica la barca
                     </a>
                 </div>

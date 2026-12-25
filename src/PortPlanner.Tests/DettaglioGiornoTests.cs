@@ -1,12 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
-using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -16,8 +15,7 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
         private static Task<DettaglioGiornoDTO> Dettaglio(PortPlannerDbContext contesto, string barca, int daOggi) =>
-            new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto)).Query(new DettaglioGiornoQuery
+            ServiziDiTest.Pianificazione(contesto).Query(new DettaglioGiornoQuery
             {
                 BarcaId = contesto.Barche.Single(b => b.Nome == barca).Id,
                 Data = Oggi.AddDays(daOggi)
@@ -141,8 +139,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var query = new DettaglioGiornoQuery { BarcaId = Guid.NewGuid(), Data = Oggi };
 
-            Assert.Null(await new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto)).Query(query));
+            Assert.Null(await ServiziDiTest.Pianificazione(contesto).Query(query));
         }
     }
 }

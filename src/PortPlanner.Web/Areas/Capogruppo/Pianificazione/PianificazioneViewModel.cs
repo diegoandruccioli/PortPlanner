@@ -2,18 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using PortPlanner.Domain;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Capogruppo
 {
     // Gli indirizzi delle pagine raggiunte dalla Pianificazione. Arrivano da fuori, così il modello si prova senza avviare l'app.
-    public record IndirizziPianificazione(
-        Func<Guid, DateOnly, Slot, string> Slot,
-        Func<Guid, string> Barca,
-        Func<DateOnly, string> Periodo);
+    public class IndirizziPianificazione
+    {
+        public Func<Guid, DateOnly, Slot, string> Slot { get; set; }
+        public Func<Guid, string> Barca { get; set; }
+        public Func<DateOnly, string> Periodo { get; set; }
+    }
 
     // La Pianificazione del capogruppo: 31 giorni di tutti i siti, con la sola programmazione del suo team.
     // La disegna il componente pp-pianificazione, lo stesso del supervisore.

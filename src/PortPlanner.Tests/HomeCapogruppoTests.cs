@@ -1,12 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -22,8 +21,7 @@ namespace PortPlanner.Tests
             var locale = data.ToDateTime(new TimeOnly(ora, minuti));
             var istante = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(locale, RichiesteTempo.FusoOrario), TimeSpan.Zero);
 
-            var servizio = new PianificazioneService(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
+            var servizio = ServiziDiTest.Pianificazione(contesto);
 
             return servizio.Query(new HomeCapogruppoQuery
             {

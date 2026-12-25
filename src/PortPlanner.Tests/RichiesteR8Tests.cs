@@ -1,6 +1,8 @@
-using PortPlanner.Domain;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Avvisi;
 
 namespace PortPlanner.Tests
 {
@@ -22,7 +24,7 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = comando.DipendenteId, Data = comando.Data, Slot = comando.Slot, Istante = comando.Istante
             };
-            Assert.Empty((await new ValidazioneService(ambiente.Db).Query(validazione)).AvvisiForti);
+            Assert.Empty((await ServiziDiTest.Validazione(ambiente.Db).Query(validazione)).AvvisiForti);
             var richiesta = await Crea(ambiente, comando);
 
             switch (condizione)
@@ -66,8 +68,8 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
             var richiesta = await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
-            var elenco = await servizio.Query(new RichiesteRicevuteQuery(null, PrimaDelloSlot));
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
+            var elenco = await servizio.Query(new RichiesteRicevuteQuery { Istante = PrimaDelloSlot });
             Assert.Contains(Assert.Single(elenco.Righe).Avvisi, a => a.Contains("h di lavoro consecutive"));
 
             var decisore = supervisore ? ambiente.Supervisore.Id : ambiente.Destinatario.Id;
@@ -130,7 +132,7 @@ namespace PortPlanner.Tests
             ambiente.TeamRichiedente.DataArchiviazione = PrimaDelloSlot;
             await ambiente.Db.SaveChangesAsync();
 
-            var scadenza = await new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            var scadenza = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
             Assert.Single(scadenza.Richieste);
             Assert.Empty(ambiente.Db.Avvisi);
         }
@@ -140,7 +142,7 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var comando = new RifiutaRichiestaCommand
             {
                 RichiestaId = richiesta.Id, DecisoreId = ambiente.Supervisore.Id, Istante = PrimaDelloSlot
@@ -165,19 +167,24 @@ namespace PortPlanner.Tests
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            var servizio = new RichiesteService(ambiente.Db);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             Assert.Empty((await servizio.Handle(new ScadiRichiesteCommand { Istante = PrimaDelloSlot })).Richieste);
-            Assert.Equal(1, await servizio.Query(new ContaRichiesteInAttesaQuery(ambiente.Persona.Id)));
+            Assert.Equal(1, await servizio.Query(new ContaRichiesteInAttesaQuery { CapogruppoId = ambiente.Persona.Id }));
             var risultati = await Task.WhenAll(
-                new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }),
-                new RichiesteService(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }));
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }),
+                ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }));
             Assert.Equal(richiesta.Id, Assert.Single(risultati.SelectMany(e => e.Richieste)).Id);
-            Assert.Equal(0, await servizio.Query(new ContaRichiesteInAttesaQuery(null)));
+            Assert.Equal(0, await servizio.Query(new ContaRichiesteInAttesaQuery()));
             var avviso = Assert.Single(ambiente.Db.Avvisi);
             Assert.Equal(InizioSlot, avviso.Data);
             Assert.Equal(ambiente.Richiedente.Dipendente.Id, avviso.CapogruppoId);
             Assert.StartsWith("Richiesta scaduta", avviso.Titolo);
-            var scadute = await servizio.Query(new RichiesteRicevuteQuery(ambiente.Persona.Id, InizioSlot, StatoRichiesta.Scaduta));
+            var scadute = await servizio.Query(new RichiesteRicevuteQuery
+            {
+                CapogruppoId = ambiente.Persona.Id,
+                Istante = InizioSlot,
+                Stato = StatoRichiesta.Scaduta
+            });
             Assert.Equal(richiesta.Id, Assert.Single(scadute.Righe).Id);
         }
 
@@ -190,7 +197,11 @@ namespace PortPlanner.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(() => Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id));
             Assert.Empty(ambiente.Db.Avvisi);
             Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
-            var elenco = await new RichiesteService(ambiente.Db).Query(new RichiesteRicevuteQuery(ambiente.Persona.Id, PrimaDelloSlot));
+            var elenco = await ServiziDiTest.Richieste(ambiente.Db).Query(new RichiesteRicevuteQuery
+            {
+                CapogruppoId = ambiente.Persona.Id,
+                Istante = PrimaDelloSlot
+            });
             Assert.True(Assert.Single(elenco.Righe).TurnoSovrapposto);
         }
 
@@ -218,19 +229,31 @@ namespace PortPlanner.Tests
                     TeamRichiedenteNomeStorico = ambiente.TeamRichiedente.Nome, Stato = stato
                 });
             await ambiente.Db.SaveChangesAsync();
-            var servizio = new RichiesteService(ambiente.Db);
-            var criterio = new RichiesteRicevuteQuery(null, PrimaDelloSlot, Giorni: giorni, Persona: "marco bruno",
-                TeamRichiedente: ambiente.TeamRichiedente.Id, TeamPersona: ambiente.TeamDestinatario.Id, Destinatario: ambiente.Destinatario.Id);
-            var elenco = await servizio.Query(criterio);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
+            RichiesteRicevuteQuery Criterio(Action<RichiesteRicevuteQuery> modifica = null)
+            {
+                var criterio = new RichiesteRicevuteQuery
+                {
+                    Istante = PrimaDelloSlot,
+                    Giorni = giorni,
+                    Persona = "marco bruno",
+                    TeamRichiedente = ambiente.TeamRichiedente.Id,
+                    TeamPersona = ambiente.TeamDestinatario.Id,
+                    Destinatario = ambiente.Destinatario.Id
+                };
+                modifica?.Invoke(criterio);
+                return criterio;
+            }
+            var elenco = await servizio.Query(Criterio());
             Assert.Equal(attese, elenco.Righe.Count);
             Assert.Equal(elenco.Righe.Select(r => r.Data).Order(), elenco.Righe.Select(r => r.Data));
             Assert.Equal(2, elenco.Contatori.Count);
-            Assert.Single((await servizio.Query(criterio with { Stato = StatoRichiesta.Rifiutata })).Righe);
-            Assert.Empty((await servizio.Query(criterio with { Persona = "Mario" })).Righe);
-            Assert.Empty((await servizio.Query(criterio with { TeamRichiedente = ambiente.AltroTeamRichiedente.Id })).Righe);
-            Assert.Empty((await servizio.Query(criterio with { Destinatario = ambiente.AltroCapogruppo.Id })).Righe);
-            Assert.Empty((await servizio.Query(criterio with { CapogruppoId = ambiente.AltroCapogruppo.Dipendente.Id })).Righe);
-            Assert.Equal(attese, (await servizio.Query(criterio with { CapogruppoId = ambiente.Persona.Id })).Righe.Count);
+            Assert.Single((await servizio.Query(Criterio(q => q.Stato = StatoRichiesta.Rifiutata))).Righe);
+            Assert.Empty((await servizio.Query(Criterio(q => q.Persona = "Mario"))).Righe);
+            Assert.Empty((await servizio.Query(Criterio(q => q.TeamRichiedente = ambiente.AltroTeamRichiedente.Id))).Righe);
+            Assert.Empty((await servizio.Query(Criterio(q => q.Destinatario = ambiente.AltroCapogruppo.Id))).Righe);
+            Assert.Empty((await servizio.Query(Criterio(q => q.CapogruppoId = ambiente.AltroCapogruppo.Dipendente.Id))).Righe);
+            Assert.Equal(attese, (await servizio.Query(Criterio(q => q.CapogruppoId = ambiente.Persona.Id))).Righe.Count);
         }
     }
 }

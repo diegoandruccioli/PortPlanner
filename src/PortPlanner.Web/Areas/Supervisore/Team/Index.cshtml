@@ -1,5 +1,6 @@
-@using PortPlanner.Domain
 @using PortPlanner.Web.Areas
+@using PortPlanner.Services.Shared
+@using PortPlanner.Services.Richieste
 @model PortPlanner.Web.Areas.Supervisore.TeamIndexViewModel
 @{
     ViewData["Title"] = "Gestione team";
@@ -35,7 +36,7 @@
                 <div class="list-group list-group-flush">
                     @foreach (var team in Model.Teams)
                     {
-                        <a class="list-group-item list-group-item-action @(team.Id == Model.TeamSelezionatoId ? "active" : "") py-3" asp-area="Supervisore" asp-controller="Team" asp-action="Index" asp-route-teamId="@team.Id" aria-current="@(team.Id == Model.TeamSelezionatoId ? "true" : null)">
+                        <a class="list-group-item list-group-item-action @(team.Id == Model.TeamSelezionatoId ? "active" : "") py-3" href="@Url.Action(MVC.Supervisore.Team.Index(team.Id))" aria-current="@(team.Id == Model.TeamSelezionatoId ? "true" : null)">
                             <div class="d-flex justify-content-between gap-2">
                                 <span class="fw-semibold">@team.Nome</span>
                                 @if (team.Anomalie.Count > 0)
@@ -146,7 +147,7 @@
 
             <div class="modal fade" id="modificaTeamModal" tabindex="-1" aria-labelledby="modificaTeamTitolo" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
-                    <form class="modal-content" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Modifica">
+                    <form class="modal-content" method="post" action="@Url.Action(MVC.Supervisore.Team.Modifica())">
                         <input type="hidden" name="teamId" value="@team.Id" />
                         <div class="modal-header"><h2 class="modal-title h5" id="modificaTeamTitolo">Modifica @team.Nome</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
                         <div class="modal-body">
@@ -161,7 +162,7 @@
             </div>
             <div class="modal fade" id="eliminaTeamModal" tabindex="-1" aria-labelledby="eliminaTeamTitolo" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-                    <form class="modal-content" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Elimina">
+                    <form class="modal-content" method="post" action="@Url.Action(MVC.Supervisore.Team.Elimina())">
                         <input type="hidden" name="teamId" value="@team.Id" />
                         <div class="modal-header"><h2 class="modal-title h5" id="eliminaTeamTitolo">Eliminare @team.Nome?</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
                         <div class="modal-body">
@@ -194,7 +195,7 @@
 
 <div class="modal fade" id="creaTeamModal" tabindex="-1" aria-labelledby="creaTeamTitolo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form class="modal-content" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Crea">
+        <form class="modal-content" method="post" action="@Url.Action(MVC.Supervisore.Team.Crea())">
             <div class="modal-header"><h2 class="modal-title h5" id="creaTeamTitolo">Nuovo team</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Chiudi"></button></div>
             <div class="modal-body">
                 <div class="mb-3"><label class="form-label" for="nomeTeamNuovo">Nome del team</label><input class="form-control" id="nomeTeamNuovo" name="nome" required maxlength="80" /></div>
@@ -213,8 +214,7 @@
 @if (!string.IsNullOrEmpty(Model.ToastAnnullabile) && !string.IsNullOrEmpty(Model.TokenAnnullamento))
 {
     <div id="teamUndoToastData" class="d-none" data-message="@Model.ToastAnnullabile" data-token="@Model.TokenAnnullamento" data-residua="@Model.DurataResiduaToken" data-durata="@PortPlanner.Web.Infrastructure.TeamUndoStore.DurataToastMillisecondi"></div>
-    <form id="teamUndoForm" class="d-none" method="post" asp-area="Supervisore" asp-controller="Team" asp-action="Annulla" asp-antiforgery="false">
-        @Html.AntiForgeryToken()
+    <form id="teamUndoForm" class="d-none" method="post" action="@Url.Action(MVC.Supervisore.Team.Annulla())">
         <input type="hidden" name="token" />
     </form>
 }

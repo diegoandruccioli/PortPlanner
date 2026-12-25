@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Pianificazione;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Disponibilita;
 
 namespace PortPlanner.Tests
 {
@@ -15,17 +15,13 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
-        private static PianificazioneService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto), new RichiesteService(contesto),
-                new AssenzeService(contesto), new AvvisiService(contesto));
-
         private static Guid Barca(PortPlannerDbContext contesto, string nome) => contesto.Barche.Single(b => b.Nome == nome).Id;
 
         private static Task<GestioneSlotDTO> Pagina(PortPlannerDbContext contesto, Slot slot, int daOggi = 0, string barca = "Barca A") =>
-            Servizio(contesto).Query(new GestioneSlotQuery { BarcaId = Barca(contesto, barca), Data = Oggi.AddDays(daOggi), Slot = slot });
+            ServiziDiTest.Pianificazione(contesto).Query(new GestioneSlotQuery { BarcaId = Barca(contesto, barca), Data = Oggi.AddDays(daOggi), Slot = slot });
 
         private static Task<CandidatiSlotDTO> Candidati(PortPlannerDbContext contesto, Ruolo ruolo, Slot slot = Slot.Dalle6Alle12, int anticipo = 24) =>
-            Servizio(contesto).Query(new CandidatiSlotQuery
+            ServiziDiTest.Pianificazione(contesto).Query(new CandidatiSlotQuery
             {
                 BarcaId = Barca(contesto, "Barca A"),
                 Data = Oggi,
@@ -356,7 +352,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var conti = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Conti").Id;
 
-            var assenze = await new AssenzeService(contesto).Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(daOggi) });
+            var assenze = await ServiziDiTest.Assenze(contesto).Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(daOggi) });
 
             Assert.Equal(assente, assenze.Any(a => a.DipendenteId == conti));
         }
@@ -373,7 +369,7 @@ namespace PortPlanner.Tests
                 Dal = Oggi.AddDays(3), Al = Oggi.AddDays(3)
             });
             contesto.SaveChanges();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
 
             // Il permesso di Sara Fontana, nel seed, è ancora in attesa.
             var inAttesa = await servizio.Query(new AssenzeDelGiornoQuery { Data = Oggi.AddDays(6) });
@@ -399,7 +395,7 @@ namespace PortPlanner.Tests
                 new Assenza { DipendenteId = vitale, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(1) },
                 new Assenza { DipendenteId = vitale, Tipo = TipoAssenza.Malattia, Stato = StatoAssenza.Approvata, Dal = primo, Al = primo.AddDays(3) });
             contesto.SaveChanges();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
 
             var delGiorno = await servizio.Query(new AssenzeDelGiornoQuery { Data = primo });
             var delPeriodo = (await servizio.Query(new AssenzeDelPeriodoQuery { Dal = primo, Al = primo.AddDays(1) }))[primo.AddDays(1)];
@@ -460,7 +456,7 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            var candidati = await Servizio(contesto).Query(new CandidatiSlotQuery
+            var candidati = await ServiziDiTest.Pianificazione(contesto).Query(new CandidatiSlotQuery
             {
                 BarcaId = Barca(contesto, "Barca A"),
                 Data = Oggi.AddDays(2),

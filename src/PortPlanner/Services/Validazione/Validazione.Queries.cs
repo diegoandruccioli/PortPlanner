@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Validazione
 {
@@ -121,7 +122,12 @@ namespace PortPlanner.Services.Validazione
         public bool IncludiSettimaneDelMese { get; set; }
     }
 
-    public record SettimanaOreDTO(DateOnly Lunedi, int Ore, int Straordinari);
+    public class SettimanaOreDTO
+    {
+        public DateOnly Lunedi { get; set; }
+        public int Ore { get; set; }
+        public int Straordinari { get; set; }
+    }
 
     public class RiepilogoOreDTO
     {
@@ -158,7 +164,12 @@ namespace PortPlanner.Services.Validazione
         public DateOnly Prima { get; set; }
     }
 
-    public record TurnoConAvvisoDTO(DateOnly Data, Slot Slot, IReadOnlyList<string> Avvisi);
+    public class TurnoConAvvisoDTO
+    {
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public IReadOnlyList<string> Avvisi { get; set; }
+    }
 
     public class AvvisiTurniFuturiQuery
     {
@@ -371,9 +382,12 @@ namespace PortPlanner.Services.Validazione
                 StraordinariPerMese = perMese,
                 SettimaneDelMese = qry.IncludiSettimaneDelMese
                     ? turniMese.GroupBy(t => t.Data.InizioSettimana()).OrderBy(g => g.Key)
-                        .Select(g => new SettimanaOreDTO(g.Key,
-                            RegoleContrattuali.OreNellaSettimana(g, g.Key),
-                            straordinariSettimane[g.Key].Sum(s => s.Ore))).ToArray()
+                        .Select(g => new SettimanaOreDTO
+                        {
+                            Lunedi = g.Key,
+                            Ore = RegoleContrattuali.OreNellaSettimana(g, g.Key),
+                            Straordinari = straordinariSettimane[g.Key].Sum(s => s.Ore)
+                        }).ToArray()
                     : Array.Empty<SettimanaOreDTO>()
             };
         }
@@ -409,7 +423,7 @@ namespace PortPlanner.Services.Validazione
                     .Select(a => a.Testo)
                     .Distinct()
                     .ToList();
-                return new TurnoConAvvisoDTO(t.Data, t.Slot, avvisi);
+                return new TurnoConAvvisoDTO { Data = t.Data, Slot = t.Slot, Avvisi = avvisi };
             }).Where(t => t.Avvisi.Count > 0).ToList();
         }
 
@@ -517,8 +531,14 @@ namespace PortPlanner.Services.Validazione
         private Task<DatiContratto> Contratto(Guid dipendenteId) =>
             _dbContext.Dipendenti
                 .Where(d => d.Id == dipendenteId)
-                .Select(d => new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi,
-                    d.AnnoStraordinariPregressi, d.DataCambioContratto))
+                .Select(d => new DatiContratto
+                {
+                    Tipo = d.TipoContratto,
+                    OreSettimanali = d.OreSettimanali,
+                    StraordinariPregressi = d.StraordinariPregressi,
+                    AnnoStraordinariPregressi = d.AnnoStraordinariPregressi,
+                    DataCambioContratto = d.DataCambioContratto
+                })
                 .SingleAsync();
 
         private Task<Dictionary<Guid, DatiContratto>> Contratti(List<Guid> ids) =>
@@ -527,8 +547,14 @@ namespace PortPlanner.Services.Validazione
                 .Select(d => new
                 {
                     d.Id,
-                    Dati = new DatiContratto(d.TipoContratto, d.OreSettimanali, d.StraordinariPregressi,
-                        d.AnnoStraordinariPregressi, d.DataCambioContratto)
+                    Dati = new DatiContratto
+                    {
+                        Tipo = d.TipoContratto,
+                        OreSettimanali = d.OreSettimanali,
+                        StraordinariPregressi = d.StraordinariPregressi,
+                        AnnoStraordinariPregressi = d.AnnoStraordinariPregressi,
+                        DataCambioContratto = d.DataCambioContratto
+                    }
                 })
                 .ToDictionaryAsync(d => d.Id, d => d.Dati);
 
@@ -565,5 +591,51 @@ namespace PortPlanner.Services.Validazione
                 .Distinct()
                 .ToList();
         }
+    }
+
+    // Un avviso non blocca mai l'assegnazione: la gravità decide solo quanto in fondo finisce il candidato.
+    public enum GravitaAvviso
+    {
+        Normale = 0,
+
+        // Riservata a ferie, malattia e contratto scaduto: le regole di riposo e di turni consecutivi sono sempre Normale.
+        Forte = 1
+    }
+
+    // Il tipo di regola contrattuale a cui si riferisce un avviso. Le regole nuove si aggiungono in fondo.
+    public enum TipoAvviso
+    {
+        // Meno di 11 ore tra la fine di un blocco di lavoro e l'inizio del successivo.
+        RiposoGiornaliero = 0,
+
+        // Due o più slot di fila (12 ore o più di lavoro continuo), anche a cavallo di mezzanotte.
+        TurniConsecutivi = 1,
+
+        // Più ore nella settimana (lunedì-domenica) di quelle previste dal contratto.
+        OreSettimanali = 2,
+
+        // Straordinari dell'anno oltre il limite: 300 h con 36 ore, 250 h con 38.
+        StraordinariAnnui = 3,
+
+        // Meno di 2 riposi in 14 giorni, oppure più di 10 giorni di lavoro di fila.
+        RiposoSettimanale = 4,
+
+        // Chi lavora di notte supera in media le 8 ore nelle 24.
+        LavoroNotturno = 5,
+
+        // A chiamata: più di un turno nello stesso giorno.
+        UnTurnoAlGiorno = 6,
+
+        // A chiamata: il giorno del turno non è tra quelli in cui ha dichiarato di essere disponibile.
+        DisponibilitaNonDichiarata = 7,
+
+        // A chiamata: il turno inizia tra meno di 24 ore da quando viene assegnato.
+        PreavvisoBreve = 8,
+
+        // Ferie, permesso o malattia approvati nel giorno del turno. Gravità forte.
+        Assenza = 9,
+
+        // Contratto scaduto o non ancora iniziato nel giorno del turno. Gravità forte.
+        ContrattoNonValido = 10
     }
 }

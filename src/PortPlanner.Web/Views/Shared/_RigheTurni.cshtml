@@ -1,5 +1,5 @@
-@using PortPlanner.Domain
 @using PortPlanner.Services.Anagrafica
+@using PortPlanner.Services.Shared
 @model (IEnumerable<TurnoLavoratoreDTO> Turni, bool Collega)
 @if (!Model.Turni.Any())
 {
@@ -17,7 +17,7 @@ else
                 <td>
                     @if (Model.Collega)
                     {
-                        <a asp-controller="DettaglioGiorno" asp-action="Index" asp-route-barcaId="@turno.BarcaId" asp-route-data="@turno.Data.ToString("yyyy-MM-dd")">@turno.Barca · @turno.Sito</a>
+                        <a href="@Url.Action(MVC.Supervisore.DettaglioGiorno.Index(turno.BarcaId, turno.Data, null))">@turno.Barca · @turno.Sito</a>
                     }
                     else
                     {

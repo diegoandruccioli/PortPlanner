@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Tests
 {
@@ -37,7 +37,7 @@ namespace PortPlanner.Tests
         }
 
         private static Task<RiepilogoOreDTO> Riepilogo(PortPlannerDbContext db, Guid dipendenteId) =>
-            new ValidazioneService(db).Query(new RiepilogoOreQuery
+            ServiziDiTest.Validazione(db).Query(new RiepilogoOreQuery
             {
                 DipendenteId = dipendenteId, Data = Lunedi,
                 Istante = RichiesteTempo.InizioSlot(Lunedi.AddDays(7), Slot.Dalle0Alle6)

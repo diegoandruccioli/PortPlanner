@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using PortPlanner.Domain;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Web.Infrastructure;
 

@@ -5,10 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Capogruppo;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -18,16 +18,23 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
 
-        private static readonly IndirizziHome Indirizzi = new(
-            sito => $"sito/{sito}",
-            barca => $"barca/{barca}",
-            (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}");
+        private static readonly IndirizziHome Indirizzi = new()
+        {
+            Sito = sito => $"sito/{sito}",
+            Barca = barca => $"barca/{barca}",
+            Slot = (barca, data, slot) => $"slot/{barca}/{data:yyyy-MM-dd}/{slot}"
+        };
 
         private static readonly Guid Gestita = Guid.NewGuid();
         private static readonly Guid DiAltri = Guid.NewGuid();
 
         private static List<SegmentoDTO> Quattro(params StatoSegmento[] stati) => stati
-            .Select((stato, i) => new SegmentoDTO((Slot)i, stato, stato == StatoSegmento.AltroTeam ? "Team 3" : null))
+            .Select((stato, i) => new SegmentoDTO
+            {
+                Slot = (Slot)i,
+                Stato = stato,
+                AltroTeam = stato == StatoSegmento.AltroTeam ? "Team 3" : null
+            })
             .ToList();
 
         // Due siti: sul primo la barca gestita, sul secondo una di altri senza slot del team.
@@ -39,7 +46,17 @@ namespace PortPlanner.Tests
                 Nome = nome,
                 Attenuata = !gestita,
                 TeamAlLavoroAdesso = gestita,
-                Barche = new() { new BarcaCapogruppoDTO(barca, gestita ? "Barca A" : "Barca B", Oggi, Oggi, gestita) },
+                Barche = new()
+                {
+                    new BarcaCapogruppoDTO
+                    {
+                        Id = barca,
+                        Nome = gestita ? "Barca A" : "Barca B",
+                        Arrivo = Oggi,
+                        Partenza = Oggi,
+                        GestitaDalTeam = gestita
+                    }
+                },
                 Giorni = new() { new GiornoCapogruppoDTO { Data = Oggi, BarcaId = barca, Segmenti = segmenti } }
             };
 
@@ -57,13 +74,13 @@ namespace PortPlanner.Tests
             };
         }
 
-        private static CellaCapogruppoViewModel Cella(IndexViewModel pagina, int sito) =>
+        private static CellaCapogruppoViewModel Cella(HomeIndexViewModel pagina, int sito) =>
             (CellaCapogruppoViewModel)pagina.Griglia.Righe[sito].Celle[0];
 
         [Fact]
         public void Solo_la_barca_gestita_si_apre_e_le_altre_sono_grigie()
         {
-            var pagina = IndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
 
             var gestita = (BarraCapogruppoViewModel)pagina.Griglia.Righe[0].Barre.Single();
             var altra = (BarraCapogruppoViewModel)pagina.Griglia.Righe[1].Barre.Single();
@@ -76,7 +93,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Ogni_segmento_apre_la_sua_pagina_e_ha_un_testo()
         {
-            var pagina = IndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
 
             var segmenti = Cella(pagina, 0).Segmenti;
 
@@ -89,7 +106,7 @@ namespace PortPlanner.Tests
         [Fact]
         public void Senza_turni_i_riquadri_restano_vuoti()
         {
-            var pagina = IndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
 
             Assert.Null(pagina.ProssimoTurno);
             Assert.Null(pagina.AdessoInTurno);
@@ -99,18 +116,43 @@ namespace PortPlanner.Tests
         [Fact]
         public void I_riquadri_elencano_tutti_i_siti_dello_slot_e_una_riga_per_barca()
         {
-            var home = Home(new DaPianificareDTO(Gestita, "Barca A", "Sito 1", Oggi, 4));
+            var home = Home(new DaPianificareDTO
+            {
+                BarcaId = Gestita,
+                Barca = "Barca A",
+                Sito = "Sito 1",
+                Arrivo = Oggi,
+                SlotDaScegliere = 4
+            });
             home.ProssimoTurno = new TurnoDelTeamDTO
             {
                 Data = Oggi.AddDays(2),
                 Slot = Slot.Dalle12Alle18,
-                Dove = new() { new(Guid.NewGuid(), "Sito 1", Gestita, "Barca A"), new(Guid.NewGuid(), "Sito 2", DiAltri, "Barca B") }
+                Dove = new()
+                {
+                    new PostoDTO
+                    {
+                        SitoId = Guid.NewGuid(),
+                        Sito = "Sito 1",
+                        BarcaId = Gestita,
+                        Barca = "Barca A"
+                    },
+                    new PostoDTO
+                    {
+                        SitoId = Guid.NewGuid(),
+                        Sito = "Sito 2",
+                        BarcaId = DiAltri,
+                        Barca = "Barca B"
+                    }
+                }
             };
 
-            var pagina = IndexViewModel.Crea(home, Indirizzi);
+            var pagina = HomeIndexViewModel.Crea(home, Indirizzi);
 
             Assert.Equal("Gio 19 nov · 12 – 18 · Barca A · Sito 1, Barca B · Sito 2", pagina.ProssimoTurno);
-            Assert.Equal(new DaPianificareViewModel("Barca A · 4 slot da scegliere", $"barca/{Gestita}"), pagina.DaPianificare.Single());
+            var daPianificare = pagina.DaPianificare.Single();
+            Assert.Equal("Barca A · 4 slot da scegliere", daPianificare.Testo);
+            Assert.Equal($"barca/{Gestita}", daPianificare.Url);
         }
 
         [Fact]

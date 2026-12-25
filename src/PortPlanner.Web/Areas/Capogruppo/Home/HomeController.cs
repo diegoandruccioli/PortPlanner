@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 
@@ -35,7 +36,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             return Content((await CreaModello(_pianificazione, Url, teamId)).ToJson(), "application/json");
         }
 
-        internal static async Task<IndexViewModel> CreaModello(PianificazioneService pianificazione, IUrlHelper url, Guid teamId)
+        internal static async Task<HomeIndexViewModel> CreaModello(PianificazioneService pianificazione, IUrlHelper url, Guid teamId)
         {
             var istante = Orologio.Adesso;
             var home = await pianificazione.Query(new HomeCapogruppoQuery
@@ -46,12 +47,14 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 Giorni = GiorniDellaGriglia
             });
 
-            var modello = IndexViewModel.Crea(home, new IndirizziHome(
-                sitoId => url.Action("Index", "LiveSito", new { area = "Capogruppo", sitoId }),
-                barcaId => url.Action("Index", "GestioneBarca", new { area = "Capogruppo", barcaId }),
-                (barcaId, data, slot) => url.Action("Index", "GestioneSlot",
-                    new { area = "Capogruppo", barcaId, data = data.PerIndirizzo(), slot })));
-            modello.UrlDati = url.Action("Dati", "Home", new { area = "Capogruppo" });
+            var modello = HomeIndexViewModel.Crea(home, new IndirizziHome
+            {
+                Sito = sitoId => url.Action(MVC.Capogruppo.LiveSito.Index(sitoId)),
+                Barca = barcaId => url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId, null, null)),
+                Slot = (barcaId, data, slot) =>
+                    url.Action(MVC.Capogruppo.GestioneSlot.Index(barcaId, data, slot, null, null))
+            });
+            modello.UrlDati = url.Action(MVC.Capogruppo.Home.Dati());
             return modello;
         }
     }

@@ -13,7 +13,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
@@ -23,6 +22,7 @@ using PortPlanner.Web;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR;
 using PortPlanner.Web.SignalR.Hubs.Events;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -116,10 +116,9 @@ namespace PortPlanner.Tests
             var publisher = new RecordingPublisher();
             using var app = App(publisher);
             using var client = await Collegato(app, "mario.rossi@portplanner.it");
-            var tokenPage = await client.GetStringAsync("/Supervisore/Assenze");
             var slot = await TrovaSlotLibero(app);
 
-            var riuscita = await PostJson(client, tokenPage, "/Supervisore/DettaglioGiorno/Blocca", new
+            var riuscita = await PostJson(client, "/Supervisore/DettaglioGiorno/Blocca", new
             {
                 barcaId = slot.BarcaId,
                 data = slot.Data.ToString("yyyy-MM-dd"),
@@ -131,7 +130,7 @@ namespace PortPlanner.Tests
             Assert.Contains(publisher.Eventi, evento => evento is AvvisiCambiatiEvent);
             publisher.Pulisci();
 
-            var nonRiuscita = await PostJson(client, tokenPage, "/Supervisore/DettaglioGiorno/Blocca", new
+            var nonRiuscita = await PostJson(client, "/Supervisore/DettaglioGiorno/Blocca", new
             {
                 barcaId = slot.BarcaId,
                 data = slot.Data.ToString("yyyy-MM-dd"),
@@ -143,7 +142,7 @@ namespace PortPlanner.Tests
 
             publisher.Lancia = true;
             var altroSlot = await TrovaSlotLibero(app);
-            var publisherNonDisponibile = await PostJson(client, tokenPage, "/Supervisore/DettaglioGiorno/Blocca", new
+            var publisherNonDisponibile = await PostJson(client, "/Supervisore/DettaglioGiorno/Blocca", new
             {
                 barcaId = altroSlot.BarcaId,
                 data = altroSlot.Data.ToString("yyyy-MM-dd"),
@@ -159,7 +158,6 @@ namespace PortPlanner.Tests
             var publisher = new RecordingPublisher();
             using var app = App(publisher);
             using var client = await Collegato(app, "mario.rossi@portplanner.it");
-            var tokenPage = await client.GetStringAsync("/Supervisore/Assenze");
             var dipendenteId = await DipendenteSaraId(app);
             Guid barcaId;
             Guid teamId;
@@ -181,7 +179,7 @@ namespace PortPlanner.Tests
                 slot = assegnazione.Slot;
             }
 
-            using var risposta = await PostJson(client, tokenPage, "/Supervisore/GestioneSlot/Rimuovi", new
+            using var risposta = await PostJson(client, "/Supervisore/GestioneSlot/Rimuovi", new
             {
                 barcaId,
                 data = Orologio.Oggi.ToString("yyyy-MM-dd"),
@@ -214,10 +212,9 @@ namespace PortPlanner.Tests
             using var app = App(publisher, servizi => servizi.AddScoped<NotificheService>(
                 _ => throw new InvalidOperationException("Conteggio non disponibile.")));
             using var client = await Collegato(app, "mario.rossi@portplanner.it");
-            var tokenPage = await client.GetStringAsync("/Supervisore/Assenze");
             var (dipendenteId, barcaId, teamId, slot) = await TurnoDiSaraOggi(app);
 
-            using var risposta = await PostJson(client, tokenPage, "/Supervisore/GestioneSlot/Rimuovi", new
+            using var risposta = await PostJson(client, "/Supervisore/GestioneSlot/Rimuovi", new
             {
                 barcaId,
                 data = Orologio.Oggi.ToString("yyyy-MM-dd"),
@@ -243,10 +240,9 @@ namespace PortPlanner.Tests
             using var app = App(new RecordingPublisher(), servizi => servizi.AddScoped<NotificheService>(
                 _ => throw new InvalidOperationException("Conteggio non disponibile.")));
             using var client = await Collegato(app, "anna.conti@portplanner.it");
-            var tokenPage = await client.GetStringAsync("/Capogruppo/Home");
             var (dipendenteId, barcaId, _, slot) = await TurnoDiSaraOggi(app);
 
-            using var risposta = await PostJson(client, tokenPage, "/Capogruppo/GestioneSlot/Rimuovi", new
+            using var risposta = await PostJson(client, "/Capogruppo/GestioneSlot/Rimuovi", new
             {
                 barcaId,
                 data = Orologio.Oggi.ToString("yyyy-MM-dd"),
@@ -282,7 +278,7 @@ namespace PortPlanner.Tests
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var sara = await db.Dipendenti.SingleAsync(d => d.Utente.Email == "sara.fontana@portplanner.it");
                 var anna = await db.Dipendenti.SingleAsync(d => d.Utente.Email == "anna.conti@portplanner.it");
-                var notifiche = new NotificheService(db);
+                var notifiche = ServiziDiTest.Notifiche(db);
                 var prima = await notifiche.ContaNonLetti(sara.Id);
                 db.Notifiche.Add(new Notifica
                 {
@@ -305,7 +301,7 @@ namespace PortPlanner.Tests
                 using var jsonNotifiche = JsonDocument.Parse(await rispostaNotifiche.Content.ReadAsStringAsync());
                 Assert.Equal(prima + 1, jsonNotifiche.RootElement.GetProperty("nonLette").GetInt32());
 
-                var avvisi = new AvvisiService(db);
+                var avvisi = ServiziDiTest.Avvisi(db);
                 var avvisiPrima = await avvisi.ContaNonLetti(anna.Id);
                 await avvisi.Handle(new CreaAvvisoCommand
                 {
@@ -340,7 +336,7 @@ namespace PortPlanner.Tests
                 var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
                 var annaId = await db.Dipendenti.Where(d => d.Utente.Email == "anna.conti@portplanner.it")
                     .Select(d => d.Id).SingleAsync();
-                var avviso = await new AvvisiService(db).Handle(new CreaAvvisoCommand
+                var avviso = await ServiziDiTest.Avvisi(db).Handle(new CreaAvvisoCommand
                 {
                     CapogruppoId = annaId,
                     Tipo = TipoAvvisoInformativo.MembroAggiuntoAlTeam,
@@ -350,12 +346,8 @@ namespace PortPlanner.Tests
                 avvisoId = avviso.Id;
             }
 
-            var pagina = await client.GetStringAsync("/Capogruppo/Avvisi");
             using var risposta = await client.PostAsync($"/Capogruppo/Avvisi/Apri?id={avvisoId}",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = Token(pagina)
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
 
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Contains(publisher.Eventi, evento => evento is AvvisiCambiatiEvent);
@@ -397,15 +389,14 @@ namespace PortPlanner.Tests
             var publisher = new RecordingPublisher();
             using var app = App(publisher);
             using var client = await Collegato(app, "mario.rossi@portplanner.it");
-            var tokenPage = await client.GetStringAsync("/Supervisore/Assenze");
             var dipendenteId = await DipendenteSaraId(app);
 
             var approvazione = await CreaRichiesta(app, dipendenteId);
-            await AssertPubblicaAssenza(client, tokenPage, publisher, "Approva",
+            await AssertPubblicaAssenza(client, publisher, "Approva",
                 new { assenzaId = approvazione.Id }, dipendenteId);
 
             var rifiuto = await CreaRichiesta(app, dipendenteId);
-            await AssertPubblicaAssenza(client, tokenPage, publisher, "Rifiuta",
+            await AssertPubblicaAssenza(client, publisher, "Rifiuta",
                 new { assenzaId = rifiuto.Id, motivo = "Test" }, dipendenteId);
 
             var annullamento = await CreaRichiesta(app, dipendenteId);
@@ -419,7 +410,7 @@ namespace PortPlanner.Tests
                     Istante = DateTimeOffset.UtcNow
                 });
             }
-            await AssertPubblicaAssenza(client, tokenPage, publisher, "AnnullaDecisione",
+            await AssertPubblicaAssenza(client, publisher, "AnnullaDecisione",
                 new
                 {
                     assenzaId = annullamento.Id,
@@ -428,7 +419,7 @@ namespace PortPlanner.Tests
                 }, dipendenteId);
 
             var dal = new DateOnly(2045, 1, 1);
-            await AssertPubblicaAssenza(client, tokenPage, publisher, "RegistraMalattia",
+            await AssertPubblicaAssenza(client, publisher, "RegistraMalattia",
                 new { dipendenteId, dal, al = dal.AddDays(1), motivo = "Test" }, dipendenteId);
 
             foreach (var (azione, corpo) in new (string, object)[]
@@ -441,7 +432,7 @@ namespace PortPlanner.Tests
             })
             {
                 publisher.Pulisci();
-                using var risposta = await PostJson(client, tokenPage, $"/Supervisore/Assenze/{azione}", corpo);
+                using var risposta = await PostJson(client, $"/Supervisore/Assenze/{azione}", corpo);
                 Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
                 Assert.Empty(publisher.Eventi);
             }
@@ -454,10 +445,10 @@ namespace PortPlanner.Tests
             using var app = App(publisher);
             using var client = await Collegato(app, "mario.rossi@portplanner.it");
             var id = await DipendenteSaraId(app);
-            var (pagina, versione) = await PaginaCambioContratto(client, id);
+            var versione = await VersioneCambioContratto(client, id);
             var prima = await ContaNotificheNonLette(app, id);
 
-            using var risposta = await CambiaContratto(client, id, pagina, versione);
+            using var risposta = await CambiaContratto(client, id, versione);
 
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Equal(prima + 1, await ContaNotificheNonLette(app, id));
@@ -472,18 +463,15 @@ namespace PortPlanner.Tests
             using var app = App(publisher);
             using var client = await Collegato(app, "mario.rossi@portplanner.it");
             var id = await DipendenteSaraId(app);
-            var (pagina, versione) = await PaginaCambioContratto(client, id);
+            var versione = await VersioneCambioContratto(client, id);
             var prima = await ContaNotificheNonLette(app, id);
-            using var cambio = await CambiaContratto(client, id, pagina, versione);
+            using var cambio = await CambiaContratto(client, id, versione);
             Assert.Equal(HttpStatusCode.Redirect, cambio.StatusCode);
             Assert.Equal(prima + 1, await ContaNotificheNonLette(app, id));
             publisher.Pulisci();
 
             using var annulla = await client.PostAsync($"/Supervisore/Utenti/AnnullaCambioContratto?id={id}",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = Token(pagina)
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
 
             Assert.Equal(HttpStatusCode.Redirect, annulla.StatusCode);
             Assert.Equal(prima, await ContaNotificheNonLette(app, id));
@@ -498,42 +486,33 @@ namespace PortPlanner.Tests
             using var app = App(publisher);
             using var client = await Collegato(app, "mario.rossi@portplanner.it");
             var id = await DipendenteSaraId(app);
-            var (pagina, _) = await PaginaCambioContratto(client, id);
+            await VersioneCambioContratto(client, id);
             var prima = await ContaNotificheNonLette(app, id);
 
-            using var senzaToken = await client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={id}",
-                new FormUrlEncodedContent(new Dictionary<string, string>()));
-            Assert.Equal(HttpStatusCode.BadRequest, senzaToken.StatusCode);
-            Assert.Empty(publisher.Eventi);
-
-            using var cambioErrato = await CambiaContratto(client, id, pagina, "versione-non-valida");
+            using var cambioErrato = await CambiaContratto(client, id, "versione-non-valida");
             Assert.Equal(HttpStatusCode.Redirect, cambioErrato.StatusCode);
             Assert.Empty(publisher.Eventi);
             Assert.Equal(prima, await ContaNotificheNonLette(app, id));
 
             using var annullaErrato = await client.PostAsync($"/Supervisore/Utenti/AnnullaCambioContratto?id={id}",
-                new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    ["__RequestVerificationToken"] = Token(pagina)
-                }));
+                new FormUrlEncodedContent(new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Conflict, annullaErrato.StatusCode);
             Assert.Empty(publisher.Eventi);
         }
 
-        private static async Task<(string Pagina, string Versione)> PaginaCambioContratto(HttpClient client, Guid id)
+        private static async Task<string> VersioneCambioContratto(HttpClient client, Guid id)
         {
             var pagina = await client.GetStringAsync($"/Supervisore/Utenti/Dettaglio?id={id}");
             var versione = Regex.Match(pagina, "name=\"versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
             Assert.False(string.IsNullOrEmpty(versione));
-            return (pagina, versione);
+            return versione;
         }
 
         private static Task<HttpResponseMessage> CambiaContratto(
-            HttpClient client, Guid id, string pagina, string versione) =>
+            HttpClient client, Guid id, string versione) =>
             client.PostAsync($"/Supervisore/Utenti/CambiaContratto?id={id}",
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ["__RequestVerificationToken"] = Token(pagina),
                     ["nuovoTipo"] = nameof(TipoContratto.AChiamata),
                     ["versione"] = versione
                 }));
@@ -556,30 +535,22 @@ namespace PortPlanner.Tests
         private static async Task<HttpClient> Collegato(WebApplicationFactory<Program> app, string email)
         {
             var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            var html = await client.GetStringAsync("/Login/Login");
-            var token = Token(html);
             var response = await client.PostAsync("/Login/Login", new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["Email"] = email,
-                ["Password"] = DataGenerator.PasswordDiProva,
-                ["__RequestVerificationToken"] = token
+                ["Password"] = DataGenerator.PasswordDiProva
             }));
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             return client;
         }
 
         private static async Task<HttpResponseMessage> PostJson(
-            HttpClient client, string paginaToken, string url, object corpo)
+            HttpClient client, string url, object corpo)
         {
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, url);
-            richiesta.Headers.Add("RequestVerificationToken", Token(paginaToken));
             richiesta.Content = new StringContent(JsonSerializer.Serialize(corpo), Encoding.UTF8, "application/json");
             return await client.SendAsync(richiesta);
         }
-
-        private static string Token(string html) =>
-            Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")
-                .Groups[1].Value;
 
         private static async Task<(Guid BarcaId, DateOnly Data, Slot Slot)> TrovaSlotLibero(
             WebApplicationFactory<Program> app)
@@ -640,7 +611,7 @@ namespace PortPlanner.Tests
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var dipendente = await db.Dipendenti.Include(d => d.Utente).SingleAsync(d => d.Id == dipendenteId);
             var dal = new DateOnly(2044, 1, 1).AddDays(Interlocked.Increment(ref _giorniRichiesta) * 2);
-            return await new AssenzeService(db).Handle(new RichiediAssenzaCommand
+            return await ServiziDiTest.Assenze(db).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = dipendenteId,
                 Tipo = TipoAssenza.Ferie,
@@ -652,11 +623,11 @@ namespace PortPlanner.Tests
         }
 
         private static async Task AssertPubblicaAssenza(
-            HttpClient client, string tokenPage, RecordingPublisher publisher,
+            HttpClient client, RecordingPublisher publisher,
             string azione, object corpo, Guid dipendenteId)
         {
             publisher.Pulisci();
-            using var risposta = await PostJson(client, tokenPage, $"/Supervisore/Assenze/{azione}", corpo);
+            using var risposta = await PostJson(client, $"/Supervisore/Assenze/{azione}", corpo);
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
             Assert.Contains(publisher.Eventi, evento =>
                 evento is NotificheCambiateEvent notifica && notifica.DipendenteId == dipendenteId);

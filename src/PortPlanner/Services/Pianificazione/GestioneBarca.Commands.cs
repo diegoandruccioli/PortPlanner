@@ -3,30 +3,90 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Pianificazione
 {
     public enum AzioneGestioneBarca { CambiaGestore, Blocca, Ripristina }
-    public record GestisciBarcaCommand(Guid BarcaId, string Versione, AzioneGestioneBarca Azione,
-        DateOnly? Data, Slot? Slot, Guid? NuovoTeamId, DateOnly Oggi, DateTimeOffset Istante, bool Confermato = false);
-    public record ScegliSlotBarcaCommand(Guid BarcaId, string Versione, DateOnly Data, Slot Slot,
-        Guid TeamId, Guid CapogruppoId, DateOnly Oggi, DateTimeOffset Istante);
-    public record AnteprimaGestioneBarcaDTO(bool Conferma, string Barca, string Team, string NuovoTeam,
-        Slot[] SlotTolti, int Persone, int Pendenti, int Accettate, int Imposti, int GiorniBloccati, int Avvisati);
-    public record EsitoGestioneBarcaDTO(string Barca, string Team, int Avvisati, bool Aggiunto, AnnullaGestioneBarcaDTO Annulla)
+
+    public class GestisciBarcaCommand
     {
-        public Dictionary<Guid, List<Guid>> NotifichePerDipendente { get; init; } = new();
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public AzioneGestioneBarca Azione { get; set; }
+        public DateOnly? Data { get; set; }
+        public Slot? Slot { get; set; }
+        public Guid? NuovoTeamId { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+        public bool Confermato { get; set; }
     }
-    public record AnnullaGestioneBarcaDTO(Guid BarcaId, string Versione, bool RipristinaGestore, Guid? GestorePrecedente,
-        IReadOnlyList<SlotBarcaPrecedenteDTO> Slot, IReadOnlyList<Guid> Avvisi, Guid? TeamId = null, Guid? CapogruppoId = null);
-    public record SlotBarcaPrecedenteDTO(DateOnly Data, Slot Slot, bool? Bloccato, bool RipristinaTurno,
-        TurnoSalvatoDTO Turno, IReadOnlyList<Guid> Richieste, IReadOnlyList<Guid> NotificaIds = null,
-        IReadOnlyList<Guid> PersoneDaFuori = null);
+
+    public class ScegliSlotBarcaCommand
+    {
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public Guid TeamId { get; set; }
+        public Guid CapogruppoId { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
+
+    public class AnteprimaGestioneBarcaDTO
+    {
+        public bool Conferma { get; set; }
+        public string Barca { get; set; }
+        public string Team { get; set; }
+        public string NuovoTeam { get; set; }
+        public Slot[] SlotTolti { get; set; }
+        public int Persone { get; set; }
+        public int Pendenti { get; set; }
+        public int Accettate { get; set; }
+        public int Imposti { get; set; }
+        public int GiorniBloccati { get; set; }
+        public int Avvisati { get; set; }
+    }
+
+    public class EsitoGestioneBarcaDTO
+    {
+        public string Barca { get; set; }
+        public string Team { get; set; }
+        public int Avvisati { get; set; }
+        public bool Aggiunto { get; set; }
+        public AnnullaGestioneBarcaDTO Annulla { get; set; }
+        public Dictionary<Guid, List<Guid>> NotifichePerDipendente { get; set; } = new();
+    }
+
+    public class AnnullaGestioneBarcaDTO
+    {
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public bool RipristinaGestore { get; set; }
+        public Guid? GestorePrecedente { get; set; }
+        public IReadOnlyList<SlotBarcaPrecedenteDTO> Slot { get; set; }
+        public IReadOnlyList<Guid> Avvisi { get; set; }
+        public Guid? TeamId { get; set; }
+        public Guid? CapogruppoId { get; set; }
+    }
+
+    public class SlotBarcaPrecedenteDTO
+    {
+        public DateOnly Data { get; set; }
+        public Slot Slot { get; set; }
+        public bool? Bloccato { get; set; }
+        public bool RipristinaTurno { get; set; }
+        public TurnoSalvatoDTO Turno { get; set; }
+        public IReadOnlyList<Guid> Richieste { get; set; }
+        public IReadOnlyList<Guid> NotificaIds { get; set; }
+        public IReadOnlyList<Guid> PersoneDaFuori { get; set; }
+    }
 
     public partial class PianificazioneService
     {
@@ -57,7 +117,8 @@ namespace PortPlanner.Services.Pianificazione
                 var perTurno = await PreparaNotificheTurnoRimosso(slot, turno);
                 notifiche.AddRange(perTurno);
                 var precedente = await TogliScelta(slot, turno);
-                precedenti.Add(precedente with { NotificaIds = perTurno.Select(n => n.Id).ToArray() });
+                precedente.NotificaIds = perTurno.Select(n => n.Id).ToArray();
+                precedenti.Add(precedente);
             }
 
             var cambiaGestore = cmd.Azione == AzioneGestioneBarca.CambiaGestore;
@@ -77,9 +138,16 @@ namespace PortPlanner.Services.Pianificazione
                     var blocco = barca.SlotNonLavorativi.SingleOrDefault(b => b.Data == data && b.Slot == fascia);
                     var precedente = precedenti.FindIndex(p => p.Slot == fascia);
                     if (precedente >= 0)
-                        precedenti[precedente] = precedenti[precedente] with { Bloccato = blocco != null };
+                        precedenti[precedente].Bloccato = blocco != null;
                     else if ((blocco != null) != blocca)
-                        precedenti.Add(new(data, fascia, blocco != null, false, null, Array.Empty<Guid>()));
+                        precedenti.Add(new SlotBarcaPrecedenteDTO
+                        {
+                            Data = data,
+                            Slot = fascia,
+                            Bloccato = blocco != null,
+                            RipristinaTurno = false,
+                            Richieste = Array.Empty<Guid>()
+                        });
                     ImpostaBlocco(barca.Id, data, fascia, blocco, blocca);
                 }
                 if (piano.TurniDaTogliere.Length > 0 && barca.Gestione.TeamGestore.CapogruppoId is Guid destinatario)
@@ -91,9 +159,21 @@ namespace PortPlanner.Services.Pianificazione
 
             var versione = await SalvaBarca(barca.Id, precedenti, cambiaGestore);
             var notifichePerDipendente = NotificheService.RegistraNotifiche(notifiche, out _);
-            return new EsitoGestioneBarcaDTO(barca.Nome, piano.NuovoTeam?.Nome ?? piano.Anteprima.Team, avvisi.Count, false,
-                new(barca.Id, versione, cambiaGestore, gestorePrecedente, precedenti, avvisi))
+            return new EsitoGestioneBarcaDTO
             {
+                Barca = barca.Nome,
+                Team = piano.NuovoTeam?.Nome ?? piano.Anteprima.Team,
+                Avvisati = avvisi.Count,
+                Aggiunto = false,
+                Annulla = new AnnullaGestioneBarcaDTO
+                {
+                    BarcaId = barca.Id,
+                    Versione = versione,
+                    RipristinaGestore = cambiaGestore,
+                    GestorePrecedente = gestorePrecedente,
+                    Slot = precedenti,
+                    Avvisi = avvisi
+                },
                 NotifichePerDipendente = notifichePerDipendente
             };
         }
@@ -135,7 +215,13 @@ namespace PortPlanner.Services.Pianificazione
                 {
                     TeamId = team.Id, Origine = OrigineAssegnazione.Capogruppo, Persone = persone
                 });
-                precedente = new(cmd.Data, cmd.Slot, null, true, null, Array.Empty<Guid>());
+                precedente = new SlotBarcaPrecedenteDTO
+                {
+                    Data = cmd.Data,
+                    Slot = cmd.Slot,
+                    RipristinaTurno = true,
+                    Richieste = Array.Empty<Guid>()
+                };
             }
             else
             {
@@ -144,11 +230,25 @@ namespace PortPlanner.Services.Pianificazione
             }
 
             var perDipendente = NotificheService.RegistraNotifiche(notifiche, out var ids);
-            var precedenti = new[] { precedente with { NotificaIds = ids } };
+            precedente.NotificaIds = ids;
+            var precedenti = new[] { precedente };
             var versione = await SalvaBarca(barca.Id, precedenti, false);
-            return new(barca.Nome, barca.Gestione.TeamGestore.Nome, 0, turno == null,
-                new(barca.Id, versione, false, null, precedenti, Array.Empty<Guid>(), cmd.TeamId, cmd.CapogruppoId))
+            return new EsitoGestioneBarcaDTO
             {
+                Barca = barca.Nome,
+                Team = barca.Gestione.TeamGestore.Nome,
+                Avvisati = 0,
+                Aggiunto = turno == null,
+                Annulla = new AnnullaGestioneBarcaDTO
+                {
+                    BarcaId = barca.Id,
+                    Versione = versione,
+                    RipristinaGestore = false,
+                    Slot = precedenti,
+                    Avvisi = Array.Empty<Guid>(),
+                    TeamId = cmd.TeamId,
+                    CapogruppoId = cmd.CapogruppoId
+                },
                 NotifichePerDipendente = perDipendente
             };
         }
@@ -214,8 +314,14 @@ namespace PortPlanner.Services.Pianificazione
             return notifichePerDipendente;
         }
 
-        private sealed record PianoBarca(StatoBarca Stato, Team NuovoTeam, Slot[] Fasce,
-            AssegnazioneTeam[] TurniDaTogliere, AnteprimaGestioneBarcaDTO Anteprima);
+        private sealed class PianoBarca
+        {
+            public StatoBarca Stato { get; set; }
+            public Team NuovoTeam { get; set; }
+            public Slot[] Fasce { get; set; }
+            public AssegnazioneTeam[] TurniDaTogliere { get; set; }
+            public AnteprimaGestioneBarcaDTO Anteprima { get; set; }
+        }
 
         private async Task<PianoBarca> PianoGestione(GestisciBarcaCommand cmd, bool traccia)
         {
@@ -263,13 +369,29 @@ namespace PortPlanner.Services.Pianificazione
             var capigruppo = cambia
                 ? new[] { gestore?.CapogruppoId, nuovo.CapogruppoId }.OfType<Guid>().Distinct().Count()
                 : daTogliere.Length > 0 && gestore.CapogruppoId.HasValue ? 1 : 0;
-            return new(stato, nuovo, fasce, daTogliere, new(
-                cambia ? gestore != null : daTogliere.Length > 0, barca.Nome, gestore?.Nome, nuovo?.Nome,
-                daTogliere.Select(t => t.Slot).ToArray(), persone.Select(p => p.DipendenteId).Distinct().Count(),
-                richieste.Count(r => r.Stato == StatoRichiesta.InAttesa),
-                richieste.Count(r => r.Stato == StatoRichiesta.Accettata && r.AssegnazionePersonaId.HasValue),
-                turni.Count(t => t.Origine == OrigineAssegnazione.Supervisore),
-                barca.SlotNonLavorativi.GroupBy(b => b.Data).Count(g => g.Count() == FasceBarca.Length), capigruppo));
+            return new PianoBarca
+            {
+                Stato = stato,
+                NuovoTeam = nuovo,
+                Fasce = fasce,
+                TurniDaTogliere = daTogliere,
+                Anteprima = new AnteprimaGestioneBarcaDTO
+                {
+                    Conferma = cambia ? gestore != null : daTogliere.Length > 0,
+                    Barca = barca.Nome,
+                    Team = gestore?.Nome,
+                    NuovoTeam = nuovo?.Nome,
+                    SlotTolti = daTogliere.Select(t => t.Slot).ToArray(),
+                    Persone = persone.Select(p => p.DipendenteId).Distinct().Count(),
+                    Pendenti = richieste.Count(r => r.Stato == StatoRichiesta.InAttesa),
+                    Accettate = richieste.Count(r =>
+                        r.Stato == StatoRichiesta.Accettata && r.AssegnazionePersonaId.HasValue),
+                    Imposti = turni.Count(t => t.Origine == OrigineAssegnazione.Supervisore),
+                    GiorniBloccati = barca.SlotNonLavorativi.GroupBy(b => b.Data)
+                        .Count(g => g.Count() == FasceBarca.Length),
+                    Avvisati = capigruppo
+                }
+            };
         }
 
         private async Task<SlotBarcaPrecedenteDTO> TogliScelta(ComandoSlot slot, AssegnazioneTeam turno)
@@ -284,7 +406,15 @@ namespace PortPlanner.Services.Pianificazione
                 .ToArrayAsync();
             var richieste = await AnnullaRichieste(slot, turno.TeamId, salva: false);
             await Sostituisci(slot, turno, null);
-            return new(slot.Data, slot.Slot, null, true, fotografia, richieste, PersoneDaFuori: daFuori);
+            return new SlotBarcaPrecedenteDTO
+            {
+                Data = slot.Data,
+                Slot = slot.Slot,
+                RipristinaTurno = true,
+                Turno = fotografia,
+                Richieste = richieste,
+                PersoneDaFuori = daFuori
+            };
         }
 
         private async Task VerificaRipristinoTurno(Guid barcaId, SlotBarcaPrecedenteDTO prima)

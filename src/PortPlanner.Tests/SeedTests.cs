@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Services.Notifiche;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {
@@ -379,7 +382,7 @@ namespace PortPlanner.Tests
         public async Task I_turni_delle_barche_F_e_G_non_aggiungono_anomalie(DateOnly oggi)
         {
             using var contesto = ContestoDiTest.ConSeed(oggi);
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
 
             var persone = contesto.AssegnazioniPersone
                 .Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca)

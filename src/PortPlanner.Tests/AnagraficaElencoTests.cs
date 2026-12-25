@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
-using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Web.Areas.Supervisore;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Pianificazione;
 
 namespace PortPlanner.Tests
 {
@@ -13,13 +13,10 @@ namespace PortPlanner.Tests
     {
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
 
-        private static AnagraficaService Servizio(PortPlannerDbContext contesto) =>
-            new(contesto, new ValidazioneService(contesto));
-
         private static ElencoDipendentiQuery QueryBase() => new() { Oggi = Oggi };
 
         private static async Task<ElencoDipendentiDTO> Elenco(PortPlannerDbContext contesto, ElencoDipendentiQuery qry = null) =>
-            await Servizio(contesto).Query(qry ?? QueryBase());
+            await ServiziDiTest.Anagrafica(contesto).Query(qry ?? QueryBase());
 
         [Theory]
         [InlineData("", null, null)]
@@ -253,7 +250,7 @@ namespace PortPlanner.Tests
                 .ToList()
                 .Select(p => (p.Data, p.Slot))
                 .Distinct().ToList();
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
             var attesi = new HashSet<TipoAvviso>();
             foreach (var turno in assegnazioni)
             {
@@ -340,10 +337,10 @@ namespace PortPlanner.Tests
             }
             await contesto.SaveChangesAsync();
 
-            var validazione = new ValidazioneService(contesto);
+            var validazione = ServiziDiTest.Validazione(contesto);
             var testiOreSettimanali = turni
                 .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
-                    new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))
+                    new DatiContratto { Tipo = TipoContratto.AContratto, OreSettimanali = 38 }, turni, t.Data, t.Slot))
                 .Where(a => a.Tipo == TipoAvviso.OreSettimanali)
                 .Select(a => a.Testo)
                 .Distinct()
@@ -352,7 +349,7 @@ namespace PortPlanner.Tests
             Assert.True(testiOreSettimanali.Count > 1);
             var tipiOreSettimanali = turni
                 .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
-                    new DatiContratto(TipoContratto.AContratto, 38), turni, t.Data, t.Slot))
+                    new DatiContratto { Tipo = TipoContratto.AContratto, OreSettimanali = 38 }, turni, t.Data, t.Slot))
                 .Where(a => a.Tipo == TipoAvviso.OreSettimanali)
                 .Select(a => a.Tipo)
                 .Distinct()

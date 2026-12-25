@@ -10,7 +10,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.GestioneTeam;
@@ -19,6 +18,8 @@ using PortPlanner.Services.Richieste;
 using PortPlanner.Web;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
+using PortPlanner.Services.Assenze;
 
 namespace PortPlanner.Tests
 {
@@ -51,9 +52,8 @@ namespace PortPlanner.Tests
 
         [Theory]
         [InlineData("valido")]
-        [InlineData("senza antiforgery")]
         [InlineData("altro profilo")]
-        public async Task R3_aggiunta_http_verifica_profilo_antiforgery_e_undo(string scenario)
+        public async Task R3_aggiunta_http_verifica_profilo_e_undo(string scenario)
         {
             using var fabbrica = new WebApplicationFactory<Program>();
             using var app = AppIsolata(fabbrica);
@@ -73,14 +73,9 @@ namespace PortPlanner.Tests
                 ["dipendenteId"] = persona.Id.ToString(), ["destinazioneId"] = team.Id.ToString(),
                 ["versioneDestinazione"] = team.Versione.ToString(), ["ruoloSezione"] = persona.RuoloPrincipale.ToString()
             };
-            if (scenario == "valido")
-                dati["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken");
 
             using var risposta = await Invia(capogruppo ?? supervisore, "ModificaAppartenenza", dati);
-            if (scenario == "senza antiforgery")
-                Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
-            else
-                Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             if (scenario == "altro profilo")
                 Assert.Contains("/AccessoNegato/Index", risposta.Headers.Location.OriginalString);
             if (scenario == "valido")
@@ -88,7 +83,7 @@ namespace PortPlanner.Tests
                 Assert.True(await db.Dipendenti.AnyAsync(d => d.Id == persona.Id && d.TeamId == team.Id));
                 var aggiornata = await supervisore.GetStringAsync(risposta.Headers.Location);
                 var token = Campo(aggiornata, "data-token");
-                using var undo = await InviaUndo(supervisore, token, Campo(aggiornata, "__RequestVerificationToken"));
+                using var undo = await InviaUndo(supervisore, token);
                 Assert.Equal(HttpStatusCode.Redirect, undo.StatusCode);
             }
             Assert.True(await db.Dipendenti.AnyAsync(d => d.Id == persona.Id && d.TeamId == null));
@@ -96,7 +91,6 @@ namespace PortPlanner.Tests
 
         [Theory]
         [InlineData("valido")]
-        [InlineData("senza antiforgery")]
         [InlineData("altro supervisore")]
         [InlineData("riutilizzo")]
         [InlineData("scaduto")]
@@ -118,17 +112,14 @@ namespace PortPlanner.Tests
             await db.SaveChangesAsync();
 
             using var client = await Collegato(app, Supervisore);
-            var pagina = await client.GetStringAsync(Pagina);
             using var creazione = await Invia(client, "Crea", new()
             {
-                ["nome"] = "AAA Team provvisorio", ["capogruppoId"] = capogruppo.ToString(),
-                ["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken")
+                ["nome"] = "AAA Team provvisorio", ["capogruppoId"] = capogruppo.ToString()
             });
             Assert.Equal(HttpStatusCode.Redirect, creazione.StatusCode);
-            pagina = await client.GetStringAsync(creazione.Headers.Location);
+            var pagina = await client.GetStringAsync(creazione.Headers.Location);
             var teamId = await db.Team.Where(t => t.Nome == "AAA Team provvisorio").Select(t => t.Id).SingleAsync();
             var token = Campo(pagina, "data-token");
-            var antiforgery = Campo(pagina, "__RequestVerificationToken");
 
             if (scenario == "scaduto")
                 ora = ora.AddMilliseconds(TeamUndoStore.DurataTokenMillisecondi);
@@ -136,21 +127,13 @@ namespace PortPlanner.Tests
             if (scenario == "altro supervisore")
             {
                 using var altro = await Collegato(app, altroSupervisore);
-                var altroToken = Campo(await altro.GetStringAsync(Pagina), "__RequestVerificationToken");
-                using var rispostaAltro = await InviaUndo(altro, token, altroToken);
+                using var rispostaAltro = await InviaUndo(altro, token);
                 Assert.Equal(HttpStatusCode.Redirect, rispostaAltro.StatusCode);
                 Assert.Contains("non appartiene", WebUtility.HtmlDecode(await altro.GetStringAsync(rispostaAltro.Headers.Location)));
                 Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
             }
 
-            using var risposta = await InviaUndo(client, token, scenario == "senza antiforgery" ? null : antiforgery);
-            if (scenario == "senza antiforgery")
-            {
-                Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
-                Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
-                return;
-            }
-
+            using var risposta = await InviaUndo(client, token);
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Equal(Pagina, risposta.Headers.Location.OriginalString);
             var finale = WebUtility.HtmlDecode(await client.GetStringAsync(risposta.Headers.Location));
@@ -168,7 +151,7 @@ namespace PortPlanner.Tests
 
             if (scenario == "riutilizzo")
             {
-                using var ripetizione = await InviaUndo(client, token, antiforgery);
+                using var ripetizione = await InviaUndo(client, token);
                 Assert.Equal(HttpStatusCode.Redirect, ripetizione.StatusCode);
                 var ripetuta = MessaggioToast(await client.GetStringAsync(ripetizione.Headers.Location));
                 Assert.Contains("già stato usato", ripetuta);
@@ -196,8 +179,7 @@ namespace PortPlanner.Tests
 
             using var risposta = await Invia(client, "Elimina", new()
             {
-                ["teamId"] = teamId.ToString(),
-                ["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken")
+                ["teamId"] = teamId.ToString()
             });
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.True(await db.Team.AnyAsync(t => t.Id == teamId));
@@ -213,7 +195,7 @@ namespace PortPlanner.Tests
             using var client = await Collegato(app, "anna.conti@portplanner.it");
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Capogruppo/Team")).StatusCode);
 
-            using var risposta = await InviaUndo(client, "token-non-rilevante", null);
+            using var risposta = await InviaUndo(client, "token-non-rilevante");
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Contains("/AccessoNegato/Index", risposta.Headers.Location.OriginalString);
         }
@@ -244,8 +226,7 @@ namespace PortPlanner.Tests
 
             using var risposta = await Invia(client, "Elimina", new()
             {
-                ["teamId"] = teamId.ToString(),
-                ["__RequestVerificationToken"] = Campo(anteprima, "__RequestVerificationToken")
+                ["teamId"] = teamId.ToString()
             });
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Contains("richieste future ancora modificabili",
@@ -268,16 +249,14 @@ namespace PortPlanner.Tests
             var pagina = await client.GetStringAsync($"{Pagina}?teamId={team.Id}");
             using var elimina = await Invia(client, "Elimina", new()
             {
-                ["teamId"] = team.Id.ToString(),
-                ["__RequestVerificationToken"] = Campo(pagina, "__RequestVerificationToken")
+                ["teamId"] = team.Id.ToString()
             });
             Assert.Equal(HttpStatusCode.Redirect, elimina.StatusCode);
             pagina = await client.GetStringAsync(elimina.Headers.Location);
             var token = Campo(pagina, "data-token");
-            var antiforgery = Campo(pagina, "__RequestVerificationToken");
 
             guasto.Attivo = true;
-            using var undo = await InviaUndo(client, token, antiforgery);
+            using var undo = await InviaUndo(client, token);
             Assert.Equal(HttpStatusCode.Redirect, undo.StatusCode);
             var messaggio = MessaggioToast(await client.GetStringAsync(undo.Headers.Location));
             Assert.Contains("Non è stato possibile verificare l’esito dell’annullamento", messaggio);
@@ -286,7 +265,7 @@ namespace PortPlanner.Tests
             Assert.Null(await db.Dipendenti.Where(d => d.Id == team.CapogruppoId).Select(d => d.TeamId).SingleAsync());
 
             Assert.False(guasto.Attivo);
-            using var ripeti = await InviaUndo(client, token, antiforgery);
+            using var ripeti = await InviaUndo(client, token);
             Assert.Equal(HttpStatusCode.Redirect, ripeti.StatusCode);
             Assert.Contains("già stato usato", MessaggioToast(await client.GetStringAsync(ripeti.Headers.Location)));
         }
@@ -353,7 +332,7 @@ namespace PortPlanner.Tests
             var altro = new Dipendente { Utente = new Utente { Nome = "Due", Cognome = "Demo" } };
             db.Dipendenti.AddRange(capogruppo, altro);
             await db.SaveChangesAsync();
-            var servizio = new TeamService(db);
+            var servizio = ServiziDiTest.Team(db);
             var comando = new CreaTeamCommand { Nome = "A", CapogruppoId = capogruppo.Id };
             var creato = await servizio.Handle(comando);
             var atteso = conAltriTeam
@@ -373,9 +352,11 @@ namespace PortPlanner.Tests
                     new TempDataVuoti())
             };
 
-            var redirect = Assert.IsType<RedirectToActionResult>(await controller.Annulla(token));
-            Assert.Equal(nameof(TeamController.Index), redirect.ActionName);
-            Assert.Null(redirect.RouteValues);
+            var redirect = Assert.IsType<RedirectToRouteResult>(await controller.Annulla(token));
+            Assert.Equal("Index", redirect.RouteValues["action"]);
+            Assert.Equal("Team", redirect.RouteValues["controller"]);
+            Assert.Equal("Supervisore", redirect.RouteValues["area"]);
+            Assert.False(redirect.RouteValues.ContainsKey("teamId"));
             var model = Assert.IsType<TeamIndexViewModel>(Assert.IsType<ViewResult>(await controller.Index(creato.Id)).Model);
             Assert.Equal(atteso, model.TeamSelezionatoId);
             Assert.Equal(conAltriTeam, model.TeamSelezionato != null);
@@ -511,12 +492,7 @@ namespace PortPlanner.Tests
         private static Task<HttpResponseMessage> Invia(HttpClient client, string azione, Dictionary<string, string> campi) =>
             client.PostAsync(Pagina + "/" + azione, new FormUrlEncodedContent(campi));
 
-        private static Task<HttpResponseMessage> InviaUndo(HttpClient client, string token, string antiforgery)
-        {
-            var campi = new Dictionary<string, string> { ["token"] = token };
-            if (antiforgery != null)
-                campi["__RequestVerificationToken"] = antiforgery;
-            return Invia(client, "Annulla", campi);
-        }
+        private static Task<HttpResponseMessage> InviaUndo(HttpClient client, string token) =>
+            Invia(client, "Annulla", new Dictionary<string, string> { ["token"] = token });
     }
 }

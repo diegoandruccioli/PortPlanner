@@ -5,21 +5,77 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Richieste;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Pianificazione
 {
-    public record VerificaGestoreBarcaQuery(Guid BarcaId, Guid TeamId, Guid CapogruppoId);
-    public record BarcaGestitaAlSitoQuery(Guid SitoId, Guid TeamId, Guid CapogruppoId, DateOnly Oggi);
-    public record GestioneBarcaQuery(Guid BarcaId, DateTimeOffset Istante, Guid? TeamId = null, Guid? CapogruppoId = null);
-    public record TeamGestoreDTO(Guid Id, string Nome, Guid? CapogruppoId, string Capogruppo, int Membri);
-    public record CellaBarcaDTO(Slot Slot, bool Bloccata, bool Iniziata, Guid? TeamId, string Team,
-        OrigineAssegnazione? Origine, StatoSegmento Stato);
-    public record GiornoBarcaDTO(DateOnly Data, CellaBarcaDTO[] Celle);
-    public record GestioneBarcaDTO(Guid Id, string Nome, string Sito, DateOnly Arrivo, DateOnly Partenza,
-        TeamGestoreDTO Gestore, IReadOnlyList<TeamGestoreDTO> TeamDisponibili, GiornoBarcaDTO[] Giorni,
-        string Versione, int SlotLavorabili, int SlotNonLavorativi, int SlotScelti, int SlotDaScegliere);
+    public class VerificaGestoreBarcaQuery
+    {
+        public Guid BarcaId { get; set; }
+        public Guid TeamId { get; set; }
+        public Guid CapogruppoId { get; set; }
+    }
+
+    public class BarcaGestitaAlSitoQuery
+    {
+        public Guid SitoId { get; set; }
+        public Guid TeamId { get; set; }
+        public Guid CapogruppoId { get; set; }
+        public DateOnly Oggi { get; set; }
+    }
+
+    public class GestioneBarcaQuery
+    {
+        public Guid BarcaId { get; set; }
+        public DateTimeOffset Istante { get; set; }
+        public Guid? TeamId { get; set; }
+        public Guid? CapogruppoId { get; set; }
+    }
+
+    public class TeamGestoreDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public Guid? CapogruppoId { get; set; }
+        public string Capogruppo { get; set; }
+        public int Membri { get; set; }
+    }
+
+    public class CellaBarcaDTO
+    {
+        public Slot Slot { get; set; }
+        public bool Bloccata { get; set; }
+        public bool Iniziata { get; set; }
+        public Guid? TeamId { get; set; }
+        public string Team { get; set; }
+        public OrigineAssegnazione? Origine { get; set; }
+        public StatoSegmento Stato { get; set; }
+    }
+
+    public class GiornoBarcaDTO
+    {
+        public DateOnly Data { get; set; }
+        public CellaBarcaDTO[] Celle { get; set; }
+    }
+
+    public class GestioneBarcaDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+        public string Sito { get; set; }
+        public DateOnly Arrivo { get; set; }
+        public DateOnly Partenza { get; set; }
+        public TeamGestoreDTO Gestore { get; set; }
+        public IReadOnlyList<TeamGestoreDTO> TeamDisponibili { get; set; }
+        public GiornoBarcaDTO[] Giorni { get; set; }
+        public string Versione { get; set; }
+        public int SlotLavorabili { get; set; }
+        public int SlotNonLavorativi { get; set; }
+        public int SlotScelti { get; set; }
+        public int SlotDaScegliere { get; set; }
+    }
 
     public partial class PianificazioneService
     {
@@ -53,10 +109,24 @@ namespace PortPlanner.Services.Pianificazione
                         t.Id, t.Nome, t.CapogruppoId,
                         Capogruppo = t.Capogruppo == null ? null : t.Capogruppo.Utente,
                         Membri = t.Membri.Count
-                    }).ToListAsync()).Select(t => new TeamGestoreDTO(t.Id, t.Nome, t.CapogruppoId, t.Capogruppo?.NomeCompleto, t.Membri)).ToArray();
+                    }).ToListAsync()).Select(t => new TeamGestoreDTO
+                    {
+                        Id = t.Id,
+                        Nome = t.Nome,
+                        CapogruppoId = t.CapogruppoId,
+                        Capogruppo = t.Capogruppo?.NomeCompleto,
+                        Membri = t.Membri
+                    }).ToArray();
             var membri = gestore == null ? 0 : await _dbContext.Dipendenti.CountAsync(d => d.TeamId == gestore.Id);
             var scheda = gestore == null ? null :
-                new TeamGestoreDTO(gestore.Id, gestore.Nome, gestore.CapogruppoId, gestore.Capogruppo?.Utente.NomeCompleto, membri);
+                new TeamGestoreDTO
+                {
+                    Id = gestore.Id,
+                    Nome = gestore.Nome,
+                    CapogruppoId = gestore.CapogruppoId,
+                    Capogruppo = gestore.Capogruppo?.Utente.NomeCompleto,
+                    Membri = membri
+                };
 
             // La scheda mostra anche un gestore archiviato: conArchiviati: true.
             var idGestore = gestore?.Id ?? Guid.Empty;
@@ -64,23 +134,52 @@ namespace PortPlanner.Services.Pianificazione
             var turni = barca.AssegnazioniTeam.ToDictionary(t => (t.Data, t.Slot));
             var blocchi = barca.SlotNonLavorativi.Select(b => (b.Data, b.Slot)).ToHashSet();
             var giorni = Enumerable.Range(0, barca.Partenza.DayNumber - barca.Arrivo.DayNumber + 1)
-                .Select(barca.Arrivo.AddDays).Select(data => new GiornoBarcaDTO(data, FasceBarca.Select(slot =>
+                .Select(barca.Arrivo.AddDays).Select(data => new GiornoBarcaDTO
                 {
-                    var turno = turni.GetValueOrDefault((data, slot));
-                    var bloccato = blocchi.Contains((data, slot));
-                    var iniziato = RichiesteTempo.InizioSlot(data, slot) <= qry.Istante;
-                    var (statoSlot, _) = SegmentoDelTeam(idGestore, gestita, turno, bloccato, iniziato);
-                    return new CellaBarcaDTO(slot, bloccato, iniziato, turno?.TeamId, turno?.Team.Nome, turno?.Origine, statoSlot);
-                }).ToArray())).ToArray();
+                    Data = data,
+                    Celle = FasceBarca.Select(slot =>
+                    {
+                        var turno = turni.GetValueOrDefault((data, slot));
+                        var bloccato = blocchi.Contains((data, slot));
+                        var iniziato = RichiesteTempo.InizioSlot(data, slot) <= qry.Istante;
+                        var (statoSlot, _) = SegmentoDelTeam(idGestore, gestita, turno, bloccato, iniziato);
+                        return new CellaBarcaDTO
+                        {
+                            Slot = slot,
+                            Bloccata = bloccato,
+                            Iniziata = iniziato,
+                            TeamId = turno?.TeamId,
+                            Team = turno?.Team.Nome,
+                            Origine = turno?.Origine,
+                            Stato = statoSlot
+                        };
+                    }).ToArray()
+                }).ToArray();
 
             var celle = giorni.SelectMany(g => g.Celle).ToList();
-            return new(barca.Id, barca.Nome, barca.Sito.Nome, barca.Arrivo, barca.Partenza, scheda, team, giorni,
-                VersioneBarca(stato), celle.Count(c => !c.Bloccata || c.Origine == OrigineAssegnazione.Supervisore),
-                celle.Count(c => c.Bloccata && c.Origine != OrigineAssegnazione.Supervisore),
-                celle.Count(c => c.Stato == StatoSegmento.Scelto), celle.Count(c => c.Stato == StatoSegmento.DaScegliere));
+            return new GestioneBarcaDTO
+            {
+                Id = barca.Id,
+                Nome = barca.Nome,
+                Sito = barca.Sito.Nome,
+                Arrivo = barca.Arrivo,
+                Partenza = barca.Partenza,
+                Gestore = scheda,
+                TeamDisponibili = team,
+                Giorni = giorni,
+                Versione = VersioneBarca(stato),
+                SlotLavorabili = celle.Count(c => !c.Bloccata || c.Origine == OrigineAssegnazione.Supervisore),
+                SlotNonLavorativi = celle.Count(c => c.Bloccata && c.Origine != OrigineAssegnazione.Supervisore),
+                SlotScelti = celle.Count(c => c.Stato == StatoSegmento.Scelto),
+                SlotDaScegliere = celle.Count(c => c.Stato == StatoSegmento.DaScegliere)
+            };
         }
 
-        private sealed record StatoBarca(Barca Barca, Richiesta[] Richieste);
+        private sealed class StatoBarca
+        {
+            public Barca Barca { get; set; }
+            public Richiesta[] Richieste { get; set; }
+        }
 
         private async Task<StatoBarca> CaricaStatoBarca(Guid id, bool traccia = false)
         {
@@ -98,7 +197,7 @@ namespace PortPlanner.Services.Pianificazione
             var richieste = await _dbContext.Richieste.AsNoTracking()
                 .Where(r => r.BarcaId == id && r.TeamRichiedenteId != null)
                 .OrderBy(r => r.Id).ToArrayAsync();
-            return new(barca, richieste);
+            return new StatoBarca { Barca = barca, Richieste = richieste };
         }
 
         private string VersioneBarca(StatoBarca stato)

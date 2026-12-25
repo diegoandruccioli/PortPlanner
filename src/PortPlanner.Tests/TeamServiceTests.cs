@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using PortPlanner.Domain;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Anagrafica;
@@ -24,8 +23,6 @@ namespace PortPlanner.Tests
         private static readonly DateOnly Oggi = ContestoDiTest.Oggi;
         private static readonly DateTimeOffset IstanteDiProva = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
         private static readonly DateTimeOffset Istante = new(2026, 11, 17, 9, 15, 0, TimeSpan.FromHours(1));
-
-        private static TeamService Servizio(PortPlannerDbContext context) => new(context);
 
         [Theory]
         [InlineData("aggiunta")]
@@ -131,7 +128,7 @@ namespace PortPlanner.Tests
             }
             await db.SaveChangesAsync();
             var avvisi = await db.Avvisi.CountAsync();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Servizio(db).Handle(comando));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(db).Handle(comando));
             Assert.Null(senzaTeam.TeamId);
             Assert.Equal(avvisi, await db.Avvisi.CountAsync());
         }
@@ -231,12 +228,16 @@ namespace PortPlanner.Tests
         public async Task R3_lavoratore_a_chiamata_aggiungibile_ma_non_nominabile_capogruppo()
         {
             using var db = ContestoDiTest.ConSeed(Oggi);
-            var servizio = Servizio(db);
+            var servizio = ServiziDiTest.Team(db);
             var persona = db.Dipendenti.First(d => d.TeamId == null);
             var team = TeamSeed(db, "Team 2");
             persona.TipoContratto = TipoContratto.AChiamata;
             await db.SaveChangesAsync();
-            var candidati = await servizio.Query(new DatiMembriTeamQuery(Oggi, RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)));
+            var candidati = await servizio.Query(new DatiMembriTeamQuery
+            {
+                DataRiferimento = Oggi,
+                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
+            });
             Assert.False(candidati.Single(c => c.Id == persona.Id).IdoneoCapogruppo);
             Assert.DoesNotContain(await servizio.PersoneSenzaTeam(), p => p.Id == persona.Id);
             await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
@@ -250,8 +251,8 @@ namespace PortPlanner.Tests
         }
 
         private static PianificazioneService Pianificazione(PortPlannerDbContext db, TeamMutationGate gate = null) =>
-            new(db, new ValidazioneService(db), new RichiesteService(db, gate),
-                new AssenzeService(db), new AvvisiService(db), gate);
+            new(db, ServiziDiTest.Validazione(db), new RichiesteService(db, gate),
+                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db), gate);
 
         private static Team TeamSeed(PortPlannerDbContext context, string nome) => context.Team
             .Include(t => t.Membri)
@@ -291,7 +292,7 @@ namespace PortPlanner.Tests
         public async Task Elenco_mostra_l_assenza_approvata_del_capogruppo_nel_periodo_inclusivo()
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             async Task<AssenzaDelGiornoDTO> Assenza(int offset) =>
                 (await servizio.Query(new ElencoTeamQuery { DataRiferimento = Oggi.AddDays(offset), Istante = IstanteDiProva }))
                     .Single(t => t.Nome == "Team 2").AssenzaCapogruppo;
@@ -311,7 +312,7 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var marta = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
 
-            var team = await Servizio(context).Handle(new CreaTeamCommand
+            var team = await ServiziDiTest.Team(context).Handle(new CreaTeamCommand
             {
                 Nome = "  Team nuovo  ",
                 CapogruppoId = marta.Id
@@ -332,7 +333,7 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var marta = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Servizio(context).Handle(new CreaTeamCommand
+            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new CreaTeamCommand
             {
                 Nome = nome,
                 CapogruppoId = marta.Id
@@ -347,7 +348,7 @@ namespace PortPlanner.Tests
         public async Task Rifiuta_creazione_senza_capogruppo_esistente_e_con_un_lavoratore_gia_in_team()
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
             {
@@ -371,7 +372,7 @@ namespace PortPlanner.Tests
             var team = TeamSeed(context, "Team 1");
             var nuovoCapogruppo = team.Membri.First(d => d.Id != team.CapogruppoId);
 
-            var aggiornato = await Servizio(context).Handle(new ModificaTeamCommand
+            var aggiornato = await ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
             {
                 TeamId = team.Id,
                 Nome = "Team aggiornato",
@@ -390,7 +391,7 @@ namespace PortPlanner.Tests
             var team = TeamSeed(context, "Team 1");
             var marta = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Servizio(context).Handle(new ModificaTeamCommand
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
             {
                 TeamId = team.Id,
                 Nome = team.Nome,
@@ -405,7 +406,7 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var team = TeamSeed(context, "Team 1");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Servizio(context).Handle(new ModificaTeamCommand
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
             {
                 TeamId = team.Id,
                 Nome = " ",
@@ -419,7 +420,7 @@ namespace PortPlanner.Tests
         public async Task Elenco_calcola_composizione_e_anomalie_alla_data_richiesta()
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
-            var teams = await Servizio(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = IstanteDiProva });
+            var teams = await ServiziDiTest.Team(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = IstanteDiProva });
             var team2 = Assert.Single(teams.Where(t => t.Nome == "Team 2"));
 
             Assert.Equal(team2.NumeroMembri, team2.NumeroGruisti + team2.NumeroMulettisti + team2.NumeroOperai);
@@ -441,7 +442,7 @@ namespace PortPlanner.Tests
             var barcaGestita = await context.GestioniBarche.SingleAsync(g => g.TeamGestoreId == id);
             Assert.True(assegnazioni > 0);
 
-            var nome = await Servizio(context).Handle(new EliminaTeamCommand
+            var nome = await ServiziDiTest.Team(context).Handle(new EliminaTeamCommand
             {
                 TeamId = id,
                 Istante = istante
@@ -468,7 +469,7 @@ namespace PortPlanner.Tests
             context.Richieste.AddRange(scaduta, ritirata);
             await context.SaveChangesAsync();
 
-            await Servizio(context).Handle(new EliminaTeamCommand
+            await ServiziDiTest.Team(context).Handle(new EliminaTeamCommand
             {
                 TeamId = team.Id,
                 Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
@@ -483,7 +484,7 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.Scaduta, scaduta.Stato);
             Assert.Equal(StatoRichiesta.Ritirata, ritirata.Stato);
 
-            var dto = await new RichiesteService(context).Query(new RichiestaQuery { RichiestaId = scaduta.Id });
+            var dto = await ServiziDiTest.Richieste(context).Query(new RichiestaQuery { RichiestaId = scaduta.Id });
             Assert.Equal(team.Id, dto.TeamRichiedenteIdStorico);
             Assert.Equal("Team 3", dto.TeamRichiedenteNomeStorico);
         }
@@ -499,7 +500,7 @@ namespace PortPlanner.Tests
             context.Richieste.Add(NuovaRichiesta(context, team, stato, Oggi.AddDays(1), Slot.Dalle6Alle12));
             await context.SaveChangesAsync();
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Servizio(context).Handle(new EliminaTeamCommand
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new EliminaTeamCommand
             {
                 TeamId = team.Id,
                 Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
@@ -518,7 +519,7 @@ namespace PortPlanner.Tests
             context.Richieste.Add(richiesta);
             await context.SaveChangesAsync();
 
-            await Servizio(context).Handle(new EliminaTeamCommand
+            await ServiziDiTest.Team(context).Handle(new EliminaTeamCommand
             {
                 TeamId = team.Id,
                 Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddMinutes(1)
@@ -535,9 +536,9 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var leader = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
             var crea = new CreaTeamCommand { Nome = "Team temporaneo", CapogruppoId = leader.Id };
-            await Servizio(context).Handle(crea);
+            await ServiziDiTest.Team(context).Handle(crea);
 
-            await Servizio(context).Handle(new AnnullaOperazioneTeamCommand { Snapshot = crea.Ripristino });
+            await ServiziDiTest.Team(context).Handle(new AnnullaOperazioneTeamCommand { Snapshot = crea.Ripristino });
 
             Assert.Null(leader.TeamId);
             Assert.False(await context.Team.AnyAsync(t => t.Id == crea.Ripristino.TeamId));
@@ -548,7 +549,7 @@ namespace PortPlanner.Tests
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
             var leader = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             var crea = new CreaTeamCommand { Nome = "Team temporaneo", CapogruppoId = leader.Id };
             await servizio.Handle(crea);
             await servizio.Handle(new ModificaTeamCommand
@@ -572,7 +573,7 @@ namespace PortPlanner.Tests
             var leaderOriginale = team.CapogruppoId;
             var leaderNuovo = team.Membri.First(m => m.Id != leaderOriginale);
             var comando = new ModificaTeamCommand { TeamId = team.Id, Nome = "Nome temporaneo", CapogruppoId = leaderNuovo.Id };
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             await servizio.Handle(comando);
 
             await servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = comando.Ripristino });
@@ -588,7 +589,7 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var team = TeamSeed(context, "Team 1");
             var leader = team.CapogruppoId;
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             var prima = new ModificaTeamCommand { TeamId = team.Id, Nome = "Prima", CapogruppoId = leader.Value };
             await servizio.Handle(prima);
             await servizio.Handle(new ModificaTeamCommand { TeamId = team.Id, Nome = "Seconda", CapogruppoId = leader.Value });
@@ -622,7 +623,7 @@ namespace PortPlanner.Tests
             var membri = team.Membri.Select(m => m.Id).ToList();
             var istante = RichiesteTempo.InizioSlot(assegnazionePassata.Data, assegnazionePassata.Slot).AddMinutes(1);
             var comando = new EliminaTeamCommand { TeamId = team.Id, Istante = istante };
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             await servizio.Handle(comando);
 
             Assert.Null(richiestaStorica.TeamRichiedenteId);
@@ -664,7 +665,7 @@ namespace PortPlanner.Tests
             var richiesta = NuovaRichiesta(context, team, stato, Oggi, Slot.Dalle6Alle12);
             context.Richieste.Add(richiesta);
             await context.SaveChangesAsync();
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             var inizio = RichiesteTempo.InizioSlot(richiesta.Data, richiesta.Slot);
             var prima = new ElencoTeamQuery { DataRiferimento = Oggi, Istante = inizio.AddTicks(-1) };
             var anteprima = (await servizio.Query(prima)).Single(t => t.Id == team.Id);
@@ -673,7 +674,9 @@ namespace PortPlanner.Tests
             if (blocca)
             {
                 var riga = Assert.Single(anteprima.RichiesteBloccanti);
-                Assert.Equal(new RichiestaBloccanteDTO(stato, richiesta.Data, richiesta.Slot), riga);
+                Assert.Equal(stato, riga.Stato);
+                Assert.Equal(richiesta.Data, riga.Data);
+                Assert.Equal(richiesta.Slot, riga.Slot);
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     servizio.Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = prima.Istante }));
             }
@@ -716,7 +719,7 @@ namespace PortPlanner.Tests
                         TeamId = team.Id,
                         Istante = RichiesteTempo.InizioSlot(turno.Data, turno.Slot)
                     };
-                    await Servizio(scrittura).Handle(elimina);
+                    await ServiziDiTest.Team(scrittura).Handle(elimina);
                     var ora = DateTimeOffset.UtcNow;
                     var undo = new TeamUndoStore(() => ora);
                     var supervisore = Guid.NewGuid();
@@ -727,7 +730,7 @@ namespace PortPlanner.Tests
             }
 
             await using var lettura = ContestoDiTest.Apri(options);
-            var storico = await new RichiesteService(lettura).Query(new RichiestaQuery { RichiestaId = richiesta.Id });
+            var storico = await ServiziDiTest.Richieste(lettura).Query(new RichiestaQuery { RichiestaId = richiesta.Id });
             Assert.Equal(persona.Id, storico.AssegnazionePersonaIdStorico);
             Assert.Equal(persona.DipendenteId, storico.AssegnazioneDipendenteIdStorico);
             if (rimuoviSlot)
@@ -767,16 +770,16 @@ namespace PortPlanner.Tests
                 await seed.SaveChangesAsync();
             }
             if (flusso == "undo")
-                await Servizio(seed).Handle(elimina);
+                await ServiziDiTest.Team(seed).Handle(elimina);
 
             await using var db1 = ContestoDiTest.Apri(options);
             await using var db2 = ContestoDiTest.Apri(options);
-            var team1 = Servizio(db1);
-            var team2 = Servizio(db2);
+            var team1 = ServiziDiTest.Team(db1);
+            var team2 = ServiziDiTest.Team(db2);
             pausa.Attiva = true;
             Task primo = flusso switch
             {
-                "richiesta" => new RichiesteService(db1).Handle(new RitiraRichiestaCommand
+                "richiesta" => ServiziDiTest.Richieste(db1).Handle(new RitiraRichiestaCommand
                     { RichiestaId = richiesta.Id, RichiedenteId = richiesta.RichiedenteId.Value, Istante = istante }),
                 "pianificazione" => Pianificazione(db1).Handle(new RimuoviTeamCommand
                     { BarcaId = turno.BarcaId, Data = turno.Data, Oggi = turno.Data, Slot = turno.Slot, TeamAttualeId = team.Id }),
@@ -832,13 +835,13 @@ namespace PortPlanner.Tests
             {
                 TeamId = team.Id, Istante = RichiesteTempo.InizioSlot(Oggi.AddDays(10), Slot.Dalle0Alle6)
             };
-            await Servizio(seed).Handle(elimina);
+            await ServiziDiTest.Team(seed).Handle(elimina);
             guasto.TeamDuplicatoId = TeamSeed(seed, "Team 2").Id;
             guasto.Attivo = true;
 
             await using var scrittura = ContestoDiTest.Apri(options);
             var errore = await Assert.ThrowsAsync<ScritturaUndoTeamException>(() =>
-                Servizio(scrittura).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino }));
+                ServiziDiTest.Team(scrittura).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino }));
             Assert.Equal(atteso, errore.Esito);
             Assert.NotNull(errore.InnerException);
 
@@ -853,7 +856,7 @@ namespace PortPlanner.Tests
             if (atteso == EsitoErroreUndoTeam.StatoInvariato)
             {
                 guasto.Attivo = false;
-                await Servizio(lettura).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino });
+                await ServiziDiTest.Team(lettura).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino });
                 Assert.True(await lettura.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
             }
         }
@@ -1007,10 +1010,10 @@ namespace PortPlanner.Tests
 
             var elimina = new EliminaTeamCommand { TeamId = team.Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6) };
             await using (var db = ContestoDiTest.Apri(options))
-                await Servizio(db).Handle(elimina);
+                await ServiziDiTest.Team(db).Handle(elimina);
             await using (var db = ContestoDiTest.Apri(options))
             {
-                await Servizio(db).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino });
+                await ServiziDiTest.Team(db).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino });
                 var ripristinata = await db.Richieste.AsNoTracking().SingleAsync(r => r.Id == legacy.Id);
                 Assert.Equal(team.Id, ripristinata.TeamRichiedenteId);
                 Assert.Null(ripristinata.AssegnazionePersonaId);
@@ -1018,7 +1021,7 @@ namespace PortPlanner.Tests
             }
             // Un nuovo distacco mantiene lo stesso storico.
             await using (var db = ContestoDiTest.Apri(options))
-                await Servizio(db).Handle(elimina);
+                await ServiziDiTest.Team(db).Handle(elimina);
 
             await using var lettura = ContestoDiTest.Apri(options);
             var riga = await lettura.Richieste.SingleAsync(r => r.Id == legacy.Id);
@@ -1121,7 +1124,11 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Undo_in_attesa_della_pianificazione_vede_la_versione_salvata_sullo_stesso_gate()
+        public Task Undo_in_attesa_della_pianificazione_vede_la_versione_salvata_sullo_stesso_gate() =>
+            // Le continuazioni del salvataggio e dell'Undo non devono attendere il worker di xUnit.
+            Task.Run(VerificaUndoInAttesaDellaPianificazione);
+
+        private static async Task VerificaUndoInAttesaDellaPianificazione()
         {
             var pausa = new PausaSalvataggio();
             var options = ContestoDiTest.Opzioni(pausa);
@@ -1145,7 +1152,8 @@ namespace PortPlanner.Tests
                 BarcaId = turno.BarcaId, Data = turno.Data, Slot = turno.Slot, Oggi = turno.Data, TeamId = altroTeamId
             });
             TeamUndoLease lease = null;
-            Task<ConflittoUndoTeamException> annulla;
+            Task<ConflittoUndoTeamException> annulla = null;
+            var controlliPrimaDelSalvataggioSuperati = false;
             try
             {
                 await pausa.Arrivata.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -1154,12 +1162,20 @@ namespace PortPlanner.Tests
                     () => store.Completa(lease)));
                 Assert.False(annulla.IsCompleted);
                 Assert.Null(lease);
+                controlliPrimaDelSalvataggioSuperati = true;
             }
             finally
             {
                 pausa.Prosegui.TrySetResult();
+                try
+                {
+                    await Task.WhenAll(pianifica, annulla ?? Task.CompletedTask).WaitAsync(TimeSpan.FromSeconds(10));
+                }
+                catch when (!controlliPrimaDelSalvataggioSuperati)
+                {
+                    // L'errore dei controlli precedenti ha la precedenza sugli errori emersi durante la chiusura.
+                }
             }
-            await Task.WhenAll(pianifica, annulla).WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Contains("slot è stato modificato", (await annulla).Message);
             await using var lettura = ContestoDiTest.Apri(options);
             Assert.False(await lettura.Team.AnyAsync(t => t.Id == teamId && t.DataArchiviazione == null));
@@ -1370,7 +1386,7 @@ namespace PortPlanner.Tests
             {
                 TeamId = team.Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
             };
-            await Servizio(seed).Handle(elimina);
+            await ServiziDiTest.Team(seed).Handle(elimina);
             var barca = await seed.Barche.FirstAsync(b => b.Id != turno.BarcaId);
             var altroTeam = TeamSeed(seed, "Team 2");
             seed.AssegnazioniTeam.Add(new AssegnazioneTeam
@@ -1382,7 +1398,7 @@ namespace PortPlanner.Tests
 
             await using var undo = ContestoDiTest.Apri(options);
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
-                Servizio(undo).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino }));
+                ServiziDiTest.Team(undo).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino }));
             Assert.False(await undo.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
             Assert.True(await undo.AssegnazioniPersone.AnyAsync(p => p.DipendenteId == dipendenteId
                 && p.AssegnazioneTeam.BarcaId == barca.Id && p.AssegnazioneTeam.Data == turno.Data
@@ -1400,7 +1416,7 @@ namespace PortPlanner.Tests
                 TeamId = team.Id,
                 Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
             };
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             await servizio.Handle(comando);
             var secondoTeam = await servizio.Handle(new CreaTeamCommand { Nome = "Altro team", CapogruppoId = leader.Value });
 
@@ -1425,7 +1441,7 @@ namespace PortPlanner.Tests
             var personePrima = await context.AssegnazioniPersone.Where(p => p.AssegnazioneTeam.TeamId == team.Id).CountAsync();
 
             var comando = new EliminaTeamCommand { TeamId = team.Id, Istante = istante };
-            await Servizio(context).Handle(comando);
+            await ServiziDiTest.Team(context).Handle(comando);
 
             Assert.Empty(comando.Ripristino.Assegnazioni);
             Assert.Equal(turniPrima, await context.AssegnazioniTeam.Where(a => a.TeamId == team.Id).CountAsync());
@@ -1438,7 +1454,7 @@ namespace PortPlanner.Tests
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
             var leader = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             var creato = await servizio.Handle(new CreaTeamCommand { Nome = "Team Futuro", CapogruppoId = leader.Id });
             var barca = await context.Barche.FirstAsync(b => b.Nome == "Barca G");
             var istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
@@ -1463,7 +1479,7 @@ namespace PortPlanner.Tests
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
             var leader = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
-            var team = await Servizio(context).Handle(new CreaTeamCommand { Nome = "Team Misto", CapogruppoId = leader.Id });
+            var team = await ServiziDiTest.Team(context).Handle(new CreaTeamCommand { Nome = "Team Misto", CapogruppoId = leader.Id });
             var barca = await context.Barche.SingleAsync(b => b.Nome == "Barca B");
             context.AssegnazioniTeam.AddRange(
                 new AssegnazioneTeam
@@ -1485,13 +1501,13 @@ namespace PortPlanner.Tests
 
             // Esattamente all'inizio dello slot 6-12: 0-6 e 6-12 sono già iniziati (conservati), 12-18 è futuro (liberato).
             var istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle6Alle12);
-            var anteprima = (await Servizio(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = istante }))
+            var anteprima = (await ServiziDiTest.Team(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = istante }))
                 .Single(t => t.Id == team.Id);
             Assert.Equal(1, anteprima.NumeroAssegnazioni);
             Assert.Equal(2, anteprima.NumeroAssegnazioniStoriche);
 
             var elimina = new EliminaTeamCommand { TeamId = team.Id, Istante = istante };
-            await Servizio(context).Handle(elimina);
+            await ServiziDiTest.Team(context).Handle(elimina);
 
             var rimasti = await context.AssegnazioniTeam.Include(a => a.Persone)
                 .Where(a => a.TeamId == team.Id).OrderBy(a => a.Slot).ToListAsync();
@@ -1506,7 +1522,7 @@ namespace PortPlanner.Tests
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
             var team = TeamSeed(context, "Team 3");
-            var servizio = Servizio(context);
+            var servizio = ServiziDiTest.Team(context);
             await servizio.Handle(new EliminaTeamCommand
             {
                 TeamId = team.Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
@@ -1548,12 +1564,12 @@ namespace PortPlanner.Tests
                 .ToListAsync();
             var futureCount = oreFuture.Where(t => RichiesteTempo.InizioSlot(t.Data, t.Slot) > istante)
                 .Select(t => (t.Data, t.Slot)).Distinct().Count() * SlotExtensions.OreDiUnoSlot;
-            var validazione = new ValidazioneService(context);
+            var validazione = ServiziDiTest.Validazione(context);
             var prima = await validazione.Query(new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = dataBase, Istante = istante });
             Assert.Equal(42, prima.OreSettimana);
             Assert.True(prima.StraordinariAnno > 0);
 
-            await Servizio(context).Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = istante });
+            await ServiziDiTest.Team(context).Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = istante });
 
             var dopo = await validazione.Query(new RiepilogoOreQuery { DipendenteId = dipendente.Id, Data = dataBase, Istante = istante });
             Assert.Equal(prima.OreSettimana, dopo.OreSettimana);
@@ -1583,29 +1599,29 @@ namespace PortPlanner.Tests
             var istante = RichiesteTempo.InizioSlot(turnoOggiIniziato.Data, turnoOggiIniziato.Slot).AddMinutes(1);
             var oggiDelTurno = turnoOggiIniziato.Data;
 
-            await Servizio(context).Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = istante });
+            await ServiziDiTest.Team(context).Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = istante });
 
             // Escluso da elenco Team, Anagrafica, profilo Capogruppo e Avvisi.
-            var elenco = await Servizio(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = istante });
+            var elenco = await ServiziDiTest.Team(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = istante });
             Assert.DoesNotContain(elenco, t => t.Id == team.Id);
-            Assert.Contains(await Servizio(context).PersoneSenzaTeam(), p => p.Id == team.CapogruppoId);
+            Assert.Contains(await ServiziDiTest.Team(context).PersoneSenzaTeam(), p => p.Id == team.CapogruppoId);
 
-            var anagrafica = await new AnagraficaService(context, new ValidazioneService(context))
+            var anagrafica = await ServiziDiTest.Anagrafica(context)
                 .Query(new ElencoDipendentiQuery { Oggi = Oggi });
             Assert.DoesNotContain(anagrafica.TeamDisponibili, t => t.Id == team.Id);
 
-            var login = await new SharedService(context).Query(new CheckLoginCredentialsQuery
+            var login = await ServiziDiTest.Shared(context).Query(new CheckLoginCredentialsQuery
                 { Email = capogruppoEmail, Password = DataGenerator.PasswordDiProva });
             Assert.Equal(Profilo.Dipendente, login.Profilo);
             Assert.Null(login.TeamId);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => new AvvisiService(context).Handle(new CreaAvvisoCommand
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Avvisi(context).Handle(new CreaAvvisoCommand
             {
                 CapogruppoId = team.CapogruppoId.Value, Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                 Titolo = "Titolo", Data = istante
             }));
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => new RichiesteService(context).Handle(new CreaRichiestaCommand
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Richieste(context).Handle(new CreaRichiestaCommand
             {
                 DipendenteId = altroLavoratore.Id, BarcaId = turnoFuturo.BarcaId,
                 Data = turnoFuturo.Data, Slot = turnoFuturo.Slot, Ruolo = Ruolo.Operaio,
@@ -1701,7 +1717,7 @@ namespace PortPlanner.Tests
                 Assert.Null((await lettura.Team.SingleAsync(t => t.Id == team.Id)).DataArchiviazione);
                 Assert.Single(await lettura.AssegnazioniTeam.Where(a => a.Id == passato.Id).ToListAsync());
                 Assert.Single(await lettura.AssegnazioniTeam.Where(a => a.Id == futuro.Id).ToListAsync());
-                var login = await new SharedService(lettura).Query(new CheckLoginCredentialsQuery
+                var login = await ServiziDiTest.Shared(lettura).Query(new CheckLoginCredentialsQuery
                     { Email = capogruppoEmail, Password = DataGenerator.PasswordDiProva });
                 Assert.Equal(Profilo.Capogruppo, login.Profilo);
             }

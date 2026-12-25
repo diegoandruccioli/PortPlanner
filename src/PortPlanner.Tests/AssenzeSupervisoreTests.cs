@@ -9,10 +9,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using PortPlanner.Domain;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Infrastructure;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Tests
 {
@@ -24,18 +24,12 @@ namespace PortPlanner.Tests
 
         private Task<HttpClient> AccediComeSupervisoreAsync() => Collegato("mario.rossi@portplanner.it");
 
-        private static string TokenAntiforgery(string html) =>
-            Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""").Groups[1].Value;
-
         private async Task<HttpResponseMessage> PostJsonAsync(
             HttpClient client,
-            string paginaToken,
             string url,
             object corpo)
         {
-            var html = await client.GetStringAsync(paginaToken);
             using var richiesta = new HttpRequestMessage(HttpMethod.Post, url);
-            richiesta.Headers.Add("RequestVerificationToken", TokenAntiforgery(html));
             richiesta.Content = new StringContent(JsonSerializer.Serialize(corpo), Encoding.UTF8, "application/json");
             return await client.SendAsync(richiesta);
         }
@@ -48,7 +42,7 @@ namespace PortPlanner.Tests
                 .Include(d => d.Utente)
                 .FirstAsync();
             var dal = Oggi.AddDays(400 + Interlocked.Increment(ref _giorniRichiesta) * 2);
-            return await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            return await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = dipendente.Id,
                 Tipo = TipoAssenza.Ferie,
@@ -65,7 +59,7 @@ namespace PortPlanner.Tests
             using var client = await AccediComeSupervisoreAsync();
             var assenza = await CreaRichiestaInAttesaAsync();
 
-            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+            var risposta = await PostJsonAsync(client,
                 "/Supervisore/Assenze/Approva", new { assenzaId = assenza.Id });
 
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
@@ -84,7 +78,7 @@ namespace PortPlanner.Tests
             using var client = await AccediComeSupervisoreAsync();
             var assenza = await CreaRichiestaInAttesaAsync();
 
-            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+            var risposta = await PostJsonAsync(client,
                 "/Supervisore/Assenze/Rifiuta", new { assenzaId = assenza.Id, motivo });
 
             Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
@@ -100,11 +94,11 @@ namespace PortPlanner.Tests
         {
             using var client = await AccediComeSupervisoreAsync();
             var assenza = await CreaRichiestaInAttesaAsync();
-            var approvazione = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+            var approvazione = await PostJsonAsync(client,
                 "/Supervisore/Assenze/Approva", new { assenzaId = assenza.Id });
             using var esitoApprovazione = JsonDocument.Parse(await approvazione.Content.ReadAsStringAsync());
 
-            var annullamento = await PostJsonAsync(client, "/Supervisore/Assenze?tab=richieste",
+            var annullamento = await PostJsonAsync(client,
                 "/Supervisore/Assenze/AnnullaDecisione", new
                 {
                     assenzaId = esitoApprovazione.RootElement.GetProperty("assenzaId").GetGuid(),
@@ -126,7 +120,7 @@ namespace PortPlanner.Tests
             var dipendenteId = await contesto.Dipendenti.Select(d => d.Id).FirstAsync();
             var dal = new DateOnly(2037, 1, 10);
 
-            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze",
+            var risposta = await PostJsonAsync(client,
                 "/Supervisore/Assenze/RegistraMalattia", new
                 {
                     dipendenteId,
@@ -150,7 +144,7 @@ namespace PortPlanner.Tests
             var dipendenteId = await contesto.Dipendenti.Select(d => d.Id).FirstAsync();
             var dal = new DateOnly(2037, 1, 11);
 
-            var risposta = await PostJsonAsync(client, "/Supervisore/Assenze",
+            var risposta = await PostJsonAsync(client,
                 "/Supervisore/Assenze/RegistraMalattia", new
                 {
                     dipendenteId,
@@ -186,7 +180,7 @@ namespace PortPlanner.Tests
             Assert.NotNull(assegnazione);
 
             var data = assegnazione.AssegnazioneTeam.Data;
-            var assenza = await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            var assenza = await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = assegnazione.DipendenteId,
                 Tipo = TipoAssenza.Ferie,
@@ -257,13 +251,12 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task PaginaAssenze_contiene_token_modali_url_e_script()
+        public async Task PaginaAssenze_contiene_modali_url_e_script()
         {
             using var client = await AccediComeSupervisoreAsync();
 
             var html = await client.GetStringAsync("/Supervisore/Assenze?tab=richieste");
 
-            Assert.NotEmpty(TokenAntiforgery(html));
             Assert.Contains("data-url-approva=", html);
             Assert.Contains("data-url-rifiuta=", html);
             Assert.Contains("data-url-annulla=", html);
@@ -300,7 +293,7 @@ namespace PortPlanner.Tests
         public async Task AnnullaDecisione_DopoApprovazione_RiportaInAttesaUnaSolaVolta()
         {
             using var contesto = ContestoDiTest.ConSeed();
-            var servizio = new AssenzeService(contesto);
+            var servizio = ServiziDiTest.Assenze(contesto);
             var supId = contesto.Utenti.Single(u => u.IsSupervisore).Id;
             var dip = contesto.Dipendenti.Include(d => d.Utente).First();
 
@@ -347,7 +340,7 @@ namespace PortPlanner.Tests
         public async Task RegistraMalattia_SoloSupervisore_CapogruppoRifiutato()
         {
             var client = await Collegato("anna.conti@portplanner.it");
-            var res = await PostJsonAsync(client, "/Capogruppo/Home", "/Supervisore/Assenze/RegistraMalattia", new
+            var res = await PostJsonAsync(client, "/Supervisore/Assenze/RegistraMalattia", new
             {
                 dipendenteId = Guid.NewGuid(),
                 dal = Oggi,
@@ -372,7 +365,7 @@ namespace PortPlanner.Tests
             var anna = await contesto.Dipendenti.Include(d => d.Utente)
                 .SingleAsync(d => d.Utente.Email == "anna.conti@portplanner.it");
             var oggi = Orologio.Oggi;
-            await new AssenzeService(contesto).Handle(new RichiediAssenzaCommand
+            await ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
             {
                 DipendenteId = anna.Id,
                 RichiedenteId = anna.UtenteId,

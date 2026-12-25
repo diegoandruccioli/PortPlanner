@@ -1,5 +1,5 @@
-@using PortPlanner.Domain
 @using PortPlanner.Services.Disponibilita
+@using PortPlanner.Services.Shared
 @model (Guid Id, bool Modifica)
 @{
     var preferenze = (PreferenzeSlotDTO)ViewData["Preferenze"];
@@ -9,7 +9,7 @@
 }
 <section class="card card-body mt-3">
     <h2 class="h5">Preferenze di slot</h2>
-    <form method="post" data-salvataggio-secondario asp-action="SalvaPreferenze" asp-route-id="@Model.Id">
+    <form method="post" data-salvataggio-secondario action="@Url.Action(MVC.Supervisore.Utenti.SalvaPreferenze(Model.Id, null))">
         <div class="d-flex flex-wrap gap-3">
             @foreach (var slot in Enum.GetValues<Slot>())
             {
@@ -26,12 +26,13 @@
 {
     <section class="card card-body mt-3">
         <h2 class="h5">Disponibilità settimanale</h2>
-        <form method="get" asp-action="@(Model.Modifica ? "Modifica" : "Dettaglio")" class="d-flex gap-2 mb-3">
+        <form method="get" action="@(Model.Modifica ? Url.Action(MVC.Supervisore.Utenti.Modifica()) : Url.Action(MVC.Supervisore.Utenti.Dettaglio()))" class="d-flex gap-2 mb-3">
             <input type="hidden" name="id" value="@Model.Id" />
             <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
             <button type="submit" class="btn btn-outline-secondary">Mostra</button>
         </form>
-        <form method="post" data-salvataggio-secondario asp-action="SalvaDisponibilita" asp-route-id="@Model.Id">
+        <form method="post" data-salvataggio-secondario action="@Url.Action(MVC.Supervisore.Utenti.SalvaDisponibilita())">
+            <input type="hidden" name="id" value="@Model.Id" />
             <input type="hidden" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
             @foreach (var giorno in disponibilita.Giorni)
             {

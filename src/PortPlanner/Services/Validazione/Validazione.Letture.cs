@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using PortPlanner.Domain;
 using PortPlanner.Services.Assenze;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Validazione
 {
@@ -42,7 +42,12 @@ namespace PortPlanner.Services.Validazione
                 .ToLookup(a => a.DipendenteId);
 
             return contratti.ToDictionary(c => c.Id,
-                c => new ValiditaPersona(c.DataInizioContratto, c.DataFineContratto, assenze[c.Id].ToList()));
+                c => new ValiditaPersona
+                {
+                    Inizio = c.DataInizioContratto,
+                    Fine = c.DataFineContratto,
+                    Assenze = assenze[c.Id].ToList()
+                });
         }
 
         private async Task<ValiditaPersona> Validita(Guid dipendenteId, DateOnly data) =>

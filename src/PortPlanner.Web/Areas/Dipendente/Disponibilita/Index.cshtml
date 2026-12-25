@@ -11,7 +11,7 @@
     <h2 class="visually-hidden" id="titoloDisponibilita">Disponibilità settimanale</h2>
     <nav class="pp-disponibilita-settimana" aria-label="Seleziona settimana">
         <a class="pp-disponibilita-freccia" aria-label="Settimana precedente"
-           href="@Url.Action(MVC.Dipendente.Disponibilita.ActionNames.Index, MVC.Dipendente.Disponibilita.Name, new { area = MVC.Dipendente.Name, inizioSettimana = Model.InizioSettimana.AddDays(-7) })">
+           href="@Url.Action(MVC.Dipendente.Disponibilita.Index(Model.InizioSettimana.AddDays(-7)))">
             <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         </a>
         <div class="pp-disponibilita-intestazione">
@@ -22,15 +22,14 @@
             }
         </div>
         <a class="pp-disponibilita-freccia" aria-label="Settimana successiva"
-           href="@Url.Action(MVC.Dipendente.Disponibilita.ActionNames.Index, MVC.Dipendente.Disponibilita.Name, new { area = MVC.Dipendente.Name, inizioSettimana = Model.InizioSettimana.AddDays(7) })">
+           href="@Url.Action(MVC.Dipendente.Disponibilita.Index(Model.InizioSettimana.AddDays(7)))">
             <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
         </a>
     </nav>
 
     <p class="small text-body-secondary mt-3 mb-2">Indica i giorni in cui puoi essere chiamato.</p>
 
-    <form asp-action="Salva" method="post">
-        @Html.AntiForgeryToken()
+    <form action="@Url.Action(MVC.Dipendente.Disponibilita.Salva())" method="post">
         <input type="hidden" name="InizioSettimana" value="@Model.InizioSettimana.ToString("yyyy-MM-dd")" />
         <div class="pp-disponibilita-giorni">
             @for (var i = 0; i < Model.Giorni.Count; i++)

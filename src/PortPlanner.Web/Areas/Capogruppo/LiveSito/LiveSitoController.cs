@@ -24,15 +24,31 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             var istante = Orologio.Adesso;
             var oggi = Orologio.OggiAl(istante);
-            var live = await _pianificazione.Query(new LiveSitoQuery(sitoId, oggi, istante, team));
+            var live = await _pianificazione.Query(new LiveSitoQuery
+            {
+                SitoId = sitoId,
+                Data = oggi,
+                Istante = istante,
+                TeamCheConsulta = team
+            });
             if (live == null)
                 return NotFound();
 
             Guid? gestita = live.BarcaId.HasValue
-                ? await _pianificazione.Query(new BarcaGestitaAlSitoQuery(sitoId, team, capo, oggi))
+                ? await _pianificazione.Query(new BarcaGestitaAlSitoQuery
+                {
+                    SitoId = sitoId,
+                    TeamId = team,
+                    CapogruppoId = capo,
+                    Oggi = oggi
+                })
                 : null;
-            ViewData["LiveSito"] = new LiveSitoViewModel(live, live.Turno?.Team.Id == team,
-                gestita == live.BarcaId ? gestita : null);
+            ViewData["LiveSito"] = new LiveSitoViewModel
+            {
+                Live = live,
+                IlTuoTeam = live.Turno?.Team.Id == team,
+                BarcaDaPianificare = gestita == live.BarcaId ? gestita : null
+            };
             return View("~/Areas/Capogruppo/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url, team));
         }
     }

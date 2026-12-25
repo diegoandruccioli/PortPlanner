@@ -2,7 +2,7 @@
 @using PortPlanner.Web.Infrastructure
 @model IdentitaViewModel
 @{
-    var area = ViewContext.RouteData.Values["area"] as string;
+    var area = Context.Request.RouteValues["area"] as string;
     var controller = ViewContext.RouteData.Values["controller"] as string;
     var avvisiNonLetti = ViewData["AvvisiNonLetti"] as int? ?? 0;
     var richiesteInAttesa = ViewData["RichiesteInAttesa"] as int? ?? 0;
@@ -26,16 +26,17 @@
                     <hr class="my-2 opacity-25" />
                     <div class="small text-uppercase fw-bold opacity-75 px-3 pb-1">@gruppo</div>
                 }
-                var attiva = area == Model.Profilo.ToString() && controller == voce.Controller;
+                var controllerVoce = voce.Azione.GetSg4ActionResult().RouteValueDictionary["controller"] as string;
+                var attiva = area == Model.Profilo.ToString() && controller == controllerVoce && voce.Ancora == null;
                 <a class="nav-link text-white d-flex align-items-center gap-3 @(attiva ? "active fw-bold" : "")"
                    aria-current="@(attiva ? "page" : null)"
-                   href="@Url.Action("Index", voce.Controller, new { area = Model.Profilo.ToString() })">
+                   href="@(Url.Action(voce.Azione) + (voce.Ancora != null ? "#" + voce.Ancora : ""))">
                     <i class="fa-solid @voce.Icona fa-fw" aria-hidden="true"></i>@voce.Testo
-                    @if (voce.Controller == "Richieste" && richiesteInAttesa > 0)
+                    @if (controllerVoce == "Richieste" && richiesteInAttesa > 0)
                     {
                         <span id="badgeRichieste" class="pp-sidebar-badge" aria-label="@richiesteInAttesa richieste in attesa">@richiesteInAttesa</span>
                     }
-                    @if (Model.Profilo == PortPlanner.Domain.Profilo.Capogruppo && voce.Controller == "Avvisi")
+                    @if (Model.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo && controllerVoce == "Avvisi")
                     {
                         <span id="badgeAvvisi" class="pp-sidebar-badge @(avvisiNonLetti > 0 ? "" : "d-none")">@avvisiNonLetti</span>
                     }
@@ -50,7 +51,7 @@
                     <span class="d-block fw-bold">@Model.NomeCompleto</span>
                     <span class="d-block">
                         <span>@Model.Profilo</span>
-                        @if (Model.Profilo == PortPlanner.Domain.Profilo.Capogruppo && Model.TeamNome != null)
+                        @if (Model.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo && Model.TeamNome != null)
                         {
                             <span>&middot; @Model.TeamNome</span>
                         }

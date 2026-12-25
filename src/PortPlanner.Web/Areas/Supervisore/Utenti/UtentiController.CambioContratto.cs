@@ -1,17 +1,16 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
+using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
     public partial class UtentiController
     {
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> CambiaContratto(
             Guid id,
             TipoContratto nuovoTipo,
@@ -20,9 +19,16 @@ namespace PortPlanner.Web.Areas.Supervisore
         {
             try
             {
-                var risultato = await _anagrafica.Handle(new CambiaContrattoCommand(
-                    id, nuovoTipo, oreSettimanali, versione,
-                    Orologio.Oggi, Orologio.Adesso, Identita.NomeCompleto));
+                var risultato = await _anagrafica.Handle(new CambiaContrattoCommand
+                {
+                    DipendenteId = id,
+                    NuovoTipo = nuovoTipo,
+                    OreSettimanali = oreSettimanali,
+                    Versione = versione,
+                    Oggi = Orologio.Oggi,
+                    Istante = Orologio.Adesso,
+                    Mittente = Identita.NomeCompleto
+                });
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
                 await PubblicaNotificheCambiate(id, Array.Empty<Guid>());
@@ -44,11 +50,10 @@ namespace PortPlanner.Web.Areas.Supervisore
                 TempData["ErroreLavoratore"] = ex.Message;
             }
 
-            return RedirectToAction(nameof(Dettaglio), new { id });
+            return RedirectToAction(Actions.Dettaglio(id, null));
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> AnnullaCambioContratto(Guid id)
         {
             if (TempData["ContrattoUndoId"] as string != ChiaveUndo(id)
@@ -58,8 +63,14 @@ namespace PortPlanner.Web.Areas.Supervisore
 
             try
             {
-                await _anagrafica.Handle(new AnnullaCambioContrattoCommand(
-                    id, snapshot, versione, Orologio.Oggi, Orologio.Adesso));
+                await _anagrafica.Handle(new AnnullaCambioContrattoCommand
+                {
+                    DipendenteId = id,
+                    Snapshot = snapshot,
+                    Versione = versione,
+                    Oggi = Orologio.Oggi,
+                    Istante = Orologio.Adesso
+                });
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
                 await PubblicaNotificheCambiate(id, Array.Empty<Guid>());
@@ -70,7 +81,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return Conflict(ex.Message);
             }
 
-            return RedirectToAction(nameof(Dettaglio), new { id });
+            return RedirectToAction(Actions.Dettaglio(id, null));
         }
     }
 }

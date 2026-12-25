@@ -2,8 +2,9 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using PortPlanner.Domain;
 using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.Shared;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -36,7 +37,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SalvaPreferenze(Guid id, Slot[] slot)
         {
             if (!ModelState.IsValid)
@@ -45,7 +45,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 await _disponibilita.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = id, Slot = slot.ToList() });
                 ImpostaMessaggioDisponibilita("Preferenze di slot aggiornate.");
-                return RedirectToAction(nameof(Dettaglio), new { id });
+                return RedirectToAction(Actions.Dettaglio(id, null));
             }
             catch (InvalidOperationException ex)
             {
@@ -54,7 +54,6 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public virtual async Task<IActionResult> SalvaDisponibilita(Guid id, DateOnly settimana, DateOnly[] disponibili)
         {
             if (!ModelState.IsValid || settimana != settimana.InizioSettimana() ||
@@ -78,7 +77,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     }).ToList()
                 });
                 ImpostaMessaggioDisponibilita("Disponibilità aggiornata.");
-                return RedirectToAction(nameof(Dettaglio), new { id, settimana });
+                return RedirectToAction(Actions.Dettaglio(id, settimana));
             }
             catch (InvalidOperationException ex)
             {
