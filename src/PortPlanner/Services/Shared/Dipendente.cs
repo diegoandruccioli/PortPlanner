@@ -46,6 +46,7 @@ namespace PortPlanner.Services.Shared
 
         // Un lavoratore sta in un solo team. Se è vuoto è senza team.
         public Guid? TeamId { get; set; }
+        [InverseProperty(nameof(Team.Membri))]
         public Team Team { get; set; }
 
         // Gli altri ruoli che può fare, oltre a quello principale.
