@@ -55,6 +55,11 @@ namespace PortPlanner.Tests
             decisa.DecisaIl = Istante.AddDays(-3);
             var assenza = Ferie(14, persona, supervisore.Id);
             var altraAssenza = Ferie(15, collega, supervisore.Id);
+            // Il decisore è un dato storico preesistente. Oggi il capogruppo non può decidere sulle assenze.
+            var assenzaConDecisoreStorico = Ferie(21, collega, persona.UtenteId);
+            assenzaConDecisoreStorico.Dal = Oggi.AddDays(-9);
+            assenzaConDecisoreStorico.Al = Oggi.AddDays(-8);
+            assenzaConDecisoreStorico.DecisaIl = Istante.AddDays(-10);
             var disponibilita = new DisponibilitaGiorno { Id = Id(16), Dipendente = esterno, Data = Oggi, Disponibile = true };
             if (!capogruppo)
             {
@@ -69,7 +74,7 @@ namespace PortPlanner.Tests
             seed.Richieste.AddRange(accettata, pendente);
             if (capogruppo)
                 seed.Richieste.AddRange(inviata, ricevuta, decisa);
-            seed.Assenze.AddRange(assenza, altraAssenza);
+            seed.Assenze.AddRange(assenza, altraAssenza, assenzaConDecisoreStorico);
             seed.DisponibilitaGiorni.Add(disponibilita);
             seed.PreferenzeSlot.Add(new PreferenzaSlot { Id = Id(17), Dipendente = persona, Slot = Slot.Dalle6Alle12 });
             seed.Notifiche.Add(new Notifica { Id = Id(18), Dipendente = persona, Titolo = "Ferie approvate" });
@@ -78,7 +83,11 @@ namespace PortPlanner.Tests
             await seed.SaveChangesAsync();
             var storicoTurno = StatoTurno(turno);
             var storicoCollega = StatoPersona(lavoroCollega);
-            var storicoAssenza = (altraAssenza.DipendenteId, altraAssenza.DecisoreId, altraAssenza.Stato, altraAssenza.Dal, altraAssenza.Al, altraAssenza.DecisaIl);
+            var assenzeDaConservare = await seed.Assenze.AsNoTracking()
+                .Where(a => a.DipendenteId != persona.Id && a.Id != assenzaConDecisoreStorico.Id)
+                .OrderBy(a => a.Id).ToListAsync();
+            var assenzaStoricaAttesa = StatoAssenzaPersistita(assenzaConDecisoreStorico);
+            assenzaStoricaAttesa.DecisoreId = null;
             var storicoAccettata = DatiRichiesta(accettata);
             var storicoDecisa = DatiRichiesta(decisa);
 
@@ -102,9 +111,11 @@ namespace PortPlanner.Tests
             Assert.Null(teamRimasto.DataArchiviazione);
             Assert.Equal(collega.Id, teamRimasto.CapogruppoId);
             Assert.Equal(collega.Id, Assert.Single(teamRimasto.Membri).Id);
-            var assenzaRimasta = await lettura.Assenze.SingleAsync(a => a.Id == altraAssenza.Id);
-            Assert.Equal(storicoAssenza, (assenzaRimasta.DipendenteId, assenzaRimasta.DecisoreId, assenzaRimasta.Stato,
-                assenzaRimasta.Dal, assenzaRimasta.Al, assenzaRimasta.DecisaIl));
+            var assenzaStoricaRimasta = await lettura.Assenze.SingleAsync(a => a.Id == assenzaConDecisoreStorico.Id);
+            Assert.Equal(assenzaStoricaAttesa, StatoAssenzaPersistita(assenzaStoricaRimasta));
+            var altreAssenzePersistite = await lettura.Assenze.AsNoTracking()
+                .Where(a => a.Id != assenzaConDecisoreStorico.Id).OrderBy(a => a.Id).ToListAsync();
+            Assert.Equal(assenzeDaConservare.Select(StatoAssenzaPersistita), altreAssenzePersistite.Select(StatoAssenzaPersistita));
 
             var accettataRimasta = await lettura.Richieste.SingleAsync(r => r.Id == accettata.Id);
             Assert.Equal(storicoAccettata, DatiRichiesta(accettataRimasta));
@@ -385,6 +396,10 @@ namespace PortPlanner.Tests
             Id = Id(numero), DipendenteId = persona.Id, DecisoreId = decisore, Tipo = TipoAssenza.Ferie,
             Stato = StatoAssenza.Approvata, Dal = Oggi.AddDays(-5), Al = Oggi.AddDays(-4), DecisaIl = Istante.AddDays(-6)
         };
+
+        private static (Guid Id, Guid DipendenteId, Guid? DecisoreId, TipoAssenza Tipo, DateOnly Dal, DateOnly Al,
+            string Motivo, StatoAssenza Stato, string MotivoRifiuto, DateTimeOffset? DecisaIl) StatoAssenzaPersistita(Assenza a) =>
+            (a.Id, a.DipendenteId, a.DecisoreId, a.Tipo, a.Dal, a.Al, a.Motivo, a.Stato, a.MotivoRifiuto, a.DecisaIl);
 
         private static (Guid, Guid, Guid, DateOnly, Slot, OrigineAssegnazione) StatoTurno(AssegnazioneTeam a) =>
             (a.Id, a.TeamId, a.BarcaId, a.Data, a.Slot, a.Origine);
