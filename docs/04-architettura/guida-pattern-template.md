@@ -172,7 +172,7 @@ catch (LoginException e) { ModelState.AddModelError(LoginErrorModelStateKey, e.M
 
 ## 5. Entità e `DbContext`
 
-**Che cosa fa.** Un'entità per file, nella cartella del servizio a cui appartiene; il `DbContext` ha un `DbSet` per entità e basta.
+**Che cosa fa.** Ogni entità ha un file nella cartella del gruppo a cui appartiene. Il `DbContext` espone un `DbSet` per entità e usa le convenzioni di EF e le annotazioni.
 
 **Template** (`Services/Shared/User.cs:9-36`, `_TemplateDbContext.cs:7-19`):
 ```csharp
@@ -187,20 +187,13 @@ public class TemplateDbContext : DbContext {
 ```
 `Guid Id` con `[Key]` e `[DatabaseGenerated]`, solo proprietà, l'unica logica è un metodo sull'entità. Nessuna relazione scritta, nessun indice, nessun `[Required]`/`[MaxLength]`.
 
-**Da noi.**
-- Oggi: entità ed enum in `Services/<Gruppo>/` (`namespace PortPlanner.Services.<Gruppo>`, le condivise in `Services/Shared/`), `DbContext` con 15 configurazioni Fluent (11 `DeleteBehavior.Restrict`) e logica (`ScollegaRichiesteDaAssegnazioni`).
-- Dopo:
-  ```csharp
-  namespace PortPlanner.Services.Shared;     // file Services/Shared/Team.cs
-  public class Team { /* un'entità per file */ }
+**Prima della #228.** I 17 `DbSet` erano distribuiti in sette file per funzione. `OnModelCreating` caricava 15 configurazioni Fluent da sette file, con 11 relazioni `Restrict`, 11 `Cascade` e quattro `SetNull`.
 
-  public partial class PortPlannerDbContext : DbContext
-  {
-      public DbSet<Team> Team { get; set; }   // solo DbSet, nessuna configurazione Fluent
-  }
-  ```
-- **Conseguenza da gestire.** Le 11 `Restrict` oggi impediscono di cancellare un dipendente o un team con storico. Senza, EF InMemory applica il cascade di default alle relazioni obbligatorie: cancellare un team potrebbe portarsi via slot e assegnazioni **senza errori**. Prima di toglierle si scrivono test sulle cancellazioni (cosa succede cancellando un team, una barca, un dipendente con turni) e il controllo passa nei servizi.
-- Enum, `DateOnly` e chiavi composite possono richiedere un'annotazione: si controlla con i test del modello (`ModelloAnagraficaTests`, `ModelloPianificazioneTests`).
+**Con la #228.** Tutti i 17 `DbSet` sono in `Services/_PortPlannerDbContext.cs`, senza `OnModelCreating`. Le 26 relazioni mantengono le stesse FK e la stessa obbligatorietà. `[InverseProperty(nameof(Team.Membri))]` collega `Dipendente.Team` ai membri, mentre `[ForeignKey(nameof(CapogruppoId))]` identifica la FK di `Team.Capogruppo`. Il contesto resta `partial`. `Richieste.DbContext.cs` conserva `ScollegaRichiesteDaAssegnazioni` fino alla #229 e `Richieste.EliminazioneLavoratore.cs` conserva gli helper già presenti per l'eliminazione.
+
+- EF usa `Cascade` per le 15 FK obbligatorie e `ClientSetNull` per le 11 opzionali. Gli otto test della #223 passano con entrambi i modelli. Verificano, tra l'altro, l'archiviazione selettiva degli slot, lo scollegamento esplicito, la conservazione dello storico e le protezioni dell'Undo.
+- I servizi continuano a controllare i duplicati nei giorni di disponibilità e nelle preferenze, a cercare il turno per barca, data e slot prima della scrittura serializzata e a validare i testi di avvisi e notifiche. I tre indici univoci espliciti e i vincoli Fluent sui testi sono rimossi. InMemory applicava l'obbligatorietà del titolo, mentre le lunghezze massime e gli indici univoci non venivano fatti rispettare dal provider.
+- `Richiesta.AssegnazionePersona` passa da uno-a-uno a molti-a-uno e perde l'indice univoco convenzionale. L'accettazione associa una nuova assegnazione e i ripristini controllano i collegamenti già esistenti. Resta aperto il caso di più ricollegamenti alla stessa assegnazione prima del salvataggio, perché il controllo sullo store non vede le modifiche ancora nel contesto.
 
 **Non copiare.** D-04: il seed nel costruttore del `DbContext`. Il seed (`DataGenerator`) gira una volta all'avvio, non a ogni richiesta. Ogni entità nuova va aggiunta al seed, altrimenti la demo parte vuota.
 
