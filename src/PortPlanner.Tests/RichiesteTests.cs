@@ -809,6 +809,36 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Ripristina_slot_non_collega_due_richieste_alla_stessa_assegnazione()
+        {
+            using var ambiente = new Ambiente();
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
+            var ids = new List<Guid>();
+            for (var i = 0; i < 2; i++)
+            {
+                var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
+                await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
+                ids.AddRange(await servizio.Handle(new AnnullaRichiesteSlotCommand
+                {
+                    BarcaId = ambiente.Barca.Id,
+                    Data = DataRichiesta,
+                    Slot = SlotRichiesto,
+                    TeamRichiedenteId = ambiente.TeamRichiedente.Id
+                }));
+                ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
+                await ambiente.Db.SaveChangesAsync();
+            }
+            await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(
+                new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = PrimaDelloSlot }));
+
+            Assert.Equal(2, ids.Distinct().Count());
+            Assert.Equal(0, await ambiente.Db.Richieste.AsNoTracking()
+                .CountAsync(r => r.AssegnazionePersonaId != null));
+        }
+
+        [Fact]
         public async Task Ripristina_slot_riapre_le_annullate_solo_se_lo_slot_non_e_iniziato()
         {
             using var ambiente = new Ambiente();

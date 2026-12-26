@@ -483,9 +483,8 @@ namespace PortPlanner.Services.Richieste
                 if (assegnazionePersona == null)
                     continue;
 
-                var giaCollegata = turnoDaSalvare != null
-                    ? richieste.Any(r => r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id)
-                    : await _dbContext.Richieste.AnyAsync(r =>
+                var giaCollegata = richieste.Any(r => r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id)
+                    || await _dbContext.Richieste.AnyAsync(r =>
                         r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id);
                 if (giaCollegata)
                     throw new InvalidOperationException("L'assegnazione della persona è già collegata a un'altra richiesta.");
