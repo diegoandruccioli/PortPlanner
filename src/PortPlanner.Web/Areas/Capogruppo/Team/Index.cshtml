@@ -1,15 +1,16 @@
 @using PortPlanner.Services.GestioneTeam
+@using PortPlanner.Web.Areas.Capogruppo
 @using PortPlanner.Web.Areas
 @using PortPlanner.Services.Shared
 @using PortPlanner.Infrastructure
-@model TeamCapogruppoDTO
+@model TeamCapogruppoIndexViewModel
 @{
     ViewData["Title"] = "Il mio team";
 }
 
 <h1 class="h4 mb-4">Il mio team</h1>
 
-@if (Model == null)
+@if (Model.Team == null)
 {
     <div class="card">
         <div class="card-body text-center py-5">
@@ -21,9 +22,10 @@
 }
 
 @{
-    var perRuolo = Model.Membri.ToLookup(m => m.RuoloPrincipale);
-    var capogruppo = Model.Membri.Single(m => m.IsCapogruppo);
-    IReadOnlyList<string> anomalie = Model.Membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({m.Nome})")).ToArray();
+    var team = Model.Team;
+    var perRuolo = team.Membri.ToLookup(m => m.RuoloPrincipale);
+    var capogruppo = team.Membri.Single(m => m.IsCapogruppo);
+    IReadOnlyList<string> anomalie = team.Membri.SelectMany(m => m.Anomalie.Select(a => $"{a} ({m.Nome})")).ToArray();
     var riepilogoAnomalie = ("Anomalie", anomalie);
 }
 
@@ -32,9 +34,9 @@
         <section class="card">
             <div class="card-header bg-body"><h2 class="h6 mb-0">Composizione</h2></div>
             <div class="card-body">
-                <p class="fw-semibold mb-1">@Model.Nome</p>
-                <p class="small mb-2">Capogruppo: @Model.Capogruppo</p>
-                <partial name="_ComposizioneTeam" model="(Model.Membri.Count, perRuolo[Ruolo.Gruista].Count(), perRuolo[Ruolo.Muletista].Count(), perRuolo[Ruolo.Operaio].Count())" />
+                <p class="fw-semibold mb-1">@team.Nome</p>
+                <p class="small mb-2">Capogruppo: @team.Capogruppo</p>
+                <partial name="_ComposizioneTeam" model="(team.Membri.Count, perRuolo[Ruolo.Gruista].Count(), perRuolo[Ruolo.Muletista].Count(), perRuolo[Ruolo.Operaio].Count())" />
             </div>
         </section>
     </aside>
@@ -42,14 +44,14 @@
     <section class="col-12 col-lg-8" aria-label="Dettaglio team">
         <article class="card">
             <div class="card-header bg-body d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <h2 class="h5 mb-0">@Model.Nome</h2>
+                <h2 class="h5 mb-0">@team.Nome</h2>
                 @if (anomalie.Count > 0)
                 {
                     <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Anomalia</span>
                 }
             </div>
             <div class="card-body">
-                <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @Model.Capogruppo
+                <p><i class="fa-solid fa-star text-primary me-2" aria-hidden="true"></i><strong>Capogruppo:</strong> @team.Capogruppo
                     @if (capogruppo.Assenza is { } assenzaCapogruppo)
                     {
                         <partial name="_AssenzaTeam" model="assenzaCapogruppo" />
@@ -57,8 +59,8 @@
                 </p>
                 <partial name="_AnomalieTeam" model="riepilogoAnomalie" />
                 <p class="small text-body-secondary">
-                    Ore della settimana (@Model.Oggi.InizioSettimana().GiornoMese() – @Model.Oggi.FineSettimana().GiornoMese())
-                    · Assenze di oggi (@Model.Oggi.GiornoMese())
+                    Ore della settimana (@team.Oggi.InizioSettimana().GiornoMese() – @team.Oggi.FineSettimana().GiornoMese())
+                    · Assenze di oggi (@team.Oggi.GiornoMese())
                 </p>
                 @foreach (var ruolo in Enum.GetValues<Ruolo>())
                 {

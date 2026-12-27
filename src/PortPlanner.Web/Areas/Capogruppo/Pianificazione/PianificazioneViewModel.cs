@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Newtonsoft.Json;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Areas.Supervisore;
 using PortPlanner.Web.Infrastructure;
@@ -28,6 +29,10 @@ namespace PortPlanner.Web.Areas.Capogruppo
         private static readonly DateOnly Minimo = new(2000, 1, 1);
         private static readonly DateOnly Massimo = new(2100, 1, 1);
 
+        // Il primo giorno chiesto nell'indirizzo, così com'è arrivato.
+        [JsonIgnore]
+        public string Dal { get; set; }
+
         public string Periodo { get; set; }
         public List<ColonnaGrigliaViewModel> Colonne { get; set; }
         public List<SitoPianificazioneViewModel> Siti { get; set; }
@@ -44,31 +49,38 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 ? data
                 : oggi;
 
-        public static PianificazioneViewModel Crea(PianificazioneCapogruppoDTO pianificazione, DateOnly oggi,
+        public PianificazioneCapogruppoQuery ToPianificazioneCapogruppoQuery(Guid teamId, DateOnly oggi, DateTimeOffset istante) =>
+            new()
+            {
+                TeamId = teamId,
+                Da = Inizio(Dal, oggi),
+                Giorni = GrigliaViewModel.GiorniPianificazione,
+                Istante = istante,
+                ConAnomalie = true
+            };
+
+        public void SetPianificazione(PianificazioneCapogruppoDTO pianificazione, DateOnly oggi,
             string nomeTeam, IndirizziPianificazione indirizzi)
         {
             var inizio = pianificazione.Giorni[0];
             var giorni = new GrigliaDTO { Giorni = pianificazione.Giorni };
 
-            return new PianificazioneViewModel
+            Periodo = GrigliaViewModel.Periodo(giorni);
+            Colonne = GrigliaViewModel.Colonne(giorni, oggi);
+            Siti = pianificazione.Siti.Select(sito => new SitoPianificazioneViewModel
             {
-                Periodo = GrigliaViewModel.Periodo(giorni),
-                Colonne = GrigliaViewModel.Colonne(giorni, oggi),
-                Siti = pianificazione.Siti.Select(sito => new SitoPianificazioneViewModel
+                Nome = sito.Nome,
+                Barre = sito.Barche.Select(barca => (BarraGrigliaViewModel)BarraCapogruppoViewModel.Crea(
+                    barca, sito.Giorni.Select(g => g.BarcaId).ToList(), indirizzi.Barca)).ToList(),
+                Righe = Enum.GetValues<Slot>().Select(slot => new RigaSlotViewModel
                 {
-                    Nome = sito.Nome,
-                    Barre = sito.Barche.Select(barca => (BarraGrigliaViewModel)BarraCapogruppoViewModel.Crea(
-                        barca, sito.Giorni.Select(g => g.BarcaId).ToList(), indirizzi.Barca)).ToList(),
-                    Righe = Enum.GetValues<Slot>().Select(slot => new RigaSlotViewModel
-                    {
-                        Orario = GrigliaViewModel.Fascia(slot),
-                        Celle = sito.Giorni.Select(giorno => (CellaSlotViewModel)Cella(sito, giorno, slot, nomeTeam, indirizzi)).ToList()
-                    }).ToList()
-                }).ToList(),
-                Precedente = indirizzi.Periodo(inizio.AddDays(-GrigliaViewModel.GiorniPianificazione)),
-                Successivo = indirizzi.Periodo(inizio.AddDays(GrigliaViewModel.GiorniPianificazione)),
-                Oggi = inizio == oggi ? null : indirizzi.Periodo(oggi)
-            };
+                    Orario = GrigliaViewModel.Fascia(slot),
+                    Celle = sito.Giorni.Select(giorno => (CellaSlotViewModel)Cella(sito, giorno, slot, nomeTeam, indirizzi)).ToList()
+                }).ToList()
+            }).ToList();
+            Precedente = indirizzi.Periodo(inizio.AddDays(-GrigliaViewModel.GiorniPianificazione));
+            Successivo = indirizzi.Periodo(inizio.AddDays(GrigliaViewModel.GiorniPianificazione));
+            Oggi = inizio == oggi ? null : indirizzi.Periodo(oggi);
         }
 
         private static CellaPianificazioneViewModel Cella(SitoPianificazioneCapogruppoDTO sito, GiornoPianificazioneCapogruppoDTO giorno,

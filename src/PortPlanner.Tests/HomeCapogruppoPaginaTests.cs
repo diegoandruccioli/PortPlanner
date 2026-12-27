@@ -80,7 +80,8 @@ namespace PortPlanner.Tests
         [Fact]
         public void Solo_la_barca_gestita_si_apre_e_le_altre_sono_grigie()
         {
-            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = new HomeIndexViewModel();
+            pagina.SetHome(Home(), Indirizzi);
 
             var gestita = (BarraCapogruppoViewModel)pagina.Griglia.Righe[0].Barre.Single();
             var altra = (BarraCapogruppoViewModel)pagina.Griglia.Righe[1].Barre.Single();
@@ -93,7 +94,8 @@ namespace PortPlanner.Tests
         [Fact]
         public void Ogni_segmento_apre_la_sua_pagina_e_ha_un_testo()
         {
-            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = new HomeIndexViewModel();
+            pagina.SetHome(Home(), Indirizzi);
 
             var segmenti = Cella(pagina, 0).Segmenti;
 
@@ -106,7 +108,8 @@ namespace PortPlanner.Tests
         [Fact]
         public void Senza_turni_i_riquadri_restano_vuoti()
         {
-            var pagina = HomeIndexViewModel.Crea(Home(), Indirizzi);
+            var pagina = new HomeIndexViewModel();
+            pagina.SetHome(Home(), Indirizzi);
 
             Assert.Null(pagina.ProssimoTurno);
             Assert.Null(pagina.AdessoInTurno);
@@ -147,7 +150,8 @@ namespace PortPlanner.Tests
                 }
             };
 
-            var pagina = HomeIndexViewModel.Crea(home, Indirizzi);
+            var pagina = new HomeIndexViewModel();
+            pagina.SetHome(home, Indirizzi);
 
             Assert.Equal("Gio 19 nov · 12 – 18 · Barca A · Sito 1, Barca B · Sito 2", pagina.ProssimoTurno);
             var daPianificare = pagina.DaPianificare.Single();

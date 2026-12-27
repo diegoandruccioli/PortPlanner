@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using PortPlanner.Web.Areas.Capogruppo;
 
 namespace PortPlanner.Web.Infrastructure
 {
@@ -15,7 +16,7 @@ namespace PortPlanner.Web.Infrastructure
 
             var dal = Provenienza.PeriodoPianificazione(richiesta);
 
-            return (url.Action(MVC.Capogruppo.Pianificazione.Index(dal)), "Pianificazione");
+            return (url.Action(MVC.Capogruppo.Pianificazione.Index().AddRouteValue(PianificazioneViewModel.ParametroPeriodo, dal)), "Pianificazione");
         }
     }
 }

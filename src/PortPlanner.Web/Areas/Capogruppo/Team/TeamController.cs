@@ -17,17 +17,19 @@ namespace PortPlanner.Web.Areas.Capogruppo
         [HttpGet]
         public virtual async Task<IActionResult> Index()
         {
+            var model = new TeamCapogruppoIndexViewModel();
             if (Identita.TeamId is not { } teamId || Identita.DipendenteId is not { } capogruppoId)
-                return View();
+                return View(model);
 
             var istante = Orologio.Adesso;
-            return View(await _team.Query(new TeamCapogruppoQuery
+            model.SetTeam(await _team.Query(new TeamCapogruppoQuery
             {
                 TeamId = teamId,
                 CapogruppoId = capogruppoId,
                 Oggi = Orologio.OggiAl(istante),
                 Istante = istante
             }));
+            return View(model);
         }
     }
 }

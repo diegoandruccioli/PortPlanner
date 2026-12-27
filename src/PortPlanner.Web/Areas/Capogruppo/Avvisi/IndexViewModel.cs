@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Web.Infrastructure;
 
@@ -8,10 +9,30 @@ namespace PortPlanner.Web.Areas.Capogruppo.Avvisi
     public class IndexViewModel
     {
         public DateOnly Oggi { get; set; }
-        public bool SoloNonLetti { get; set; }
+        public string Filtro { get; set; }
+        public bool SoloNonLetti => string.Equals(Filtro, "non-letti", StringComparison.OrdinalIgnoreCase);
         public int TotaleNonLetti { get; set; }
         public int TotaleTutti { get; set; }
         public List<AvvisoCardViewModel> Avvisi { get; set; } = new();
+
+        // I due conteggi vogliono tutti gli avvisi: il filtro si applica dopo.
+        public AvvisiQuery ToAvvisiQuery(Guid capogruppoId) => new() { CapogruppoId = capogruppoId };
+
+        public void SetAvvisi(List<AvvisoDTO> avvisi, DateOnly oggi, Func<string, Guid?> leggiBarcaId)
+        {
+            var nonLetti = avvisi.Where(avviso => !avviso.Letto).ToList();
+
+            Oggi = oggi;
+            TotaleNonLetti = nonLetti.Count;
+            TotaleTutti = avvisi.Count;
+            Avvisi = (SoloNonLetti ? nonLetti : avvisi)
+                .Select(avviso => new AvvisoCardViewModel
+                {
+                    Avviso = avviso,
+                    VediBarca = leggiBarcaId(avviso.Link).HasValue
+                })
+                .ToList();
+        }
 
         public string FormattaIstante(DateTimeOffset istante) => istante.FormattaIstante(Oggi);
 

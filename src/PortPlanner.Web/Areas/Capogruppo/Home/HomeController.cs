@@ -47,7 +47,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 Giorni = GiorniDellaGriglia
             });
 
-            var modello = HomeIndexViewModel.Crea(home, new IndirizziHome
+            var modello = new HomeIndexViewModel();
+            modello.SetHome(home, new IndirizziHome
             {
                 Sito = sitoId => url.Action(MVC.Capogruppo.LiveSito.Index(sitoId)),
                 Barca = barcaId => url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId, null, null)),

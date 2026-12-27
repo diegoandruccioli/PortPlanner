@@ -17,6 +17,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
     }
 
     // La Live home del capogruppo: Vista Live, riquadri e griglia con la programmazione del suo team.
+    [TypeScriptModule("Capogruppo.Home.Server")]
     public class HomeIndexViewModel
     {
         private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
@@ -33,33 +34,30 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
         public List<DaPianificareViewModel> DaPianificare { get; set; }
 
-        public static HomeIndexViewModel Crea(HomeCapogruppoDTO home, IndirizziHome indirizzi)
+        public void SetHome(HomeCapogruppoDTO home, IndirizziHome indirizzi)
         {
             var oggi = home.Giorni[0];
 
-            return new HomeIndexViewModel
+            SitiAdesso = home.Siti.Select(sito => new SitoAdessoViewModel
             {
-                SitiAdesso = home.Siti.Select(sito => new SitoAdessoViewModel
-                {
-                    Sito = sito.Nome,
-                    Barca = sito.Barche.SingleOrDefault(b => b.Id == sito.Giorni[0].BarcaId)?.Nome,
-                    Url = indirizzi.Sito(sito.Id),
-                    Evidenziata = sito.TeamAlLavoroAdesso,
-                    Etichetta = sito.TeamAlLavoroAdesso ? "Il tuo team" : null
-                }).ToList(),
-                Griglia = Periodo(home, oggi, indirizzi),
-                ProssimoTurno = home.ProssimoTurno is { } prossimo
-                    ? $"{GiornoCompleto(prossimo.Data)} · {Orario(prossimo.Slot)} · {Posti(prossimo)}"
-                    : null,
-                AdessoInTurno = home.AdessoInTurno is { } adesso
-                    ? $"{Posti(adesso)} ({Orario(adesso.Slot)})"
-                    : null,
-                DaPianificare = home.DaPianificare.Select(d => new DaPianificareViewModel
-                {
-                    Testo = $"{d.Barca} · {d.SlotDaScegliere} slot da scegliere",
-                    Url = indirizzi.Barca(d.BarcaId)
-                }).ToList()
-            };
+                Sito = sito.Nome,
+                Barca = sito.Barche.SingleOrDefault(b => b.Id == sito.Giorni[0].BarcaId)?.Nome,
+                Url = indirizzi.Sito(sito.Id),
+                Evidenziata = sito.TeamAlLavoroAdesso,
+                Etichetta = sito.TeamAlLavoroAdesso ? "Il tuo team" : null
+            }).ToList();
+            Griglia = Periodo(home, oggi, indirizzi);
+            ProssimoTurno = home.ProssimoTurno is { } prossimo
+                ? $"{GiornoCompleto(prossimo.Data)} · {Orario(prossimo.Slot)} · {Posti(prossimo)}"
+                : null;
+            AdessoInTurno = home.AdessoInTurno is { } adesso
+                ? $"{Posti(adesso)} ({Orario(adesso.Slot)})"
+                : null;
+            DaPianificare = home.DaPianificare.Select(d => new DaPianificareViewModel
+            {
+                Testo = $"{d.Barca} · {d.SlotDaScegliere} slot da scegliere",
+                Url = indirizzi.Barca(d.BarcaId)
+            }).ToList();
         }
 
         // Per esempio "Gio 19 nov".
@@ -140,12 +138,14 @@ namespace PortPlanner.Web.Areas.Capogruppo
         public string ToJson() => JsonPerPagina.Serializza(this);
     }
 
+    [TypeScriptModule("Capogruppo.Home.Server")]
     public class DaPianificareViewModel
     {
         public string Testo { get; set; }
         public string Url { get; set; }
     }
 
+    [TypeScriptModule("Capogruppo.Home.Server")]
     public class SitoAdessoViewModel
     {
         public string Sito { get; set; }
