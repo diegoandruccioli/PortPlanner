@@ -16,7 +16,7 @@ namespace PortPlanner.Web.Areas.Dipendente.Disponibilita
         public string Iniziali { get; set; }
         public DateOnly Oggi { get; set; }
         public DateOnly InizioSettimana { get; set; }
-        public List<DisponibilitaGiornoDTO> Giorni { get; set; } = new();
+        public List<GiornoViewModel> Giorni { get; set; } = new();
 
         public int GiorniDisponibili => Giorni.Count(g => g.Disponibile);
 
@@ -28,5 +28,46 @@ namespace PortPlanner.Web.Areas.Dipendente.Disponibilita
 
         public string EtichettaGiorno(DateOnly data) =>
             data.ToString("ddd dd", CulturaItaliana).ToUpperInvariant();
+
+        public void SetSettimana(DisponibilitaSettimanaDTO settimana)
+        {
+            InizioSettimana = settimana.InizioSettimana;
+            Giorni = settimana.Giorni.Select(g => new GiornoViewModel(g)).ToList();
+        }
+
+        public SalvaDisponibilitaCommand ToSalvaDisponibilitaCommand(Guid dipendenteId, DateOnly oggi) => new()
+        {
+            DipendenteId = dipendenteId,
+            InizioSettimana = InizioSettimana,
+            Oggi = oggi,
+            Giorni = Giorni.Select(g => new DisponibilitaGiornoDTO
+            {
+                Data = g.Data,
+                Disponibile = g.Disponibile
+            }).ToList()
+        };
+    }
+
+    // Riga di un giorno nel form della disponibilità.
+    public class GiornoViewModel
+    {
+        public GiornoViewModel()
+        {
+        }
+
+        public GiornoViewModel(DisponibilitaGiornoDTO giorno)
+        {
+            Data = giorno.Data;
+            Disponibile = giorno.Disponibile;
+            HaTurno = giorno.HaTurno;
+            HaAssenzaApprovata = giorno.HaAssenzaApprovata;
+            GiornoPassato = giorno.GiornoPassato;
+        }
+
+        public DateOnly Data { get; set; }
+        public bool Disponibile { get; set; }
+        public bool HaTurno { get; set; }
+        public bool HaAssenzaApprovata { get; set; }
+        public bool GiornoPassato { get; set; }
     }
 }

@@ -52,14 +52,14 @@ namespace PortPlanner.Web.Areas.Dipendente
             });
 
             ViewData["Title"] = "Disponibilità";
-            return View(new DisponibilitaViewModel
+            var model = new DisponibilitaViewModel
             {
                 NomeCompleto = Identita.NomeCompleto,
                 Iniziali = Identita.Iniziali,
-                Oggi = oggi,
-                InizioSettimana = settimana.InizioSettimana,
-                Giorni = settimana.Giorni
-            });
+                Oggi = oggi
+            };
+            model.SetSettimana(settimana);
+            return View(model);
         }
 
         [HttpPost]
@@ -84,13 +84,7 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             try
             {
-                var salvata = await _disponibilita.Handle(new SalvaDisponibilitaCommand
-                {
-                    DipendenteId = dipendenteId,
-                    InizioSettimana = model.InizioSettimana,
-                    Oggi = oggi,
-                    Giorni = model.Giorni
-                });
+                var salvata = await _disponibilita.Handle(model.ToSalvaDisponibilitaCommand(dipendenteId, oggi));
                 TempData[SnapshotDisponibilitaTempDataKey] = JsonSerializer.Serialize(salvata.Snapshot);
             }
             catch (InvalidOperationException ex)

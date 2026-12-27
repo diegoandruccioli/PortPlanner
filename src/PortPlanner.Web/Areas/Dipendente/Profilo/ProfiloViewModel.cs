@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Linq;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Anagrafica;
+using PortPlanner.Services.Disponibilita;
 using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Dipendente.Profilo
@@ -73,9 +76,17 @@ namespace PortPlanner.Web.Areas.Dipendente.Profilo
 
     public class PreferenzeViewModel
     {
+        [Display(Name = "Slot preferiti")]
         public List<Slot> Slot { get; set; } = new();
+
         public string NomeCompleto { get; set; } = string.Empty;
         public string Iniziali { get; set; } = string.Empty;
         public bool AChiamata { get; set; }
+
+        public SalvaPreferenzeSlotCommand ToSalvaPreferenzeSlotCommand(Guid dipendenteId) => new()
+        {
+            DipendenteId = dipendenteId,
+            Slot = Slot
+        };
     }
 }

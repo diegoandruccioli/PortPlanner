@@ -92,11 +92,8 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             try
             {
-                var salvate = await _disponibilita.Handle(new SalvaPreferenzeSlotCommand
-                {
-                    DipendenteId = Identita.DipendenteId.Value,
-                    Slot = model.Slot
-                });
+                var salvate = await _disponibilita.Handle(
+                    model.ToSalvaPreferenzeSlotCommand(Identita.DipendenteId.Value));
                 TempData[SnapshotPreferenzeTempDataKey] = JsonSerializer.Serialize(salvate.Snapshot);
             }
             catch (InvalidOperationException ex)

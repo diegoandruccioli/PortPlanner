@@ -1,12 +1,11 @@
 @using System.Globalization
-@using PortPlanner.Web.Areas.Dipendente.Assenze
 @using PortPlanner.Services.Shared
 @model PortPlanner.Web.Areas.Capogruppo.IndexViewModel
 @{
     ViewData["Title"] = "Per me";
     var cultura = CultureInfo.GetCultureInfo("it-IT");
     var profilo = Model.Profilo.Dati;
-    var richiesta = (RichiediAssenzaViewModel)ViewData["RichiediAssenza"];
+    var richiesta = Model.Richiesta;
 }
 
 <div class="d-flex flex-column gap-4">

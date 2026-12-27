@@ -55,14 +55,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (profilo == null)
                 return NotFound();
 
-            var tipoValido = Enum.TryParse<TipoAssenza>(tipo, out var tipoParsed) && Enum.IsDefined(tipoParsed);
-            var richiesta = new RichiediAssenzaViewModel
-            {
-                Dal = dal,
-                Al = al,
-                Tipo = tipoValido ? tipoParsed : null,
-                Motivo = TempData["MotivoRichiestaAssenza"] as string ?? string.Empty
-            };
+            var richiesta = new RichiediAssenzaViewModel();
+            richiesta.SetRichiesta(dal, al, tipo, TempData["MotivoRichiestaAssenza"] as string);
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "Le date inserite non sono valide.", 6000);
@@ -75,12 +69,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 }
                 else
                 {
-                    var turniCoinvolti = await _assenze.Query(new TurniCoinvoltiAssenzaQuery
-                    {
-                        DipendenteId = dipendenteId,
-                        Dal = dal.Value,
-                        Al = al.Value
-                    });
+                    var turniCoinvolti = await _assenze.Query(
+                        richiesta.ToTurniCoinvoltiAssenzaQuery(dipendenteId));
                     richiesta.TurniCoinvolti = turniCoinvolti.Count;
                 }
             }
@@ -91,7 +81,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             });
             var model = IndexViewModel.Crea(turni, profilo, Identita.Iniziali);
             model.Assenze = assenze;
-            ViewData["RichiediAssenza"] = richiesta;
+            model.Richiesta = richiesta;
             ViewData["RichiediAssenzaAction"] = Url.Action(Actions.RichiediAssenza(null));
             return View(model);
         }
@@ -111,16 +101,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             try
             {
-                await _assenze.Handle(new RichiediAssenzaCommand
-                {
-                    DipendenteId = dipendenteId,
-                    Tipo = model.Tipo.Value,
-                    Dal = model.Dal.Value,
-                    Al = model.Al.Value,
-                    Motivo = model.Motivo,
-                    RichiedenteId = UtenteId,
-                    Istante = Orologio.Adesso
-                });
+                await _assenze.Handle(model.ToRichiediAssenzaCommand(
+                    dipendenteId, UtenteId, Orologio.Adesso));
             }
             catch (InvalidOperationException ex)
             {
@@ -147,11 +129,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             try
             {
-                await _disponibilita.Handle(new SalvaPreferenzeSlotCommand
-                {
-                    DipendenteId = dipendenteId,
-                    Slot = model.Slot
-                });
+                await _disponibilita.Handle(model.ToSalvaPreferenzeSlotCommand(dipendenteId));
             }
             catch (InvalidOperationException ex)
             {
