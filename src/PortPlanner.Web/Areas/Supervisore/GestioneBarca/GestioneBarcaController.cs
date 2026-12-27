@@ -34,15 +34,15 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual Task<IActionResult> Anteprima([FromBody] DatiGestioneBarca dati) =>
-            dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest())
-                : Esegui(() => _pianificazione.Query(Comando(dati)));
+        public virtual Task<IActionResult> Anteprima([FromBody] GestioneBarcaViewModel model) =>
+            model == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest())
+                : Esegui(() => _pianificazione.Query(model.ToGestisciBarcaCommand(Orologio.Adesso)));
 
         [HttpPost]
-        public virtual Task<IActionResult> Modifica([FromBody] DatiGestioneBarca dati) =>
-            dati == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest()) : Esegui(async () =>
+        public virtual Task<IActionResult> Modifica([FromBody] GestioneBarcaViewModel model) =>
+            model == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest()) : Esegui(async () =>
             {
-                var esito = await _pianificazione.Handle(Comando(dati));
+                var esito = await _pianificazione.Handle(model.ToGestisciBarcaCommand(Orologio.Adesso));
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return new { esito.Barca, esito.Team, esito.Avvisati, gettone };
@@ -62,33 +62,5 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return new { };
             });
         }
-
-        private static GestisciBarcaCommand Comando(DatiGestioneBarca dati)
-        {
-            var istante = Orologio.Adesso;
-            return new GestisciBarcaCommand
-            {
-                BarcaId = dati.BarcaId,
-                Versione = dati.Versione,
-                Azione = dati.Azione,
-                Data = dati.Data,
-                Slot = dati.Slot,
-                NuovoTeamId = dati.NuovoTeamId,
-                Oggi = Orologio.OggiAl(istante),
-                Istante = istante,
-                Confermato = dati.Confermato
-            };
-        }
-    }
-
-    public class DatiGestioneBarca
-    {
-        public Guid BarcaId { get; set; }
-        public string Versione { get; set; }
-        public AzioneGestioneBarca Azione { get; set; }
-        public DateOnly? Data { get; set; }
-        public Slot? Slot { get; set; }
-        public Guid? NuovoTeamId { get; set; }
-        public bool Confermato { get; set; }
     }
 }

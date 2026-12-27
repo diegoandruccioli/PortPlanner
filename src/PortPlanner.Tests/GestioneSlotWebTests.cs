@@ -129,6 +129,24 @@ namespace PortPlanner.Tests
             Assert.Contains("è già nello slot", problema.GetProperty("errore").GetString());
         }
 
+        // Il limite al proprio team lo scrive solo il server: dal supervisore non si legge.
+        [Fact]
+        public async Task Un_soloDelTeam_estraneo_dal_supervisore_viene_ignorato()
+        {
+            var turno = await Turno();
+            var fontana = await Persona("Fontana");
+            using var client = await Collegato(Supervisore);
+            var aggiunta = Comando(turno);
+            aggiunta["dipendenteId"] = fontana;
+            aggiunta["ruolo"] = (int)Ruolo.Operaio;
+            aggiunta["soloDelTeam"] = Guid.NewGuid();
+
+            using var risposta = await Invia(client, "Aggiungi", aggiunta);
+
+            Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+            Assert.Contains(fontana, await NelTurno(turno.Id));
+        }
+
         [Theory]
         [InlineData("Aggiungi")]
         [InlineData("Sostituisci")]

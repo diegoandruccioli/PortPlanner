@@ -101,23 +101,33 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaCommand cmd) =>
-            EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
+        public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaViewModel model)
+        {
+            var cmd = model?.ToAggiungiPersonaCommand();
+            return EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
+        }
 
         [HttpPost]
-        public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaCommand cmd) =>
-            EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
+        public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaViewModel model)
+        {
+            var cmd = model?.ToSostituisciPersonaCommand();
+            return EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
+        }
 
         [HttpPost]
-        public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaCommand cmd) =>
-            EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
+        public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaViewModel model)
+        {
+            var cmd = model?.ToRimuoviPersonaCommand();
+            return EseguiSulMioTeam(cmd, () => _pianificazione.Handle(cmd));
+        }
 
         [HttpPost]
-        public virtual async Task<IActionResult> Richiedi([FromBody] RichiediDipendenteCommand cmd)
+        public virtual async Task<IActionResult> Richiedi([FromBody] RichiediDipendenteViewModel model)
         {
             if (Identita.TeamId is not { } teamId)
                 return Forbid();
 
+            var cmd = model?.ToRichiediDipendenteCommand();
             if (cmd != null)
             {
                 cmd.TeamAttualeId = teamId;
