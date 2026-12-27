@@ -2,34 +2,34 @@
 @using PortPlanner.Services.Richieste
 @using PortPlanner.Services.Shared
 @using PortPlanner.Infrastructure
-@model GestioneSlotDTO
+@model PortPlanner.Web.Areas.GestioneSlotViewModel
 @{
-    ViewData["Title"] = Model.TeamNome;
+    ViewData["Title"] = Model.Dettaglio.TeamNome;
 
     // Il capogruppo assente che lavora nello slot ha già il badge accanto al nome.
-    var capogruppoNelloSlot = Model.Sezioni.Any(s => s.Persone.Any(p => p.Capogruppo));
+    var capogruppoNelloSlot = Model.Dettaglio.Sezioni.Any(s => s.Persone.Any(p => p.Capogruppo));
 
     // I giorni passati si guardano e basta.
-    var modificabile = Model.Data >= Orologio.Oggi;
+    var modificabile = Model.Dettaglio.Data >= Orologio.Oggi;
 
     // Le richieste valgono solo per slot non ancora iniziati.
-    var iniziato = RichiesteTempo.InizioSlot(Model.Data, Model.Slot) <= Orologio.Adesso;
+    var iniziato = RichiesteTempo.InizioSlot(Model.Dettaglio.Data, Model.Dettaglio.Slot) <= Orologio.Adesso;
 
     // La griglia da cui si è arrivati: la Home oppure la Pianificazione, con il suo periodo.
     var ritorno = Url.Ritorno(Context.Request);
 }
 
-<div id="gestioneSlot" data-barca-id="@Model.BarcaId" data-data="@Model.Data.PerIndirizzo()" data-slot="@((int)Model.Slot)" data-team-id="@Model.TeamId"
+<div id="gestioneSlot" data-barca-id="@Model.Dettaglio.BarcaId" data-data="@Model.Dettaglio.Data.PerIndirizzo()" data-slot="@((int)Model.Dettaglio.Slot)" data-team-id="@Model.Dettaglio.TeamId"
      data-url-candidati="@Url.Action(MVC.Capogruppo.GestioneSlot.Candidati())" data-url-aggiungi="@Url.Action(MVC.Capogruppo.GestioneSlot.Aggiungi())" data-url-sostituisci="@Url.Action(MVC.Capogruppo.GestioneSlot.Sostituisci())"
      data-url-rimuovi="@Url.Action(MVC.Capogruppo.GestioneSlot.Rimuovi())" data-url-annulla="@Url.Action(MVC.Capogruppo.GestioneSlot.Annulla())" data-url-richiedi="@Url.Action(MVC.Capogruppo.GestioneSlot.Richiedi())">
 
-@if (ViewData["DallaGestioneBarca"] is true)
+@if (Model.DallaGestioneBarca)
 {
     var dallaPianificazione = Context.Request.Query.ContainsKey(PortPlanner.Web.Areas.Capogruppo.PianificazioneViewModel.ParametroPeriodo);
-    var indietro = Url.Action(await MVC.Capogruppo.GestioneBarca.Index(Model.BarcaId,
+    var indietro = Url.Action(await MVC.Capogruppo.GestioneBarca.Index(Model.Dettaglio.BarcaId,
         dallaPianificazione ? Provenienza.Pianificazione : null,
         dallaPianificazione ? Provenienza.PeriodoPianificazione(Context.Request) : null));
-    <a class="d-inline-block mb-3" href="@indietro"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
+    <a class="d-inline-block mb-3" href="@indietro"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.Dettaglio.BarcaNome · @Model.Dettaglio.SitoNome</a>
 }
 else
 {
@@ -37,7 +37,7 @@ else
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-    <h1 class="h4 mb-0">@Model.TeamNome</h1>
+    <h1 class="h4 mb-0">@Model.Dettaglio.TeamNome</h1>
     @if (!iniziato)
     {
         <button type="button" class="btn btn-outline-primary" data-altri="si">
@@ -45,19 +45,19 @@ else
         </button>
     }
 </div>
-<p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @Model.Data.PerTitolo() · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
+<p class="text-body-secondary">@Model.Dettaglio.BarcaNome · @Model.Dettaglio.SitoNome · @Model.Dettaglio.Data.PerTitolo() · Slot @Model.Dettaglio.Slot.OraInizio() - @Model.Dettaglio.Slot.OraFine()</p>
 
-@if (Model.Origine == OrigineAssegnazione.Supervisore)
+@if (Model.Dettaglio.Origine == OrigineAssegnazione.Supervisore)
 {
     <div class="alert alert-info" role="status">
         <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Slot assegnato dal supervisore: puoi scegliere chi del tuo team lavora, non il team.
     </div>
 }
 
-@if (Model.AssenzaCapogruppo != null && !capogruppoNelloSlot)
+@if (Model.Dettaglio.AssenzaCapogruppo != null && !capogruppoNelloSlot)
 {
     <div class="alert alert-warning" role="status">
-        <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Risulti assente @Model.AssenzaCapogruppo.Periodo: le richieste del team passano al supervisore.
+        <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Risulti assente @Model.Dettaglio.AssenzaCapogruppo.Periodo: le richieste del team passano al supervisore.
     </div>
 }
 
@@ -71,7 +71,7 @@ else
     <p class="text-body-secondary small"><i class="fa-solid fa-clock me-1" aria-hidden="true"></i>Slot già iniziato: non si possono richiedere dipendenti da altri team.</p>
 }
 
-<partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model, Modificabile = modificabile }" />
+<partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model.Dettaglio, Modificabile = modificabile }" />
 
 <partial name="_PannelloCandidati" />
 <partial name="_ConfermaEAvviso" />

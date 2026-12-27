@@ -1,10 +1,10 @@
 @using PortPlanner.Services.Pianificazione
 @using PortPlanner.Services.Shared
-@model DettaglioGiornoDTO
+@model PortPlanner.Web.Areas.Supervisore.DettaglioGiornoViewModel
 @{
-    ViewData["Title"] = $"{Model.BarcaNome} · {Model.SitoNome}";
+    ViewData["Title"] = $"{Model.Dettaglio.BarcaNome} · {Model.Dettaglio.SitoNome}";
 
-    var giorno = Model.Data.PerTitolo();
+    var giorno = Model.Dettaglio.Data.PerTitolo();
 
     string Iso(DateOnly data) => data.PerIndirizzo();
 
@@ -12,8 +12,8 @@
     var da = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]);
     var ritorno = Provenienza.PaginaDiRitorno(da);
 
-    var giornoPrecedente = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(-1), da));
-    var giornoSuccessivo = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data.AddDays(1), da));
+    var giornoPrecedente = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.Dettaglio.BarcaId, Model.Dettaglio.Data.AddDays(-1), da));
+    var giornoSuccessivo = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.Dettaglio.BarcaId, Model.Dettaglio.Data.AddDays(1), da));
 
     // «ritorno» vale solo Home o Pianificazione (vedi Provenienza.PaginaDiRitorno).
     var indirizzoRitorno = ritorno switch
@@ -23,12 +23,12 @@
     };
 
     // I giorni passati si guardano e basta.
-    var modificabile = Model.Data >= Orologio.Oggi;
+    var modificabile = Model.Dettaglio.Data >= Orologio.Oggi;
 }
 
-<div id="dettaglioGiorno" data-barca-id="@Model.BarcaId" data-data="@Iso(Model.Data)"
-     data-gestore-id="@Model.TeamGestoreId" data-gestore-nome="@Model.TeamGestoreNome"
-     data-sottotitolo="@Model.BarcaNome · @Model.SitoNome · @giorno"
+<div id="dettaglioGiorno" data-barca-id="@Model.Dettaglio.BarcaId" data-data="@Iso(Model.Dettaglio.Data)"
+     data-gestore-id="@Model.Dettaglio.TeamGestoreId" data-gestore-nome="@Model.Dettaglio.TeamGestoreNome"
+     data-sottotitolo="@Model.Dettaglio.BarcaNome · @Model.Dettaglio.SitoNome · @giorno"
      data-url-assegna="@Url.Action(MVC.Supervisore.DettaglioGiorno.Assegna())" data-url-rimuovi="@Url.Action(MVC.Supervisore.DettaglioGiorno.Rimuovi())" data-url-blocca="@Url.Action(MVC.Supervisore.DettaglioGiorno.Blocca())"
      data-url-sblocca="@Url.Action(MVC.Supervisore.DettaglioGiorno.Sblocca())" data-url-ripristina="@Url.Action(MVC.Supervisore.DettaglioGiorno.Ripristina())">
 
@@ -36,14 +36,14 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <h1 class="h4 mb-0">@Model.BarcaNome · @Model.SitoNome</h1>
-        @if (Model.TeamGestoreNome != null)
+        <h1 class="h4 mb-0">@Model.Dettaglio.BarcaNome · @Model.Dettaglio.SitoNome</h1>
+        @if (Model.Dettaglio.TeamGestoreNome != null)
         {
-            @await Html.PartialAsync("_Nota", ("fa-user-gear", "btn-light border", $"Barca gestita da {Model.TeamGestoreNome}", $"Barca gestita da {Model.TeamGestoreNome}"))
+            @await Html.PartialAsync("_Nota", ("fa-user-gear", "btn-light border", $"Barca gestita da {Model.Dettaglio.TeamGestoreNome}", $"Barca gestita da {Model.Dettaglio.TeamGestoreNome}"))
         }
     </div>
     <nav class="d-flex align-items-center gap-2" aria-label="Cambia giorno">
-        @if (Model.Data > Model.Arrivo)
+        @if (Model.Dettaglio.Data > Model.Dettaglio.Arrivo)
         {
             <a class="btn btn-outline-secondary btn-sm" href="@giornoPrecedente" aria-label="Giorno precedente"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
         }
@@ -52,7 +52,7 @@
             <button type="button" class="btn btn-outline-secondary btn-sm" disabled aria-label="Giorno precedente: la barca non è ancora arrivata"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
         }
         <span class="fw-semibold">@giorno</span>
-        @if (Model.Data < Model.Partenza)
+        @if (Model.Dettaglio.Data < Model.Dettaglio.Partenza)
         {
             <a class="btn btn-outline-secondary btn-sm" href="@giornoSuccessivo" aria-label="Giorno successivo"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         }
@@ -77,7 +77,7 @@ else
         <section class="card" aria-labelledby="titoloSlot">
             <div class="card-body">
                 <h2 class="h5" id="titoloSlot">Slot orari</h2>
-                @foreach (var slot in Model.Slot)
+                @foreach (var slot in Model.Dettaglio.Slot)
                 {
                     var slotArchiviato = slot.Turno?.Team.Archiviato == true;
                     var slotModificabile = modificabile && !slotArchiviato;
@@ -96,7 +96,7 @@ else
                             @if (slot.Turno != null)
                             {
                                 var turno = slot.Turno;
-                                var indirizzoSlot = Url.Action(await MVC.Supervisore.GestioneSlot.Index(Model.BarcaId, Model.Data, slot.Slot, da));
+                                var indirizzoSlot = Url.Action(await MVC.Supervisore.GestioneSlot.Index(Model.Dettaglio.BarcaId, Model.Dettaglio.Data, slot.Slot, da));
                                 var idPersone = $"persone-{(int)slot.Slot}";
 
                                 <div class="card">
@@ -150,7 +150,7 @@ else
                             {
                                 <div class="pp-slot-bloccato border rounded p-3 text-body-secondary">
                                     <i class="fa-solid fa-ban me-1" aria-hidden="true"></i>
-                                    @(Model.TeamGestoreNome == null ? "Slot non lavorativo" : $"{Model.TeamGestoreNome} non lavora in questo slot")
+                                    @(Model.Dettaglio.TeamGestoreNome == null ? "Slot non lavorativo" : $"{Model.Dettaglio.TeamGestoreNome} non lavora in questo slot")
                                 </div>
                             }
                             else
@@ -196,7 +196,7 @@ else
         <section class="card" aria-labelledby="titoloTeam">
             <div class="card-body">
                 <h2 class="h5" id="titoloTeam">Team</h2>
-                @foreach (var team in Model.Team)
+                @foreach (var team in Model.Dettaglio.Team)
                 {
                     var idMembri = $"team-{team.Id}";
                     <div class="card mb-2" data-team-card="@team.Id" data-nome="@team.Nome" draggable="@(modificabile ? "true" : "false")">
