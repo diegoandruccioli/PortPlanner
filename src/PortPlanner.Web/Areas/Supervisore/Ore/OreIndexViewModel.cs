@@ -92,6 +92,65 @@ namespace PortPlanner.Web.Areas.Supervisore
             };
         }
 
+        public void SetSettimana(DateOnly data, DateOnly oggi)
+        {
+            Lunedi = data.InizioSettimana();
+            Domenica = Lunedi.AddDays(6);
+            DataRiferimento = oggi >= Lunedi && oggi <= Domenica ? oggi : Lunedi;
+            Settimana = Lunedi.PerIndirizzo();
+        }
+
+        public AssenzeDelPeriodoQuery ToAssenzeDelPeriodoQuery() => new()
+        {
+            Dal = Lunedi,
+            Al = Domenica
+        };
+
+        public RiepilogoOreQuery ToRiepilogoOreQuery(Guid dipendenteId, DateTimeOffset istante, bool includiSettimaneDelMese = false) => new()
+        {
+            DipendenteId = dipendenteId,
+            Data = DataRiferimento,
+            Istante = istante,
+            IncludiSettimaneDelMese = includiSettimaneDelMese
+        };
+
+        // Un solo intervallo copre l'anno e la settimana di riferimento, che può uscire dall'anno.
+        public TurniRiepilogoOreQuery ToTurniRiepilogoOreQuery(Guid dipendenteId, DateTimeOffset istante)
+        {
+            var inizioAnno = new DateOnly(DataRiferimento.Year, 1, 1);
+            var fineAnno = new DateOnly(DataRiferimento.Year, 12, 31);
+
+            return new TurniRiepilogoOreQuery
+            {
+                DipendenteId = dipendenteId,
+                Dal = Lunedi < inizioAnno ? Lunedi : inizioAnno,
+                Al = Domenica > fineAnno ? Domenica : fineAnno,
+                Istante = istante
+            };
+        }
+
+        public void SetElenco(ElencoDipendentiDTO elenco, IReadOnlyList<RigaOreViewModel> righe,
+            IReadOnlyDictionary<DateOnly, List<AssenzaDelGiornoDTO>> assenze)
+        {
+            TotalItems = elenco.TotaleElementi;
+            Righe = righe;
+            Assenze = assenze;
+        }
+
+        public void SetRiepilogo(DettaglioDipendenteDTO dettaglio, RiepilogoOreDTO ore, IReadOnlyList<TurnoRiepilogoOreDTO> turni)
+        {
+            Riepilogo = new RiepilogoIndividualeOreViewModel
+            {
+                NomeCompleto = dettaglio.NomeCompleto,
+                Contratto = dettaglio.TipoContratto,
+                Lunedi = Lunedi,
+                Domenica = Domenica,
+                DataRiferimento = DataRiferimento,
+                Ore = ore,
+                Turni = turni
+            };
+        }
+
         // SG4MVC restituisce Task.FromResult: GetResult non blocca.
         public override IActionResult GetRoute() => MVC.Supervisore.Ore.Index(this).GetAwaiter().GetResult();
     }

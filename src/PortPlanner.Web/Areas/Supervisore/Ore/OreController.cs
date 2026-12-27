@@ -48,31 +48,20 @@ namespace PortPlanner.Web.Areas.Supervisore
                 dataSelezionata > OreIndexViewModel.UltimaDomenica)
                 return BadRequest("Seleziona una data che appartiene a una settimana completa.");
 
-            var lunedi = dataSelezionata.InizioSettimana();
-            var domenica = lunedi.AddDays(6);
-            var dataRiferimento = oggi >= lunedi && oggi <= domenica ? oggi : lunedi;
+            model.SetSettimana(dataSelezionata, oggi);
             var ids = model.ViciniAlLimite ? await _validazione.Query(new ViciniAlLimiteStraordinariQuery
             {
-                Anno = dataRiferimento.Year
+                Anno = model.DataRiferimento.Year
             }) : null;
             var elenco = await _anagrafica.Query(model.ToElencoDipendentiQuery(oggi, ids));
-            var assenze = await _assenze.Query(new AssenzeDelPeriodoQuery { Dal = lunedi, Al = domenica });
+            var assenze = await _assenze.Query(model.ToAssenzeDelPeriodoQuery());
             var righe = new List<RigaOreViewModel>();
             foreach (var persona in elenco.Dipendenti)
             {
-                var ore = await _validazione.Query(new RiepilogoOreQuery
-                {
-                    DipendenteId = persona.Id, Data = dataRiferimento, Istante = istante
-                });
+                var ore = await _validazione.Query(model.ToRiepilogoOreQuery(persona.Id, istante));
                 righe.Add(new RigaOreViewModel { Persona = persona, Ore = ore });
             }
-            model.Settimana = lunedi.PerIndirizzo();
-            model.Lunedi = lunedi;
-            model.Domenica = domenica;
-            model.DataRiferimento = dataRiferimento;
-            model.TotalItems = elenco.TotaleElementi;
-            model.Righe = righe;
-            model.Assenze = assenze;
+            model.SetElenco(elenco, righe, assenze);
             if (!model.Lavoratore.HasValue)
                 return View(model);
 
@@ -84,29 +73,9 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (dettaglio == null)
                 return NotFound();
 
-            var riepilogo = await _validazione.Query(new RiepilogoOreQuery
-            {
-                DipendenteId = dettaglio.Id, Data = dataRiferimento, Istante = istante, IncludiSettimaneDelMese = true
-            });
-            var inizioAnno = new DateOnly(dataRiferimento.Year, 1, 1);
-            var fineAnno = new DateOnly(dataRiferimento.Year, 12, 31);
-            var turni = await _turni.Query(new TurniRiepilogoOreQuery
-            {
-                DipendenteId = dettaglio.Id,
-                Dal = lunedi < inizioAnno ? lunedi : inizioAnno,
-                Al = domenica > fineAnno ? domenica : fineAnno,
-                Istante = istante
-            });
-            model.Riepilogo = new RiepilogoIndividualeOreViewModel
-            {
-                NomeCompleto = dettaglio.NomeCompleto,
-                Contratto = dettaglio.TipoContratto,
-                Lunedi = lunedi,
-                Domenica = domenica,
-                DataRiferimento = dataRiferimento,
-                Ore = riepilogo,
-                Turni = turni
-            };
+            var riepilogo = await _validazione.Query(model.ToRiepilogoOreQuery(dettaglio.Id, istante, includiSettimaneDelMese: true));
+            var turni = await _turni.Query(model.ToTurniRiepilogoOreQuery(dettaglio.Id, istante));
+            model.SetRiepilogo(dettaglio, riepilogo, turni);
             return View(model);
         }
 
@@ -137,37 +106,27 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual Task<IActionResult> SegnaNonSvolto([FromBody] NonSvoltoRichiesta richiesta) =>
+        public virtual Task<IActionResult> SegnaNonSvolto([FromBody] NonSvoltoViewModel model) =>
             Esegui(async () =>
             {
-                var esito = await _pianificazione.Handle(new SegnaNonSvoltoCommand
-                {
-                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = Orologio.Adesso
-                });
+                var esito = await _pianificazione.Handle(model.ToSegnaNonSvoltoCommand(Orologio.Adesso));
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return esito;
             });
 
         [HttpPost]
-        public virtual Task<IActionResult> AnnullaNonSvolto([FromBody] NonSvoltoRichiesta richiesta) =>
+        public virtual Task<IActionResult> AnnullaNonSvolto([FromBody] NonSvoltoViewModel model) =>
             Esegui(async () =>
             {
                 var esito = await _pianificazione.Handle(new AnnullaNonSvoltoCommand
                 {
-                    AssegnazionePersonaId = richiesta.AssegnazionePersonaId, Istante = Orologio.Adesso,
-                    NotificaIds = richiesta.NotificaIds ?? new List<Guid>()
+                    AssegnazionePersonaId = model.AssegnazionePersonaId, Istante = Orologio.Adesso,
+                    NotificaIds = model.NotificaIds ?? new List<Guid>()
                 });
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return esito;
             });
 
         private static readonly CultureInfo Italiano = CultureInfo.GetCultureInfo("it-IT");
-    }
-
-    // Quello che il browser manda per segnare un turno come non svolto o per annullare: l'ora la decide il server.
-    public class NonSvoltoRichiesta
-    {
-        public Guid AssegnazionePersonaId { get; set; }
-        public List<Guid> NotificaIds { get; set; }
     }
 }
