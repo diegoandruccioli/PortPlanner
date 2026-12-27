@@ -1,11 +1,10 @@
-@using PortPlanner.Services.Disponibilita
 @using PortPlanner.Services.Shared
-@model (Guid Id, bool Modifica)
+@model PortPlanner.Web.Areas.DisponibilitaLavoratoreViewModel
 @{
-    var preferenze = (PreferenzeSlotDTO)ViewData["Preferenze"];
-    var disponibilita = ViewData["Disponibilita"] as DisponibilitaSettimanaDTO;
+    var preferenze = Model.Preferenze;
+    var disponibilita = Model.Settimana;
     var settimana = disponibilita?.InizioSettimana;
-    var corrente = (DateOnly)ViewData["SettimanaCorrente"];
+    var corrente = Model.SettimanaCorrente;
 }
 <section class="card card-body mt-3">
     <h2 class="h5">Preferenze di slot</h2>

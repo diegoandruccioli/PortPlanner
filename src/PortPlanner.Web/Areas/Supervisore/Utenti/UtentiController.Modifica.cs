@@ -92,7 +92,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (dettaglio != null)
             {
                 model.TipoContratto = dettaglio.TipoContratto;
-                await CaricaDisponibilita(id.Value, dettaglio.TipoContratto, settimana);
+                model.Disponibilita = await CaricaDisponibilita(id.Value, dettaglio.TipoContratto, settimana, true);
             }
             model.Team = dettaglio?.Team;
             return View("Modulo", model);

@@ -2,12 +2,13 @@
 @using PortPlanner.Services.Validazione
 @using System.Globalization
 @using PortPlanner.Services.Shared
-@model DettaglioDipendenteDTO
+@model PortPlanner.Web.Areas.DettaglioUtenteViewModel
 @{
     var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
-    var solaLettura = ViewData["SolaLettura"] is true;
-    var contratto = Model.TipoContratto == TipoContratto.AContratto ? "A contratto" : "A chiamata";
-    var cambio = solaLettura ? null : ViewData["CambioContratto"] as AnteprimaCambioContrattoDTO;
+    var dipendente = Model.Dipendente;
+    var solaLettura = Model.SolaLettura;
+    var contratto = dipendente.TipoContratto == TipoContratto.AContratto ? "A contratto" : "A chiamata";
+    var cambio = solaLettura ? null : Model.CambioContratto;
 }
 
 <a href="@Url.Action(cap ? MVC.Capogruppo.Utenti.Index() : MVC.Supervisore.Utenti.Index())">← @(solaLettura ? "Utenti" : "Gestione utenti")</a>
@@ -15,21 +16,21 @@
     @if (!solaLettura)
     {
         <div class="float-end d-flex gap-2">
-            <a href="@Url.Action(MVC.Supervisore.Utenti.Modifica(Model.Id, null))" class="btn btn-primary">Modifica</a>
-            <a href="@Url.Action(MVC.Supervisore.Utenti.ConfermaEliminazione(Model.Id, null))" class="btn btn-outline-danger">Elimina</a>
+            <a href="@Url.Action(MVC.Supervisore.Utenti.Modifica(dipendente.Id, null))" class="btn btn-primary">Modifica</a>
+            <a href="@Url.Action(MVC.Supervisore.Utenti.ConfermaEliminazione(dipendente.Id, null))" class="btn btn-outline-danger">Elimina</a>
         </div>
     }
-    <h1 class="h4">@Model.NomeCompleto
-        @if (Model.Anomalie.Count > 0)
+    <h1 class="h4">@dipendente.NomeCompleto
+        @if (dipendente.Anomalie.Count > 0)
         {
             <span class="badge text-bg-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Anomalia</span>
         }
-        @if (Model.IsCapogruppo)
+        @if (dipendente.IsCapogruppo)
         {
             <span class="badge text-bg-primary"><i class="fa-solid fa-user-check" aria-hidden="true"></i> Capogruppo</span>
         }
     </h1>
-    <p class="text-body-secondary">@string.Join(" · ", Model.Ruoli) · @contratto</p>
+    <p class="text-body-secondary">@string.Join(" · ", dipendente.Ruoli) · @contratto</p>
 </header>
 @if (!solaLettura && TempData["ErroreLavoratore"] is string erroreContratto)
 {
@@ -37,30 +38,30 @@
 }
 @if (!solaLettura && TempData["MessaggioLavoratore"] is string messaggio)
 {
-    var prefisso = $"lavoratore:{Model.Id}";
+    var prefisso = $"lavoratore:{dipendente.Id}";
     ViewData["MessaggioAvvisoServer"] = messaggio;
-    var annulla = TempData.Peek("LavoratoreUndoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaModifica(Model.Id)
-        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaCreazione(Model.Id)
-        : TempData.Peek("ContrattoUndoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaCambioContratto(Model.Id) : null;
+    var annulla = TempData.Peek("LavoratoreUndoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaModifica(dipendente.Id)
+        : TempData.Peek("LavoratoreCreatoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaCreazione(dipendente.Id)
+        : TempData.Peek("ContrattoUndoId") as string == prefisso ? MVC.Supervisore.Utenti.AnnullaCambioContratto(dipendente.Id) : null;
     ViewData["IndirizzoAnnullaAvvisoServer"] = annulla == null ? null : Url.Action(annulla);
     @await Html.PartialAsync("_ConfermaEAvviso")
 }
-@if (Model.Anomalie.Count > 0)
+@if (dipendente.Anomalie.Count > 0)
 {
-    <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> @string.Join(" · ", Model.Anomalie)</div>
+    <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> @string.Join(" · ", dipendente.Anomalie)</div>
 }
 <div class="row g-3">
     <div class="col-lg-6">
         <section class="card card-body mb-3">
             <h2 class="h5">Anagrafica</h2>
             <dl class="mb-0">
-                <dt>Nome</dt><dd>@Model.Nome</dd>
-                <dt>Cognome</dt><dd>@Model.Cognome</dd>
+                <dt>Nome</dt><dd>@dipendente.Nome</dd>
+                <dt>Cognome</dt><dd>@dipendente.Cognome</dd>
                 <dt>Ruoli abilitati</dt>
                 <dd>
-                    @for (var i = 0; i < Model.Ruoli.Count; i++)
+                    @for (var i = 0; i < dipendente.Ruoli.Count; i++)
                     {
-                        <span class="badge @(i == 0 ? "text-bg-primary" : "text-bg-light border")">@Model.Ruoli[i] @(i == 0 ? "(principale)" : "")</span>
+                        <span class="badge @(i == 0 ? "text-bg-primary" : "text-bg-light border")">@dipendente.Ruoli[i] @(i == 0 ? "(principale)" : "")</span>
                     }
                 </dd>
                 <dt>Tipo di contratto</dt>
@@ -70,23 +71,23 @@
                     {
                         <button type="button" class="btn btn-link p-0 ms-2" data-bs-toggle="modal" data-bs-target="#cambiaContratto">Cambia contratto ›</button>
                     }
-                    @if (Model.DataCambioContratto.HasValue)
+                    @if (dipendente.DataCambioContratto.HasValue)
                     {
-                        var precedenza = Model.TipoContrattoPrecedente == TipoContratto.AContratto
-                            ? $"a contratto, {Model.OreSettimanaliPrecedenti} h"
+                        var precedenza = dipendente.TipoContrattoPrecedente == TipoContratto.AContratto
+                            ? $"a contratto, {dipendente.OreSettimanaliPrecedenti} h"
                             : "a chiamata";
-                        <small class="d-block text-body-secondary">Dal @Model.DataCambioContratto.Value.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("it-IT")) · prima: @precedenza</small>
+                        <small class="d-block text-body-secondary">Dal @dipendente.DataCambioContratto.Value.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("it-IT")) · prima: @precedenza</small>
                     }
                 </dd>
-                <dt>Data di assunzione</dt><dd>@Model.DataAssunzione.ToString("dd/MM/yyyy")</dd>
+                <dt>Data di assunzione</dt><dd>@dipendente.DataAssunzione.ToString("dd/MM/yyyy")</dd>
                 <dt>Ore settimanali</dt>
-                <dd>@(Model.TipoContratto == TipoContratto.AChiamata ? "Nessun monte ore (a chiamata)" : $"{Model.OreSettimanali} h")</dd>
+                <dd>@(dipendente.TipoContratto == TipoContratto.AChiamata ? "Nessun monte ore (a chiamata)" : $"{dipendente.OreSettimanali} h")</dd>
             </dl>
         </section>
         <section class="card card-body mb-3">
             <h2 class="h5">Patenti</h2>
             <dl class="mb-0">
-                @foreach (var patente in Model.Patenti)
+                @foreach (var patente in dipendente.Patenti)
                 {
                     <dt>@patente.Tipo</dt>
                     <dd>
@@ -109,27 +110,27 @@
         </section>
         <section class="card card-body">
             <h2 class="h5">Contatti</h2>
-            <dl class="mb-0"><dt>Telefono</dt><dd>@(Model.Telefono ?? "—")</dd><dt>Email</dt><dd>@Model.Email</dd></dl>
+            <dl class="mb-0"><dt>Telefono</dt><dd>@(dipendente.Telefono ?? "—")</dd><dt>Email</dt><dd>@dipendente.Email</dd></dl>
         </section>
     </div>
     <div class="col-lg-6">
         <section class="card card-body">
             <h2 class="h5">Team</h2>
-            <p class="mb-1">@(Model.Team ?? "Senza team")</p>
-            @if (Model.Capogruppo != null)
+            <p class="mb-1">@(dipendente.Team ?? "Senza team")</p>
+            @if (dipendente.Capogruppo != null)
             {
-                <p>Capogruppo: @Model.Capogruppo</p>
+                <p>Capogruppo: @dipendente.Capogruppo</p>
             }
             <a href="@Url.Action(cap ? MVC.Capogruppo.Team.Index() : MVC.Supervisore.Team.Index(null))">@(solaLettura ? "Il mio team" : "Gestione team")</a>
         </section>
         @await Html.PartialAsync("_TurniLavoratore")
         @if (solaLettura)
         {
-            <partial name="_DisponibilitaLavoratoreLettura" model="Model.Id" />
+            <partial name="_DisponibilitaLavoratoreLettura" model="Model.Disponibilita" />
         }
         else
         {
-            @await Html.PartialAsync("_DisponibilitaLavoratore", (Model.Id, false))
+            @await Html.PartialAsync("_DisponibilitaLavoratore", Model.Disponibilita)
         }
     </div>
 </div>
@@ -147,12 +148,12 @@
                 {
                     <div class="alert alert-warning mx-3 mt-3">
                         <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>
-                        @Model.NomeCompleto è capogruppo del @cambio.TeamCapogruppoBloccante: scegli prima un nuovo capogruppo da Gestione team
+                        @dipendente.NomeCompleto è capogruppo del @cambio.TeamCapogruppoBloccante: scegli prima un nuovo capogruppo da Gestione team
                         <a href="@Url.Action(MVC.Supervisore.Team.Index())" class="ms-1">Gestione team</a>
                     </div>
                 }
                 <form action="@Url.Action(MVC.Supervisore.Utenti.CambiaContratto())" method="post">
-                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="id" value="@dipendente.Id" />
                     <input type="hidden" name="nuovoTipo" value="@cambio.NuovoTipo" />
                     <input type="hidden" name="versione" value="@cambio.Versione" />
                     <div class="modal-body">

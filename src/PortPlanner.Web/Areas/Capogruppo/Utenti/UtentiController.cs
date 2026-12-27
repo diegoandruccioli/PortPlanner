@@ -83,11 +83,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (turni == null)
                 return NotFound();
 
-            ViewData["Turni"] = turni;
-            ViewData["Vincoli"] = await _validazione.Query(new RiepilogoVincoliQuery
-                { DipendenteId = dipendente.Id, Data = oggi, Istante = istante });
-            ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery
-                { DipendenteId = dipendente.Id, Data = oggi, Istante = istante });
+            var model = new DettaglioUtenteViewModel { SolaLettura = true };
+            model.SetDipendente(dipendente);
+            model.SetTurni(turni);
+            model.SetVincoli(await _validazione.Query(new RiepilogoVincoliQuery
+                { DipendenteId = dipendente.Id, Data = oggi, Istante = istante }));
+            model.SetOre(await _validazione.Query(new RiepilogoOreQuery
+                { DipendenteId = dipendente.Id, Data = oggi, Istante = istante }));
             var turniAnno = await _turni.Query(new TurniRiepilogoOreQuery
             {
                 DipendenteId = dipendente.Id,
@@ -95,19 +97,24 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 Al = oggi,
                 Istante = istante
             });
-            ViewData["OreSvolteAnno"] = turniAnno.Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore);
-            ViewData["AssenzeLavoratore"] = await _assenze.Query(new AssenzeDipendenteQuery { DipendenteId = dipendente.Id });
-            ViewData["Preferenze"] = await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = dipendente.Id });
+            model.SetOreSvolteAnno(turniAnno.Where(t => t.Stato == StatoTurnoRiepilogo.Svolto).Sum(t => t.Ore));
+            model.SetAssenze(await _assenze.Query(new AssenzeDipendenteQuery { DipendenteId = dipendente.Id }));
+            var disponibilita = new DisponibilitaLavoratoreViewModel
+            {
+                Id = dipendente.Id, SettimanaCorrente = oggi.InizioSettimana()
+            };
+            disponibilita.SetPreferenze(await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = dipendente.Id }));
             if (dipendente.TipoContratto == TipoContratto.AChiamata)
             {
                 var inizio = (settimana ?? oggi).InizioSettimana();
-                ViewData["Disponibilita"] = await _disponibilita.Query(new DisponibilitaSettimanaQuery
+                disponibilita.SetSettimana(await _disponibilita.Query(new DisponibilitaSettimanaQuery
                 {
                     DipendenteId = dipendente.Id, Oggi = oggi,
                     InizioSettimana = inizio > DateOnly.MaxValue.AddDays(-6) ? oggi.InizioSettimana() : inizio
-                });
+                }));
             }
-            return View(dipendente);
+            model.SetDisponibilita(disponibilita);
+            return View(model);
         }
     }
 }

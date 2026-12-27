@@ -40,17 +40,19 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return NotFound();
 
             var istante = Orologio.Adesso;
-            ViewData["Turni"] = await _anagrafica.Query(new TurniLavoratoreQuery
+            var model = new DettaglioUtenteViewModel();
+            model.SetDipendente(dipendente);
+            model.SetTurni(await _anagrafica.Query(new TurniLavoratoreQuery
             {
                 DipendenteId = id,
                 Istante = istante
-            });
-            ViewData["Vincoli"] = await _validazione.Query(new RiepilogoVincoliQuery { DipendenteId = id, Data = Oggi, Istante = istante });
-            ViewData["Ore"] = await _validazione.Query(new RiepilogoOreQuery { DipendenteId = id, Data = Oggi, Istante = istante });
-            ViewData["CambioContratto"] = await _anagrafica.Query(
-                new AnteprimaCambioContrattoQuery { DipendenteId = id, Oggi = Oggi, Istante = istante });
-            await CaricaDisponibilita(id, dipendente.TipoContratto, settimana);
-            return View(dipendente);
+            }));
+            model.SetVincoli(await _validazione.Query(new RiepilogoVincoliQuery { DipendenteId = id, Data = Oggi, Istante = istante }));
+            model.SetOre(await _validazione.Query(new RiepilogoOreQuery { DipendenteId = id, Data = Oggi, Istante = istante }));
+            model.SetCambioContratto(await _anagrafica.Query(
+                new AnteprimaCambioContrattoQuery { DipendenteId = id, Oggi = Oggi, Istante = istante }));
+            model.SetDisponibilita(await CaricaDisponibilita(id, dipendente.TipoContratto, settimana, false));
+            return View(model);
         }
 
         [HttpGet]

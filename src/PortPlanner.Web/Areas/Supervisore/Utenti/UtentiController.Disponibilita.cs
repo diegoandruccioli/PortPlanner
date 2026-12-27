@@ -19,21 +19,26 @@ namespace PortPlanner.Web.Areas.Supervisore
             TempData["MessaggioLavoratore"] = messaggio;
         }
 
-        private async Task CaricaDisponibilita(Guid id, TipoContratto contratto, DateOnly? settimana)
+        private async Task<DisponibilitaLavoratoreViewModel> CaricaDisponibilita(Guid id, TipoContratto contratto,
+            DateOnly? settimana, bool modifica)
         {
             var oggi = Oggi;
             var settimanaCorrente = oggi.InizioSettimana();
-            ViewData["Preferenze"] = await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = id });
-            ViewData["SettimanaCorrente"] = settimanaCorrente;
+            var model = new DisponibilitaLavoratoreViewModel
+            {
+                Id = id, Modifica = modifica, SettimanaCorrente = settimanaCorrente
+            };
+            model.SetPreferenze(await _disponibilita.Query(new PreferenzeSlotQuery { DipendenteId = id }));
             if (contratto == TipoContratto.AChiamata)
             {
                 var inizio = (settimana ?? oggi).InizioSettimana();
-                ViewData["Disponibilita"] = await _disponibilita.Query(new DisponibilitaSettimanaQuery
+                model.SetSettimana(await _disponibilita.Query(new DisponibilitaSettimanaQuery
                 {
                     DipendenteId = id, InizioSettimana = inizio > DateOnly.MaxValue.AddDays(-6) ? settimanaCorrente : inizio,
                     Oggi = oggi
-                });
+                }));
             }
+            return model;
         }
 
         [HttpPost]
