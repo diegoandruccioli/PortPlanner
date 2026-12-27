@@ -137,17 +137,17 @@ namespace PortPlanner.Tests
             const string percorso = "/Supervisore/Utenti";
             var dati = new Dictionary<string, string>
             {
-                ["Dati.Nome"] = "Giulia",
-                ["Dati.Cognome"] = "Prova",
-                ["Dati.Email"] = $"r14-{Guid.NewGuid():N}@portplanner.it",
-                ["Dati.RuoloPrincipale"] = nameof(Ruolo.Operaio),
-                ["Dati.TipoContratto"] = nameof(TipoContratto.AChiamata)
+                ["Nome"] = "Giulia",
+                ["Cognome"] = "Prova",
+                ["Email"] = $"r14-{Guid.NewGuid():N}@portplanner.it",
+                ["RuoloPrincipale"] = nameof(Ruolo.Operaio),
+                ["TipoContratto"] = nameof(TipoContratto.AChiamata)
             };
             var dettaglio = Destinazione(await client.PostAsync($"{percorso}/Salva", new FormUrlEncodedContent(dati)));
             var id = Regex.Match(dettaglio, "[0-9a-f-]{36}").Value;
             var modulo = await client.GetStringAsync($"{percorso}/Modifica?id={id}");
-            dati["Dati.Versione"] = Regex.Match(modulo, "name=\"Dati.Versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-            dati["Dati.Nome"] = "Giuliana";
+            dati["Versione"] = Regex.Match(modulo, "name=\"Versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+            dati["Nome"] = "Giuliana";
             var modifica = await client.PostAsync($"{percorso}/Salva?id={id}", new FormUrlEncodedContent(dati));
             Assert.Equal(dettaglio, Destinazione(modifica));
 
@@ -257,7 +257,7 @@ namespace PortPlanner.Tests
             Assert.Matches("class=\"btn btn-primary\">Salva</button>", formPost[0]);
             Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva preferenze</button>", formPost[1]);
             Assert.Matches("class=\"btn btn-outline-primary mt-3\">Salva disponibilità</button>", formPost[2]);
-            Assert.All(formPost.Skip(1), f => Assert.DoesNotContain("name=\"Dati.", f));
+            Assert.All(formPost.Skip(1), f => Assert.DoesNotContain("name=\"Nome\"", f));
             Assert.Contains("Hai modifiche anagrafiche non salvate.", html);
         }
 

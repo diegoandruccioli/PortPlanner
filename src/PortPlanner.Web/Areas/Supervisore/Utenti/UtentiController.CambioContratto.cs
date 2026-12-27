@@ -11,28 +11,17 @@ namespace PortPlanner.Web.Areas.Supervisore
     public partial class UtentiController
     {
         [HttpPost]
-        public virtual async Task<IActionResult> CambiaContratto(
-            Guid id,
-            TipoContratto nuovoTipo,
-            int? oreSettimanali,
-            string versione)
+        public virtual async Task<IActionResult> CambiaContratto(CambioContrattoViewModel model)
         {
+            var id = model.Id;
             try
             {
-                var risultato = await _anagrafica.Handle(new CambiaContrattoCommand
-                {
-                    DipendenteId = id,
-                    NuovoTipo = nuovoTipo,
-                    OreSettimanali = oreSettimanali,
-                    Versione = versione,
-                    Oggi = Orologio.Oggi,
-                    Istante = Orologio.Adesso,
-                    Mittente = Identita.NomeCompleto
-                });
+                var risultato = await _anagrafica.Handle(
+                    model.ToCambiaContrattoCommand(Orologio.Oggi, Orologio.Adesso, Identita.NomeCompleto));
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
                 await PubblicaNotificheCambiate(id, Array.Empty<Guid>());
-                TempData["MessaggioLavoratore"] = nuovoTipo == TipoContratto.AChiamata
+                TempData["MessaggioLavoratore"] = model.NuovoTipo == TipoContratto.AChiamata
                     ? $"Contratto di {risultato.Nome} cambiato: ora è a chiamata"
                     : $"Contratto di {risultato.Nome} cambiato: ora è a contratto, {risultato.OreSettimanali} h";
 
