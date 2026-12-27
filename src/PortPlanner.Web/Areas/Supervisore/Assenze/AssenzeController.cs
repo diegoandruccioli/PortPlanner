@@ -18,6 +18,11 @@ namespace PortPlanner.Web.Areas.Supervisore
     {
         private readonly AssenzeService _assenzeService;
 
+        static AssenzeController()
+        {
+            ModelUnbinderHelpers.ModelUnbinders.Add(typeof(Areas.Supervisore.Assenze.IndexViewModel), new SimplePropertyModelUnbinder());
+        }
+
         public AssenzeController(AssenzeService assenzeService)
         {
             _assenzeService = assenzeService;
@@ -25,43 +30,26 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         // Mostra il calendario mensile delle assenze approvate o la scheda delle richieste in attesa.
         [HttpGet]
-        public virtual async Task<IActionResult> Index(int? anno, int? mese, string tab = "calendario")
+        public virtual async Task<IActionResult> Index(Areas.Supervisore.Assenze.IndexViewModel model)
         {
             var oggi = Orologio.Oggi;
-            var annoScelto = anno ?? oggi.Year;
-            var meseScelto = mese is >= 1 and <= 12 ? mese.Value : oggi.Month;
-            var calendario = await _assenzeService.Query(new CalendarioAssenzeMeseQuery
-            {
-                Anno = annoScelto,
-                Mese = meseScelto
-            });
+            var calendario = await _assenzeService.Query(model.ToCalendarioAssenzeMeseQuery(oggi));
             var richieste = await _assenzeService.Query(new RichiesteAssenzaInAttesaQuery
             {
                 Istante = Orologio.Adesso
             });
+            model.SetAssenze(calendario, richieste, oggi);
 
-            return View(new Areas.Supervisore.Assenze.IndexViewModel
-            {
-                SchedaAttiva = string.Equals(tab, "richieste", StringComparison.OrdinalIgnoreCase) ? "richieste" : "calendario",
-                Calendario = calendario,
-                Richieste = richieste,
-                Dipendenti = calendario.Persone,
-                Oggi = oggi
-            });
+            return View(model);
         }
 
         // Approva una richiesta di assenza in attesa.
         [HttpPost]
         public virtual Task<IActionResult> Approva(
-            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.ApprovaRichiesta richiesta) =>
-            EseguiAssenza(richiesta, async () =>
+            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.ApprovaViewModel model) =>
+            EseguiAssenza(model, async () =>
             {
-                var esito = await _assenzeService.Handle(new ApprovaAssenzaCommand
-                {
-                    AssenzaId = richiesta.AssenzaId,
-                    DecisoreId = UtenteId,
-                    Istante = Orologio.Adesso
-                });
+                var esito = await _assenzeService.Handle(model.ToApprovaAssenzaCommand(UtenteId, Orologio.Adesso));
                 await PubblicaNotificheCambiate(esito.Assenza.DipendenteId, Array.Empty<Guid>());
                 await Pubblica(new HomeAggiornataEvent());
                 return Json(new
@@ -76,16 +64,10 @@ namespace PortPlanner.Web.Areas.Supervisore
         // Rifiuta una richiesta di assenza in attesa con motivo facoltativo.
         [HttpPost]
         public virtual Task<IActionResult> Rifiuta(
-            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RifiutaRichiesta richiesta) =>
-            EseguiAssenza(richiesta, async () =>
+            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RifiutaViewModel model) =>
+            EseguiAssenza(model, async () =>
             {
-                var esito = await _assenzeService.Handle(new RifiutaAssenzaCommand
-                {
-                    AssenzaId = richiesta.AssenzaId,
-                    DecisoreId = UtenteId,
-                    MotivoRifiuto = richiesta.Motivo,
-                    Istante = Orologio.Adesso
-                });
+                var esito = await _assenzeService.Handle(model.ToRifiutaAssenzaCommand(UtenteId, Orologio.Adesso));
                 await PubblicaNotificheCambiate(esito.DipendenteId, Array.Empty<Guid>());
                 await Pubblica(new HomeAggiornataEvent());
                 return Json(new
@@ -120,7 +102,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         [AllowAnonymous]
         public virtual async Task<IActionResult> RegistraMalattia(
-            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RegistraMalattiaRichiesta richiesta)
+            [FromBody] PortPlanner.Web.Areas.Supervisore.Assenze.RegistraMalattiaViewModel model)
         {
             if (User.Identity?.IsAuthenticated != true)
                 return Challenge();
@@ -130,17 +112,9 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            return await EseguiAssenza(richiesta, async () =>
+            return await EseguiAssenza(model, async () =>
             {
-                var esito = await _assenzeService.Handle(new RegistraMalattiaCommand
-                {
-                    DipendenteId = richiesta.DipendenteId,
-                    Dal = richiesta.Dal,
-                    Al = richiesta.Al,
-                    Motivo = richiesta.Motivo,
-                    DecisoreId = UtenteId,
-                    Istante = Orologio.Adesso
-                });
+                var esito = await _assenzeService.Handle(model.ToRegistraMalattiaCommand(UtenteId, Orologio.Adesso));
                 await PubblicaNotificheCambiate(esito.DipendenteId, Array.Empty<Guid>());
                 await Pubblica(new HomeAggiornataEvent());
                 return Json(new { ok = true, assenzaId = esito.Id });

@@ -166,7 +166,7 @@ namespace PortPlanner.Tests
             var controller = Con(new Supervisore.AssenzeController(null), claim);
 
             var risposta = Assert.IsType<BadRequestObjectResult>(
-                await controller.Approva(new ApprovaRichiesta { AssenzaId = Guid.NewGuid() }));
+                await controller.Approva(new ApprovaViewModel { AssenzaId = Guid.NewGuid() }));
 
             Assert.Contains(UtenteNonRiconosciuto, JsonSerializer.Serialize(risposta.Value));
         }
