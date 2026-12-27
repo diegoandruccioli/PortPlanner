@@ -83,12 +83,13 @@ Il prefisso `_` nel nome del file tiene `_SharedService.cs` in cima alla cartell
   ```
 - **Logica condivisa tra servizi** (per esempio scollegare le richieste da un'assegnazione): una **funzione statica accanto all'entità**, come `User.IsMatchWithPassword` nel template. Riceve il `DbContext` del chiamante e non fa `SaveChanges`: lo fa il servizio, una volta.
   ```csharp
-  // Services/Shared/Richiesta.cs
-  public static void ScollegaDaAssegnazioni(PortPlannerDbContext db, IEnumerable<Guid> assegnazioniIds) { ... }
+  // Services/Richieste/Richiesta.cs
+  internal static async Task ScollegaDaAssegnazioni(PortPlannerDbContext db, IEnumerable<AssegnazionePersona> assegnazioni) { ... }
   // nel servizio
-  Richiesta.ScollegaDaAssegnazioni(_dbContext, ids);
+  await Richiesta.ScollegaDaAssegnazioni(_dbContext, assegnazioni);
   await _dbContext.SaveChangesAsync();
   ```
+  Le operazioni per slot mantengono eccezionalmente i salvataggi condizionali già esistenti, per non cambiare il comportamento dei chiamanti. `ArchiviaTeam` resta invece statico in `TeamService` e riceve il gate del chiamante.
 
 **Non copiare.** Niente: la forma è semplice e corretta. Attenzione solo a non portare dentro un altro servizio «per comodità».
 
@@ -189,7 +190,7 @@ public class TemplateDbContext : DbContext {
 
 **Prima della #228.** I 17 `DbSet` erano distribuiti in sette file per funzione. `OnModelCreating` caricava 15 configurazioni Fluent da sette file, con 11 relazioni `Restrict`, 11 `Cascade` e quattro `SetNull`.
 
-**Con la #228.** Tutti i 17 `DbSet` sono in `Services/_PortPlannerDbContext.cs`, senza `OnModelCreating`. Le 26 relazioni mantengono le stesse FK e la stessa obbligatorietà. `[InverseProperty(nameof(Team.Membri))]` collega `Dipendente.Team` ai membri, mentre `[ForeignKey(nameof(CapogruppoId))]` identifica la FK di `Team.Capogruppo`. Il contesto resta `partial`. `Richieste.DbContext.cs` conserva `ScollegaRichiesteDaAssegnazioni` fino alla #229 e `Richieste.EliminazioneLavoratore.cs` conserva gli helper già presenti per l'eliminazione.
+**Con la #228 e la #229.** Tutti i 17 `DbSet` sono in `Services/_PortPlannerDbContext.cs`, senza `OnModelCreating`. Le 26 relazioni mantengono le stesse FK e la stessa obbligatorietà. `[InverseProperty(nameof(Team.Membri))]` collega `Dipendente.Team` ai membri, mentre `[ForeignKey(nameof(CapogruppoId))]` identifica la FK di `Team.Capogruppo`. Il contesto non è più `partial`: gli helper per le richieste sono in `Richiesta.cs`.
 
 - EF usa `Cascade` per le 16 FK obbligatorie e `ClientSetNull` per le 10 opzionali. Gli otto test della #223 passano con entrambi i modelli. Verificano, tra l'altro, l'archiviazione selettiva degli slot, lo scollegamento esplicito, la conservazione dello storico e le protezioni dell'Undo.
 - I servizi continuano a controllare i duplicati nei giorni di disponibilità e nelle preferenze, a cercare il turno per barca, data e slot prima della scrittura serializzata e a validare i testi di avvisi e notifiche. I tre indici univoci espliciti e i vincoli Fluent sui testi sono rimossi. InMemory applicava l'obbligatorietà del titolo, mentre le lunghezze massime e gli indici univoci non venivano fatti rispettare dal provider.
