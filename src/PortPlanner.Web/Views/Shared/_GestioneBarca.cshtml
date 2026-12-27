@@ -9,7 +9,8 @@
     var urlRitorno = supervisore
         ? paginaSupervisore switch
         {
-            "Pianificazione" => Url.Action(MVC.Supervisore.Pianificazione.Index(Provenienza.PeriodoPianificazione(Context.Request))),
+            "Pianificazione" => Url.Action(MVC.Supervisore.Pianificazione.Index()
+                .AddRouteValue(PortPlanner.Web.Areas.Capogruppo.PianificazioneViewModel.ParametroPeriodo, Provenienza.PeriodoPianificazione(Context.Request))),
             _ => Url.Action(MVC.Supervisore.Home.Index())
         }
         : Url.Ritorno(Context.Request).Indirizzo;

@@ -38,7 +38,9 @@ namespace PortPlanner.Tests
                 }
             };
 
-            return PianificazioneViewModel.Crea(griglia, Oggi, (barca, data) => $"giorno/{barca}/{data:yyyy-MM-dd}", barca => $"barca/{barca}");
+            var pagina = new PianificazioneViewModel();
+            pagina.SetGriglia(griglia, Oggi, (barca, data) => $"giorno/{barca}/{data:yyyy-MM-dd}", barca => $"barca/{barca}");
+            return pagina;
         }
 
         private static CellaSlotViewModel Cella(SlotGrigliaDTO slot, int giorno = 0) =>
@@ -106,7 +108,8 @@ namespace PortPlanner.Tests
                 }
             };
 
-            var model = PianificazioneViewModel.Crea(griglia, Oggi, (_, _) => "", _ => "");
+            var model = new PianificazioneViewModel();
+            model.SetGriglia(griglia, Oggi, (_, _) => "", _ => "");
 
             Assert.Equal(4, model.Team.Select(v => v.Id).Distinct().Count());
         }

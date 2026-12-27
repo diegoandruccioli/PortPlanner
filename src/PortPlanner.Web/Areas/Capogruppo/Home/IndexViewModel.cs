@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Newtonsoft.Json;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;
@@ -33,6 +34,13 @@ namespace PortPlanner.Web.Areas.Capogruppo
         public string AdessoInTurno { get; set; }
 
         public List<DaPianificareViewModel> DaPianificare { get; set; }
+
+        // Le finestre aperte sopra la Home: le disegna il server, non stanno nel JSON della pagina.
+        [JsonIgnore]
+        public GestioneBarcaDTO GestioneBarca { get; set; }
+
+        [JsonIgnore]
+        public LiveSitoViewModel LiveSito { get; set; }
 
         public void SetHome(HomeCapogruppoDTO home, IndirizziHome indirizzi)
         {

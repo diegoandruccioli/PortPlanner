@@ -1,4 +1,4 @@
-//#hash:5e2aHIPsDlM=
+//#hash:dzunmTfHDEQ=
 declare module server {
 	/** Gli indirizzi delle pagine raggiunte dalla Home. Arrivano da fuori, così il modello si prova senza avviare l'app. */
 	interface indirizziHome {

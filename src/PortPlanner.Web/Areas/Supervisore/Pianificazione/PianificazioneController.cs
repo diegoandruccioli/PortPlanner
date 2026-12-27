@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
-using PeriodoPianificazione = PortPlanner.Web.Areas.Capogruppo.PianificazioneViewModel;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -19,15 +18,20 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(string dal)
+        public virtual async Task<IActionResult> Index(PianificazioneViewModel model)
         {
             var oggi = Orologio.Oggi;
-            var inizio = PeriodoPianificazione.Inizio(dal, oggi);
-            var griglia = await _pianificazione.Query(new GrigliaQuery { Da = inizio, Giorni = GrigliaViewModel.GiorniPianificazione, ConAnomalie = true });
+            var query = model.ToGrigliaQuery(oggi);
+            var griglia = await _pianificazione.Query(query);
 
-            return View(PianificazioneViewModel.Crea(griglia, oggi,
+            // La Gestione barca ricorda quale periodo si guardava.
+            var periodo = query.Da.PerIndirizzo();
+
+            model.SetGriglia(griglia, oggi,
                 (barcaId, data) => Url.Action(MVC.Supervisore.DettaglioGiorno.Index(barcaId, data, Provenienza.Pianificazione)),
-                barcaId => Url.Action(MVC.Supervisore.GestioneBarca.Index(barcaId, Provenienza.Pianificazione, inizio.PerIndirizzo()))));
+                barcaId => Url.Action(MVC.Supervisore.GestioneBarca.Index(barcaId, Provenienza.Pianificazione, periodo)));
+
+            return View(model);
         }
     }
 }

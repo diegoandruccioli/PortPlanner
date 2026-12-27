@@ -34,8 +34,9 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (barca == null)
                 return NotFound();
 
-            ViewData["GestioneBarca"] = barca;
-            return View("~/Areas/Capogruppo/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url, team));
+            var model = await HomeController.CreaModello(_pianificazione, Url, team);
+            model.GestioneBarca = barca;
+            return View("~/Areas/Capogruppo/Home/Index.cshtml", model);
         }
 
         [HttpPost]
