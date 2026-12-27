@@ -13,6 +13,9 @@ using PortPlanner.Services.Disponibilita;
 
 namespace PortPlanner.Infrastructure
 {
+    // Dati di partenza del dominio (utenti, lavoratori, team, siti, barche e turni).
+    // Tutti i nomi sono inventati e tutte le date sono calcolate a partire da "oggi", così la demo
+    // è coerente in qualsiasi giorno. Il contenuto riprende gli esempi del prototipo.
     public static class DataGenerator
     {
         // Stessa password per tutti gli utenti del seed. Vale solo per la demo.
@@ -60,6 +63,8 @@ namespace PortPlanner.Infrastructure
 
             context.SaveChanges();
         }
+
+        // Seed dell'anagrafica: supervisore, 25 lavoratori in 5 team più una persona senza team.
         private static Organico CreaOrganico(DateOnly oggi)
         {
             var organico = new Organico
@@ -214,6 +219,9 @@ namespace PortPlanner.Infrastructure
             organico.Team.Add(nome, team);
         }
 
+        // Seed della pianificazione: 4 siti, 7 barche e i turni dei team.
+        // I giorni sono scritti come distanza da oggi (0 = oggi, 3 = tra tre giorni).
+        // Non c'è storico: tutto parte da oggi in avanti.
         private static List<Sito> CreaPianificazione(Organico organico, DateOnly oggi)
         {
             var siti = new List<Sito>();
@@ -533,6 +541,7 @@ namespace PortPlanner.Infrastructure
             };
         }
 
+        // Seed di esempio per avvisi e notifiche, con date relative alla data di avvio.
         private static void AggiungiAvvisiENotifiche(PortPlannerDbContext context, Organico organico, DateOnly oggi)
         {
             // Usa due destinatari e stati diversi per mostrare messaggi letti e non letti.
