@@ -23,7 +23,9 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (dettaglio == null)
                 return NotFound();
 
-            return View(dettaglio);
+            var model = new DettaglioGiornoViewModel();
+            model.SetDettaglio(dettaglio);
+            return View(model);
         }
 
         [HttpPost]

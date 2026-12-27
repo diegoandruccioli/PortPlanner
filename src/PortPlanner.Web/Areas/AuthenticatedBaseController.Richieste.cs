@@ -26,28 +26,10 @@ namespace PortPlanner.Web.Areas
 
         protected async Task<IActionResult> ElencoRichieste(FiltriRichieste filtri, Guid? capogruppo)
         {
-            if (!RichiestePagina.Schede.Contains(filtri.Stato))
-                filtri.Stato = StatoRichiesta.InAttesa;
-            if (!Enum.IsDefined(filtri.Giorni))
-                filtri.Giorni = GiorniRichieste.Prossimi7;
-
-            var elenco = await Richieste.Query(new RichiesteRicevuteQuery
-            {
-                CapogruppoId = capogruppo,
-                Istante = Orologio.Adesso,
-                Stato = filtri.Stato,
-                Giorni = filtri.Giorni,
-                Persona = filtri.Persona,
-                TeamRichiedente = filtri.TeamRichiedente,
-                TeamPersona = filtri.TeamPersona,
-                Destinatario = filtri.Destinatario
-            });
-            return View("Index", new RichiestePagina
-            {
-                Elenco = elenco,
-                Filtri = filtri,
-                Supervisore = !capogruppo.HasValue
-            });
+            var model = new RichiestePagina { Filtri = filtri, Supervisore = !capogruppo.HasValue };
+            var elenco = await Richieste.Query(filtri.ToRichiesteRicevuteQuery(capogruppo, Orologio.Adesso));
+            model.SetElenco(elenco);
+            return View("Index", model);
         }
 
         protected Task<IActionResult> DecidiRichiesta(Guid id, bool accetta) => EseguiDecisione(async () =>

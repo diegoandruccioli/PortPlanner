@@ -28,7 +28,9 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (dettaglio.TeamId == null)
                 return RedirectToAction(await MVC.Supervisore.DettaglioGiorno.Index(barcaId, data, Provenienza.Leggi(da)));
 
-            return View(dettaglio);
+            var model = new GestioneSlotViewModel();
+            model.SetSlot(dettaglio);
+            return View(model);
         }
 
         // Il pezzo di pagina che riempie il pannello laterale.

@@ -1,5 +1,5 @@
 @using PortPlanner.Services.Pianificazione
-@model List<CandidatoDaRichiedereDTO>
+@model PortPlanner.Web.Areas.Capogruppo.DaRichiedereViewModel
 @* Il pannello di "Richiedi dipendenti da altri team": solo i dati che il capogruppo può vedere. *@
 @{
     var sezioni = new (GruppoCandidato Gruppo, string Titolo, string Icona)[]
@@ -11,14 +11,14 @@
     };
 }
 
-@if (!Model.Any(p => p.Gruppo == GruppoCandidato.Adatto))
+@if (!Model.Candidati.Any(p => p.Gruppo == GruppoCandidato.Adatto))
 {
     <div class="small text-body-secondary mt-3"><i class="fa-solid fa-user-slash me-1" aria-hidden="true"></i>Nessuna persona adatta tra quelle di altri team o senza team.</div>
 }
 
 @foreach (var sezione in sezioni)
 {
-    var voci = Model.Where(p => p.Gruppo == sezione.Gruppo).ToList();
+    var voci = Model.Candidati.Where(p => p.Gruppo == sezione.Gruppo).ToList();
     if (voci.Count == 0)
     {
         continue;

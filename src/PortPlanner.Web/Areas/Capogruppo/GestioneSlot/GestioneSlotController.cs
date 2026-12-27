@@ -34,6 +34,8 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (dettaglio == null)
                 return NotFound();
 
+            var model = new GestioneSlotViewModel();
+
             if (da == Provenienza.GestioneBarca)
             {
                 if (dettaglio.Origine != OrigineAssegnazione.Capogruppo || Identita.DipendenteId is not Guid capo ||
@@ -45,10 +47,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
                     }))
                     return NotFound();
 
-                ViewData["DallaGestioneBarca"] = true;
+                model.DallaGestioneBarca = true;
             }
 
-            return View(dettaglio);
+            model.SetSlot(dettaglio);
+            return View(model);
         }
 
         // Il pezzo di pagina che riempie il pannello laterale: i membri del proprio team oppure, con altriTeam,
@@ -74,7 +77,12 @@ namespace PortPlanner.Web.Areas.Capogruppo
                     TeamRichiedenteId = teamId,
                     Istante = Orologio.Adesso
                 });
-                return daRichiedere == null ? NotFound() : PartialView("_DaRichiedere", daRichiedere);
+                if (daRichiedere == null)
+                    return NotFound();
+
+                var model = new DaRichiedereViewModel();
+                model.SetCandidati(daRichiedere);
+                return PartialView("_DaRichiedere", model);
             }
 
             var candidati = await _pianificazione.Query(new CandidatiSlotQuery

@@ -1,29 +1,29 @@
 @using PortPlanner.Services.Pianificazione
 @using PortPlanner.Services.Shared
-@model GestioneSlotDTO
+@model PortPlanner.Web.Areas.GestioneSlotViewModel
 @{
-    ViewData["Title"] = Model.TeamNome;
+    ViewData["Title"] = Model.Dettaglio.TeamNome;
 
-    var giorno = Model.Data.PerTitolo();
-    var iso = Model.Data.PerIndirizzo();
+    var giorno = Model.Dettaglio.Data.PerTitolo();
+    var iso = Model.Dettaglio.Data.PerIndirizzo();
 
     var da = Provenienza.Leggi(Context.Request.Query[Provenienza.Parametro]);
-    var indirizzoGiorno = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.BarcaId, Model.Data, da));
+    var indirizzoGiorno = Url.Action(await MVC.Supervisore.DettaglioGiorno.Index(Model.Dettaglio.BarcaId, Model.Dettaglio.Data, da));
 
     // I giorni passati o appartenenti a un team archiviato si guardano e basta.
-    var modificabile = Model.Data >= Orologio.Oggi && !Model.TeamArchiviato;
+    var modificabile = Model.Dettaglio.Data >= Orologio.Oggi && !Model.Dettaglio.TeamArchiviato;
 }
 
-<div id="gestioneSlot" data-barca-id="@Model.BarcaId" data-data="@iso" data-slot="@((int)Model.Slot)" data-team-id="@Model.TeamId"
+<div id="gestioneSlot" data-barca-id="@Model.Dettaglio.BarcaId" data-data="@iso" data-slot="@((int)Model.Dettaglio.Slot)" data-team-id="@Model.Dettaglio.TeamId"
      data-url-candidati="@Url.Action(MVC.Supervisore.GestioneSlot.Candidati())" data-url-aggiungi="@Url.Action(MVC.Supervisore.GestioneSlot.Aggiungi())" data-url-sostituisci="@Url.Action(MVC.Supervisore.GestioneSlot.Sostituisci())"
      data-url-rimuovi="@Url.Action(MVC.Supervisore.GestioneSlot.Rimuovi())" data-url-annulla="@Url.Action(MVC.Supervisore.GestioneSlot.Annulla())">
 
-    <a class="d-inline-block mb-3" href="@indirizzoGiorno"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.BarcaNome · @Model.SitoNome</a>
+    <a class="d-inline-block mb-3" href="@indirizzoGiorno"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>&nbsp;@Model.Dettaglio.BarcaNome · @Model.Dettaglio.SitoNome</a>
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <h1 class="h4 mb-0">@Model.TeamNome</h1>
-            @if (Model.TeamArchiviato)
+            <h1 class="h4 mb-0">@Model.Dettaglio.TeamNome</h1>
+            @if (Model.Dettaglio.TeamArchiviato)
             {
                 <span class="badge text-bg-secondary">Archiviato</span>
             }
@@ -35,16 +35,16 @@
             </button>
         }
     </div>
-    <p class="text-body-secondary">@Model.BarcaNome · @Model.SitoNome · @giorno · Slot @Model.Slot.OraInizio() - @Model.Slot.OraFine()</p>
+    <p class="text-body-secondary">@Model.Dettaglio.BarcaNome · @Model.Dettaglio.SitoNome · @giorno · Slot @Model.Dettaglio.Slot.OraInizio() - @Model.Dettaglio.Slot.OraFine()</p>
 
-    @if (Model.AssenzaCapogruppo != null)
+    @if (Model.Dettaglio.AssenzaCapogruppo != null)
     {
         <div class="alert alert-warning" role="status">
-            <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>@Model.CapogruppoNome (capogruppo) è assente: le richieste del team passano a te.
+            <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>@Model.Dettaglio.CapogruppoNome (capogruppo) è assente: le richieste del team passano a te.
         </div>
     }
 
-    @if (Model.TeamArchiviato)
+    @if (Model.Dettaglio.TeamArchiviato)
     {
         <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Team archiviato: sola lettura.</p>
     }
@@ -53,7 +53,7 @@
         <p class="text-body-secondary small"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Giorno passato: sola lettura.</p>
     }
 
-    <partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model, Modificabile = modificabile }" />
+    <partial name="_SezioniSlot" model="new PortPlanner.Web.Areas.SezioniSlotViewModel { Slot = Model.Dettaglio, Modificabile = modificabile }" />
 
     <partial name="_PannelloCandidati" />
     <partial name="_ConfermaEAvviso" />
