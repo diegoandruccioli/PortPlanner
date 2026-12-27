@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Shared;
 
@@ -52,6 +53,10 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         [Display(Name = "Preferenze di slot")]
         public Slot[] Preferenze { get; set; } = Array.Empty<Slot>();
+
+        // Solo per la pagina di modifica: lo scrive il controller.
+        [ValidateNever]
+        public DisponibilitaLavoratoreViewModel Disponibilita { get; set; }
 
         public void SetLavoratore(DatiLavoratore dati)
         {

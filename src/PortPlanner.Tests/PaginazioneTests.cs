@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
+using PortPlanner.Web.Areas;
 using PortPlanner.Web.Areas.Supervisore;
 
 namespace PortPlanner.Tests

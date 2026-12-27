@@ -8,7 +8,7 @@ using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Shared;
 using PortPlanner.Web.Infrastructure;
 
-namespace PortPlanner.Web.Areas.Supervisore
+namespace PortPlanner.Web.Areas
 {
     public class UtentiIndexViewModel : PagingViewModel
     {
