@@ -90,7 +90,7 @@ namespace PortPlanner.Services.Anagrafica
             var lavorate = persone.Where(p => p.DipendenteId == d.Id).ToList();
             await Richiesta.ScollegaDaAssegnazioni(_dbContext, lavorate);
             foreach (var richiesta in richieste)
-                PortPlannerDbContext.ScollegaLavoratore(richiesta, d.Id, d.UtenteId);
+                Richiesta.ScollegaLavoratore(richiesta, d.Id, d.UtenteId);
 
             void RimuoviLavoratore()
             {
@@ -159,7 +159,7 @@ namespace PortPlanner.Services.Anagrafica
             var team = riferimenti.SingleOrDefault(t => t.Id == d.TeamId && t.DataArchiviazione == null);
             var isCapogruppo = team?.CapogruppoId == id;
             var archivia = isCapogruppo && team.Membri.Count == 1;
-            var richieste = await _dbContext.RichiesteDelLavoratore(id, d.UtenteId).OrderBy(r => r.Id).ToListAsync();
+            var richieste = await Richiesta.RichiesteDelLavoratore(_dbContext, id, d.UtenteId).OrderBy(r => r.Id).ToListAsync();
             var turniTeam = archivia
                 ? (await _dbContext.AssegnazioniTeam.Where(a => a.TeamId == team.Id).ToListAsync())
                     .Where(a => RichiesteTempo.InizioSlot(a.Data, a.Slot) > istante).OrderBy(a => a.Id).ToList()
@@ -173,7 +173,7 @@ namespace PortPlanner.Services.Anagrafica
                 (archivia && r.TeamRichiedenteId == d.TeamId)).OrderBy(r => r.Id).ToListAsync();
             var futuri = persone.Where(p => RichiesteTempo.FineSlot(p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot) > istante)
                 .Select(p => p.AssegnazioneTeamId).Concat(turniTeamId).Distinct().Count();
-            var pendenti = richieste.Where(r => PortPlannerDbContext.DaAnnullarePerEliminazione(r, id, d.UtenteId))
+            var pendenti = richieste.Where(r => Richiesta.DaAnnullarePerEliminazione(r, id, d.UtenteId))
                 .Concat(effettiRichieste.Where(r => archivia && r.TeamRichiedenteId == d.TeamId &&
                     r.Stato == StatoRichiesta.InAttesa && !RichiesteTempo.DeveScadere(r, istante))).Select(r => r.Id).Distinct().Count();
             var passati = persone.Count(p => p.DipendenteId == id &&

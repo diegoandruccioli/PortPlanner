@@ -10,7 +10,7 @@ using PortPlanner.Services.Shared;
 namespace PortPlanner.Services
 {
     // I DbSet sono riuniti qui. EF costruisce il modello con le convenzioni e le annotazioni delle entità.
-    public partial class PortPlannerDbContext : DbContext
+    public class PortPlannerDbContext : DbContext
     {
         public PortPlannerDbContext()
         {
