@@ -88,9 +88,9 @@ namespace PortPlanner.Services.Anagrafica
             var slot = persone.Select(p => p.AssegnazioneTeam)
                 .Select(a => new ChiaveSlot(a.BarcaId, a.Data, a.Slot)).ToArray();
             var lavorate = persone.Where(p => p.DipendenteId == d.Id).ToList();
-            await _dbContext.ScollegaRichiesteDaAssegnazioni(lavorate);
+            await Richiesta.ScollegaDaAssegnazioni(_dbContext, lavorate);
             foreach (var richiesta in richieste)
-                PortPlannerDbContext.ScollegaLavoratore(richiesta, d.Id, d.UtenteId);
+                Richiesta.ScollegaLavoratore(richiesta, d.Id, d.UtenteId);
 
             void RimuoviLavoratore()
             {
@@ -123,7 +123,7 @@ namespace PortPlanner.Services.Anagrafica
 
             if (anteprima.ArchiviaTeam)
             {
-                await new TeamService(_dbContext, _gate).ArchiviaTeam(team,
+                await TeamService.ArchiviaTeam(_dbContext, _gate, team,
                     new EliminaTeamCommand { TeamId = team.Id, Istante = cmd.Istante }, null,
                     _ => RimuoviLavoratore(), slot, eliminaUltimoMembro: true);
             }
@@ -159,7 +159,7 @@ namespace PortPlanner.Services.Anagrafica
             var team = riferimenti.SingleOrDefault(t => t.Id == d.TeamId && t.DataArchiviazione == null);
             var isCapogruppo = team?.CapogruppoId == id;
             var archivia = isCapogruppo && team.Membri.Count == 1;
-            var richieste = await _dbContext.RichiesteDelLavoratore(id, d.UtenteId).OrderBy(r => r.Id).ToListAsync();
+            var richieste = await Richiesta.RichiesteDelLavoratore(_dbContext, id, d.UtenteId).OrderBy(r => r.Id).ToListAsync();
             var turniTeam = archivia
                 ? (await _dbContext.AssegnazioniTeam.Where(a => a.TeamId == team.Id).ToListAsync())
                     .Where(a => RichiesteTempo.InizioSlot(a.Data, a.Slot) > istante).OrderBy(a => a.Id).ToList()
@@ -173,7 +173,7 @@ namespace PortPlanner.Services.Anagrafica
                 (archivia && r.TeamRichiedenteId == d.TeamId)).OrderBy(r => r.Id).ToListAsync();
             var futuri = persone.Where(p => RichiesteTempo.FineSlot(p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot) > istante)
                 .Select(p => p.AssegnazioneTeamId).Concat(turniTeamId).Distinct().Count();
-            var pendenti = richieste.Where(r => PortPlannerDbContext.DaAnnullarePerEliminazione(r, id, d.UtenteId))
+            var pendenti = richieste.Where(r => Richiesta.DaAnnullarePerEliminazione(r, id, d.UtenteId))
                 .Concat(effettiRichieste.Where(r => archivia && r.TeamRichiedenteId == d.TeamId &&
                     r.Stato == StatoRichiesta.InAttesa && !RichiesteTempo.DeveScadere(r, istante))).Select(r => r.Id).Distinct().Count();
             var passati = persone.Count(p => p.DipendenteId == id &&

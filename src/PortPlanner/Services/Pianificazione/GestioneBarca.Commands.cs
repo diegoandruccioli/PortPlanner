@@ -298,7 +298,7 @@ namespace PortPlanner.Services.Pianificazione
                         await AnnullaRichieste(slot, attuale.TeamId, salva: false);
                     var turno = await Sostituisci(slot, attuale, precedente.Turno);
                     if (turno != null && precedente.Richieste.Count > 0)
-                        await _richieste.RipristinaPerSlot(new RipristinaRichiesteSlotCommand
+                        await Richiesta.RipristinaPerSlot(_dbContext, new RipristinaRichiesteSlotCommand
                         {
                             RichiestaIds = precedente.Richieste.ToList(), Istante = istante
                         }, turno);

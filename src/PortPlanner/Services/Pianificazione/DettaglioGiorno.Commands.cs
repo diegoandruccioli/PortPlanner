@@ -446,7 +446,7 @@ namespace PortPlanner.Services.Pianificazione
         // Le richieste di un team su questo slot, o di una sua persona sola: le pendenti si annullano, le
         // accettate si scollegano. Va fatto prima di cancellare le assegnazioni, altrimenti non si ritrovano più.
         private Task<List<Guid>> AnnullaRichieste(ComandoSlot cmd, Guid teamId, Guid? dipendenteId = null, bool salva = true) =>
-            _richieste.AnnullaPerSlot(new AnnullaRichiesteSlotCommand
+            Richiesta.AnnullaPerSlot(_dbContext, new AnnullaRichiesteSlotCommand
             {
                 BarcaId = cmd.BarcaId,
                 Data = cmd.Data,
@@ -471,7 +471,7 @@ namespace PortPlanner.Services.Pianificazione
                 .Select(r => r.Id)
                 .ToListAsync();
 
-            await _richieste.Handle(new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = cmd.Istante });
+            await Richiesta.RipristinaPerSlot(_dbContext, new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = cmd.Istante }, null);
         }
 
         private static bool StessoTurno(AssegnazioneTeam attuale, TurnoSalvatoDTO nuovo)
@@ -539,7 +539,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             if (attuale != null)
             {
-                await _dbContext.ScollegaRichiesteDaAssegnazioni(attuale.Persone);
+                await Richiesta.ScollegaDaAssegnazioni(_dbContext, attuale.Persone);
                 _dbContext.AssegnazioniPersone.RemoveRange(attuale.Persone);
                 _dbContext.AssegnazioniTeam.Remove(attuale);
             }

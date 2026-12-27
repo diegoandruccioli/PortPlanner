@@ -163,7 +163,7 @@ namespace PortPlanner.Services.Pianificazione
             // L'Undo non annulla richieste pendenti sopraggiunte, ma conserva ogni collegamento storico.
             if (daTogliere != null)
             {
-                await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { daTogliere });
+                await Richiesta.ScollegaDaAssegnazioni(_dbContext, new[] { daTogliere });
                 _dbContext.AssegnazioniPersone.Remove(daTogliere);
             }
 
@@ -287,7 +287,7 @@ namespace PortPlanner.Services.Pianificazione
             NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
                 persona.DipendenteId, notifica.Id);
 
-            await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { persona });
+            await Richiesta.ScollegaDaAssegnazioni(_dbContext, new[] { persona });
             _dbContext.AssegnazioniPersone.Remove(persona);
         }
 
