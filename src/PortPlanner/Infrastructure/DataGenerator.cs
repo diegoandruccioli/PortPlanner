@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using PortPlanner.Services;
 using PortPlanner.Services.Shared;
@@ -212,6 +213,7 @@ namespace PortPlanner.Infrastructure
 
             organico.Team.Add(nome, team);
         }
+
         private static List<Sito> CreaPianificazione(Organico organico, DateOnly oggi)
         {
             var siti = new List<Sito>();
@@ -374,6 +376,7 @@ namespace PortPlanner.Infrastructure
 
             barca.AssegnazioniTeam.Add(assegnazione);
         }
+
         private static List<Richiesta> CreaRichieste(Organico organico, List<Sito> siti, DateOnly oggi)
         {
             var barca = siti.SelectMany(s => s.Barche).Single(b => b.Nome == "Barca A");
@@ -476,6 +479,7 @@ namespace PortPlanner.Infrastructure
                 }
             };
         }
+
         // Il seed include ferie, permesso, malattia e assenze con esiti diversi per la demo.
         private static List<Assenza> CreaAssenze(Organico organico, DateOnly oggi)
         {
@@ -528,6 +532,7 @@ namespace PortPlanner.Infrastructure
                 }
             };
         }
+
         private static void AggiungiAvvisiENotifiche(PortPlannerDbContext context, Organico organico, DateOnly oggi)
         {
             // Usa due destinatari e stati diversi per mostrare messaggi letti e non letti.
@@ -555,9 +560,24 @@ namespace PortPlanner.Infrastructure
             var persona = context.AssegnazioniPersone.Local.Single(p => p.Dipendente == luisa
                 && p.AssegnazioneTeam.Data == oggi.AddDays(1) && p.AssegnazioneTeam.Slot == Slot.Dalle6Alle12);
             var turno = persona.AssegnazioneTeam;
+            var culturaItaliana = CultureInfo.GetCultureInfo("it-IT");
+            var giorno = turno.Data.ToString("ddd d MMM", culturaItaliana);
+            giorno = char.ToUpper(giorno[0], culturaItaliana) + giorno[1..];
             context.Notifiche.AddRange(
-                NotificheService.PreparaNuovoTurno(persona.DipendenteId, turno.BarcaId, turno.Data, turno.Slot,
-                    turno.Barca.Nome, turno.Barca.Sito.Nome, persona.AssegnatoIl.Value),
+                new Notifica
+                {
+                    Id = Guid.NewGuid(),
+                    DipendenteId = persona.DipendenteId,
+                    Tipo = TipoNotifica.NuovoTurno,
+                    Titolo = "Nuovo turno assegnato",
+                    Dettaglio = $"{giorno} · {turno.Slot.OraInizio()} – {turno.Slot.OraFine()} · {turno.Barca.Nome} · {turno.Barca.Sito.Nome} · è stato assegnato",
+                    Link = "/Dipendente/Turni",
+                    Letto = false,
+                    Data = persona.AssegnatoIl.Value,
+                    BarcaTurnoId = turno.BarcaId,
+                    GiornoTurno = turno.Data,
+                    SlotTurno = turno.Slot
+                },
                 new Notifica
                 {
                     DipendenteId = organico.Persone["Elena Ricci"].Id,
@@ -571,6 +591,7 @@ namespace PortPlanner.Infrastructure
         // Calcola le date dal parametro del seed e non consulta l'orologio.
         private static DateTimeOffset IstanteSeed(DateOnly oggi, int giorni) =>
             new(oggi.AddDays(giorni).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
         private static void AggiungiDisponibilitaEPreferenze(
             PortPlannerDbContext context, Organico organico, List<Sito> siti, DateOnly oggi)
         {
