@@ -73,20 +73,15 @@ namespace PortPlanner.Web.Areas.Dipendente
                 Turni = turni
             });
 
-            var nonLette = tutte.Where(n => !n.Letto).ToList();
-            var visibili = soloNonLetti ? nonLette : tutte;
-
-            return new NotificheViewModel
+            var model = new NotificheViewModel
             {
                 NomeCompleto = Identita.NomeCompleto,
                 Iniziali = Identita.Iniziali,
                 AChiamata = turni.TipoContratto == TipoContratto.AChiamata,
-                Oggi = oggi,
-                SoloNonLetti = soloNonLetti,
-                TotaleNonLette = nonLette.Count,
-                TotaleTutte = tutte.Count,
-                Notifiche = visibili
+                Oggi = oggi
             };
+            model.SetNotifiche(tutte, soloNonLetti);
+            return model;
         }
 
         [HttpPost]

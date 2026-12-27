@@ -41,57 +41,17 @@ namespace PortPlanner.Web.Areas.Dipendente
                 || dataRiferimento > DateOnly.MaxValue.InizioSettimana().AddDays(-1))
                 return BadRequest("Seleziona una data che appartiene a una settimana completa.");
 
-            var inizioSettimana = dataRiferimento.InizioSettimana();
-            var fineSettimana = inizioSettimana.AddDays(6);
-            var inizioMese = new DateOnly(dataRiferimento.Year, dataRiferimento.Month, 1);
-            var fineMese = new DateOnly(dataRiferimento.Year, dataRiferimento.Month,
-                DateTime.DaysInMonth(dataRiferimento.Year, dataRiferimento.Month));
-            var inizioAnno = new DateOnly(dataRiferimento.Year, 1, 1);
-            var fineAnno = new DateOnly(dataRiferimento.Year, 12, 31);
-            var inizioPeriodo = periodo switch
-            {
-                "mese" => inizioMese,
-                "anno" => inizioAnno,
-                _ => inizioSettimana
-            };
-            var finePeriodo = periodo switch
-            {
-                "mese" => fineMese,
-                "anno" => fineAnno,
-                _ => fineSettimana
-            };
-            var riepilogo = await _validazione.Query(new RiepilogoOreQuery
-            {
-                DipendenteId = dipendenteId,
-                Data = dataRiferimento,
-                Istante = istante,
-                IncludiSettimaneDelMese = true
-            });
-            var turni = await _turni.Query(new TurniRiepilogoOreQuery
-            {
-                DipendenteId = dipendenteId,
-                Dal = inizioSettimana < inizioAnno ? inizioSettimana : inizioAnno,
-                Al = fineSettimana > fineAnno ? fineSettimana : fineAnno,
-                Istante = istante
-            });
-
-            return View(new OreViewModel
+            var model = new OreViewModel
             {
                 NomeCompleto = Identita.NomeCompleto,
                 Iniziali = Identita.Iniziali,
                 DataRiferimento = dataRiferimento,
-                InizioPeriodo = inizioPeriodo,
-                FinePeriodo = finePeriodo,
-                InizioSettimana = inizioSettimana,
-                FineSettimana = fineSettimana,
-                InizioMese = inizioMese,
-                FineMese = fineMese,
-                InizioAnno = inizioAnno,
-                FineAnno = fineAnno,
-                Periodo = periodo,
-                Riepilogo = riepilogo,
-                Turni = turni
-            });
+                Periodo = periodo
+            };
+            model.Riepilogo = await _validazione.Query(model.ToRiepilogoOreQuery(dipendenteId, istante));
+            model.Turni = await _turni.Query(model.ToTurniRiepilogoOreQuery(dipendenteId, istante));
+
+            return View(model);
         }
     }
 }
