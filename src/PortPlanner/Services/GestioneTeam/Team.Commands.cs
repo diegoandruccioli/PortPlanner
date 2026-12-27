@@ -203,7 +203,7 @@ namespace PortPlanner.Services.GestioneTeam
                 }).ToList()
             };
 
-            await _dbContext.ScollegaRichiesteDaAssegnazioni(personeFuture);
+            await Richiesta.ScollegaDaAssegnazioni(_dbContext, personeFuture);
 
             // I vecchi record vengono completati prima di scollegare il riferimento operativo.
             foreach (var richiesta in richieste)

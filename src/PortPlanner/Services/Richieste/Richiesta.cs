@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;
 
@@ -9,6 +13,23 @@ namespace PortPlanner.Services.Richieste
     // La richiesta mantiene separati richiedente, destinatario e decisore per conservare la storia della decisione.
     public class Richiesta
     {
+        internal static async Task ScollegaDaAssegnazioni(PortPlannerDbContext db, IEnumerable<AssegnazionePersona> assegnazioni)
+        {
+            var perId = assegnazioni.ToDictionary(a => a.Id);
+            if (perId.Count == 0)
+                return;
+
+            var richieste = await db.Richieste
+                .Where(r => r.AssegnazionePersonaId.HasValue && perId.Keys.Contains(r.AssegnazionePersonaId.Value))
+                .ToListAsync();
+            foreach (var richiesta in richieste)
+            {
+                // Il comando può aver già scollegato la richiesta nel tracker, prima del salvataggio comune.
+                if (richiesta.AssegnazionePersonaId is Guid id && perId.TryGetValue(id, out var assegnazione))
+                    richiesta.ScollegaAssegnazione(assegnazione.DipendenteId);
+            }
+        }
+
         [Key]
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public Guid Id { get; set; }

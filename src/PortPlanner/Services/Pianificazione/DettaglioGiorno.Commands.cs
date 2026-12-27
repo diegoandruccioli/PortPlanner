@@ -539,7 +539,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             if (attuale != null)
             {
-                await _dbContext.ScollegaRichiesteDaAssegnazioni(attuale.Persone);
+                await Richiesta.ScollegaDaAssegnazioni(_dbContext, attuale.Persone);
                 _dbContext.AssegnazioniPersone.RemoveRange(attuale.Persone);
                 _dbContext.AssegnazioniTeam.Remove(attuale);
             }

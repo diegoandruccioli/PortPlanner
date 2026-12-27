@@ -335,7 +335,7 @@ namespace PortPlanner.Services.Richieste
                 notifiche.Add(rimozione);
             }
 
-            await _dbContext.ScollegaRichiesteDaAssegnazioni(new[] { assegnazionePersona });
+            await Richiesta.ScollegaDaAssegnazioni(_dbContext, new[] { assegnazionePersona });
             _dbContext.AssegnazioniPersone.Remove(assegnazionePersona);
             richiesta.AssegnazionePersona = null;
             richiesta.AssegnazionePersonaId = null;

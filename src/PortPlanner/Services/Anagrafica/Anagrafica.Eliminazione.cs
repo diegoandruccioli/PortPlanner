@@ -88,7 +88,7 @@ namespace PortPlanner.Services.Anagrafica
             var slot = persone.Select(p => p.AssegnazioneTeam)
                 .Select(a => new ChiaveSlot(a.BarcaId, a.Data, a.Slot)).ToArray();
             var lavorate = persone.Where(p => p.DipendenteId == d.Id).ToList();
-            await _dbContext.ScollegaRichiesteDaAssegnazioni(lavorate);
+            await Richiesta.ScollegaDaAssegnazioni(_dbContext, lavorate);
             foreach (var richiesta in richieste)
                 PortPlannerDbContext.ScollegaLavoratore(richiesta, d.Id, d.UtenteId);
 
