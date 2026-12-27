@@ -17,5 +17,26 @@ namespace PortPlanner.Web.Areas.Supervisore
         public int DurataResiduaToken { get; set; }
         public TeamElencoDTO TeamSelezionato => Teams.SingleOrDefault(t => t.Id == TeamSelezionatoId);
         public List<Ruolo> Ruoli { get; } = Enum.GetValues<Ruolo>().ToList();
+
+        public ElencoTeamQuery ToElencoTeamQuery(DateOnly giorno, DateTimeOffset istante) => new()
+        {
+            DataRiferimento = giorno,
+            Istante = istante
+        };
+
+        public DatiMembriTeamQuery ToDatiMembriTeamQuery(DateOnly giorno, DateTimeOffset istante) => new()
+        {
+            DataRiferimento = giorno,
+            Istante = istante
+        };
+
+        public void SetTeams(List<TeamElencoDTO> teams, List<TeamPersonaDisponibileDTO> personeSenzaTeam,
+            List<CandidatoMembroDTO> candidati, Guid? teamId)
+        {
+            Teams = teams;
+            PersoneSenzaTeam = personeSenzaTeam;
+            CandidatiMembri = candidati;
+            TeamSelezionatoId = teams.Any(t => t.Id == teamId) ? teamId : teams.FirstOrDefault()?.Id;
+        }
     }
 }

@@ -1,12 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
-using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
@@ -29,34 +27,26 @@ namespace PortPlanner.Web.Areas.Supervisore
         {
             var giorno = Orologio.Oggi;
             var istante = Orologio.Adesso;
-            var teams = await _teamService.Query(new ElencoTeamQuery { DataRiferimento = giorno, Istante = istante });
-            var model = new TeamIndexViewModel
-            {
-                Teams = teams,
-                TeamSelezionatoId = teams.Any(t => t.Id == teamId) ? teamId : teams.FirstOrDefault()?.Id,
-                PersoneSenzaTeam = await _teamService.PersoneSenzaTeam(),
-                CandidatiMembri = await _teamService.Query(new DatiMembriTeamQuery
-                {
-                    DataRiferimento = giorno,
-                    Istante = istante
-                }),
-                ToastAnnullabile = TempData["TeamUndoToastMessage"] as string,
-                TokenAnnullamento = TempData["TeamUndoToken"] as string
-            };
+            var model = new TeamIndexViewModel();
+            var teams = await _teamService.Query(model.ToElencoTeamQuery(giorno, istante));
+            var personeSenzaTeam = await _teamService.PersoneSenzaTeam();
+            var candidati = await _teamService.Query(model.ToDatiMembriTeamQuery(giorno, istante));
+            model.SetTeams(teams, personeSenzaTeam, candidati, teamId);
+            model.ToastAnnullabile = TempData["TeamUndoToastMessage"] as string;
+            model.TokenAnnullamento = TempData["TeamUndoToken"] as string;
             model.DurataResiduaToken = _undoStore.MillisecondiRimanenti(model.TokenAnnullamento, UtenteId);
             return View(model);
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> Crea(string nome, Guid? capogruppoId)
+        public virtual async Task<IActionResult> Crea(TeamEditViewModel model)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
-                if (!capogruppoId.HasValue)
+                if (!model.CapogruppoId.HasValue)
                     throw new InvalidOperationException("Seleziona un capogruppo tra i lavoratori disponibili.");
-                var comando = new CreaTeamCommand { Nome = nome, CapogruppoId = capogruppoId.Value };
-                var team = await _teamService.Handle(comando, registra);
+                var team = await _teamService.Handle(model.ToCreaTeamCommand(), registra);
                 await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {team.Nome} creato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {team.Nome} creato", TeamUndoStore.DurataToastMillisecondi);
@@ -70,20 +60,14 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> Modifica(Guid teamId, string nome, Guid? capogruppoId)
+        public virtual async Task<IActionResult> Modifica(TeamEditViewModel model)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
-                if (!capogruppoId.HasValue)
+                if (!model.CapogruppoId.HasValue)
                     throw new InvalidOperationException("Seleziona il capogruppo tra i membri del team.");
-                var comando = new ModificaTeamCommand
-                {
-                    TeamId = teamId,
-                    Nome = nome,
-                    CapogruppoId = capogruppoId.Value
-                };
-                var team = await _teamService.Handle(comando, registra);
+                var team = await _teamService.Handle(model.ToModificaTeamCommand(), registra);
                 await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {team.Nome} aggiornato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {team.Nome} aggiornato", TeamUndoStore.DurataToastMillisecondi);
@@ -92,7 +76,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 Alerts.AddError(this, ex.Message, 6000);
             }
-            return RedirectToAction(Actions.Index(teamId));
+            return RedirectToAction(Actions.Index(model.Id));
         }
 
         [HttpPost]
@@ -170,24 +154,17 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> ModificaAppartenenza(Guid dipendenteId, Guid? provenienzaId,
-            Guid? destinazioneId, Guid? nuovoCapogruppoId, Ruolo? ruoloSezione,
-            Guid? versioneProvenienza, Guid? versioneDestinazione, bool confermata)
+        public virtual async Task<IActionResult> ModificaAppartenenza(TeamAppartenenzaViewModel model)
         {
             var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
-                if (!ModelState.IsValid || (destinazioneId.HasValue && !versioneDestinazione.HasValue)
-                    || (provenienzaId.HasValue && !versioneProvenienza.HasValue)
-                    || (!provenienzaId.HasValue && !ruoloSezione.HasValue))
+                if (!ModelState.IsValid || (model.DestinazioneId.HasValue && !model.VersioneDestinazione.HasValue)
+                    || (model.ProvenienzaId.HasValue && !model.VersioneProvenienza.HasValue)
+                    || (!model.ProvenienzaId.HasValue && !model.RuoloSezione.HasValue))
                     throw new InvalidOperationException("I dati dell'operazione non sono validi. Ricarica la pagina.");
-                var esito = await _teamService.Handle(new ModificaAppartenenzaTeamCommand
-                {
-                    DipendenteId = dipendenteId, ProvenienzaId = provenienzaId, DestinazioneId = destinazioneId,
-                    NuovoCapogruppoId = nuovoCapogruppoId, RuoloSezione = ruoloSezione, Confermata = confermata,
-                    VersioneProvenienza = versioneProvenienza, VersioneDestinazione = versioneDestinazione,
-                    Mittente = Identita.NomeCompleto, Istante = Orologio.Adesso
-                }, registra);
+                var comando = model.ToModificaAppartenenzaTeamCommand(Identita.NomeCompleto, Orologio.Adesso);
+                var esito = await _teamService.Handle(comando, registra);
                 await Pubblica(new HomeAggiornataEvent());
                 await Pubblica(new AvvisiCambiatiEvent());
                 if (!MostraToastAnnullabile(esito.Messaggio, leggiToken()))
@@ -197,7 +174,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             catch (InvalidOperationException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(Actions.Index(provenienzaId ?? destinazioneId));
+                return RedirectToAction(Actions.Index(model.ProvenienzaId ?? model.DestinazioneId));
             }
         }
 
