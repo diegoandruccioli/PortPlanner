@@ -9,7 +9,8 @@
 }
 <section class="card card-body mt-3">
     <h2 class="h5">Preferenze di slot</h2>
-    <form method="post" data-salvataggio-secondario action="@Url.Action(MVC.Supervisore.Utenti.SalvaPreferenze(Model.Id, null))">
+    <form method="post" data-salvataggio-secondario action="@Url.Action(MVC.Supervisore.Utenti.SalvaPreferenze())">
+        <input type="hidden" name="id" value="@Model.Id" />
         <div class="d-flex flex-wrap gap-3">
             @foreach (var slot in Enum.GetValues<Slot>())
             {

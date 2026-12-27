@@ -37,15 +37,15 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> SalvaPreferenze(Guid id, Slot[] slot)
+        public virtual async Task<IActionResult> SalvaPreferenze(PreferenzeViewModel model)
         {
             if (!ModelState.IsValid)
                 return BadRequest();
             try
             {
-                await _disponibilita.Handle(new SalvaPreferenzeSlotCommand { DipendenteId = id, Slot = slot.ToList() });
+                await _disponibilita.Handle(model.ToSalvaPreferenzeSlotCommand());
                 ImpostaMessaggioDisponibilita("Preferenze di slot aggiornate.");
-                return RedirectToAction(Actions.Dettaglio(id, null));
+                return RedirectToAction(Actions.Dettaglio(model.Id, null));
             }
             catch (InvalidOperationException ex)
             {
@@ -54,30 +54,21 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> SalvaDisponibilita(Guid id, DateOnly settimana, DateOnly[] disponibili)
+        public virtual async Task<IActionResult> SalvaDisponibilita(DisponibilitaViewModel model)
         {
+            var settimana = model.Settimana;
             if (!ModelState.IsValid || settimana != settimana.InizioSettimana() ||
                 settimana > DateOnly.MaxValue.AddDays(-6) ||
-                disponibili.Any(g => g < settimana || g > settimana.AddDays(6)))
+                model.Disponibili.Any(g => g < settimana || g > settimana.AddDays(6)))
                 return BadRequest();
 
             try
             {
                 var oggi = Oggi;
-                var corrente = await _disponibilita.Query(new DisponibilitaSettimanaQuery
-                {
-                    DipendenteId = id, InizioSettimana = settimana, Oggi = oggi
-                });
-                await _disponibilita.Handle(new SalvaDisponibilitaCommand
-                {
-                    DipendenteId = id, InizioSettimana = settimana, Oggi = oggi,
-                    Giorni = corrente.Giorni.Select(g => new DisponibilitaGiornoDTO
-                    {
-                        Data = g.Data, Disponibile = g.Modificabile ? disponibili.Contains(g.Data) : g.Disponibile
-                    }).ToList()
-                });
+                var corrente = await _disponibilita.Query(model.ToDisponibilitaSettimanaQuery(oggi));
+                await _disponibilita.Handle(model.ToSalvaDisponibilitaCommand(corrente, oggi));
                 ImpostaMessaggioDisponibilita("Disponibilità aggiornata.");
-                return RedirectToAction(Actions.Dettaglio(id, settimana));
+                return RedirectToAction(Actions.Dettaglio(model.Id, settimana));
             }
             catch (InvalidOperationException ex)
             {

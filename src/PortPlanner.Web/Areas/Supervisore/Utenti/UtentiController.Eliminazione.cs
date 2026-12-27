@@ -12,41 +12,41 @@ namespace PortPlanner.Web.Areas.Supervisore
         public virtual async Task<IActionResult> ConfermaEliminazione(Guid id, string ritorno)
         {
             var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Orologio.Adesso });
-            ViewData["Ritorno"] = ritorno;
-            return dati == null ? NotFound() : View(dati);
+            if (dati == null)
+                return NotFound();
+            var model = new ConfermaEliminazioneViewModel();
+            model.SetAnteprima(dati, ritorno);
+            return View(model);
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> Elimina(Guid id, Guid? sostitutoId, string versione, string ritorno)
+        public virtual async Task<IActionResult> Elimina(EliminazioneViewModel model)
         {
             if (!ModelState.IsValid)
                 return BadRequest();
             try
             {
-                var nome = await _anagrafica.Handle(new EliminaLavoratoreCommand
-                {
-                    Id = id,
-                    SostitutoId = sostitutoId,
-                    Versione = versione,
-                    Istante = Orologio.Adesso
-                });
+                var nome = await _anagrafica.Handle(model.ToEliminaLavoratoreCommand(Orologio.Adesso));
                 if (nome == null)
                     return NotFound();
                 await Pubblica(new PortPlanner.Web.SignalR.Hubs.Events.HomeAggiornataEvent());
                 TempData["LavoratoreEliminato"] = $"{nome} eliminato";
-                return Url.IsLocalUrl(ritorno) ? LocalRedirect(ritorno) : RedirectToAction(Actions.Index());
+                return Url.IsLocalUrl(model.Ritorno) ? LocalRedirect(model.Ritorno) : RedirectToAction(Actions.Index());
             }
             catch (InvalidOperationException ex)
             {
                 ModelState.AddModelError("", ex.Message);
                 var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery
                 {
-                    Id = id,
+                    Id = model.Id,
                     Istante = Orologio.Adesso
                 });
-                ViewData["Ritorno"] = ritorno;
                 Response.StatusCode = 409;
-                return dati == null ? NotFound() : View("ConfermaEliminazione", dati);
+                if (dati == null)
+                    return NotFound();
+                var pagina = new ConfermaEliminazioneViewModel();
+                pagina.SetAnteprima(dati, model.Ritorno);
+                return View("ConfermaEliminazione", pagina);
             }
         }
 

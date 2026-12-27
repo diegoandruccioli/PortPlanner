@@ -7,20 +7,13 @@ using Orologio = PortPlanner.Web.Infrastructure.Orologio;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
-    public class ModuloLavoratoreViewModel
-    {
-        public Guid? Id { get; set; }
-        public string Team { get; set; }
-        public DatiLavoratore Dati { get; set; }
-    }
-
     public partial class UtentiController
     {
         private static DateOnly Oggi => Orologio.Oggi;
 
         [HttpGet]
         public virtual IActionResult Nuovo() =>
-            View("Modulo", new ModuloLavoratoreViewModel { Dati = new DatiLavoratore { DataAssunzione = Oggi } });
+            View("Modulo", new LavoratoreEditViewModel { DataAssunzione = Oggi });
 
         [HttpGet]
         public virtual async Task<IActionResult> Modifica(Guid id, DateOnly? settimana)
@@ -28,26 +21,24 @@ namespace PortPlanner.Web.Areas.Supervisore
             var dati = await _anagrafica.Query(new DatiLavoratoreQuery { DipendenteId = id });
             if (dati == null)
                 return NotFound();
-            return await MostraModulo(id, dati, settimana);
+            var model = new LavoratoreEditViewModel { Id = id };
+            model.SetLavoratore(dati);
+            return await MostraModulo(model, settimana);
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> Salva(Guid? id, DatiLavoratore dati)
+        public virtual async Task<IActionResult> Salva(LavoratoreEditViewModel model)
         {
+            var id = model.Id;
             if (!ModelState.IsValid)
-                return await MostraModulo(id, dati);
+                return await MostraModulo(model);
 
-            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand
-            {
-                DipendenteId = id,
-                Dati = dati,
-                Oggi = Oggi
-            });
+            var risultato = await _anagrafica.Handle(model.ToSalvaLavoratoreCommand(Oggi));
             if (risultato.Errori.Count != 0)
             {
                 foreach (var errore in risultato.Errori)
-                    ModelState.AddModelError(errore.Key == "" ? "" : $"Dati.{errore.Key}", errore.Value);
-                return await MostraModulo(id, dati);
+                    ModelState.AddModelError(errore.Key, errore.Value);
+                return await MostraModulo(model);
             }
             if (!risultato.Id.HasValue)
                 return NotFound();
@@ -90,8 +81,9 @@ namespace PortPlanner.Web.Areas.Supervisore
 
         private static string ChiaveUndo(Guid id) => $"lavoratore:{id}";
 
-        private async Task<IActionResult> MostraModulo(Guid? id, DatiLavoratore dati, DateOnly? settimana = null)
+        private async Task<IActionResult> MostraModulo(LavoratoreEditViewModel model, DateOnly? settimana = null)
         {
+            var id = model.Id;
             var dettaglio = id.HasValue
                 ? await _anagrafica.Query(new DettaglioDipendenteQuery { DipendenteId = id.Value, Oggi = Oggi })
                 : null;
@@ -99,10 +91,11 @@ namespace PortPlanner.Web.Areas.Supervisore
                 return NotFound();
             if (dettaglio != null)
             {
-                dati.TipoContratto = dettaglio.TipoContratto;
+                model.TipoContratto = dettaglio.TipoContratto;
                 await CaricaDisponibilita(id.Value, dettaglio.TipoContratto, settimana);
             }
-            return View("Modulo", new ModuloLavoratoreViewModel { Id = id, Team = dettaglio?.Team, Dati = dati });
+            model.Team = dettaglio?.Team;
+            return View("Modulo", model);
         }
     }
 }
