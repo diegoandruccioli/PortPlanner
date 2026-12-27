@@ -25,7 +25,5 @@ namespace PortPlanner.Services
                     richiesta.ScollegaAssegnazione(assegnazione.DipendenteId);
             }
         }
-
-        public DbSet<Richiesta> Richieste { get; set; }
     }
 }
