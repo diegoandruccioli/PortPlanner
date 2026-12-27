@@ -27,20 +27,32 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamCommand cmd) =>
-            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.AssegnaTeamConAvviso(cmd)));
+        public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamViewModel model)
+        {
+            var cmd = model?.ToAssegnaTeamCommand();
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.AssegnaTeamConAvviso(cmd)));
+        }
 
         [HttpPost]
-        public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviTeamCommand cmd) =>
-            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        public virtual Task<IActionResult> Rimuovi([FromBody] SlotViewModel model)
+        {
+            var cmd = model?.ToRimuoviTeamCommand();
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        }
 
         [HttpPost]
-        public virtual Task<IActionResult> Blocca([FromBody] BloccaSlotCommand cmd) =>
-            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.BloccaSlotConAvviso(cmd)));
+        public virtual Task<IActionResult> Blocca([FromBody] SlotViewModel model)
+        {
+            var cmd = model?.ToBloccaSlotCommand();
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.BloccaSlotConAvviso(cmd)));
+        }
 
         [HttpPost]
-        public virtual Task<IActionResult> Sblocca([FromBody] SbloccaSlotCommand cmd) =>
-            Esegui(cmd, () => _pianificazione.Handle(cmd));
+        public virtual Task<IActionResult> Sblocca([FromBody] SlotViewModel model)
+        {
+            var cmd = model?.ToSbloccaSlotCommand();
+            return Esegui(cmd, () => _pianificazione.Handle(cmd));
+        }
 
         [HttpPost]
         public virtual Task<IActionResult> Ripristina([FromBody] RipristinaSlotCommand cmd) =>

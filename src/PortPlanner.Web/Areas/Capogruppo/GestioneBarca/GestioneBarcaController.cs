@@ -39,28 +39,18 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpPost]
-        public virtual Task<IActionResult> Scegli([FromBody] DatiSceltaBarca dati)
+        public virtual Task<IActionResult> Scegli([FromBody] SceltaBarcaViewModel model)
         {
             if (Identita.TeamId is not Guid team || Identita.DipendenteId is not Guid capogruppo)
                 return Task.FromResult<IActionResult>(Forbid());
 
-            if (dati?.Slot == null || !ModelState.IsValid)
+            if (model?.Slot == null || !ModelState.IsValid)
                 return Task.FromResult<IActionResult>(BadRequest());
 
             return Esegui(async () =>
             {
                 var istante = Orologio.Adesso;
-                var esito = await _pianificazione.Handle(new ScegliSlotBarcaCommand
-                {
-                    BarcaId = dati.BarcaId,
-                    Versione = dati.Versione,
-                    Data = dati.Data,
-                    Slot = dati.Slot.Value,
-                    TeamId = team,
-                    CapogruppoId = capogruppo,
-                    Oggi = Orologio.OggiAl(istante),
-                    Istante = istante
-                });
+                var esito = await _pianificazione.Handle(model.ToScegliSlotBarcaCommand(team, capogruppo, istante));
                 var gettone = _annulla.Registra(UtenteId, esito.Annulla);
                 await PubblicaNotificheCambiate(esito.NotifichePerDipendente);
                 return new { esito.Team, esito.Aggiunto, gettone };
@@ -85,13 +75,5 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 return new { };
             });
         }
-    }
-
-    public class DatiSceltaBarca
-    {
-        public Guid BarcaId { get; set; }
-        public string Versione { get; set; }
-        public DateOnly Data { get; set; }
-        public Slot? Slot { get; set; }
     }
 }

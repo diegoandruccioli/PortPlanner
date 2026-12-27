@@ -58,16 +58,25 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaCommand cmd) =>
-            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        public virtual Task<IActionResult> Aggiungi([FromBody] AggiungiPersonaViewModel model)
+        {
+            var cmd = model?.ToAggiungiPersonaCommand();
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        }
 
         [HttpPost]
-        public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaCommand cmd) =>
-            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        public virtual Task<IActionResult> Sostituisci([FromBody] SostituisciPersonaViewModel model)
+        {
+            var cmd = model?.ToSostituisciPersonaCommand();
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        }
 
         [HttpPost]
-        public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaCommand cmd) =>
-            Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        public virtual Task<IActionResult> Rimuovi([FromBody] RimuoviPersonaViewModel model)
+        {
+            var cmd = model?.ToRimuoviPersonaCommand();
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
+        }
 
         [HttpPost]
         public virtual Task<IActionResult> Annulla([FromBody] AnnullaPersonaCommand cmd) =>
