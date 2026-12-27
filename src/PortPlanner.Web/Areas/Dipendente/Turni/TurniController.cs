@@ -1,10 +1,8 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Infrastructure;
-using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Web.Areas.Dipendente
 {
@@ -31,17 +29,13 @@ namespace PortPlanner.Web.Areas.Dipendente
                 Istante = Orologio.Adesso,
                 Oggi = oggi
             });
-            var turniOggi = dati.Giorni.SingleOrDefault(g => g.Data == oggi)?.Turni ?? new();
-
             var modello = new IndexViewModel
             {
                 NomeCompleto = Identita.NomeCompleto,
                 Iniziali = Identita.Iniziali,
-                Oggi = oggi,
-                AChiamata = dati.TipoContratto == TipoContratto.AChiamata,
-                TurniOggi = turniOggi,
-                ProssimiTurni = dati.Giorni.Where(g => g.Data > oggi).ToList()
+                Oggi = oggi
             };
+            modello.SetTurni(dati);
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
                 return PartialView("_ElencoTurni", modello);
 

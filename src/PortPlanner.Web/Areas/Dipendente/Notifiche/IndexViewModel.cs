@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Web.Infrastructure;
 
@@ -16,6 +17,15 @@ namespace PortPlanner.Web.Areas.Dipendente.Notifiche
         public int TotaleNonLette { get; set; }
         public int TotaleTutte { get; set; }
         public List<NotificaDTO> Notifiche { get; set; } = new();
+
+        public void SetNotifiche(List<NotificaDTO> tutte, bool soloNonLetti)
+        {
+            var nonLette = tutte.Where(n => !n.Letto).ToList();
+            SoloNonLetti = soloNonLetti;
+            TotaleNonLette = nonLette.Count;
+            TotaleTutte = tutte.Count;
+            Notifiche = soloNonLetti ? nonLette : tutte;
+        }
 
         public string FormattaIstante(DateTimeOffset istante) => istante.FormattaIstante(Oggi);
 
