@@ -42,6 +42,15 @@
 			<AutoGen>True</AutoGen>
 			<DependentUpon>IndexViewModel.cs</DependentUpon>
 		</None>
+		<Compile Update="Areas\Capogruppo\Home\IndexViewModel.cs">
+			<Generator>DtsGenerator</Generator>
+			<LastGenOutput>IndexViewModel.cs.d.ts</LastGenOutput>
+		</Compile>
+		<None Update="Areas\Capogruppo\Home\IndexViewModel.cs.d.ts">
+			<DesignTime>True</DesignTime>
+			<AutoGen>True</AutoGen>
+			<DependentUpon>IndexViewModel.cs</DependentUpon>
+		</None>
 	</ItemGroup>
 
 </Project>

@@ -32,29 +32,14 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpGet]
-        public virtual async Task<IActionResult> Index(string filtro = "tutte")
+        public virtual async Task<IActionResult> Index(AvvisiIndexViewModel model)
         {
             if (Identita.DipendenteId is not { } capogruppoId)
                 return Forbid();
 
-            var tutti = await _avvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId });
-            var nonLetti = tutti.Where(avviso => !avviso.Letto).ToList();
-            var soloNonLetti = string.Equals(filtro, "non-letti", StringComparison.OrdinalIgnoreCase);
-
-            return View(new AvvisiIndexViewModel
-            {
-                Oggi = Orologio.Oggi,
-                SoloNonLetti = soloNonLetti,
-                TotaleNonLetti = nonLetti.Count,
-                TotaleTutti = tutti.Count,
-                Avvisi = (soloNonLetti ? nonLetti : tutti)
-                    .Select(avviso => new AvvisoCardViewModel
-                    {
-                        Avviso = avviso,
-                        VediBarca = LeggiBarcaId(avviso.Link).HasValue
-                    })
-                    .ToList()
-            });
+            var avvisi = await _avvisi.Query(model.ToAvvisiQuery(capogruppoId));
+            model.SetAvvisi(avvisi, Orologio.Oggi, LeggiBarcaId);
+            return View(model);
         }
 
         [HttpPost]

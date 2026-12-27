@@ -1,6 +1,6 @@
 namespace Capogruppo.Home {
     export class indexVueModel {
-        constructor(public model: Capogruppo.Home.Server.indexViewModel) {
+        constructor(public model: Capogruppo.Home.Server.homeIndexViewModel) {
         }
 
         public ricarica = async () => {

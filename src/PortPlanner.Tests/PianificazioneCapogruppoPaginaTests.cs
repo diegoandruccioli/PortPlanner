@@ -78,8 +78,12 @@ namespace PortPlanner.Tests
         private static CellaPianificazioneViewModel Cella(PianificazioneViewModel pagina, int sito, Slot slot) =>
             (CellaPianificazioneViewModel)pagina.Siti[sito].Righe[(int)slot].Celle[0];
 
-        private static PianificazioneViewModel Pagina(DateOnly? oggi = null) =>
-            PianificazioneViewModel.Crea(Pianificazione(), oggi ?? Oggi, "Team 2", Indirizzi);
+        private static PianificazioneViewModel Pagina(DateOnly? oggi = null)
+        {
+            var pagina = new PianificazioneViewModel();
+            pagina.SetPianificazione(Pianificazione(), oggi ?? Oggi, "Team 2", Indirizzi);
+            return pagina;
+        }
 
         [Fact]
         public void Le_celle_hanno_lo_stato_e_il_collegamento_giusti()
@@ -160,8 +164,9 @@ namespace PortPlanner.Tests
                 sito.Giorni.Add(new GiornoPianificazioneCapogruppoDTO { Data = Oggi.AddDays(1), BarcaId = null, Segmenti = new() });
             }
 
-            var cella = (CellaPianificazioneViewModel)PianificazioneViewModel.Crea(dati, Oggi, "Team 2", Indirizzi)
-                .Siti[0].Righe[0].Celle[1];
+            var pagina = new PianificazioneViewModel();
+            pagina.SetPianificazione(dati, Oggi, "Team 2", Indirizzi);
+            var cella = (CellaPianificazioneViewModel)pagina.Siti[0].Righe[0].Celle[1];
 
             Assert.Equal("vuoto", cella.Stato);
             Assert.Null(cella.Url);
