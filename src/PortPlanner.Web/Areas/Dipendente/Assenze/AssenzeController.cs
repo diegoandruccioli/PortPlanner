@@ -39,14 +39,8 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (dati == null)
                 return NotFound();
 
-            var tipoValido = Enum.TryParse<TipoAssenza>(tipo, out var tipoParsed) && Enum.IsDefined(tipoParsed);
-            var model = new RichiediAssenzaViewModel
-            {
-                Dal = dal,
-                Al = al,
-                Tipo = tipoValido ? tipoParsed : null,
-                Motivo = TempData["MotivoRichiestaAssenza"] as string ?? string.Empty
-            };
+            var model = new RichiediAssenzaViewModel();
+            model.SetRichiesta(dal, al, tipo, TempData["MotivoRichiestaAssenza"] as string);
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "Le date inserite non sono valide.", 6000);
@@ -62,12 +56,8 @@ namespace PortPlanner.Web.Areas.Dipendente
                 }
                 else
                 {
-                    var turni = await _assenze.Query(new TurniCoinvoltiAssenzaQuery
-                    {
-                        DipendenteId = Identita.DipendenteId.Value,
-                        Dal = dal.Value,
-                        Al = al.Value
-                    });
+                    var turni = await _assenze.Query(
+                        model.ToTurniCoinvoltiAssenzaQuery(Identita.DipendenteId.Value));
                     model.TurniCoinvolti = turni.Count;
                 }
             }
@@ -92,16 +82,8 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             try
             {
-                await _assenze.Handle(new RichiediAssenzaCommand
-                {
-                    DipendenteId = Identita.DipendenteId.Value,
-                    Tipo = model.Tipo.Value,
-                    Dal = model.Dal.Value,
-                    Al = model.Al.Value,
-                    Motivo = model.Motivo,
-                    RichiedenteId = UtenteId,
-                    Istante = Orologio.Adesso
-                });
+                await _assenze.Handle(model.ToRichiediAssenzaCommand(
+                    Identita.DipendenteId.Value, UtenteId, Orologio.Adesso));
             }
             catch (InvalidOperationException ex)
             {
