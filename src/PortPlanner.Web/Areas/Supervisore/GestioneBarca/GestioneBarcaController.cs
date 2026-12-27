@@ -29,8 +29,9 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (barca == null)
                 return NotFound();
 
-            ViewData["GestioneBarca"] = barca;
-            return View("~/Areas/Supervisore/Home/Index.cshtml", await HomeController.CreaModello(_pianificazione, Url));
+            var model = await HomeController.CreaModello(_pianificazione, Url);
+            model.GestioneBarca = barca;
+            return View("~/Areas/Supervisore/Home/Index.cshtml", model);
         }
 
         [HttpPost]

@@ -2,8 +2,8 @@
 @using PortPlanner.Web.Areas
 @model PortPlanner.Web.Areas.Capogruppo.HomeIndexViewModel
 @{
-    var gestioneBarca = ViewData["GestioneBarca"] as GestioneBarcaDTO;
-    var live = ViewData["LiveSito"] as LiveSitoViewModel;
+    var gestioneBarca = Model.GestioneBarca;
+    var live = Model.LiveSito;
     ViewData["Title"] = gestioneBarca?.Nome ?? live?.Live.Sito ?? "Home";
 }
 <h1 class="visually-hidden">Home</h1>

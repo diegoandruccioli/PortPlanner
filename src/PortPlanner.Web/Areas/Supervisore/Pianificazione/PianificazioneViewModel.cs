@@ -1,15 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Services.Shared;
+using PeriodoPianificazione = PortPlanner.Web.Areas.Capogruppo.PianificazioneViewModel;
 
 namespace PortPlanner.Web.Areas.Supervisore
 {
     // La Pianificazione: 31 giorni di tutti i siti, slot per slot. La disegna il componente pp-pianificazione.
     public class PianificazioneViewModel
     {
+        // Il primo giorno chiesto nell'indirizzo, così com'è arrivato.
+        [JsonIgnore]
+        public string Dal { get; set; }
+
         public string Periodo { get; set; }
         public List<ColonnaGrigliaViewModel> Colonne { get; set; }
         public List<SitoPianificazioneViewModel> Siti { get; set; }
@@ -17,18 +23,25 @@ namespace PortPlanner.Web.Areas.Supervisore
         // Le voci del menu "Team": quelli che hanno almeno un turno nel periodo.
         public List<VoceTeamViewModel> Team { get; set; }
 
-        // Gli indirizzi arrivano da fuori, così il modello si prova senza avviare l'app.
-        public static PianificazioneViewModel Crea(GrigliaDTO griglia, DateOnly oggi,
-            Func<Guid, DateOnly, string> urlGiorno, Func<Guid, string> urlBarca) => new()
+        public GrigliaQuery ToGrigliaQuery(DateOnly oggi) => new()
         {
-            Periodo = GrigliaViewModel.Periodo(griglia),
-            Colonne = GrigliaViewModel.Colonne(griglia, oggi),
+            Da = PeriodoPianificazione.Inizio(Dal, oggi),
+            Giorni = GrigliaViewModel.GiorniPianificazione,
+            ConAnomalie = true
+        };
+
+        // Gli indirizzi arrivano da fuori, così il modello si prova senza avviare l'app.
+        public void SetGriglia(GrigliaDTO griglia, DateOnly oggi,
+            Func<Guid, DateOnly, string> urlGiorno, Func<Guid, string> urlBarca)
+        {
+            Periodo = GrigliaViewModel.Periodo(griglia);
+            Colonne = GrigliaViewModel.Colonne(griglia, oggi);
             Team = griglia.Siti.SelectMany(s => s.Giorni).SelectMany(g => g.Slot)
                 .Where(s => s.TeamId != null)
                 .GroupBy(s => s.TeamId.Value)
                 .Select(g => new VoceTeamViewModel { Id = g.Key, Nome = g.First().TeamNome })
                 .OrderBy(v => v.Nome.Length).ThenBy(v => v.Nome)
-                .ToList(),
+                .ToList();
             Siti = griglia.Siti.Select(sito => new SitoPianificazioneViewModel
             {
                 Nome = sito.Nome,
@@ -38,8 +51,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                     Orario = GrigliaViewModel.Fascia(slot),
                     Celle = sito.Giorni.Select(giorno => Cella(sito, giorno, slot, urlGiorno)).ToList()
                 }).ToList()
-            }).ToList()
-        };
+            }).ToList();
+        }
 
         private static CellaSlotViewModel Cella(SitoGrigliaDTO sito, GiornoSitoDTO giorno, Slot slot,
             Func<Guid, DateOnly, string> urlGiorno)
