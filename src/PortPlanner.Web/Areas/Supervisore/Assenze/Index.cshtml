@@ -22,17 +22,17 @@
     </header>
 
     <nav class="assenze-schede" aria-label="Sezioni assenze">
-        <a class="assenze-scheda @(Model.SchedaAttiva == "calendario" ? "attiva" : "")"
-           href="@Url.Action(MVC.Supervisore.Assenze.Index(cal.Anno, cal.Mese, "calendario"))">
+        <a class="assenze-scheda @(Model.Tab == "calendario" ? "attiva" : "")"
+           href="@Url.Action(MVC.Supervisore.Assenze.Index(new PortPlanner.Web.Areas.Supervisore.Assenze.IndexViewModel { Anno = cal.Anno, Mese = cal.Mese, Tab = "calendario" }))">
             Calendario
         </a>
-        <a class="assenze-scheda @(Model.SchedaAttiva == "richieste" ? "attiva" : "")"
-           href="@Url.Action(MVC.Supervisore.Assenze.Index(cal.Anno, cal.Mese, "richieste"))">
+        <a class="assenze-scheda @(Model.Tab == "richieste" ? "attiva" : "")"
+           href="@Url.Action(MVC.Supervisore.Assenze.Index(new PortPlanner.Web.Areas.Supervisore.Assenze.IndexViewModel { Anno = cal.Anno, Mese = cal.Mese, Tab = "richieste" }))">
             Richieste (@Model.Richieste.Count)
         </a>
     </nav>
 
-    @if (Model.SchedaAttiva == "calendario")
+    @if (Model.Tab == "calendario")
     {
         <div id="calendario-assenze" class="calendario-assenze">
             <table class="tabella-calendario-assenze">
