@@ -123,7 +123,7 @@ namespace PortPlanner.Services.Anagrafica
 
             if (anteprima.ArchiviaTeam)
             {
-                await new TeamService(_dbContext, _gate).ArchiviaTeam(team,
+                await TeamService.ArchiviaTeam(_dbContext, _gate, team,
                     new EliminaTeamCommand { TeamId = team.Id, Istante = cmd.Istante }, null,
                     _ => RimuoviLavoratore(), slot, eliminaUltimoMembro: true);
             }

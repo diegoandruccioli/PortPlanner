@@ -93,7 +93,7 @@ namespace PortPlanner.Services.GestioneTeam
 
             if (archivia)
             {
-                await ArchiviaTeam(provenienza, new EliminaTeamCommand { TeamId = provenienza.Id, Istante = istante },
+                await ArchiviaTeam(_dbContext, _mutationGate, provenienza, new EliminaTeamCommand { TeamId = provenienza.Id, Istante = istante },
                     dopoSalvataggio, snapshot =>
                     {
                         Completa(snapshot);
