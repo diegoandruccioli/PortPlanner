@@ -42,7 +42,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 ? new PerimetroTeamCapogruppo { TeamId = team, CapogruppoId = capogruppo } : null;
 
         [HttpGet]
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public virtual async Task<IActionResult> Index(UtentiIndexViewModel model)
         {
             var perimetro = Perimetro();
@@ -56,7 +55,6 @@ namespace PortPlanner.Web.Areas.Capogruppo
         }
 
         [HttpGet]
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public virtual async Task<IActionResult> Dettaglio(Guid id, DateOnly? settimana)
         {
             var perimetro = Perimetro();

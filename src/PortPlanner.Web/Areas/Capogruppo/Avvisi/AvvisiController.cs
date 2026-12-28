@@ -68,10 +68,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (barcaId == null)
                 return RedirectToAction(MVC.Capogruppo.Home.Index());
 
-            var destinazione = Url.Action(MVC.Capogruppo.GestioneBarca.Index(barcaId.Value, null, null));
-            if (string.IsNullOrWhiteSpace(destinazione))
-                throw new InvalidOperationException("Non è stato possibile generare il collegamento alla barca.");
-            return LocalRedirect(destinazione);
+            return RedirectToAction(MVC.Capogruppo.GestioneBarca.Index(barcaId.Value, null, null));
         }
 
         [HttpPost]

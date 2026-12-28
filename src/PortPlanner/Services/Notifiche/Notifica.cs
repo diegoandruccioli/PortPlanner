@@ -1,4 +1,6 @@
 using System;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Notifiche
@@ -6,6 +8,8 @@ namespace PortPlanner.Services.Notifiche
     // Un messaggio informativo destinato al dipendente.
     public class Notifica
     {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public Guid Id { get; set; }
         public Guid DipendenteId { get; set; }
         public Dipendente Dipendente { get; set; }
