@@ -572,7 +572,7 @@ using var accesso = await TeamMutationGate.Shared.EntraAsync();   // IDisposable
 
 **Che cosa fa.** `AddViewLocalization` + `AddDataAnnotationsLocalization(SharedResource)`; le **chiavi sono i testi italiani**; le traduzioni stanno in `*.en.resx`. Nelle viste: `@inject IHtmlLocalizer<SharedResource> SharedLocalizer` e `@SharedLocalizer["Esci"]`.
 
-**Da noi.** `SharedLocalizer` solo su layout, paginazione e intestazioni di colonna; `.en.resx` con le sole chiavi usate. I messaggi di `Alerts`, i titoli delle viste e le eccezioni restano stringhe italiane fisse (come nel template, che non le traduce). Come nel template, `HomeController.ChangeLanguageTo` scrive il cookie di cultura ma nessuna view lo chiama e l'unica cultura è `it-it`: l'inglese è solo predisposto. Il ritorno è limitato alle pagine del sito, anche senza `Referer` (D-19).
+**Da noi.** `SharedLocalizer` su layout, navigazione e paginazione; nelle intestazioni di colonna `ModelLocalizer` legato al ViewModel della vista, come nel template (senza `.en.resx` per vista: le traduzioni si aggiungono quando servono). I partial basati su DTO non hanno un ViewModel e usano `SharedLocalizer`. `SharedResource.en.resx` ha le sole chiavi usate. I messaggi di `Alerts`, i titoli delle viste e le eccezioni restano stringhe italiane fisse (come nel template, che non le traduce). Come nel template, `HomeController.ChangeLanguageTo` scrive il cookie di cultura ma nessuna view lo chiama e l'unica cultura è `it-it`: l'inglese è solo predisposto. Il ritorno è limitato alle pagine del sito, anche senza `Referer` (D-19).
 
 ---
 

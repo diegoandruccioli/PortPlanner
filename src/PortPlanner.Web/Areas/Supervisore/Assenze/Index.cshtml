@@ -1,4 +1,5 @@
 @model PortPlanner.Web.Areas.Supervisore.Assenze.IndexViewModel
+@inject IHtmlLocalizer<PortPlanner.Web.Areas.Supervisore.Assenze.IndexViewModel> ModelLocalizer
 @using PortPlanner.Services.Assenze
 @{
     ViewData["Title"] = "Assenze";
@@ -38,7 +39,7 @@
             <table class="tabella-calendario-assenze">
                 <thead>
                     <tr>
-                        <th>@SharedLocalizer["Persona"]</th>
+                        <th>@ModelLocalizer["Persona"]</th>
                         @for (var g = 1; g <= cal.NumeroGiorni; g++)
                         {
                             <th>@g</th>

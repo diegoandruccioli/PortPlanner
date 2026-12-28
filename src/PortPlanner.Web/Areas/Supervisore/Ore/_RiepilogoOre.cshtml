@@ -2,6 +2,7 @@
 @using PortPlanner.Web.Areas.Supervisore
 @using PortPlanner.Services.Shared
 @model RiepilogoIndividualeOreViewModel
+@inject IHtmlLocalizer<RiepilogoIndividualeOreViewModel> ModelLocalizer
 @{
     var italiano = CultureInfo.GetCultureInfo("it-IT");
     var ore = Model.Ore;
@@ -84,10 +85,10 @@
                             <h4 class="h6">Riepilogo settimanale nel mese</h4>
                             <div class="table-responsive">
                                 <table class="table table-sm">
-                                    <thead><tr><th scope="col">@SharedLocalizer["Settimana dal"]</th><th scope="col">@SharedLocalizer["Ore nel mese"]</th>
+                                    <thead><tr><th scope="col">@ModelLocalizer["Settimana dal"]</th><th scope="col">@ModelLocalizer["Ore nel mese"]</th>
                                         @if (ore.MonteOre.HasValue)
                                         {
-                                            <th scope="col">@SharedLocalizer["Monte settimanale"]</th><th scope="col">@SharedLocalizer["Straordinari nel mese"]</th>
+                                            <th scope="col">@ModelLocalizer["Monte settimanale"]</th><th scope="col">@ModelLocalizer["Straordinari nel mese"]</th>
                                         }
                                     </tr></thead>
                                     <tbody>

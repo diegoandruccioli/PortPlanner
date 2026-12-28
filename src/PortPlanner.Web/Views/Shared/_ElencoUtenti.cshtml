@@ -1,6 +1,7 @@
 @using PortPlanner.Services.Anagrafica
 @using PortPlanner.Services.Shared
 @model PortPlanner.Web.Areas.UtentiIndexViewModel
+@inject IHtmlLocalizer<PortPlanner.Web.Areas.UtentiIndexViewModel> ModelLocalizer
 @{
     var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
 }
@@ -143,22 +144,22 @@ else
                     <tr>
                         <th scope="col">
                             <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.Cognome)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
-                                @SharedLocalizer["Lavoratore"] <i class="@Model.OrderbyCss(Context, r => r.Cognome)" aria-hidden="true"></i>
+                                @ModelLocalizer["Lavoratore"] <i class="@Model.OrderbyCss(Context, r => r.Cognome)" aria-hidden="true"></i>
                             </a>
                         </th>
                         <th scope="col">
                             <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.RuoloPrincipale)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
-                                @SharedLocalizer["Ruoli"] <i class="@Model.OrderbyCss(Context, r => r.RuoloPrincipale)" aria-hidden="true"></i>
+                                @ModelLocalizer["Ruoli"] <i class="@Model.OrderbyCss(Context, r => r.RuoloPrincipale)" aria-hidden="true"></i>
                             </a>
                         </th>
                         <th scope="col">
                             <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.TeamNome)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
-                                @SharedLocalizer["Team"] <i class="@Model.OrderbyCss(Context, r => r.TeamNome)" aria-hidden="true"></i>
+                                @ModelLocalizer["Team"] <i class="@Model.OrderbyCss(Context, r => r.TeamNome)" aria-hidden="true"></i>
                             </a>
                         </th>
                         <th scope="col">
                             <a class="link-body-emphasis text-decoration-none" href="@Model.OrderbyUrl(Url, r => r.PrioritaPatente)" onclick="utilities.navigateUrlWithoutHystory(this.href); return false;">
-                                @SharedLocalizer["Patenti"] <i class="@Model.OrderbyCss(Context, r => r.PrioritaPatente)" aria-hidden="true"></i>
+                                @ModelLocalizer["Patenti"] <i class="@Model.OrderbyCss(Context, r => r.PrioritaPatente)" aria-hidden="true"></i>
                             </a>
                         </th>
                     </tr>
