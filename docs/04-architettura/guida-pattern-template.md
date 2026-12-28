@@ -63,8 +63,8 @@ Il prefisso `_` nel nome del file tiene `_SharedService.cs` in cima alla cartell
 **Da noi.**
 - Oggi alcuni servizi si costruiscono a vicenda, con parametri opzionali e `new` nascosti:
   ```csharp
-  public TeamService(PortPlannerDbContext dbContext, TeamMutationGate mutationGate = null,
-      AssenzeService assenze = null, TurniService turni = null)
+  public TeamService(PortPlannerDbContext dbContext, AssenzeService assenze = null,
+      TurniService turni = null)
   { _assenze = assenze ?? new AssenzeService(dbContext); ... }
   ```
 - Dopo:
@@ -89,7 +89,7 @@ Il prefisso `_` nel nome del file tiene `_SharedService.cs` in cima alla cartell
   await Richiesta.ScollegaDaAssegnazioni(_dbContext, assegnazioni);
   await _dbContext.SaveChangesAsync();
   ```
-  Le operazioni per slot mantengono eccezionalmente i salvataggi condizionali già esistenti, per non cambiare il comportamento dei chiamanti. `ArchiviaTeam` resta invece statico in `TeamService` e riceve il gate del chiamante.
+  Le operazioni per slot mantengono eccezionalmente i salvataggi condizionali già esistenti, per non cambiare il comportamento dei chiamanti. `ArchiviaTeam` resta invece statico in `TeamService` e usa il gate condiviso senza riceverlo come parametro.
 
 **Non copiare.** Niente: la forma è semplice e corretta. Attenzione solo a non portare dentro un altro servizio «per comodità».
 
@@ -524,7 +524,7 @@ Ordine della pipeline: `UseExceptionHandler`/`UseHsts`/`UseHttpsRedirection` fuo
 
 **Implementazione attuale.** La PR #209 ha riunito le registrazioni in un solo file, `src/PortPlanner.Web/Container.cs`. La classe `Container` è statica e la sua definizione è interamente in quel file. Il metodo pubblico statico `RegisterTypes(IServiceCollection container)` contiene tutte le registrazioni applicative, raggruppate per funzione. `Startup` chiama il metodo e registra separatamente il `PortPlannerDbContext`.
 
-Al completamento della #199 si contavano **16 registrazioni**. Le 13 registrazioni scoped comprendono `SharedService` e l'associazione da `IPublishDomainEvents` a `SignalrPublishDomainEvents`. I tre singleton sono `TeamMutationGate`, `TeamUndoStore` e `AnnullaSlotStore`.
+Si contano **15 registrazioni**. Le 13 registrazioni scoped comprendono `SharedService` e l'associazione da `IPublishDomainEvents` a `SignalrPublishDomainEvents`. I due singleton sono `TeamUndoStore` e `AnnullaSlotStore`; `TeamMutationGate.Shared` non è registrato nel container.
 
 **Rotte (scelta voluta).** Il template registra una rotta per area, con il nome dell'area scritto nel pattern (`Startup.cs:115`):
 ```csharp
@@ -562,7 +562,7 @@ La rotta non ha `{id?}`: gli identificativi passano nella query string. Una nuov
 using var accesso = await TeamMutationGate.Shared.EntraAsync();   // IDisposable: il semaforo si libera a fine blocco
 /* scrittura */
 ```
-`SalvaSlot` passa da 113 righe a ~20 («incrementa sempre» il contatore di versione). Nessuna dipendenza nel costruttore del servizio.
+`SalvaSlot` incrementa il contatore di versione degli slot interessati anche se il salvataggio fallisce. Nessuna dipendenza nel costruttore del servizio.
 
 **Attenzione.** Un contatore statico condiviso può dare problemi con i test in parallelo (xUnit esegue in parallelo le classi): controllarlo quando si tocca il gate.
 
