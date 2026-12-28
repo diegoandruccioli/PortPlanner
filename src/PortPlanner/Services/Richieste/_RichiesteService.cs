@@ -85,20 +85,17 @@ namespace PortPlanner.Services.Richieste
     public partial class RichiesteService
     {
         private readonly PortPlannerDbContext _dbContext;
-        private readonly TeamMutationGate _mutationGate;
         private readonly ValidazioneService _validazione;
 
-        public RichiesteService(PortPlannerDbContext dbContext, TeamMutationGate mutationGate = null,
-            ValidazioneService validazione = null)
+        public RichiesteService(PortPlannerDbContext dbContext, ValidazioneService validazione = null)
         {
             _dbContext = dbContext;
-            _mutationGate = mutationGate ?? TeamMutationGate.Shared;
             _validazione = validazione ?? new ValidazioneService(dbContext);
         }
 
         public async Task<RichiestaDTO> Handle(CreaRichiestaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             // Una richiesta non può nascere dopo l'inizio dello slot, perché non sarebbe più decidibile.
             if (RichiesteTempo.InizioSlot(cmd.Data, cmd.Slot) <= cmd.Istante)
                 throw new InvalidOperationException("Non è possibile creare una richiesta per uno slot già iniziato.");
@@ -196,7 +193,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AccettaRichiestaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             // L'accettazione registra la decisione e crea l'assegnazione puntuale nello slot del richiedente.
             var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
@@ -244,7 +241,7 @@ namespace PortPlanner.Services.Richieste
             notifica.DecisioneRichiestaId = richiesta.DecisioneId;
             _dbContext.Notifiche.Add(notifica);
 
-            await _mutationGate.SalvaSlot(_dbContext,
+            await TeamMutationGate.Shared.SalvaSlot(_dbContext,
                 new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
             var esito = InDTO(richiesta);
             esito.NotifichePerDipendente = NotificheService.RegistraNotifiche(new[] { notifica }, out _);
@@ -253,7 +250,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(RifiutaRichiestaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             // Il rifiuto conserva l'esito e chi lo ha deciso senza creare un'assegnazione.
             var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
@@ -273,7 +270,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(RitiraRichiestaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             // Solo chi ha inviato la richiesta può ritirarla prima dell'inizio dello slot.
             var richiesta = await _dbContext.Richieste.SingleAsync(r => r.Id == cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.InAttesa);
@@ -289,7 +286,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AnnullaAccettazioneCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             // L'accettazione si annulla solo se l'assegnazione creata è ancora quella originale e lo slot è futuro.
             var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Accettata);
@@ -341,7 +338,7 @@ namespace PortPlanner.Services.Richieste
             richiesta.AssegnazionePersonaId = null;
             await TogliAvvisiDecisione(richiesta);
             AnnullaDecisione(richiesta);
-            await _mutationGate.SalvaSlot(_dbContext,
+            await TeamMutationGate.Shared.SalvaSlot(_dbContext,
                 new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
             var esito = InDTO(richiesta);
             esito.NotifichePerDipendente = NotificheService.RegistraNotifiche(notifiche, out _);
@@ -350,7 +347,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<RichiestaDTO> Handle(AnnullaRifiutoCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             // L'annullamento del rifiuto riapre la richiesta senza alterare l'identità di chi l'aveva inviata.
             var richiesta = await CaricaDecisione(cmd.RichiestaId);
             VerificaStato(richiesta, StatoRichiesta.Rifiutata);
@@ -389,7 +386,7 @@ namespace PortPlanner.Services.Richieste
 
         public async Task<ScadiRichiesteDTO> Handle(ScadiRichiesteCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             // La scadenza è esplicita e automatica: non registra un decisore né una decisione.
             var oggi = RichiesteTempo.OggiAl(cmd.Istante);
             var inAttesa = await ConPartecipanti(_dbContext.Richieste

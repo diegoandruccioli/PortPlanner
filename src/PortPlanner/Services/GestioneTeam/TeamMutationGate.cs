@@ -15,6 +15,8 @@ namespace PortPlanner.Services.GestioneTeam
         private readonly Dictionary<Guid, long> _versioniAppartenenza = new();
         private readonly Dictionary<Guid, Guid> _versioniAnagrafica = new();
 
+        private TeamMutationGate() { }
+
         internal long VersioneGestioneBarca(Guid barcaId) => _versioniGestioneBarca.GetValueOrDefault(barcaId);
 
         internal void RegistraGestioneBarca(Guid barcaId) =>

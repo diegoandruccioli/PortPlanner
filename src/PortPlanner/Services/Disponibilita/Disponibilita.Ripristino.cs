@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Infrastructure;
+using PortPlanner.Services.GestioneTeam;
 
 namespace PortPlanner.Services.Disponibilita
 {
@@ -48,7 +49,7 @@ namespace PortPlanner.Services.Disponibilita
     {
         public async Task<RipristinaDisponibilitaDTO> Handle(RipristinaDisponibilitaCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             VerificaInizioSettimana(cmd.InizioSettimana);
             if (cmd.InizioSettimana > DateOnly.MaxValue.AddDays(-6))
                 throw new InvalidOperationException("La settimana richiesta non è valida.");
@@ -101,7 +102,7 @@ namespace PortPlanner.Services.Disponibilita
 
         public async Task<RipristinaPreferenzeSlotDTO> Handle(RipristinaPreferenzeSlotCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             if (cmd.PreferenzePrecedenti == null || cmd.PreferenzeDopoSalvataggio == null
                 || ErrorePreferenze(cmd.PreferenzePrecedenti) != null
                 || ErrorePreferenze(cmd.PreferenzeDopoSalvataggio) != null)

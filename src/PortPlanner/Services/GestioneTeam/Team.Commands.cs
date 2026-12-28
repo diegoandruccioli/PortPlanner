@@ -34,7 +34,7 @@ namespace PortPlanner.Services.GestioneTeam
     {
         public async Task<Team> Handle(CreaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var nome = ValidaNome(cmd.Nome);
             var capogruppo = await _dbContext.Dipendenti.SingleOrDefaultAsync(d => d.Id == cmd.CapogruppoId);
             if (capogruppo == null)
@@ -47,7 +47,7 @@ namespace PortPlanner.Services.GestioneTeam
             capogruppo.Team = team;
             capogruppo.TeamId = team.Id;
             _dbContext.Team.Add(team);
-            _mutationGate.RegistraAppartenenza(capogruppo.Id);
+            TeamMutationGate.Shared.RegistraAppartenenza(capogruppo.Id);
             await _dbContext.SaveChangesAsync();
             cmd.Ripristino = new TeamUndoSnapshot
             {
@@ -63,7 +63,7 @@ namespace PortPlanner.Services.GestioneTeam
 
         public async Task<Team> Handle(ModificaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var nome = ValidaNome(cmd.Nome);
             var team = await _dbContext.Team.Include(t => t.Membri)
                 .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
@@ -92,16 +92,16 @@ namespace PortPlanner.Services.GestioneTeam
 
         public async Task<string> Handle(EliminaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var team = await _dbContext.Team.Include(t => t.Membri)
                 .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
             if (team == null)
                 throw new InvalidOperationException("Il team selezionato non esiste più.");
 
-            return await ArchiviaTeam(_dbContext, _mutationGate, team, cmd, dopoSalvataggio);
+            return await ArchiviaTeam(_dbContext, team, cmd, dopoSalvataggio);
         }
 
-        internal static async Task<string> ArchiviaTeam(PortPlannerDbContext db, TeamMutationGate mutationGate, Team team, EliminaTeamCommand cmd,
+        internal static async Task<string> ArchiviaTeam(PortPlannerDbContext db, Team team, EliminaTeamCommand cmd,
             Action<TeamUndoSnapshot> dopoSalvataggio, Action<TeamUndoSnapshot> completaModifiche = null,
             System.Collections.Generic.IEnumerable<ChiaveSlot> altriSlot = null, bool eliminaUltimoMembro = false)
         {
@@ -223,7 +223,7 @@ namespace PortPlanner.Services.GestioneTeam
             foreach (var membro in team.Membri.ToList())
             {
                 membro.TeamId = null;
-                mutationGate.RegistraAppartenenza(membro.Id);
+                TeamMutationGate.Shared.RegistraAppartenenza(membro.Id);
             }
 
             var gestioni = await db.GestioniBarche
@@ -238,10 +238,10 @@ namespace PortPlanner.Services.GestioneTeam
             team.Versione = nuovaVersione;
             completaModifiche?.Invoke(cmd.Ripristino);
             var slotLiberati = cmd.Ripristino.Assegnazioni;
-            await mutationGate.SalvaSlot(db, slotLiberati.Select(a => a.Chiave)
+            await TeamMutationGate.Shared.SalvaSlot(db, slotLiberati.Select(a => a.Chiave)
                 .Concat(altriSlot ?? Enumerable.Empty<ChiaveSlot>()), () => db.SaveChangesAsync());
             foreach (var slot in slotLiberati)
-                slot.VersioneDopoEliminazione = mutationGate.VersioneSlot(slot.BarcaId, slot.Data, slot.Slot);
+                slot.VersioneDopoEliminazione = TeamMutationGate.Shared.VersioneSlot(slot.BarcaId, slot.Data, slot.Slot);
             dopoSalvataggio?.Invoke(cmd.Ripristino);
             return nome;
         }

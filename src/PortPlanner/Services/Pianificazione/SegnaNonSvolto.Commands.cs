@@ -84,7 +84,7 @@ namespace PortPlanner.Services.Pianificazione
         // Si può segnare solo un turno già iniziato (passato o in corso); un turno futuro è ancora «previsto».
         public async Task<EsitoNonSvoltoDTO> Handle(SegnaNonSvoltoCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var turno = await CaricaTurnoPersona(cmd.AssegnazionePersonaId, tracking: true);
             VerificaSegnabile(turno, cmd.Istante);
 
@@ -102,7 +102,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoNonSvoltoDTO> Handle(AnnullaNonSvoltoCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var turno = await CaricaTurnoPersona(cmd.AssegnazionePersonaId, tracking: true);
             if (!turno.NonSvolto)
                 throw new OperazioneNonConsentitaException("Il turno non risulta più segnato come non svolto.");
@@ -148,6 +148,6 @@ namespace PortPlanner.Services.Pianificazione
         };
 
         private Task Salva(AssegnazioneTeam assegnazione) =>
-            _mutationGate.SalvaSlot(_dbContext, new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
+            TeamMutationGate.Shared.SalvaSlot(_dbContext, new ChiaveSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot));
     }
 }

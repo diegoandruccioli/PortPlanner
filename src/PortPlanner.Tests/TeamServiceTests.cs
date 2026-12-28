@@ -33,7 +33,7 @@ namespace PortPlanner.Tests
         public async Task R3_modifica_appartenenza_e_annulla_senza_alterare_turni(string azione)
         {
             using var db = ContestoDiTest.ConSeed(Oggi);
-            var servizio = new TeamService(db, new TeamMutationGate());
+            var servizio = new TeamService(db);
             var origine = TeamSeed(db, "Team 2");
             var destinazione = TeamSeed(db, "Team 4");
             var capogruppo = origine.CapogruppoId;
@@ -139,7 +139,7 @@ namespace PortPlanner.Tests
         public async Task R3_ultimo_membro_archivia_e_undo_ripristina_slot_e_appartenenza(bool sposta)
         {
             using var db = ContestoDiTest.ConSeed(Oggi);
-            var servizio = new TeamService(db, new TeamMutationGate());
+            var servizio = new TeamService(db);
             var team = await servizio.Handle(new CreaTeamCommand
             {
                 Nome = "Team ultimo",
@@ -179,7 +179,6 @@ namespace PortPlanner.Tests
             var opzioni = ContestoDiTest.Opzioni();
             using var db = ContestoDiTest.ConSeed(opzioni, Oggi);
             using var altro = ContestoDiTest.Apri(opzioni);
-            var gate = new TeamMutationGate();
             var persona = db.Dipendenti.First(d => d.TeamId == null);
             var primo = TeamSeed(db, "Team 2");
             var secondo = TeamSeed(db, "Team 4");
@@ -188,7 +187,7 @@ namespace PortPlanner.Tests
             {
                 try
                 {
-                    await new TeamService(contesto, gate).Handle(new ModificaAppartenenzaTeamCommand
+                    await new TeamService(contesto).Handle(new ModificaAppartenenzaTeamCommand
                     { DipendenteId = persona.Id, DestinazioneId = teamId, Istante = Istante }, s => undo = s);
                     return true;
                 }
@@ -198,17 +197,17 @@ namespace PortPlanner.Tests
             Assert.Single(operazioni.Where(x => x));
             using var verifica = ContestoDiTest.Apri(opzioni);
             var modificato = await verifica.Team.SingleAsync(t => t.Id == undo.TeamId);
-            await new TeamService(verifica, gate).Handle(new ModificaTeamCommand
+            await new TeamService(verifica).Handle(new ModificaTeamCommand
             { TeamId = modificato.Id, Nome = "Nome cambiato", CapogruppoId = modificato.CapogruppoId.Value });
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
-                new TeamService(verifica, gate).Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
+                new TeamService(verifica).Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
         }
 
         [Fact]
         public async Task R3_undo_di_rimozione_rileva_ritorno_senza_team_dopo_ulteriori_modifiche()
         {
             using var db = ContestoDiTest.ConSeed(Oggi);
-            var servizio = new TeamService(db, new TeamMutationGate());
+            var servizio = new TeamService(db);
             var origine = TeamSeed(db, "Team 2");
             var altro = TeamSeed(db, "Team 4");
             var persona = origine.Membri.First(m => m.Id != origine.CapogruppoId);
@@ -250,9 +249,9 @@ namespace PortPlanner.Tests
             Assert.NotEqual(persona.Id, team.CapogruppoId);
         }
 
-        private static PianificazioneService Pianificazione(PortPlannerDbContext db, TeamMutationGate gate = null) =>
-            new(db, ServiziDiTest.Validazione(db), new RichiesteService(db, gate),
-                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db), gate);
+        private static PianificazioneService Pianificazione(PortPlannerDbContext db) =>
+            new(db, ServiziDiTest.Validazione(db), new RichiesteService(db),
+                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db));
 
         private static Team TeamSeed(PortPlannerDbContext context, string nome) => context.Team
             .Include(t => t.Membri)
@@ -892,12 +891,11 @@ namespace PortPlanner.Tests
             var options = ContestoDiTest.Opzioni(pausa);
             await using var seed = ContestoDiTest.ConSeed(options, Oggi);
             var team = TeamSeed(seed, "Team 3");
-            var gate = new TeamMutationGate();
             var ora = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
             var store = new TeamUndoStore(() => ora);
             var proprietario = Guid.NewGuid();
             var prima = new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "B" };
-            await new TeamService(seed, gate).Handle(prima);
+            await new TeamService(seed).Handle(prima);
             Assert.True(store.ProvaRegistra(proprietario, prima.Ripristino, out var vecchioToken));
             Assert.True(store.MillisecondiRimanenti(vecchioToken, proprietario) > 0);
 
@@ -905,7 +903,7 @@ namespace PortPlanner.Tests
             await using var undo = ContestoDiTest.Apri(options);
             string ultimoToken = null;
             pausa.Attiva = true;
-            var scrittura = new TeamService(modifiche, gate).Handle(
+            var scrittura = new TeamService(modifiche).Handle(
                 new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "C" },
                 snapshot => Assert.True(store.ProvaRegistra(proprietario, snapshot, out ultimoToken)));
 
@@ -915,7 +913,7 @@ namespace PortPlanner.Tests
             try
             {
                 await pausa.Arrivata.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                annulla = new TeamService(undo, gate).AnnullaConToken(
+                annulla = new TeamService(undo).AnnullaConToken(
                     () =>
                     {
                         haAcquisito = true;
@@ -942,12 +940,11 @@ namespace PortPlanner.Tests
             var options = ContestoDiTest.Opzioni();
             await using var seed = ContestoDiTest.ConSeed(options, Oggi);
             var team = TeamSeed(seed, "Team 3");
-            var gate = new TeamMutationGate();
             var ora = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
             var store = new TeamUndoStore(() => ora);
             var proprietario = Guid.NewGuid();
             string primoToken = null, intermedioToken = null, ultimoToken = null;
-            await new TeamService(seed, gate).Handle(
+            await new TeamService(seed).Handle(
                 new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "B" },
                 s => Assert.True(store.ProvaRegistra(proprietario, s, out primoToken)));
             Assert.True(store.ProvaAcquisisci(primoToken, proprietario, out var vecchioLease));
@@ -956,10 +953,10 @@ namespace PortPlanner.Tests
             await using var ultima = ContestoDiTest.Apri(options);
             Task<Team> seconda = null;
             var ordine = new List<string>();
-            await new TeamService(intermedia, gate).Handle(
+            await new TeamService(intermedia).Handle(
                 new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "C" }, snapshot =>
                 {
-                    seconda = new TeamService(ultima, gate).Handle(
+                    seconda = new TeamService(ultima).Handle(
                         new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "B" }, s =>
                         {
                             ordine.Add(s.Dopo.Nome);
@@ -976,9 +973,9 @@ namespace PortPlanner.Tests
 
             // Il contesto del primo salvataggio conserva ancora la versione B originaria.
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
-                new TeamService(seed, gate).Handle(new AnnullaOperazioneTeamCommand { Snapshot = vecchioLease.Snapshot }));
+                new TeamService(seed).Handle(new AnnullaOperazioneTeamCommand { Snapshot = vecchioLease.Snapshot }));
             await using var lettura = ContestoDiTest.Apri(options);
-            var servizio = new TeamService(lettura, gate);
+            var servizio = new TeamService(lettura);
             await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
                 servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = vecchioLease.Snapshot }));
             Assert.Equal("B", await lettura.Team.Where(t => t.Id == team.Id).Select(t => t.Nome).SingleAsync());
@@ -1056,18 +1053,17 @@ namespace PortPlanner.Tests
             const Slot slot = Slot.Dalle12Alle18;
             var originale = await seed.AssegnazioniTeam.SingleAsync(a => a.BarcaId == barcaId
                 && a.Data == data && a.Slot == slot && a.TeamId == teamId);
-            var gate = new TeamMutationGate();
             var ora = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
             var store = new TeamUndoStore(() => ora);
             var supervisore = Guid.NewGuid();
             var elimina = new EliminaTeamCommand { TeamId = teamId, Istante = ora };
             string token = null;
-            await new TeamService(seed, gate).Handle(elimina,
+            await new TeamService(seed).Handle(elimina,
                 snapshot => Assert.True(store.ProvaRegistra(supervisore, snapshot, out token)));
 
             await using (var dbPiano = ContestoDiTest.Apri(options))
             {
-                var piano = Pianificazione(dbPiano, gate);
+                var piano = Pianificazione(dbPiano);
                 if (scenario is "assegnato e liberato" or "occupato")
                 {
                     await piano.Handle(new AssegnaTeamCommand
@@ -1102,7 +1098,7 @@ namespace PortPlanner.Tests
             }
 
             await using var dbUndo = ContestoDiTest.Apri(options);
-            var servizio = new TeamService(dbUndo, gate);
+            var servizio = new TeamService(dbUndo);
             TeamUndoLease lease = null;
             Task<bool> Annulla() => servizio.AnnullaConToken(
                 () => store.ProvaAcquisisci(token, supervisore, out lease) ? lease.Snapshot : null,
@@ -1136,18 +1132,17 @@ namespace PortPlanner.Tests
             var teamId = TeamSeed(seed, "Team 3").Id;
             var altroTeamId = TeamSeed(seed, "Team 1").Id;
             var turno = await seed.AssegnazioniTeam.FirstAsync(a => a.TeamId == teamId && a.Data > Oggi);
-            var gate = new TeamMutationGate();
             var ora = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
             var store = new TeamUndoStore(() => ora);
             var supervisore = Guid.NewGuid();
             string token = null;
-            await new TeamService(seed, gate).Handle(new EliminaTeamCommand { TeamId = teamId, Istante = ora },
+            await new TeamService(seed).Handle(new EliminaTeamCommand { TeamId = teamId, Istante = ora },
                 snapshot => Assert.True(store.ProvaRegistra(supervisore, snapshot, out token)));
 
             await using var dbPiano = ContestoDiTest.Apri(options);
             await using var dbUndo = ContestoDiTest.Apri(options);
             pausa.Attiva = true;
-            var pianifica = Pianificazione(dbPiano, gate).Handle(new AssegnaTeamCommand
+            var pianifica = Pianificazione(dbPiano).Handle(new AssegnaTeamCommand
             {
                 BarcaId = turno.BarcaId, Data = turno.Data, Slot = turno.Slot, Oggi = turno.Data, TeamId = altroTeamId
             });
@@ -1157,7 +1152,7 @@ namespace PortPlanner.Tests
             try
             {
                 await pausa.Arrivata.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                annulla = Assert.ThrowsAsync<ConflittoUndoTeamException>(() => new TeamService(dbUndo, gate).AnnullaConToken(
+                annulla = Assert.ThrowsAsync<ConflittoUndoTeamException>(() => new TeamService(dbUndo).AnnullaConToken(
                     () => store.ProvaAcquisisci(token, supervisore, out lease) ? lease.Snapshot : null,
                     () => store.Completa(lease)));
                 Assert.False(annulla.IsCompleted);
@@ -1206,19 +1201,18 @@ namespace PortPlanner.Tests
             const Slot slot = Slot.Dalle12Alle18;
             var originale = await seed.AssegnazioniTeam.SingleAsync(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot);
             Assert.Equal(teamId, originale.TeamId);
-            var gate = new TeamMutationGate();
             var ora = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6);
             var store = new TeamUndoStore(() => ora);
             var supervisore = Guid.NewGuid();
             var elimina = new EliminaTeamCommand { TeamId = teamId, Istante = ora };
             string token = null;
-            await new TeamService(seed, gate).Handle(elimina,
+            await new TeamService(seed).Handle(elimina,
                 snapshot => Assert.True(store.ProvaRegistra(supervisore, snapshot, out token)));
             var versioneEliminazione = elimina.Ripristino.Assegnazioni.Single(a => a.Id == originale.Id).VersioneDopoEliminazione;
             Assert.True(versioneEliminazione > 0);
 
             await using var dbPiano = ContestoDiTest.Apri(options);
-            var piano = Pianificazione(dbPiano, gate);
+            var piano = Pianificazione(dbPiano);
             var prima = await LeggiDatiPianificazione(options);
             if (scenario == "senza effetti")
             {
@@ -1268,7 +1262,7 @@ namespace PortPlanner.Tests
             Assert.Equal(prima.Membri, dopo.Membri);
 
             await using var dbUndo = ContestoDiTest.Apri(options);
-            var servizio = new TeamService(dbUndo, gate);
+            var servizio = new TeamService(dbUndo);
             TeamUndoLease lease = null;
             Task<bool> Annulla() => servizio.AnnullaConToken(
                 () => store.ProvaAcquisisci(token, supervisore, out lease) ? lease.Snapshot : null,
@@ -1689,12 +1683,11 @@ namespace PortPlanner.Tests
                 .FirstAsync();
             var istante = RichiesteTempo.InizioSlot(passato.Data, passato.Slot).AddMinutes(1);
 
-            var gate = new TeamMutationGate();
             var store = new TeamUndoStore(() => istante);
             var supervisore = Guid.NewGuid();
             var elimina = new EliminaTeamCommand { TeamId = team.Id, Istante = istante };
             string token = null;
-            await new TeamService(seed, gate).Handle(elimina,
+            await new TeamService(seed).Handle(elimina,
                 s => Assert.True(store.ProvaRegistra(supervisore, s, out token)));
 
             Assert.DoesNotContain(elimina.Ripristino.Assegnazioni, a => a.Id == passato.Id);
@@ -1704,7 +1697,7 @@ namespace PortPlanner.Tests
             await using (var dbUndo = ContestoDiTest.Apri(options))
             {
                 TeamUndoLease lease = null;
-                var applicato = await new TeamService(dbUndo, gate).AnnullaConToken(
+                var applicato = await new TeamService(dbUndo).AnnullaConToken(
                     () => store.ProvaAcquisisci(token, supervisore, out lease) ? lease.Snapshot : null,
                     () => store.Completa(lease));
                 Assert.True(applicato);
@@ -1725,12 +1718,12 @@ namespace PortPlanner.Tests
             // Seconda archiviazione + mutazione ABA su uno slot futuro (assegnato e rimosso): l'Undo successivo rifiuta.
             string secondoToken = null;
             await using (var dbElimina2 = ContestoDiTest.Apri(options))
-                await new TeamService(dbElimina2, gate).Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = istante },
+                await new TeamService(dbElimina2).Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = istante },
                     s => Assert.True(store.ProvaRegistra(supervisore, s, out secondoToken)));
 
             await using (var dbPiano = ContestoDiTest.Apri(options))
             {
-                var piano = Pianificazione(dbPiano, gate);
+                var piano = Pianificazione(dbPiano);
                 await piano.Handle(new AssegnaTeamCommand
                     { BarcaId = futuro.BarcaId, Data = futuro.Data, Slot = futuro.Slot, Oggi = Oggi, TeamId = altroTeamId });
                 await piano.Handle(new RimuoviTeamCommand
@@ -1740,7 +1733,7 @@ namespace PortPlanner.Tests
             await using (var dbUndo2 = ContestoDiTest.Apri(options))
             {
                 TeamUndoLease lease = null;
-                await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => new TeamService(dbUndo2, gate).AnnullaConToken(
+                await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => new TeamService(dbUndo2).AnnullaConToken(
                     () => store.ProvaAcquisisci(secondoToken, supervisore, out lease) ? lease.Snapshot : null,
                     () => store.Completa(lease)));
             }

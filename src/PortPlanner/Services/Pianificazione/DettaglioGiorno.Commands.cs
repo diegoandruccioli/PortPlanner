@@ -126,7 +126,7 @@ namespace PortPlanner.Services.Pianificazione
         // questi ultimi si possono aggiungere a mano dalla gestione dello slot. La riga di blocco non si tocca.
         public async Task<EsitoSlotDTO> Handle(AssegnaTeamCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var attuale = await SlotModificabile(cmd);
 
             if (cmd.TeamAttualeId == cmd.TeamId)
@@ -219,7 +219,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoSlotDTO> Handle(RimuoviTeamCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             if (attuale == null)
                 throw new OperazioneNonConsentitaException("Lo slot è già libero.");
@@ -242,7 +242,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoSlotDTO> Handle(BloccaSlotCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             if (await Blocco(cmd) != null)
                 throw new OperazioneNonConsentitaException("Lo slot è già non lavorativo.");
@@ -275,7 +275,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoSlotDTO> Handle(SbloccaSlotCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             var blocco = await Blocco(cmd);
             if (blocco == null)
@@ -298,7 +298,7 @@ namespace PortPlanner.Services.Pianificazione
         {
             VerificaFotografia(cmd.Precedente);
 
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var attuale = await SlotModificabile(cmd);
             var precedente = Fotografia(attuale);
             var esclusi = new List<string>();
@@ -389,7 +389,7 @@ namespace PortPlanner.Services.Pianificazione
         }
 
         private Task SalvaSlot(ComandoSlot cmd, bool modificaSlot = true) => modificaSlot
-            ? _mutationGate.SalvaSlot(_dbContext, new ChiaveSlot(cmd.BarcaId, cmd.Data, cmd.Slot))
+            ? TeamMutationGate.Shared.SalvaSlot(_dbContext, new ChiaveSlot(cmd.BarcaId, cmd.Data, cmd.Slot))
             : _dbContext.SaveChangesAsync();
 
         // Chi resta nello slot (per esempio perché è anche nel team che entra) non perde il turno e non si avvisa.

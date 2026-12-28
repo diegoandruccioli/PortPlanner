@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Shared;
 using PortPlanner.Infrastructure;
@@ -95,7 +96,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<GestioneBarcaDTO> Query(GestioneBarcaQuery qry)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var stato = await CaricaStatoBarca(qry.BarcaId);
             if (stato == null || qry.TeamId.HasValue && !PuoPianificare(stato.Barca, qry.TeamId, qry.CapogruppoId))
                 return null;
@@ -209,9 +210,9 @@ namespace PortPlanner.Services.Pianificazione
                 Gestore = b.Gestione?.TeamGestoreId,
                 Capogruppo = b.Gestione?.TeamGestore?.CapogruppoId,
                 Archiviato = b.Gestione?.TeamGestore?.DataArchiviazione,
-                Gestione = _mutationGate.VersioneGestioneBarca(b.Id),
+                Gestione = TeamMutationGate.Shared.VersioneGestioneBarca(b.Id),
                 Slot = Enumerable.Range(0, b.Partenza.DayNumber - b.Arrivo.DayNumber + 1)
-                    .SelectMany(i => FasceBarca.Select(s => _mutationGate.VersioneSlot(b.Id, b.Arrivo.AddDays(i), s))),
+                    .SelectMany(i => FasceBarca.Select(s => TeamMutationGate.Shared.VersioneSlot(b.Id, b.Arrivo.AddDays(i), s))),
                 Blocchi = b.SlotNonLavorativi.OrderBy(x => x.Data).ThenBy(x => x.Slot).Select(x => new { x.Data, x.Slot }),
                 Turni = b.AssegnazioniTeam.OrderBy(x => x.Data).ThenBy(x => x.Slot).Select(x => new
                 {

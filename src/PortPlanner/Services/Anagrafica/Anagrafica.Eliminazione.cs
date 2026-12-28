@@ -50,17 +50,16 @@ namespace PortPlanner.Services.Anagrafica
 
     public partial class AnagraficaService
     {
-        private readonly TeamMutationGate _gate;
 
         public async Task<AnteprimaEliminazioneDTO> Query(AnteprimaEliminazioneQuery qry)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             return (await LeggiEliminazione(qry.Id, qry.Istante)).Anteprima;
         }
 
         public async Task<string> Handle(EliminaLavoratoreCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             var (anteprima, d, team, riferimenti, persone, richieste) = await LeggiEliminazione(cmd.Id, cmd.Istante);
             if (anteprima == null)
                 return null;
@@ -118,12 +117,12 @@ namespace PortPlanner.Services.Anagrafica
                 _dbContext.Notifiche.RemoveRange(notifiche);
                 _dbContext.Dipendenti.Remove(d);
                 _dbContext.Utenti.Remove(d.Utente);
-                _gate.RegistraAppartenenza(d.Id);
+                TeamMutationGate.Shared.RegistraAppartenenza(d.Id);
             }
 
             if (anteprima.ArchiviaTeam)
             {
-                await TeamService.ArchiviaTeam(_dbContext, _gate, team,
+                await TeamService.ArchiviaTeam(_dbContext, team,
                     new EliminaTeamCommand { TeamId = team.Id, Istante = cmd.Istante }, null,
                     _ => RimuoviLavoratore(), slot, eliminaUltimoMembro: true);
             }
@@ -137,9 +136,9 @@ namespace PortPlanner.Services.Anagrafica
                     team.Capogruppo = sostituto;
                 }
                 RimuoviLavoratore();
-                await _gate.SalvaSlot(_dbContext, slot, () => _dbContext.SaveChangesAsync());
+                await TeamMutationGate.Shared.SalvaSlot(_dbContext, slot, () => _dbContext.SaveChangesAsync());
             }
-            _gate.DimenticaAnagrafica(d.Id);
+            TeamMutationGate.Shared.DimenticaAnagrafica(d.Id);
             return anteprima.Nome;
         }
 
@@ -184,7 +183,7 @@ namespace PortPlanner.Services.Anagrafica
                 : Array.Empty<CandidatoCapogruppoDTO>();
             var versione = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
             {
-                Dati = LeggiDati(d).Versione, d.TeamId, Appartenenza = _gate.VersioneAppartenenza(id),
+                Dati = LeggiDati(d).Versione, d.TeamId, Appartenenza = TeamMutationGate.Shared.VersioneAppartenenza(id),
                 Team = riferimenti.Select(t => new { t.Id, t.Versione, t.CapogruppoId, t.Nome,
                     Membri = t.Membri.OrderBy(m => m.Id).Select(m => new { m.Id, m.TipoContratto }) }),
                 Persone = persone.Select(p => new { p.Id, p.AssegnazioneTeamId, p.DipendenteId, p.Ruolo, p.NonSvolto,

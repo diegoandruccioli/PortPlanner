@@ -29,7 +29,6 @@ namespace PortPlanner.Web
 
             // Gestisce i team, il coordinamento delle scritture e gli annullamenti.
             container.AddScoped<TeamService>();
-            container.AddSingleton<TeamMutationGate>();
             container.AddSingleton<TeamUndoStore>();
 
             // Pianifica gli slot, valida i vincoli e conserva i token di annullamento.

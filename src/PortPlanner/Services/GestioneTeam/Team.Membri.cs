@@ -33,7 +33,7 @@ namespace PortPlanner.Services.GestioneTeam
         public async Task<EsitoAppartenenzaTeam> Handle(ModificaAppartenenzaTeamCommand cmd,
             Action<TeamUndoSnapshot> dopoSalvataggio = null)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             if (cmd.ProvenienzaId == cmd.DestinazioneId)
                 throw new InvalidOperationException("Indica un team diverso da quello di appartenenza.");
 
@@ -81,7 +81,7 @@ namespace PortPlanner.Services.GestioneTeam
             void Completa(TeamUndoSnapshot snapshot)
             {
                 snapshot.DipendenteSpostatoId = persona.Id;
-                snapshot.VersioneAppartenenza = _mutationGate.RegistraAppartenenza(persona.Id);
+                snapshot.VersioneAppartenenza = TeamMutationGate.Shared.RegistraAppartenenza(persona.Id);
                 if (destinazione != null)
                     destinazione.Versione = Guid.NewGuid();
                 snapshot.DestinazioneDopo = StatoTeam(destinazione);
@@ -93,7 +93,7 @@ namespace PortPlanner.Services.GestioneTeam
 
             if (archivia)
             {
-                await ArchiviaTeam(_dbContext, _mutationGate, provenienza, new EliminaTeamCommand { TeamId = provenienza.Id, Istante = istante },
+                await ArchiviaTeam(_dbContext, provenienza, new EliminaTeamCommand { TeamId = provenienza.Id, Istante = istante },
                     dopoSalvataggio, snapshot =>
                     {
                         Completa(snapshot);

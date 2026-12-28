@@ -25,7 +25,7 @@ namespace PortPlanner.Tests
         private readonly DbContextOptions<PortPlannerDbContext> _opzioni =
             ContestoDiTest.Opzioni();
 
-        private readonly TeamMutationGate _gate = new();
+        private readonly TeamMutationGate _gate = TeamMutationGate.Shared;
 
         public ComandiPersonaTests()
         {
@@ -36,8 +36,8 @@ namespace PortPlanner.Tests
         private async Task<EsitoPersonaDTO> Esegui(Func<PianificazioneService, Task<EsitoPersonaDTO>> comando)
         {
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            return await comando(new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto), new RichiesteService(contesto, _gate),
-                ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto), _gate));
+            return await comando(new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto), new RichiesteService(contesto),
+                ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto)));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
@@ -845,7 +845,7 @@ namespace PortPlanner.Tests
 
             var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = aggiungi.Istante };
             using (var contesto = ContestoDiTest.Apri(_opzioni))
-                await new TeamService(contesto, _gate).Handle(elimina);
+                await new TeamService(contesto).Handle(elimina);
             var versione = elimina.Ripristino.Assegnazioni
                 .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
                 .VersioneDopoEliminazione;
@@ -864,7 +864,6 @@ namespace PortPlanner.Tests
             guasto.Opzioni = opzioni;
             using var seed = ContestoDiTest.ConSeed(opzioni, Oggi);
 
-            var gate = new TeamMutationGate();
             var barcaId = seed.Barche.Single(b => b.Nome == "Barca A").Id;
             var data = Oggi.AddDays(1);
             const Slot slot = Slot.Dalle12Alle18;
@@ -880,7 +879,7 @@ namespace PortPlanner.Tests
             await using (var contesto = ContestoDiTest.Apri(opzioni))
             {
                 var servizio = new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto),
-                    new RichiesteService(contesto, gate), ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto), gate);
+                    new RichiesteService(contesto), ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto));
                 await Assert.ThrowsAsync<DbUpdateException>(() => servizio.Handle(new SostituisciPersonaCommand
                 {
                     BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
@@ -892,7 +891,7 @@ namespace PortPlanner.Tests
             Assert.Equal(scenario == "indeterminato", guasto.VerificaFallita);
             var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6) };
             await using (var lettura = ContestoDiTest.Apri(opzioni))
-                await new TeamService(lettura, gate).Handle(elimina);
+                await new TeamService(lettura).Handle(elimina);
             var versione = elimina.Ripristino.Assegnazioni
                 .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
                 .VersioneDopoEliminazione;

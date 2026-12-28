@@ -22,8 +22,8 @@ namespace PortPlanner.Tests
             return db;
         }
 
-        private static AnagraficaService Anagrafica(PortPlannerDbContext db, TeamMutationGate gate = null) =>
-            new(db, ServiziDiTest.Validazione(db), gate ?? new());
+        private static AnagraficaService Anagrafica(PortPlannerDbContext db) =>
+            new(db, ServiziDiTest.Validazione(db));
 
         private static DatiLavoratore Dati(TipoContratto tipo) => new()
         {
@@ -173,14 +173,13 @@ namespace PortPlanner.Tests
         public async Task Elimina_capogruppo_con_sostituzione_o_archiviazione(bool ultimo)
         {
             using var db = Contesto();
-            var gate = new TeamMutationGate();
-            var servizio = Anagrafica(db, gate);
+            var servizio = Anagrafica(db);
             var d = (await servizio.Handle(new SalvaLavoratoreCommand
             {
                 Dati = Dati(TipoContratto.AContratto),
                 Oggi = Oggi
             })).Id.Value;
-            var team = await new TeamService(db, gate).Handle(new CreaTeamCommand { Nome = "Team R4", CapogruppoId = d });
+            var team = await new TeamService(db).Handle(new CreaTeamCommand { Nome = "Team R4", CapogruppoId = d });
             Guid? sostituto = null;
             if (!ultimo)
             {
@@ -271,8 +270,7 @@ namespace PortPlanner.Tests
         public async Task Cambio_team_invalida_la_conferma_gia_aperta()
         {
             using var db = Contesto();
-            var gate = new TeamMutationGate();
-            var servizio = Anagrafica(db, gate);
+            var servizio = Anagrafica(db);
             var id = (await servizio.Handle(new SalvaLavoratoreCommand
             {
                 Dati = Dati(TipoContratto.AContratto),
@@ -280,7 +278,7 @@ namespace PortPlanner.Tests
             })).Id.Value;
             var preview = await servizio.Query(new AnteprimaEliminazioneQuery { Id = id, Istante = Istante });
             var team = await db.Team.FirstAsync();
-            await new TeamService(db, gate).Handle(new ModificaAppartenenzaTeamCommand
+            await new TeamService(db).Handle(new ModificaAppartenenzaTeamCommand
             {
                 DipendenteId = id, DestinazioneId = team.Id, VersioneDestinazione = team.Versione, Istante = Istante
             });
