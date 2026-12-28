@@ -124,6 +124,7 @@ Il DTO annida le righe (`UsersIndexDTO.User`) ed espone `Count`. Il DTO si costr
   ```
   Con un `record`, due comandi uguali per valore sono uguali (`==`). Con una classe no: prima di convertire cercate `with {`, `==` tra DTO e `Assert.Equal` su oggetti interi nei test. Eccezione: `ChiaveSlot` resta `struct` (è chiave di dizionario).
 - Un'operazione = una richiesta + un `Query`/`Handle`. Niente metodi con nomi diversi per la stessa famiglia (`GetTeam`, `LoadTeam`…).
+- **DTO di riga in classi separate, non annidate.** Il template li annida (`UsersIndexDTO.User`); noi scriviamo una classe per riga accanto al DTO che la contiene (`ElencoDipendentiDTO.Dipendenti` è una `List<DipendenteElencoDTO>`). È una scelta voluta: il codice esistente non si cambia.
 
 **Non copiare.** D-06: `Handle` che aggiorna solo alcuni campi o crea un record nuovo se l'`Id` non esiste. In modifica si aggiornano tutti i campi e un `Id` sconosciuto è un errore.
 
@@ -362,6 +363,16 @@ Il claim `NameIdentifier` (l'Id utente) viene scritto al login ma **nessun codic
   ```
   Filtri e badge usano `StatoEffettivo`; `Handle(Accetta)` rifiuta una richiesta scaduta. Spariscono la scheda «Scadute» e l'avviso al capogruppo. **È una regola di dominio che cambia:** la PR che lo fa aggiorna `docs/02-progettazione/specifiche-dettagliate.md` nella stessa PR.
 
+**Ruoli per area (scelta voluta).** Il template ha un'area sola e sulla base solo `[Authorize]` (`Areas/AuthenticatedBaseController.cs:13`). Noi abbiamo tre profili: ogni area ha la propria base, derivata da `AuthenticatedBaseController`, con il ruolo.
+```csharp
+[Area("Capogruppo")]
+[Authorize(Roles = Profili.Capogruppo)]
+public partial class CapogruppoBaseController : AuthenticatedBaseController { }
+```
+Lo stesso vale per `SupervisoreBaseController` e `DipendenteBaseController`. I controller di un'area derivano dalla base della loro area. Unica eccezione: `RegistraMalattia` (`Supervisore/Assenze`) ha `[AllowAnonymous]` e controlla accesso e ruolo dentro l'azione, per rispondere 403 senza redirect.
+
+Chi è autenticato ma ha il ruolo sbagliato va a `AccessDeniedPath = "/AccessoNegato/Index"` (`Startup.cs`, opzioni del cookie): `Features/AccessoNegato` risponde 403 con il menu del proprio profilo. Il template non imposta `AccessDeniedPath` (`Startup.cs:42-46`), perché non usa i ruoli.
+
 **Non copiare.** D-07: `SignOutAsync` senza `await`. D-08: `try/catch (Exception) { throw; }` inutile e `.First()` sul claim che lancia se manca.
 
 ---
@@ -514,6 +525,17 @@ Ordine della pipeline: `UseExceptionHandler`/`UseHsts`/`UseHttpsRedirection` fuo
 **Implementazione attuale.** La PR #209 ha riunito le registrazioni in un solo file, `src/PortPlanner.Web/Container.cs`. La classe `Container` è statica e la sua definizione è interamente in quel file. Il metodo pubblico statico `RegisterTypes(IServiceCollection container)` contiene tutte le registrazioni applicative, raggruppate per funzione. `Startup` chiama il metodo e registra separatamente il `PortPlannerDbContext`.
 
 Al completamento della #199 si contavano **16 registrazioni**. Le 13 registrazioni scoped comprendono `SharedService` e l'associazione da `IPublishDomainEvents` a `SignalrPublishDomainEvents`. I tre singleton sono `TeamMutationGate`, `TeamUndoStore` e `AnnullaSlotStore`.
+
+**Rotte (scelta voluta).** Il template registra una rotta per area, con il nome dell'area scritto nel pattern (`Startup.cs:115`):
+```csharp
+endpoints.MapAreaControllerRoute("Example", "Example", "Example/{controller=Users}/{action=Index}/{id?}");
+```
+Noi usiamo una rotta unica per le tre aree, seguita dalla `default` del login:
+```csharp
+endpoints.MapControllerRoute("aree", "{area:exists}/{controller=Home}/{action=Index}");
+endpoints.MapControllerRoute("default", "{controller=Login}/{action=Login}");
+```
+La rotta non ha `{id?}`: gli identificativi passano nella query string. Una nuova area non richiede una nuova rotta.
 
 **Non copiare.** D-18 (pagina `/Home/Error`), D-23 (titolo `PortPlanner`), D-24 (file provider).
 
