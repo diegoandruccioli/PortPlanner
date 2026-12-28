@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Richieste;
@@ -83,7 +84,7 @@ namespace PortPlanner.Services.Pianificazione
     {
         public async Task<EsitoPersonaDTO> Handle(AggiungiPersonaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var turno = await TurnoModificabile(cmd);
             var entra = await PersonaCheEntra(cmd, turno, cmd.DipendenteId, cmd.Ruolo);
 
@@ -109,7 +110,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoPersonaDTO> Handle(RimuoviPersonaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var turno = await TurnoModificabile(cmd);
             var esce = await PersonaNelTurno(cmd, turno, cmd.DipendenteId);
 
@@ -122,7 +123,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoPersonaDTO> Handle(SostituisciPersonaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var turno = await TurnoModificabile(cmd);
             var esce = await PersonaNelTurno(cmd, turno, cmd.EsceId);
 
@@ -151,7 +152,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoPersonaDTO> Handle(AnnullaPersonaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var turno = await TurnoModificabile(cmd);
             var esito = new EsitoPersonaDTO();
 

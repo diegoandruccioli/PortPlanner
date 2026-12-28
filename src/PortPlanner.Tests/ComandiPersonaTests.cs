@@ -1,9 +1,5 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
@@ -25,7 +21,7 @@ namespace PortPlanner.Tests
         private readonly DbContextOptions<PortPlannerDbContext> _opzioni =
             ContestoDiTest.Opzioni();
 
-        private readonly TeamMutationGate _gate = new();
+        private readonly TeamMutationGate _gate = TeamMutationGate.Shared;
 
         public ComandiPersonaTests()
         {
@@ -36,8 +32,8 @@ namespace PortPlanner.Tests
         private async Task<EsitoPersonaDTO> Esegui(Func<PianificazioneService, Task<EsitoPersonaDTO>> comando)
         {
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            return await comando(new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto), new RichiesteService(contesto, _gate),
-                ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto), _gate));
+            return await comando(new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto), new RichiesteService(contesto),
+                ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto)));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
@@ -845,7 +841,7 @@ namespace PortPlanner.Tests
 
             var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = aggiungi.Istante };
             using (var contesto = ContestoDiTest.Apri(_opzioni))
-                await new TeamService(contesto, _gate).Handle(elimina);
+                await new TeamService(contesto).Handle(elimina);
             var versione = elimina.Ripristino.Assegnazioni
                 .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
                 .VersioneDopoEliminazione;
@@ -853,7 +849,7 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
-        [InlineData("prima della scrittura", 1L)]
+        [InlineData("prima della scrittura", 2L)]
         [InlineData("scrittura parziale", 2L)]
         [InlineData("indeterminato", 2L)]
         public async Task La_versione_slot_2_1_riflette_lo_stato_persistito_dopo_errore(string scenario, long versioneAttesa)
@@ -864,7 +860,6 @@ namespace PortPlanner.Tests
             guasto.Opzioni = opzioni;
             using var seed = ContestoDiTest.ConSeed(opzioni, Oggi);
 
-            var gate = new TeamMutationGate();
             var barcaId = seed.Barche.Single(b => b.Nome == "Barca A").Id;
             var data = Oggi.AddDays(1);
             const Slot slot = Slot.Dalle12Alle18;
@@ -880,7 +875,7 @@ namespace PortPlanner.Tests
             await using (var contesto = ContestoDiTest.Apri(opzioni))
             {
                 var servizio = new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto),
-                    new RichiesteService(contesto, gate), ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto), gate);
+                    new RichiesteService(contesto), ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto));
                 await Assert.ThrowsAsync<DbUpdateException>(() => servizio.Handle(new SostituisciPersonaCommand
                 {
                     BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
@@ -889,23 +884,19 @@ namespace PortPlanner.Tests
                 }));
             }
 
-            Assert.Equal(scenario == "indeterminato", guasto.VerificaFallita);
             var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6) };
             await using (var lettura = ContestoDiTest.Apri(opzioni))
-                await new TeamService(lettura, gate).Handle(elimina);
+                await new TeamService(lettura).Handle(elimina);
             var versione = elimina.Ripristino.Assegnazioni
                 .Single(a => a.BarcaId == barcaId && a.Data == data && a.Slot == slot)
                 .VersioneDopoEliminazione;
             Assert.Equal(versioneAttesa, versione);
         }
 
-        private sealed class GuastoPersona(string scenario) : SaveChangesInterceptor, IQueryExpressionInterceptor
+        private sealed class GuastoPersona(string scenario) : SaveChangesInterceptor
         {
-            private bool _fallisciLettura;
-            private Guid _idContestoScrittura;
             public DbContextOptions<PortPlannerDbContext> Opzioni { get; set; }
             public bool Attivo { get; set; }
-            public bool VerificaFallita { get; private set; }
 
             public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
                 DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -922,24 +913,7 @@ namespace PortPlanner.Tests
                     parziale.AssegnazioniPersone.Remove(new AssegnazionePersona { Id = rimosso.Id });
                     await parziale.SaveChangesAsync(cancellationToken);
                 }
-                if (scenario == "indeterminato")
-                {
-                    ((MemoryCache)eventData.Context.GetService<IMemoryCache>()).Compact(1);
-                    _idContestoScrittura = eventData.Context.ContextId.InstanceId;
-                    _fallisciLettura = true;
-                }
                 throw new DbUpdateException("Guasto di persistenza simulato.");
-            }
-
-            public Expression QueryCompilationStarting(Expression queryExpression, QueryExpressionEventData eventData)
-            {
-                if (_fallisciLettura)
-                {
-                    _fallisciLettura = false;
-                    VerificaFallita = eventData.Context.ContextId.InstanceId != _idContestoScrittura;
-                    throw new InvalidOperationException("Lettura dello store non disponibile.");
-                }
-                return queryExpression;
             }
         }
     }

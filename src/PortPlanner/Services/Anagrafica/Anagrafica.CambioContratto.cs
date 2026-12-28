@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Avvisi;
+using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
@@ -90,7 +91,7 @@ namespace PortPlanner.Services.Anagrafica
     {
         public async Task<AnteprimaCambioContrattoDTO> Query(AnteprimaCambioContrattoQuery qry)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             var d = await _dbContext.Dipendenti.AsNoTracking()
                 .Include(x => x.Utente).Include(x => x.Team)
                 .SingleOrDefaultAsync(x => x.Id == qry.DipendenteId);
@@ -141,7 +142,7 @@ namespace PortPlanner.Services.Anagrafica
 
         public async Task<CambiaContrattoDTO> Handle(CambiaContrattoCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             var d = await _dbContext.Dipendenti
                 .Include(x => x.Utente)
                 .Include(x => x.Team)
@@ -296,7 +297,7 @@ namespace PortPlanner.Services.Anagrafica
                 IdAvviso = avviso?.Id
             };
             await _dbContext.SaveChangesAsync();
-            _gate.RegistraAnagrafica(d.Id);
+            TeamMutationGate.Shared.RegistraAnagrafica(d.Id);
 
             var versione = CalcolaVersioneCorrente(d, team);
             return new CambiaContrattoDTO
@@ -312,7 +313,7 @@ namespace PortPlanner.Services.Anagrafica
 
         public async Task<CambiaContrattoDTO> Handle(AnnullaCambioContrattoCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             CambioContrattoSnapshotDTO snapshot;
             try
             {
@@ -394,7 +395,7 @@ namespace PortPlanner.Services.Anagrafica
                 team.Versione = Guid.NewGuid();
 
             await _dbContext.SaveChangesAsync();
-            _gate.RegistraAnagrafica(d.Id);
+            TeamMutationGate.Shared.RegistraAnagrafica(d.Id);
             return new CambiaContrattoDTO
             {
                 Nome = d.Utente.NomeCompleto,
@@ -447,7 +448,7 @@ namespace PortPlanner.Services.Anagrafica
                 d.DataCambioContratto,
                 d.StraordinariPregressi,
                 d.AnnoStraordinariPregressi,
-                Appartenenza = _gate.VersioneAppartenenza(d.Id),
+                Appartenenza = TeamMutationGate.Shared.VersioneAppartenenza(d.Id),
                 Team = team == null ? null : new { team.Id, team.Versione, team.CapogruppoId, team.Nome }
             };
             return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(payload)));

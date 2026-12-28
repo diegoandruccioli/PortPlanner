@@ -1,5 +1,4 @@
 using PortPlanner.Services.Validazione;
-using PortPlanner.Services.GestioneTeam;
 
 namespace PortPlanner.Services.Anagrafica
 {
@@ -8,11 +7,10 @@ namespace PortPlanner.Services.Anagrafica
         private readonly PortPlannerDbContext _dbContext;
         private readonly ValidazioneService _validazione;
 
-        public AnagraficaService(PortPlannerDbContext dbContext, ValidazioneService validazione, TeamMutationGate gate = null)
+        public AnagraficaService(PortPlannerDbContext dbContext, ValidazioneService validazione)
         {
             _dbContext = dbContext;
             _validazione = validazione;
-            _gate = gate ?? TeamMutationGate.Shared;
         }
     }
 }

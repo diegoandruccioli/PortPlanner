@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services.Disponibilita;
+using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Anagrafica
@@ -55,14 +56,14 @@ namespace PortPlanner.Services.Anagrafica
     {
         public async Task<DatiLavoratore> Query(DatiLavoratoreQuery qry)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             var d = await CaricaLavoratore(qry.DipendenteId, false);
             return d == null ? null : LeggiDati(d);
         }
 
         public async Task<SalvaLavoratoreDTO> Handle(SalvaLavoratoreCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             var errori = new Dictionary<string, string>();
             var dati = cmd.Dati;
             var d = cmd.DipendenteId.HasValue ? await CaricaLavoratore(cmd.DipendenteId.Value, true) : null;
@@ -123,7 +124,7 @@ namespace PortPlanner.Services.Anagrafica
             AggiornaPatente(d, TipoPatente.Gru, dati.Gru);
             AggiornaPatente(d, TipoPatente.Muletto, dati.Muletto);
             await _dbContext.SaveChangesAsync();
-            _gate.RegistraAnagrafica(d.Id);
+            TeamMutationGate.Shared.RegistraAnagrafica(d.Id);
             var versione = LeggiDati(await CaricaLavoratore(d.Id, false)).Versione;
             if (precedenti != null)
                 precedenti.Versione = versione;
@@ -155,7 +156,7 @@ namespace PortPlanner.Services.Anagrafica
                 Muletto = d.Patenti.SingleOrDefault(p => p.Tipo == TipoPatente.Muletto)?.Scadenza
             };
             dati.Versione = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-                JsonSerializer.Serialize(new { Dati = dati, Versione = _gate.VersioneAnagrafica(d.Id) }))));
+                JsonSerializer.Serialize(new { Dati = dati, Versione = TeamMutationGate.Shared.VersioneAnagrafica(d.Id) }))));
             return dati;
         }
 

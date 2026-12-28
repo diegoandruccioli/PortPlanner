@@ -195,11 +195,11 @@ namespace PortPlanner.Tests
             var membri = team.Membri.Select(m => m.Id).ToArray();
             var istante = RichiesteTempo.InizioSlot(ContestoDiTest.Oggi, Slot.Dalle0Alle6);
             var comando = new EliminaTeamCommand { TeamId = team.Id, Istante = istante };
-            var gate = new TeamMutationGate();
+            var gate = TeamMutationGate.Shared;
             TeamUndoSnapshot pubblicato = null;
             using var accesso = await gate.EntraAsync();
 
-            var nome = await TeamService.ArchiviaTeam(db, gate, team, comando, snapshot =>
+            var nome = await TeamService.ArchiviaTeam(db, team, comando, snapshot =>
             {
                 Assert.Equal(istante, team.DataArchiviazione);
                 Assert.Equal(EntityState.Unchanged, db.Entry(team).State);

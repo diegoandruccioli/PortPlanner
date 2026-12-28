@@ -94,14 +94,14 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<AnteprimaGestioneBarcaDTO> Query(GestisciBarcaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var piano = await PianoGestione(cmd, traccia: false);
             return piano.Anteprima;
         }
 
         public async Task<EsitoGestioneBarcaDTO> Handle(GestisciBarcaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var piano = await PianoGestione(cmd, traccia: true);
             if (piano.Anteprima.Conferma && !cmd.Confermato)
                 throw new OperazioneNonConsentitaException("Conferma gli effetti prima di proseguire.");
@@ -180,7 +180,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<EsitoGestioneBarcaDTO> Handle(ScegliSlotBarcaCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var stato = await CaricaStatoBarca(cmd.BarcaId, traccia: true);
             if (stato == null || !PuoPianificare(stato.Barca, cmd.TeamId, cmd.CapogruppoId))
                 throw new OperazioneNonConsentitaException("La barca non è gestita dal tuo team.");
@@ -255,7 +255,7 @@ namespace PortPlanner.Services.Pianificazione
 
         public async Task<Dictionary<Guid, List<Guid>>> Handle(AnnullaGestioneBarcaDTO cmd, DateOnly oggi, DateTimeOffset istante)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var stato = await CaricaStatoBarca(cmd.BarcaId, traccia: true);
             if (cmd.TeamId.HasValue && (stato == null || !PuoPianificare(stato.Barca, cmd.TeamId, cmd.CapogruppoId)))
                 throw new OperazioneNonConsentitaException("La barca non è più gestita dal tuo team.");
@@ -450,9 +450,9 @@ namespace PortPlanner.Services.Pianificazione
         private async Task<string> SalvaBarca(Guid id, IEnumerable<SlotBarcaPrecedenteDTO> slot, bool cambiaGestore)
         {
             var chiavi = slot.Select(s => new ChiaveSlot(id, s.Data, s.Slot));
-            await _mutationGate.SalvaSlot(_dbContext, chiavi, () => _dbContext.SaveChangesAsync());
+            await TeamMutationGate.Shared.SalvaSlot(chiavi, () => _dbContext.SaveChangesAsync());
             if (cambiaGestore)
-                _mutationGate.RegistraGestioneBarca(id);
+                TeamMutationGate.Shared.RegistraGestioneBarca(id);
             return VersioneBarca(await CaricaStatoBarca(id));
         }
 

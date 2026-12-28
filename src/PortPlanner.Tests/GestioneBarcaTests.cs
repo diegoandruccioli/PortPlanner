@@ -21,7 +21,6 @@ namespace PortPlanner.Tests
         private const Slot AltraFascia = Slot.Dalle12Alle18;
         private readonly DbContextOptions<PortPlannerDbContext> _db = new DbContextOptionsBuilder<PortPlannerDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-        private readonly TeamMutationGate _gate = new();
         private readonly Guid _barca;
         private readonly Guid _primo;
         private readonly Guid _secondo;
@@ -46,8 +45,8 @@ namespace PortPlanner.Tests
         private async Task<T> Esegui<T>(Func<PianificazioneService, Task<T>> esegui)
         {
             using var db = new PortPlannerDbContext(_db);
-            return await esegui(new PianificazioneService(db, ServiziDiTest.Validazione(db), new RichiesteService(db, _gate),
-                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db), _gate));
+            return await esegui(new PianificazioneService(db, ServiziDiTest.Validazione(db), new RichiesteService(db),
+                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db)));
         }
 
         private Task<GestioneBarcaDTO> Scheda() => Esegui(s => s.Query(new GestioneBarcaQuery
@@ -419,7 +418,7 @@ namespace PortPlanner.Tests
         private async Task TrasferisciMembro(Guid dipendenteId)
         {
             using var db = new PortPlannerDbContext(_db);
-            await new TeamService(db, _gate).Handle(new ModificaAppartenenzaTeamCommand
+            await new TeamService(db).Handle(new ModificaAppartenenzaTeamCommand
             {
                 DipendenteId = dipendenteId, ProvenienzaId = _primo, DestinazioneId = _secondo,
                 Confermata = true, Istante = Ora

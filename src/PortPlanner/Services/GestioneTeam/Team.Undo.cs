@@ -118,13 +118,13 @@ namespace PortPlanner.Services.GestioneTeam
     {
         public async Task Handle(AnnullaOperazioneTeamCommand cmd)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             await AnnullaSnapshot(cmd.Snapshot ?? throw new ConflittoUndoTeamException("Lo snapshot di annullamento non è valido."));
         }
 
         public async Task<bool> AnnullaConToken(Func<TeamUndoSnapshot> acquisisciSnapshot, Action consumaToken)
         {
-            using var operazione = await _mutationGate.EntraAsync();
+            using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var snapshot = acquisisciSnapshot();
             if (snapshot == null)
                 return false;
@@ -233,7 +233,7 @@ namespace PortPlanner.Services.GestioneTeam
                 if (!slotRipristinati.Add((assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot))
                     || !assegnazioniRipristinate.Add(assegnazione.Id) || !Enum.IsDefined(assegnazione.Slot))
                     throw new ConflittoUndoTeamException("Lo snapshot contiene slot incompatibili.");
-                if (_mutationGate.VersioneSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot)
+                if (TeamMutationGate.Shared.VersioneSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot)
                     != assegnazione.VersioneDopoEliminazione)
                     throw new ConflittoUndoTeamException("Uno slot è stato modificato dopo l'eliminazione: annullamento non applicato.");
                 if (await _dbContext.AssegnazioniTeam.AnyAsync(a => a.Id == assegnazione.Id)
@@ -357,7 +357,7 @@ namespace PortPlanner.Services.GestioneTeam
                 richiesta.AssegnazionePersonaId = stato.AssegnazionePersonaId;
             }
 
-            await _mutationGate.SalvaSlot(_dbContext, snapshot.Assegnazioni.Select(a => a.Chiave),
+            await TeamMutationGate.Shared.SalvaSlot(snapshot.Assegnazioni.Select(a => a.Chiave),
                 () => SalvaUndoAppartenenze(snapshot.MembriId));
         }
 
@@ -389,7 +389,7 @@ namespace PortPlanner.Services.GestioneTeam
             var destinazioneId = snapshot.DestinazioneDopo?.Id;
             if (persona == null || persona.TeamId != destinazioneId
                 || !await _dbContext.Dipendenti.AnyAsync(d => d.Id == persona.Id && d.TeamId == destinazioneId)
-                || _mutationGate.VersioneAppartenenza(persona.Id) != snapshot.VersioneAppartenenza)
+                || TeamMutationGate.Shared.VersioneAppartenenza(persona.Id) != snapshot.VersioneAppartenenza)
                 throw new ConflittoUndoTeamException("L'appartenenza del lavoratore è cambiata.");
             var destinazione = snapshot.DestinazioneDopo == null ? null : await CaricaTeamPerUndo(snapshot.DestinazioneDopo);
             var avvisi = await _dbContext.Avvisi.Where(a => snapshot.AvvisiId.Contains(a.Id)).ToListAsync();
@@ -407,11 +407,11 @@ namespace PortPlanner.Services.GestioneTeam
             catch (ScritturaUndoTeamException ex) when (ex.Esito != EsitoErroreUndoTeam.StatoInvariato)
             {
                 foreach (var id in dipendenti)
-                    _mutationGate.RegistraAppartenenza(id);
+                    TeamMutationGate.Shared.RegistraAppartenenza(id);
                 throw;
             }
             foreach (var id in dipendenti)
-                _mutationGate.RegistraAppartenenza(id);
+                TeamMutationGate.Shared.RegistraAppartenenza(id);
         }
 
         private async Task<Team> CaricaTeamPerUndo(TeamStatoSnapshot stato)

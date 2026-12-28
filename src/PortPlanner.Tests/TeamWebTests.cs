@@ -295,7 +295,7 @@ namespace PortPlanner.Tests
             using var scopeTeam = app.Services.CreateScope();
             using var scopePiano = app.Services.CreateScope();
             using var scopeRichieste = app.Services.CreateScope();
-            var gate = app.Services.GetRequiredService<TeamMutationGate>();
+            var gate = TeamMutationGate.Shared;
             var db = scopeTeam.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var team = await db.Team.AsNoTracking().FirstAsync();
             var slot = await db.SlotNonLavorativi.AsNoTracking().FirstAsync();

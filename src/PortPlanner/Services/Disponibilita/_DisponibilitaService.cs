@@ -31,18 +31,16 @@ namespace PortPlanner.Services.Disponibilita
     {
         private readonly PortPlannerDbContext _dbContext;
         private readonly AssenzeService _assenzeService;
-        private readonly TeamMutationGate _gate;
 
-        public DisponibilitaService(PortPlannerDbContext dbContext, AssenzeService assenzeService, TeamMutationGate gate = null)
+        public DisponibilitaService(PortPlannerDbContext dbContext, AssenzeService assenzeService)
         {
             _dbContext = dbContext;
             _assenzeService = assenzeService;
-            _gate = gate ?? TeamMutationGate.Shared;
         }
 
         public async Task<DisponibilitaSettimanaDTO> Handle(SalvaDisponibilitaCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             VerificaInizioSettimana(cmd.InizioSettimana);
             VerificaIntervallo(cmd.InizioSettimana, cmd.Oggi);
 
@@ -137,7 +135,7 @@ namespace PortPlanner.Services.Disponibilita
 
         public async Task<PreferenzeSlotDTO> Handle(SalvaPreferenzeSlotCommand cmd)
         {
-            using var accesso = await _gate.EntraAsync();
+            using var accesso = await TeamMutationGate.Shared.EntraAsync();
             if (!await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId))
                 throw new InvalidOperationException("Il dipendente non esiste.");
             if (ErrorePreferenze(cmd.Slot) is string errore)
