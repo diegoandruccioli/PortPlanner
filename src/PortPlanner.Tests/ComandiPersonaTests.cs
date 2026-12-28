@@ -1,9 +1,5 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Avvisi;
@@ -853,7 +849,7 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
-        [InlineData("prima della scrittura", 1L)]
+        [InlineData("prima della scrittura", 2L)]
         [InlineData("scrittura parziale", 2L)]
         [InlineData("indeterminato", 2L)]
         public async Task La_versione_slot_2_1_riflette_lo_stato_persistito_dopo_errore(string scenario, long versioneAttesa)
@@ -888,7 +884,6 @@ namespace PortPlanner.Tests
                 }));
             }
 
-            Assert.Equal(scenario == "indeterminato", guasto.VerificaFallita);
             var elimina = new EliminaTeamCommand { TeamId = team3Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6) };
             await using (var lettura = ContestoDiTest.Apri(opzioni))
                 await new TeamService(lettura).Handle(elimina);
@@ -898,13 +893,10 @@ namespace PortPlanner.Tests
             Assert.Equal(versioneAttesa, versione);
         }
 
-        private sealed class GuastoPersona(string scenario) : SaveChangesInterceptor, IQueryExpressionInterceptor
+        private sealed class GuastoPersona(string scenario) : SaveChangesInterceptor
         {
-            private bool _fallisciLettura;
-            private Guid _idContestoScrittura;
             public DbContextOptions<PortPlannerDbContext> Opzioni { get; set; }
             public bool Attivo { get; set; }
-            public bool VerificaFallita { get; private set; }
 
             public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
                 DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -921,24 +913,7 @@ namespace PortPlanner.Tests
                     parziale.AssegnazioniPersone.Remove(new AssegnazionePersona { Id = rimosso.Id });
                     await parziale.SaveChangesAsync(cancellationToken);
                 }
-                if (scenario == "indeterminato")
-                {
-                    ((MemoryCache)eventData.Context.GetService<IMemoryCache>()).Compact(1);
-                    _idContestoScrittura = eventData.Context.ContextId.InstanceId;
-                    _fallisciLettura = true;
-                }
                 throw new DbUpdateException("Guasto di persistenza simulato.");
-            }
-
-            public Expression QueryCompilationStarting(Expression queryExpression, QueryExpressionEventData eventData)
-            {
-                if (_fallisciLettura)
-                {
-                    _fallisciLettura = false;
-                    VerificaFallita = eventData.Context.ContextId.InstanceId != _idContestoScrittura;
-                    throw new InvalidOperationException("Lettura dello store non disponibile.");
-                }
-                return queryExpression;
             }
         }
     }

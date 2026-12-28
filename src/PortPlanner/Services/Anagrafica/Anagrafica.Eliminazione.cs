@@ -136,7 +136,7 @@ namespace PortPlanner.Services.Anagrafica
                     team.Capogruppo = sostituto;
                 }
                 RimuoviLavoratore();
-                await TeamMutationGate.Shared.SalvaSlot(_dbContext, slot, () => _dbContext.SaveChangesAsync());
+                await TeamMutationGate.Shared.SalvaSlot(slot, () => _dbContext.SaveChangesAsync());
             }
             TeamMutationGate.Shared.DimenticaAnagrafica(d.Id);
             return anteprima.Nome;

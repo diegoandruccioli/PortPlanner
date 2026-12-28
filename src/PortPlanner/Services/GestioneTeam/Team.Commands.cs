@@ -238,7 +238,7 @@ namespace PortPlanner.Services.GestioneTeam
             team.Versione = nuovaVersione;
             completaModifiche?.Invoke(cmd.Ripristino);
             var slotLiberati = cmd.Ripristino.Assegnazioni;
-            await TeamMutationGate.Shared.SalvaSlot(db, slotLiberati.Select(a => a.Chiave)
+            await TeamMutationGate.Shared.SalvaSlot(slotLiberati.Select(a => a.Chiave)
                 .Concat(altriSlot ?? Enumerable.Empty<ChiaveSlot>()), () => db.SaveChangesAsync());
             foreach (var slot in slotLiberati)
                 slot.VersioneDopoEliminazione = TeamMutationGate.Shared.VersioneSlot(slot.BarcaId, slot.Data, slot.Slot);

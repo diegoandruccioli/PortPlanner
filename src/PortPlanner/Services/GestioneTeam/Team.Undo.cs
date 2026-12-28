@@ -357,7 +357,7 @@ namespace PortPlanner.Services.GestioneTeam
                 richiesta.AssegnazionePersonaId = stato.AssegnazionePersonaId;
             }
 
-            await TeamMutationGate.Shared.SalvaSlot(_dbContext, snapshot.Assegnazioni.Select(a => a.Chiave),
+            await TeamMutationGate.Shared.SalvaSlot(snapshot.Assegnazioni.Select(a => a.Chiave),
                 () => SalvaUndoAppartenenze(snapshot.MembriId));
         }
 

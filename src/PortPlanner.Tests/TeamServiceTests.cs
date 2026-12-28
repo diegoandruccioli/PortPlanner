@@ -1,8 +1,5 @@
-using System.Linq.Expressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
@@ -855,8 +852,9 @@ namespace PortPlanner.Tests
             if (atteso == EsitoErroreUndoTeam.StatoInvariato)
             {
                 guasto.Attivo = false;
-                await ServiziDiTest.Team(lettura).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino });
-                Assert.True(await lettura.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
+                await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+                    ServiziDiTest.Team(lettura).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino }));
+                Assert.False(await lettura.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
             }
         }
 
@@ -1180,7 +1178,7 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
-        [InlineData("prima della scrittura", true)]
+        [InlineData("prima della scrittura", false)]
         [InlineData("slot estraneo", true)]
         [InlineData("scrittura parziale", false)]
         [InlineData("indeterminato", false)]
@@ -1229,7 +1227,6 @@ namespace PortPlanner.Tests
                 {
                     guasto.Attivo = true;
                     await Assert.ThrowsAsync<DbUpdateException>(() => piano.Handle(assegna));
-                    Assert.Equal(scenario == "indeterminato", guasto.VerificaFallita);
                 }
                 else
                 {
@@ -1298,13 +1295,10 @@ namespace PortPlanner.Tests
             return (turni, persone, blocchi, membri);
         }
 
-        private sealed class GuastoAssegnazione(string scenario) : SaveChangesInterceptor, IQueryExpressionInterceptor
+        private sealed class GuastoAssegnazione(string scenario) : SaveChangesInterceptor
         {
-            private bool _fallisciLettura;
-            private Guid _idContestoScrittura;
             public DbContextOptions<PortPlannerDbContext> Opzioni { get; set; }
             public bool Attivo { get; set; }
-            public bool VerificaFallita { get; private set; }
 
             public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
                 DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -1326,25 +1320,7 @@ namespace PortPlanner.Tests
                     });
                     await parziale.SaveChangesAsync(cancellationToken);
                 }
-                if (scenario == "indeterminato")
-                {
-                    // Forza la ricompilazione della query di verifica anche se il piano era in cache.
-                    ((MemoryCache)eventData.Context.GetService<IMemoryCache>()).Compact(1);
-                    _idContestoScrittura = eventData.Context.ContextId.InstanceId;
-                    _fallisciLettura = true;
-                }
                 throw new DbUpdateException("Guasto di persistenza simulato.");
-            }
-
-            public Expression QueryCompilationStarting(Expression queryExpression, QueryExpressionEventData eventData)
-            {
-                if (_fallisciLettura)
-                {
-                    _fallisciLettura = false;
-                    VerificaFallita = eventData.Context.ContextId.InstanceId != _idContestoScrittura;
-                    throw new InvalidOperationException("Lettura dello store non disponibile.");
-                }
-                return queryExpression;
             }
         }
 

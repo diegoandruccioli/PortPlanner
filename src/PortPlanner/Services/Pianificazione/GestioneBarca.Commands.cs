@@ -450,7 +450,7 @@ namespace PortPlanner.Services.Pianificazione
         private async Task<string> SalvaBarca(Guid id, IEnumerable<SlotBarcaPrecedenteDTO> slot, bool cambiaGestore)
         {
             var chiavi = slot.Select(s => new ChiaveSlot(id, s.Data, s.Slot));
-            await TeamMutationGate.Shared.SalvaSlot(_dbContext, chiavi, () => _dbContext.SaveChangesAsync());
+            await TeamMutationGate.Shared.SalvaSlot(chiavi, () => _dbContext.SaveChangesAsync());
             if (cambiaGestore)
                 TeamMutationGate.Shared.RegistraGestioneBarca(id);
             return VersioneBarca(await CaricaStatoBarca(id));
