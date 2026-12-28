@@ -79,7 +79,7 @@
                     <table class="table table-borderless align-middle text-center pp-griglia-barca mb-0">
                         <thead>
                             <tr>
-                                <th scope="col">Fascia</th>
+                                <th scope="col">@SharedLocalizer["Fascia"]</th>
                                 @foreach (var giorno in Model.Giorni)
                                 {
                                     var bloccato = giorno.Celle.All(c => c.Bloccata);

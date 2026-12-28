@@ -396,7 +396,7 @@ namespace PortPlanner.Infrastructure
                 && a.Data == oggi.AddDays(3)
                 && a.Slot == Slot.Dalle6Alle12);
             var dataAccettata = oggi.AddDays(3);
-            var accettataIl = RichiesteTempo.InizioSlot(dataAccettata, Slot.Dalle6Alle12).AddHours(-1);
+            var decisaIl = IstanteSeed(oggi, -1); // le decisioni della demo sono già avvenute
             var dataScaduta = oggi;
             var dataAnnullata = oggi.AddDays(4);
 
@@ -425,12 +425,12 @@ namespace PortPlanner.Infrastructure
                     Richiedente = organico.Persone["Anna Conti"].Utente,
                     Destinatario = team1.Capogruppo.Utente,
                     Decisore = team1.Capogruppo.Utente,
-                    DecisaIl = accettataIl,
+                    DecisaIl = decisaIl,
                     Stato = StatoRichiesta.Accettata,
                     AssegnazionePersona = new AssegnazionePersona
                     {
                         AssegnazioneTeam = assegnazioneAccettata,
-                        AssegnatoIl = accettataIl,
+                        AssegnatoIl = decisaIl,
                         Dipendente = organico.Persone["Davide Longo"],
                         Ruolo = Ruolo.Operaio
                     }
@@ -446,7 +446,7 @@ namespace PortPlanner.Infrastructure
                     Richiedente = organico.Persone["Anna Conti"].Utente,
                     Destinatario = team3.Capogruppo.Utente,
                     Decisore = team3.Capogruppo.Utente,
-                    DecisaIl = RichiesteTempo.InizioSlot(oggi.AddDays(3), Slot.Dalle12Alle18).AddHours(-1),
+                    DecisaIl = decisaIl,
                     Stato = StatoRichiesta.Rifiutata
                 },
                 new()

@@ -63,7 +63,7 @@
         @if (notificheAttive)
         {
             <div class="d-flex align-items-center gap-2">
-                <a class="pp-dipendente-indietro" href="@Url.Action(MVC.Dipendente.Turni.Index())" aria-label="Torna ai turni">
+                <a class="pp-dipendente-indietro" href="@Url.Action(MVC.Dipendente.Turni.Index())" aria-label="@SharedLocalizer["Torna ai turni"]">
                     <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
                 </a>
                 <h1 class="h5 mb-0">@ViewData["Title"]</h1>
@@ -77,7 +77,7 @@
                     <i class="fa-regular fa-bell" aria-hidden="true"></i>
                     <span id="badgeNotifiche" class="pp-dipendente-badge @(notificheNonLette > 0 ? "" : "d-none")">@notificheNonLette</span>
                 </a>
-                <span class="pp-dipendente-avatar" aria-label="Profilo di @nome">@iniziali</span>
+                <span class="pp-dipendente-avatar" aria-label="@SharedLocalizer["Profilo di {0}", nome]">@iniziali</span>
             </div>
         }
         @section scripts{
@@ -174,21 +174,21 @@
     <main class="pp-dipendente-main">
         @RenderBody()
     </main>
-    <nav class="pp-dipendente-nav" aria-label="Navigazione dipendente">
+    <nav class="pp-dipendente-nav" aria-label="@SharedLocalizer["Navigazione dipendente"]">
         <a class="pp-dipendente-nav-voce @(turniAttivi ? "attiva" : "")" aria-current="@(turniAttivi ? "page" : null)" href="@Url.Action(MVC.Dipendente.Turni.Index())">
             <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-            <span>Turni</span>
+            <span>@SharedLocalizer["Turni"]</span>
         </a>
         @if (aChiamata)
         {
             <a class="pp-dipendente-nav-voce @(disponibilitaAttiva ? "attiva" : "")" aria-current="@(disponibilitaAttiva ? "page" : null)" href="@Url.Action(MVC.Dipendente.Disponibilita.Index())">
                 <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
-                <span>Disponibilità</span>
+                <span>@SharedLocalizer["Disponibilità"]</span>
             </a>
         }
         <a class="pp-dipendente-nav-voce @(profiloAttivo ? "attiva" : "")" aria-current="@(profiloAttivo ? "page" : null)" href="@Url.Action(MVC.Dipendente.Profilo.Index())">
             <i class="fa-regular fa-user" aria-hidden="true"></i>
-            <span>Profilo</span>
+            <span>@SharedLocalizer["Profilo"]</span>
         </a>
     </nav>
 </div>

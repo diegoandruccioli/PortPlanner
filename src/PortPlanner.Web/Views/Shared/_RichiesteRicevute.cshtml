@@ -3,6 +3,7 @@
 @using PortPlanner.Services.Shared
 @using PortPlanner.Infrastructure
 @model RichiestePagina
+@inject IHtmlLocalizer<RichiestePagina> ModelLocalizer
 @{
     var cap = Context.Request.RouteValues["area"] as string == "Capogruppo";
     var filtri = Model.Filtri;
@@ -107,18 +108,18 @@
         <table class="table align-middle mb-0">
             <thead class="table-light small text-uppercase">
                 <tr>
-                    <th scope="col" class="ps-3">@(Model.Supervisore ? "Persona richiesta" : "Persona del tuo team")</th>
-                    <th scope="col">Richiesta da</th>
+                    <th scope="col" class="ps-3">@ModelLocalizer[Model.Supervisore ? "Persona richiesta" : "Persona del tuo team"]</th>
+                    <th scope="col">@ModelLocalizer["Richiesta da"]</th>
                     @if (Model.Supervisore)
                     {
-                        <th scope="col">Capogruppo</th>
+                        <th scope="col">@ModelLocalizer["Capogruppo"]</th>
                     }
-                    <th scope="col">Dove e quando</th>
+                    <th scope="col">@ModelLocalizer["Dove e quando"]</th>
                     @if (!Model.Supervisore && attesa)
                     {
-                        <th scope="col">Cosa succede</th>
+                        <th scope="col">@ModelLocalizer["Cosa succede"]</th>
                     }
-                    <th scope="col">@(attesa ? "Azioni" : "Stato e decisione")</th>
+                    <th scope="col">@ModelLocalizer[attesa ? "Azioni" : "Stato e decisione"]</th>
                 </tr>
             </thead>
             <tbody>

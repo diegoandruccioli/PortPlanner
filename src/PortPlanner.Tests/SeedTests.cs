@@ -41,6 +41,18 @@ namespace PortPlanner.Tests
             Assert.Contains("Barca A · Sito 1", notifica.Dettaglio);
         }
 
+        [Theory]
+        [MemberData(nameof(DateDiOggi))]
+        public void Le_decisioni_e_le_assegnazioni_non_sono_nel_futuro(DateOnly oggi)
+        {
+            using var db = ContestoDiTest.ConSeed(oggi);
+            var domani = RichiesteTempo.InizioSlot(oggi.AddDays(1), Slot.Dalle0Alle6);
+
+            Assert.All(db.Richieste.Where(r => r.DecisaIl != null).ToList(), r => Assert.True(r.DecisaIl < domani));
+            Assert.All(db.Assenze.Where(a => a.DecisaIl != null).ToList(), a => Assert.True(a.DecisaIl < domani));
+            Assert.All(db.AssegnazioniPersone.ToList(), p => Assert.True(p.AssegnatoIl < domani));
+        }
+
         // Date diverse per verificare che il seed sia coerente in qualsiasi giorno, anche a cavallo di un anno bisestile.
         public static IEnumerable<object[]> DateDiOggi => new[]
         {

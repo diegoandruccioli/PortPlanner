@@ -4,6 +4,7 @@
 @using PortPlanner.Web.Areas.Supervisore
 @using PortPlanner.Services.Shared
 @model OreIndexViewModel
+@inject IHtmlLocalizer<OreIndexViewModel> ModelLocalizer
 @{
     ViewData["Title"] = "Ore e straordinari";
     var italiano = CultureInfo.GetCultureInfo("it-IT");
@@ -86,11 +87,11 @@
             <table class="table align-middle table-hover mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th scope="col">Nome e cognome</th>
-                        <th scope="col">Contratto</th>
-                        <th scope="col">Settimana selezionata</th>
-                        <th scope="col">Mese · @Model.DataRiferimento.ToString("MMMM", italiano)</th>
-                        <th scope="col">Straordinari · @Model.DataRiferimento.Year</th>
+                        <th scope="col">@ModelLocalizer["Nome e cognome"]</th>
+                        <th scope="col">@ModelLocalizer["Contratto"]</th>
+                        <th scope="col">@ModelLocalizer["Settimana selezionata"]</th>
+                        <th scope="col">@ModelLocalizer["Mese"] · @Model.DataRiferimento.ToString("MMMM", italiano)</th>
+                        <th scope="col">@ModelLocalizer["Straordinari"] · @Model.DataRiferimento.Year</th>
                     </tr>
                 </thead>
                 <tbody>
