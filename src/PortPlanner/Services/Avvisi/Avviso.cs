@@ -1,4 +1,6 @@
 using System;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Avvisi
@@ -6,6 +8,8 @@ namespace PortPlanner.Services.Avvisi
     // Un messaggio informativo destinato al capogruppo.
     public class Avviso
     {
+        [Key]
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public Guid Id { get; set; }
         public Guid CapogruppoId { get; set; }
         public Dipendente Capogruppo { get; set; }
