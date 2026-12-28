@@ -7,13 +7,13 @@
     var avvisiNonLetti = ViewData["AvvisiNonLetti"] as int? ?? 0;
     var richiesteInAttesa = ViewData["RichiesteInAttesa"] as int? ?? 0;
 }
-<aside class="offcanvas-lg offcanvas-start text-bg-primary pp-sidebar" tabindex="-1" id="barraLaterale" aria-label="Menu principale">
+<aside class="offcanvas-lg offcanvas-start text-bg-primary pp-sidebar" tabindex="-1" id="barraLaterale" aria-label="@SharedLocalizer["Menu principale"]">
     <div class="d-flex flex-column w-100 h-100 p-3">
         <div class="d-flex align-items-center justify-content-between border-bottom border-light border-opacity-25 pb-3 mb-3">
             <a class="fs-5 fw-bold text-white text-decoration-none" href="@Url.Action(MVC.Dashboard.Index())">
                 <i class="fa-solid fa-ship" aria-hidden="true"></i>&nbsp;PortPlanner
             </a>
-            <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#barraLaterale" aria-label="Chiudi il menu"></button>
+            <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#barraLaterale" aria-label="@SharedLocalizer["Chiudi il menu"]"></button>
         </div>
 
         <nav class="nav nav-pills flex-column gap-1 flex-nowrap overflow-auto">
@@ -24,17 +24,17 @@
                 {
                     gruppo = voce.Gruppo;
                     <hr class="my-2 opacity-25" />
-                    <div class="small text-uppercase fw-bold opacity-75 px-3 pb-1">@gruppo</div>
+                    <div class="small text-uppercase fw-bold opacity-75 px-3 pb-1">@SharedLocalizer[gruppo]</div>
                 }
                 var controllerVoce = voce.Azione.GetSg4ActionResult().RouteValueDictionary["controller"] as string;
                 var attiva = area == Model.Profilo.ToString() && controller == controllerVoce && voce.Ancora == null;
                 <a class="nav-link text-white d-flex align-items-center gap-3 @(attiva ? "active fw-bold" : "")"
                    aria-current="@(attiva ? "page" : null)"
                    href="@(Url.Action(voce.Azione) + (voce.Ancora != null ? "#" + voce.Ancora : ""))">
-                    <i class="fa-solid @voce.Icona fa-fw" aria-hidden="true"></i>@voce.Testo
+                    <i class="fa-solid @voce.Icona fa-fw" aria-hidden="true"></i>@SharedLocalizer[voce.Testo]
                     @if (controllerVoce == "Richieste" && richiesteInAttesa > 0)
                     {
-                        <span id="badgeRichieste" class="pp-sidebar-badge" aria-label="@richiesteInAttesa richieste in attesa">@richiesteInAttesa</span>
+                        <span id="badgeRichieste" class="pp-sidebar-badge" aria-label="@SharedLocalizer["{0} richieste in attesa", richiesteInAttesa]">@richiesteInAttesa</span>
                     }
                     @if (Model.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo && controllerVoce == "Avvisi")
                     {
@@ -61,7 +61,7 @@
             <ul class="dropdown-menu">
                 <li>
                     <button type="submit" class="dropdown-item" form="POST_LogOut">
-                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>&nbsp;Esci
+                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>&nbsp;@SharedLocalizer["Esci"]
                     </button>
                 </li>
             </ul>

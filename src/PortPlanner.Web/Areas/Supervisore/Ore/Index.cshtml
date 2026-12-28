@@ -86,11 +86,11 @@
             <table class="table align-middle table-hover mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th scope="col">Nome e cognome</th>
-                        <th scope="col">Contratto</th>
-                        <th scope="col">Settimana selezionata</th>
-                        <th scope="col">Mese · @Model.DataRiferimento.ToString("MMMM", italiano)</th>
-                        <th scope="col">Straordinari · @Model.DataRiferimento.Year</th>
+                        <th scope="col">@SharedLocalizer["Nome e cognome"]</th>
+                        <th scope="col">@SharedLocalizer["Contratto"]</th>
+                        <th scope="col">@SharedLocalizer["Settimana selezionata"]</th>
+                        <th scope="col">@SharedLocalizer["Mese"] · @Model.DataRiferimento.ToString("MMMM", italiano)</th>
+                        <th scope="col">@SharedLocalizer["Straordinari"] · @Model.DataRiferimento.Year</th>
                     </tr>
                 </thead>
                 <tbody>

@@ -284,15 +284,36 @@ namespace PortPlanner.Tests
             Assert.Contains(atteso, html);
         }
 
+        [Theory]
+        [InlineData("http://localhost/Login/Login?x=1", "/Login/Login?x=1")]
+        [InlineData("https://altro.example/pagina", "/")]
+        [InlineData(null, "/")]
+        public async Task Il_cambio_lingua_torna_solo_a_una_pagina_del_sito(string referer, string atteso)
+        {
+            using var client = CreaClient();
+            var richiesta = new HttpRequestMessage(HttpMethod.Post, "/Home/ChangeLanguageTo")
+            {
+                Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["cultureName"] = "it-IT" })
+            };
+            if (referer != null) richiesta.Headers.Referrer = new Uri(referer);
+
+            var risposta = await client.SendAsync(richiesta);
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(atteso, risposta.Headers.Location.OriginalString);
+            Assert.Contains(risposta.Headers.GetValues("Set-Cookie"), c => c.StartsWith(".AspNetCore.Culture="));
+        }
+
         [Fact]
-        public async Task Il_cambio_lingua_del_template_non_esiste_piu()
+        public async Task Una_lingua_non_supportata_non_scrive_il_cookie()
         {
             using var client = CreaClient();
 
             var risposta = await client.PostAsync("/Home/ChangeLanguageTo",
-                new FormUrlEncodedContent(new Dictionary<string, string> { ["cultureName"] = "it-IT" }));
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["cultureName"] = "xx" }));
 
-            Assert.Equal(HttpStatusCode.NotFound, risposta.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.False(risposta.Headers.Contains("Set-Cookie"));
         }
 
         private static Task<HttpResponseMessage> InviaLogin(HttpClient client, string email, string returnUrl = null)

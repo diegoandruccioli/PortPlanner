@@ -107,18 +107,18 @@
         <table class="table align-middle mb-0">
             <thead class="table-light small text-uppercase">
                 <tr>
-                    <th scope="col" class="ps-3">@(Model.Supervisore ? "Persona richiesta" : "Persona del tuo team")</th>
-                    <th scope="col">Richiesta da</th>
+                    <th scope="col" class="ps-3">@SharedLocalizer[Model.Supervisore ? "Persona richiesta" : "Persona del tuo team"]</th>
+                    <th scope="col">@SharedLocalizer["Richiesta da"]</th>
                     @if (Model.Supervisore)
                     {
-                        <th scope="col">Capogruppo</th>
+                        <th scope="col">@SharedLocalizer["Capogruppo"]</th>
                     }
-                    <th scope="col">Dove e quando</th>
+                    <th scope="col">@SharedLocalizer["Dove e quando"]</th>
                     @if (!Model.Supervisore && attesa)
                     {
-                        <th scope="col">Cosa succede</th>
+                        <th scope="col">@SharedLocalizer["Cosa succede"]</th>
                     }
-                    <th scope="col">@(attesa ? "Azioni" : "Stato e decisione")</th>
+                    <th scope="col">@SharedLocalizer[attesa ? "Azioni" : "Stato e decisione"]</th>
                 </tr>
             </thead>
             <tbody>
