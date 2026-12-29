@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.WebUtilities;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Web.Areas.Capogruppo.Avvisi;
 using PortPlanner.Web.Infrastructure;
@@ -58,7 +59,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 await _avvisi.SegnaComeLetto(id, capogruppoId);
             }
-            catch (InvalidOperationException)
+            catch (OperazioneNonConsentitaException)
             {
                 return NotFound();
             }
@@ -114,7 +115,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 await _avvisi.RipristinaNonLetti(capogruppoId, snapshot.AvvisoIds);
             }
-            catch (InvalidOperationException)
+            catch (OperazioneNonConsentitaException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
                 return RedirectToAction(Actions.Index());

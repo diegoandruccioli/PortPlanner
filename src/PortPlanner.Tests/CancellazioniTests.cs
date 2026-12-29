@@ -311,7 +311,7 @@ namespace PortPlanner.Tests
             if (collegamento == null)
                 await servizio.Handle(undo);
             else
-                Assert.Contains("dati collegati", (await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => servizio.Handle(undo))).Message);
+                Assert.Contains("dati collegati", (await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(undo))).Message);
 
             using var lettura = ContestoDiTest.Apri(opzioni);
             var superstite = await lettura.Dipendenti.Include(d => d.Utente).SingleAsync(d => d.Id == leader.Id);

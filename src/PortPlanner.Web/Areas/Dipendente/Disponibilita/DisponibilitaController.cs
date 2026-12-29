@@ -87,7 +87,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                 var salvata = await _disponibilita.Handle(model.ToSalvaDisponibilitaCommand(dipendenteId, oggi));
                 TempData[SnapshotDisponibilitaTempDataKey] = JsonSerializer.Serialize(salvata.Snapshot);
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 return RedirectToAction(Actions.Index(model.InizioSettimana));
@@ -120,7 +120,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 await _disponibilita.Handle(snapshot);
             }
-            catch (InvalidOperationException)
+            catch (OperazioneNonConsentitaException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
                 return RedirectToAction(Actions.Index(inizioSettimana));

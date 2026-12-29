@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
@@ -109,14 +110,6 @@ namespace PortPlanner.Services.Pianificazione
 
         // Chi li ha ricevuti, come "R. Costa (Team 5)", ognuno una volta sola.
         public List<string> CapigruppoAvvisati { get; set; } = new();
-    }
-
-    // Una regola che impedisce davvero l'operazione. Il messaggio è per l'utente.
-    public class OperazioneNonConsentitaException : Exception
-    {
-        public OperazioneNonConsentitaException(string messaggio) : base(messaggio)
-        {
-        }
     }
 
     public partial class PianificazioneService

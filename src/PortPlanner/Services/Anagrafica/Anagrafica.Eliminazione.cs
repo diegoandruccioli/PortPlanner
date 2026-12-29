@@ -71,16 +71,16 @@ namespace PortPlanner.Services.Anagrafica
             {
                 if (cmd.Versione != VersioneCreazione(LeggiDati(d).Versione, preferenze.Select(p => p.Slot)) || team != null || riferimenti.Count != 0 ||
                     persone.Count != 0 || richieste.Count != 0 || assenze.Count != 0 || disponibilita.Count != 0)
-                    throw new InvalidOperationException("Il lavoratore è già stato modificato o utilizzato.");
+                    throw new OperazioneNonConsentitaException("Il lavoratore è già stato modificato o utilizzato.");
             }
             else if (cmd.Versione != anteprima.Versione)
-                throw new InvalidOperationException("Le conseguenze sono cambiate. Verifica di nuovo i dati prima di confermare.");
+                throw new OperazioneNonConsentitaException("Le conseguenze sono cambiate. Verifica di nuovo i dati prima di confermare.");
 
             var sostituto = anteprima.RichiedeSostituto
                 ? team.Membri.SingleOrDefault(m => m.Id == cmd.SostitutoId && m.Id != d.Id && m.TipoContratto == TipoContratto.AContratto)
                 : null;
             if (anteprima.RichiedeSostituto && sostituto == null)
-                throw new InvalidOperationException("Seleziona un altro membro del team a contratto come capogruppo.");
+                throw new OperazioneNonConsentitaException("Seleziona un altro membro del team a contratto come capogruppo.");
 
             var avvisi = await _dbContext.Avvisi.Where(a => a.CapogruppoId == d.Id).ToListAsync();
             var notifiche = await _dbContext.Notifiche.Where(a => a.DipendenteId == d.Id).ToListAsync();

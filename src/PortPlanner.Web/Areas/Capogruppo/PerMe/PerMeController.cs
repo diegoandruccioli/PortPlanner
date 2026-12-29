@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Disponibilita;
@@ -104,7 +105,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 await _assenze.Handle(model.ToRichiediAssenzaCommand(
                     dipendenteId, UtenteId, Orologio.Adesso));
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;
@@ -131,7 +132,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 await _disponibilita.Handle(model.ToSalvaPreferenzeSlotCommand(dipendenteId));
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 return Redirect(Url.Action(Actions.Index(null, null, null)) + "#profilo");

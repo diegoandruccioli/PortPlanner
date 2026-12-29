@@ -157,26 +157,17 @@ namespace PortPlanner.Services.Pianificazione
             if (candidato.Inviata)
                 throw new OperazioneNonConsentitaException($"La richiesta per {candidato.Nome} è già in attesa.");
 
-            RichiestaDTO richiesta;
-            try
+            var richiesta = await _richieste.Handle(new CreaRichiestaCommand
             {
-                richiesta = await _richieste.Handle(new CreaRichiestaCommand
-                {
-                    DipendenteId = cmd.DipendenteId,
-                    BarcaId = cmd.BarcaId,
-                    Data = cmd.Data,
-                    Slot = cmd.Slot,
-                    Ruolo = cmd.Ruolo,
-                    TeamRichiedenteId = turno.TeamId,
-                    RichiedenteId = cmd.RichiedenteId,
-                    Istante = cmd.Istante
-                });
-            }
-            catch (InvalidOperationException ex)
-            {
-                // Le regole del servizio richieste diventano un messaggio per l'utente.
-                throw new OperazioneNonConsentitaException(ex.Message);
-            }
+                DipendenteId = cmd.DipendenteId,
+                BarcaId = cmd.BarcaId,
+                Data = cmd.Data,
+                Slot = cmd.Slot,
+                Ruolo = cmd.Ruolo,
+                TeamRichiedenteId = turno.TeamId,
+                RichiedenteId = cmd.RichiedenteId,
+                Istante = cmd.Istante
+            });
 
             var destinatario = await _dbContext.Utenti
                 .Include(u => u.Dipendente).ThenInclude(d => d.Team)

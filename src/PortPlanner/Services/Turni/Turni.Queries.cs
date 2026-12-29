@@ -56,7 +56,7 @@ namespace PortPlanner.Services.Turni
                 .SingleOrDefaultAsync();
 
             if (tipoContratto == null)
-                throw new InvalidOperationException($"Il dipendente {qry.DipendenteId} non esiste.");
+                throw new OperazioneNonConsentitaException($"Il dipendente {qry.DipendenteId} non esiste.");
 
             // Gli incarichi segnati come non svolti non compaiono nei turni personali.
             var assegnazioni = await _dbContext.AssegnazioniPersone

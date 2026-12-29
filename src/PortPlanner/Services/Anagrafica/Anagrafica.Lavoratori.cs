@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Security.Cryptography;
@@ -46,7 +45,6 @@ namespace PortPlanner.Services.Anagrafica
     public class SalvaLavoratoreDTO
     {
         public Guid? Id { get; set; }
-        public Dictionary<string, string> Errori { get; set; }
         public DatiLavoratore Precedenti { get; set; }
         public string Versione { get; set; }
         public string NomeCompleto { get; set; }
@@ -64,40 +62,39 @@ namespace PortPlanner.Services.Anagrafica
         public async Task<SalvaLavoratoreDTO> Handle(SalvaLavoratoreCommand cmd)
         {
             using var accesso = await TeamMutationGate.Shared.EntraAsync();
-            var errori = new Dictionary<string, string>();
             var dati = cmd.Dati;
             var d = cmd.DipendenteId.HasValue ? await CaricaLavoratore(cmd.DipendenteId.Value, true) : null;
             if (cmd.DipendenteId.HasValue && d == null)
-                return new SalvaLavoratoreDTO { Errori = errori };
+                return new SalvaLavoratoreDTO();
 
             var precedenti = d == null ? null : LeggiDati(d);
             if (precedenti != null && dati.Versione != precedenti.Versione)
-                errori[""] = "I dati sono cambiati. Riapri la scheda prima di salvare.";
+                throw new OperazioneNonConsentitaException("I dati sono cambiati. Riapri la scheda prima di salvare.");
 
             var nome = dati.Nome?.Trim();
             var cognome = dati.Cognome?.Trim();
             var email = dati.Email?.Trim().Normalize().ToLowerInvariant();
             var contratto = d?.TipoContratto ?? dati.TipoContratto;
-            if (string.IsNullOrEmpty(nome)) errori[nameof(dati.Nome)] = "Il nome è obbligatorio.";
-            if (string.IsNullOrEmpty(cognome)) errori[nameof(dati.Cognome)] = "Il cognome è obbligatorio.";
+            if (string.IsNullOrEmpty(nome))
+                throw new OperazioneNonConsentitaException("Il nome è obbligatorio.");
+            if (string.IsNullOrEmpty(cognome))
+                throw new OperazioneNonConsentitaException("Il cognome è obbligatorio.");
             if (string.IsNullOrEmpty(email) || email.Any(char.IsWhiteSpace) || !new EmailAddressAttribute().IsValid(email))
-                errori[nameof(dati.Email)] = "Inserisci un indirizzo email valido.";
-            else if ((await _dbContext.Utenti.AsNoTracking().Where(u => d == null || u.Id != d.UtenteId)
+                throw new OperazioneNonConsentitaException("Inserisci un indirizzo email valido.");
+            if ((await _dbContext.Utenti.AsNoTracking().Where(u => d == null || u.Id != d.UtenteId)
                 .Select(u => u.Email).ToListAsync()).Any(e => string.Equals(e?.Trim().Normalize(), email, StringComparison.OrdinalIgnoreCase)))
-                errori[nameof(dati.Email)] = "L'indirizzo email è già in uso.";
+                throw new OperazioneNonConsentitaException("L'indirizzo email è già in uso.");
             if (!contratto.HasValue || !Enum.IsDefined(contratto.Value))
-                errori[nameof(dati.TipoContratto)] = "Seleziona il tipo di contratto.";
+                throw new OperazioneNonConsentitaException("Seleziona il tipo di contratto.");
             if (contratto == TipoContratto.AContratto && dati.OreSettimanali is not (36 or 38))
-                errori[nameof(dati.OreSettimanali)] = "Seleziona 36 o 38 ore settimanali.";
+                throw new OperazioneNonConsentitaException("Seleziona 36 o 38 ore settimanali.");
             if (!dati.RuoloPrincipale.HasValue || !Enum.IsDefined(dati.RuoloPrincipale.Value))
-                errori[nameof(dati.RuoloPrincipale)] = "Seleziona almeno un ruolo.";
+                throw new OperazioneNonConsentitaException("Seleziona almeno un ruolo.");
             var aggiuntivi = dati.RuoliAggiuntivi ?? Array.Empty<Ruolo>();
             if (aggiuntivi.Any(r => !Enum.IsDefined(r)))
-                errori[nameof(dati.RuoliAggiuntivi)] = "Seleziona ruoli validi.";
+                throw new OperazioneNonConsentitaException("Seleziona ruoli validi.");
             if (d == null && DisponibilitaService.ErrorePreferenze(dati.Preferenze) is string errorePreferenze)
-                errori[nameof(dati.Preferenze)] = errorePreferenze;
-            if (errori.Count != 0)
-                return new SalvaLavoratoreDTO { Errori = errori };
+                throw new OperazioneNonConsentitaException(errorePreferenze);
 
             if (d == null)
             {
@@ -131,7 +128,6 @@ namespace PortPlanner.Services.Anagrafica
             return new SalvaLavoratoreDTO
             {
                 Id = d.Id,
-                Errori = errori,
                 Precedenti = precedenti,
                 Versione = precedenti == null ? VersioneCreazione(versione, dati.Preferenze) : versione,
                 NomeCompleto = d.Utente.NomeCompleto

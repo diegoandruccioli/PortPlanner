@@ -324,6 +324,32 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Aprire_una_notifica_altrui_risponde_404_e_non_la_segna_come_letta()
+        {
+            using var app = App();
+            using var client = await Collegato(app, "sara.fontana@portplanner.it");
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var altroDipendenteId = await db.Dipendenti
+                .Where(d => d.Utente.Email != "sara.fontana@portplanner.it")
+                .Select(d => d.Id).FirstAsync();
+            var notifica = await ServiziDiTest.Notifiche(db).Handle(new CreaNotificaCommand
+            {
+                DipendenteId = altroDipendenteId,
+                Tipo = TipoNotifica.CambioTeam,
+                Titolo = "Notifica di un altro dipendente",
+                Data = DateTimeOffset.UtcNow
+            });
+
+            using var risposta = await client.PostAsync($"/Dipendente/Notifiche/Apri?id={notifica.Id}", null);
+            using var inesistente = await client.PostAsync($"/Dipendente/Notifiche/Apri?id={Guid.NewGuid()}", null);
+
+            Assert.Equal(HttpStatusCode.NotFound, risposta.StatusCode);
+            Assert.Equal(risposta.StatusCode, inesistente.StatusCode);
+            Assert.False((await db.Notifiche.AsNoTracking().SingleAsync(n => n.Id == notifica.Id)).Letto);
+        }
+
+        [Fact]
         public async Task Aprire_un_avviso_pubblica_l_aggiornamento_del_badge()
         {
             var publisher = new RecordingPublisher();

@@ -87,7 +87,7 @@ namespace PortPlanner.Tests
             Assert.Equal(mittente, contesto.Avvisi.Single(a => a.Id == avviso.Id).Mittente);
 
             var mittenteTroppoLungo = NuovoAvviso(CapogruppoId(contesto), mittente: new string('a', 81));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(mittenteTroppoLungo));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(mittenteTroppoLungo));
         }
 
         [Fact]
@@ -97,12 +97,12 @@ namespace PortPlanner.Tests
             var avvisi = ServiziDiTest.Avvisi(contesto);
             var notifiche = ServiziDiTest.Notifiche(contesto);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => avvisi.Handle(new CreaAvvisoCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => avvisi.Handle(new CreaAvvisoCommand
             {
                 CapogruppoId = CapogruppoId(contesto), Tipo = TipoAvvisoInformativo.SlotSegnatoNonLavorativo,
                 Titolo = " ", Data = Istante
             }));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => notifiche.Handle(new CreaNotificaCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => notifiche.Handle(new CreaNotificaCommand
             {
                 DipendenteId = DipendenteId(contesto), Tipo = TipoNotifica.NuovoTurno,
                 Titolo = new string('a', 121), Data = Istante
@@ -116,15 +116,15 @@ namespace PortPlanner.Tests
             var avvisi = ServiziDiTest.Avvisi(contesto);
             var notifiche = ServiziDiTest.Notifiche(contesto);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => avvisi.Handle(new CreaAvvisoCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => avvisi.Handle(new CreaAvvisoCommand
             {
                 CapogruppoId = CapogruppoId(contesto), Tipo = TipoAvvisoInformativo.SlotSegnatoNonLavorativo,
                 Titolo = "Titolo", Dettaglio = new string('a', 501), Data = Istante
             }));
             foreach (var link in new[] { "https://example.invalid", "//example.invalid" })
             {
-                await Assert.ThrowsAsync<InvalidOperationException>(() => avvisi.Handle(NuovoAvviso(CapogruppoId(contesto), link)));
-                await Assert.ThrowsAsync<InvalidOperationException>(() => notifiche.Handle(NuovaNotifica(DipendenteId(contesto), link)));
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => avvisi.Handle(NuovoAvviso(CapogruppoId(contesto), link)));
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => notifiche.Handle(NuovaNotifica(DipendenteId(contesto), link)));
             }
         }
 
@@ -146,12 +146,12 @@ namespace PortPlanner.Tests
         {
             using var contesto = ContestoDiTest.ConSeed();
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Avvisi(contesto).Handle(new CreaAvvisoCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Avvisi(contesto).Handle(new CreaAvvisoCommand
             {
                 CapogruppoId = CapogruppoId(contesto), Tipo = (TipoAvvisoInformativo)999,
                 Titolo = "Titolo", Data = Istante
             }));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Notifiche(contesto).Handle(new CreaNotificaCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Notifiche(contesto).Handle(new CreaNotificaCommand
             {
                 DipendenteId = DipendenteId(contesto), Tipo = (TipoNotifica)999,
                 Titolo = "Titolo", Data = Istante
@@ -234,9 +234,9 @@ namespace PortPlanner.Tests
             var avviso = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId));
             var notifica = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizioAvvisi.SegnaComeLetto(avviso.Id, altroCapogruppoId.Value));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizioNotifiche.SegnaComeLetto(notifica.Id, altroDipendenteId));
 
             Assert.False(contesto.Avvisi.Single(a => a.Id == avviso.Id).Letto);
@@ -282,7 +282,7 @@ namespace PortPlanner.Tests
             var comando = NuovaNotifica(DipendenteId(contesto));
             comando.Dettaglio = new string('d', 501);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Notifiche(contesto).Handle(comando));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Notifiche(contesto).Handle(comando));
 
             comando.Dettaglio = new string('d', 500);
             var notifica = await ServiziDiTest.Notifiche(contesto).Handle(comando);

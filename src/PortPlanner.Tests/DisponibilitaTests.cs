@@ -94,7 +94,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var anna = Persona(contesto, "Anna");
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Disponibilita(contesto).Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = anna.Id,
@@ -135,7 +135,7 @@ namespace PortPlanner.Tests
             Assert.True(giorno.HaAssenzaApprovata);
 
             var righePrima = await DisponibilitaPersistita(contesto, luigi.Id);
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = luigi.Id,
@@ -169,7 +169,7 @@ namespace PortPlanner.Tests
             Assert.True(giorno.HaTurno);
 
             var righePrima = await DisponibilitaPersistita(contesto, luigi.Id);
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = luigi.Id,
@@ -211,7 +211,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var luigi = Persona(contesto, "Luigi");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Disponibilita(contesto).Handle(new SalvaPreferenzeSlotCommand
                 {
                     DipendenteId = luigi.Id,
@@ -266,7 +266,7 @@ namespace PortPlanner.Tests
             var inizioNonLunedi = SettimanaTest.AddDays(1);
             var servizio = ServiziDiTest.Disponibilita(contesto);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Query(new DisponibilitaSettimanaQuery
                 {
                     DipendenteId = luigi.Id,
@@ -274,7 +274,7 @@ namespace PortPlanner.Tests
                     Oggi = Oggi
                 }));
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = luigi.Id,
@@ -343,7 +343,7 @@ namespace PortPlanner.Tests
             var luigi = Persona(contesto, "Luigi");
             var fuoriIntervallo = Oggi.InizioSettimana().AddDays(91);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Disponibilita(contesto).Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = luigi.Id,
@@ -372,7 +372,7 @@ namespace PortPlanner.Tests
             });
             Assert.Equal(7, letta.Giorni.Count);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new SalvaDisponibilitaCommand
                 {
                     DipendenteId = luigi.Id,

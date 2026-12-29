@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Web.Infrastructure;
 
@@ -33,7 +34,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 TempData["LavoratoreEliminato"] = $"{nome} eliminato";
                 return Url.IsLocalUrl(model.Ritorno) ? LocalRedirect(model.Ritorno) : RedirectToAction(Actions.Index());
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 ModelState.AddModelError("", ex.Message);
                 var dati = await _anagrafica.Query(new AnteprimaEliminazioneQuery
@@ -72,7 +73,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 TempData["LavoratoreEliminato"] = "Creazione annullata.";
                 return RedirectToAction(Actions.Index());
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 return Conflict(ex.Message);
             }

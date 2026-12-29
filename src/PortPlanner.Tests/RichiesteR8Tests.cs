@@ -1,3 +1,4 @@
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
@@ -46,7 +47,7 @@ namespace PortPlanner.Tests
             await ambiente.Db.SaveChangesAsync();
 
             var decisore = supervisore ? ambiente.Supervisore.Id : ambiente.Destinatario.Id;
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Accetta(ambiente, richiesta.Id, decisore));
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Accetta(ambiente, richiesta.Id, decisore));
             Assert.Contains("non è più disponibile per il turno richiesto", errore.Message);
             var pendente = Assert.Single(ambiente.Db.Richieste);
             Assert.Equal(StatoRichiesta.InAttesa, pendente.Stato);
@@ -155,7 +156,7 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.InAttesa, (await servizio.Handle(annulla)).Stato);
             Assert.Empty(ambiente.Db.Avvisi);
             var seconda = await servizio.Handle(comando);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(annulla));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(annulla));
             var avviso = Assert.Single(ambiente.Db.Avvisi);
             Assert.Equal(seconda.DecisioneId, avviso.DecisioneRichiestaId);
             Assert.Equal(ambiente.Richiedente.Dipendente.Id, avviso.CapogruppoId);
@@ -194,7 +195,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
             await AggiungiTurnoConfermato(ambiente, SlotRichiesto);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id));
             Assert.Empty(ambiente.Db.Avvisi);
             Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
             var elenco = await ServiziDiTest.Richieste(ambiente.Db).Query(new RichiesteRicevuteQuery

@@ -52,7 +52,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 ImpostaMessaggioDisponibilita("Preferenze di slot aggiornate.");
                 return RedirectToAction(Actions.Dettaglio(model.Id, null));
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 return BadRequest(ex.Message);
             }
@@ -75,7 +75,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 ImpostaMessaggioDisponibilita("Disponibilità aggiornata.");
                 return RedirectToAction(Actions.Dettaglio(model.Id, settimana));
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 return BadRequest(ex.Message);
             }

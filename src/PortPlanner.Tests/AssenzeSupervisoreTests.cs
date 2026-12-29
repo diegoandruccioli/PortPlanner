@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Infrastructure;
@@ -51,6 +52,32 @@ namespace PortPlanner.Tests
                 RichiedenteId = dipendente.UtenteId,
                 Istante = Istante
             });
+        }
+
+        [Theory]
+        [InlineData("Approva")]
+        [InlineData("Rifiuta")]
+        [InlineData("AnnullaDecisione")]
+        public async Task Operare_su_un_assenza_inesistente_risponde_400_senza_modifiche(string azione)
+        {
+            using var client = await AccediComeSupervisoreAsync();
+            var assenza = await CreaRichiestaInAttesaAsync();
+            var numeroAssenze = await Db.Assenze.CountAsync();
+            var numeroNotifiche = await Db.Notifiche.CountAsync();
+
+            using var risposta = await PostJsonAsync(client, $"/Supervisore/Assenze/{azione}", new
+            {
+                assenzaId = Guid.NewGuid(),
+                statoPrima = (int)StatoAssenza.InAttesa,
+                statoDopo = (int)StatoAssenza.Approvata
+            });
+
+            Assert.Equal(HttpStatusCode.BadRequest, risposta.StatusCode);
+            Assert.Equal(numeroAssenze, await Db.Assenze.CountAsync());
+            Assert.Equal(numeroNotifiche, await Db.Notifiche.CountAsync());
+            var attuale = await Db.Assenze.AsNoTracking().SingleAsync(a => a.Id == assenza.Id);
+            Assert.Equal(StatoAssenza.InAttesa, attuale.Stato);
+            Assert.Null(attuale.DecisoreId);
         }
 
         [Fact]
@@ -325,7 +352,7 @@ namespace PortPlanner.Tests
 
             Assert.Equal(StatoAssenza.InAttesa, annullata.Stato);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new AnnullaDecisioneAssenzaCommand
                 {
                     AssenzaId = creata.Id,

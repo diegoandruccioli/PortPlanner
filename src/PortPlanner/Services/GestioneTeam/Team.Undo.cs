@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Pianificazione;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Shared;
@@ -99,8 +100,6 @@ namespace PortPlanner.Services.GestioneTeam
         public TeamUndoSnapshot Snapshot { get; set; }
     }
 
-    public sealed class ConflittoUndoTeamException(string messaggio) : InvalidOperationException(messaggio);
-
     public enum EsitoErroreUndoTeam
     {
         StatoInvariato,
@@ -119,7 +118,7 @@ namespace PortPlanner.Services.GestioneTeam
         public async Task Handle(AnnullaOperazioneTeamCommand cmd)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
-            await AnnullaSnapshot(cmd.Snapshot ?? throw new ConflittoUndoTeamException("Lo snapshot di annullamento non è valido."));
+            await AnnullaSnapshot(cmd.Snapshot ?? throw new OperazioneNonConsentitaException("Lo snapshot di annullamento non è valido."));
         }
 
         public async Task<bool> AnnullaConToken(Func<TeamUndoSnapshot> acquisisciSnapshot, Action consumaToken)
@@ -160,7 +159,7 @@ namespace PortPlanner.Services.GestioneTeam
                     await AnnullaAppartenenza(snapshot);
                     break;
                 default:
-                    throw new ConflittoUndoTeamException("Il tipo di annullamento non è riconosciuto.");
+                    throw new OperazioneNonConsentitaException("Il tipo di annullamento non è riconosciuto.");
             }
         }
 
@@ -170,16 +169,16 @@ namespace PortPlanner.Services.GestioneTeam
                 .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId && t.DataArchiviazione == null);
             if (team == null || !StessoStato(team, snapshot.Dopo) || !await VersioneCorrente(snapshot.Dopo)
                 || !team.Membri.Select(m => m.Id).OrderBy(id => id).SequenceEqual(snapshot.MembriDopoId.OrderBy(id => id)))
-                throw new ConflittoUndoTeamException("Il team è stato modificato dopo la creazione: annullamento non applicato.");
+                throw new OperazioneNonConsentitaException("Il team è stato modificato dopo la creazione: annullamento non applicato.");
 
             if (await _dbContext.AssegnazioniTeam.AnyAsync(a => a.TeamId == team.Id)
                 || await _dbContext.GestioniBarche.AnyAsync(g => g.TeamGestoreId == team.Id)
                 || await _dbContext.Richieste.AnyAsync(r => r.TeamRichiedenteId == team.Id))
-                throw new ConflittoUndoTeamException("Il team ha acquisito dati collegati: annullamento non applicato.");
+                throw new OperazioneNonConsentitaException("Il team ha acquisito dati collegati: annullamento non applicato.");
 
             var leader = await _dbContext.Dipendenti.SingleAsync(d => d.Id == team.CapogruppoId);
             if (leader.TeamId != team.Id)
-                throw new ConflittoUndoTeamException("Il capogruppo è stato assegnato a un altro team: annullamento non applicato.");
+                throw new OperazioneNonConsentitaException("Il capogruppo è stato assegnato a un altro team: annullamento non applicato.");
 
             leader.TeamId = null;
             _dbContext.Team.Remove(team);
@@ -192,7 +191,7 @@ namespace PortPlanner.Services.GestioneTeam
                 .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId && t.DataArchiviazione == null);
             if (team == null || !StessoStato(team, snapshot.Dopo) || !await VersioneCorrente(snapshot.Dopo)
                 || !team.Membri.Select(m => m.Id).OrderBy(id => id).SequenceEqual(snapshot.MembriId.OrderBy(id => id)))
-                throw new ConflittoUndoTeamException("Il team è stato modificato dopo il salvataggio: annullamento non applicato.");
+                throw new OperazioneNonConsentitaException("Il team è stato modificato dopo il salvataggio: annullamento non applicato.");
 
             team.Versione = Guid.NewGuid();
             team.Nome = snapshot.Prima.Nome;
@@ -206,14 +205,14 @@ namespace PortPlanner.Services.GestioneTeam
                 .SingleOrDefaultAsync(t => t.Id == snapshot.TeamId);
             if (team == null || team.DataArchiviazione == null || !StessoStato(team, snapshot.Dopo)
                 || !await VersioneCorrente(snapshot.Dopo) || team.Membri.Count > 0)
-                throw new ConflittoUndoTeamException("Il team è stato modificato dopo l'eliminazione: annullamento non applicato.");
+                throw new OperazioneNonConsentitaException("Il team è stato modificato dopo l'eliminazione: annullamento non applicato.");
 
             var membri = await _dbContext.Dipendenti
                 .Where(d => snapshot.MembriId.Contains(d.Id))
                 .ToListAsync();
             if (membri.Count != snapshot.MembriId.Count || membri.Any(m => m.TeamId
                 != (m.Id == snapshot.DipendenteSpostatoId ? snapshot.DestinazioneDopo?.Id : null)))
-                throw new ConflittoUndoTeamException("Uno o più membri sono stati eliminati o assegnati a un altro team.");
+                throw new OperazioneNonConsentitaException("Uno o più membri sono stati eliminati o assegnati a un altro team.");
 
             var barche = await _dbContext.GestioniBarche
                 .Where(g => snapshot.BarcheGestiteId.Contains(g.BarcaId))
@@ -222,7 +221,7 @@ namespace PortPlanner.Services.GestioneTeam
                 .CountAsync(b => snapshot.BarcheGestiteId.Contains(b.Id));
             if (barche.Count != snapshot.BarcheGestiteId.Count || barcheEsistenti != snapshot.BarcheGestiteId.Count
                 || barche.Any(g => g.TeamGestoreId != null))
-                throw new ConflittoUndoTeamException("Una barca gestita è stata eliminata o assegnata a un altro team.");
+                throw new OperazioneNonConsentitaException("Una barca gestita è stata eliminata o assegnata a un altro team.");
 
             var slotRipristinati = new HashSet<(Guid, DateOnly, Slot)>();
             var assegnazioniRipristinate = new HashSet<Guid>();
@@ -232,19 +231,19 @@ namespace PortPlanner.Services.GestioneTeam
             {
                 if (!slotRipristinati.Add((assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot))
                     || !assegnazioniRipristinate.Add(assegnazione.Id) || !Enum.IsDefined(assegnazione.Slot))
-                    throw new ConflittoUndoTeamException("Lo snapshot contiene slot incompatibili.");
+                    throw new OperazioneNonConsentitaException("Lo snapshot contiene slot incompatibili.");
                 if (TeamMutationGate.Shared.VersioneSlot(assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot)
                     != assegnazione.VersioneDopoEliminazione)
-                    throw new ConflittoUndoTeamException("Uno slot è stato modificato dopo l'eliminazione: annullamento non applicato.");
+                    throw new OperazioneNonConsentitaException("Uno slot è stato modificato dopo l'eliminazione: annullamento non applicato.");
                 if (await _dbContext.AssegnazioniTeam.AnyAsync(a => a.Id == assegnazione.Id)
                     || await _dbContext.AssegnazioniTeam.AnyAsync(a => a.BarcaId == assegnazione.BarcaId
                         && a.Data == assegnazione.Data && a.Slot == assegnazione.Slot))
-                    throw new ConflittoUndoTeamException("Uno slot è stato assegnato dopo l'eliminazione: annullamento non applicato.");
+                    throw new OperazioneNonConsentitaException("Uno slot è stato assegnato dopo l'eliminazione: annullamento non applicato.");
                 if (!await _dbContext.Barche.AnyAsync(b => b.Id == assegnazione.BarcaId
                         && b.Arrivo <= assegnazione.Data && b.Partenza >= assegnazione.Data)
                     || await _dbContext.SlotNonLavorativi.AnyAsync(b => b.BarcaId == assegnazione.BarcaId
                         && b.Data == assegnazione.Data && b.Slot == assegnazione.Slot) != assegnazione.NonLavorativo)
-                    throw new ConflittoUndoTeamException("Una barca o una persona dello slot non è più disponibile.");
+                    throw new OperazioneNonConsentitaException("Una barca o una persona dello slot non è più disponibile.");
                 var occupati = await PianificazioneService.OccupatiAltrove(
                     _dbContext, assegnazione.BarcaId, assegnazione.Data, assegnazione.Slot);
                 foreach (var persona in assegnazione.Persone)
@@ -255,7 +254,7 @@ namespace PortPlanner.Services.GestioneTeam
                         || !await _dbContext.Dipendenti.AnyAsync(d => d.Id == persona.DipendenteId
                             && d.TeamId == persona.TeamDipendenteDopoId)
                         || await _dbContext.AssegnazioniPersone.AnyAsync(p => p.Id == persona.Id))
-                        throw new ConflittoUndoTeamException("Una persona dello slot è già stata assegnata altrove.");
+                        throw new OperazioneNonConsentitaException("Una persona dello slot è già stata assegnata altrove.");
                 }
             }
 
@@ -263,7 +262,7 @@ namespace PortPlanner.Services.GestioneTeam
                 .Where(r => snapshot.Richieste.Select(s => s.Id).Contains(r.Id))
                 .ToListAsync();
             if (richieste.Count != snapshot.Richieste.Count)
-                throw new ConflittoUndoTeamException("Una richiesta storica non è più disponibile.");
+                throw new OperazioneNonConsentitaException("Una richiesta storica non è più disponibile.");
             foreach (var richiesta in richieste)
             {
                 var stato = snapshot.Richieste.Single(s => s.Id == richiesta.Id);
@@ -279,10 +278,10 @@ namespace PortPlanner.Services.GestioneTeam
                     || richiesta.Data != stato.Data
                     || richiesta.Slot != stato.Slot
                     || richiesta.Ruolo != stato.Ruolo)
-                    throw new ConflittoUndoTeamException("Una richiesta è cambiata dopo l'eliminazione: annullamento non applicato.");
+                    throw new OperazioneNonConsentitaException("Una richiesta è cambiata dopo l'eliminazione: annullamento non applicato.");
                 if (stato.AssegnazionePersonaId.HasValue
                     && await _dbContext.Richieste.AnyAsync(r => r.Id != richiesta.Id && r.AssegnazionePersonaId == stato.AssegnazionePersonaId))
-                    throw new ConflittoUndoTeamException("Il collegamento storico all'assegnazione è già stato riutilizzato.");
+                    throw new OperazioneNonConsentitaException("Il collegamento storico all'assegnazione è già stato riutilizzato.");
                 if (stato.AssegnazionePersonaId is Guid id && id != stato.AssegnazionePersonaIdDopo
                     && ((stato.TeamRichiedenteId.HasValue && stato.TeamRichiedenteId != snapshot.TeamId)
                         || !assegnazioniPersone.TryGetValue(id, out var originale)
@@ -290,17 +289,17 @@ namespace PortPlanner.Services.GestioneTeam
                         || originale.Persona.Ruolo != richiesta.Ruolo
                         || originale.Slot.BarcaId != richiesta.BarcaId
                         || originale.Slot.Data != richiesta.Data || originale.Slot.Slot != richiesta.Slot))
-                    throw new ConflittoUndoTeamException("Il collegamento alla persona nello slot non è compatibile.");
+                    throw new OperazioneNonConsentitaException("Il collegamento alla persona nello slot non è compatibile.");
             }
 
             var leader = membri.SingleOrDefault(m => m.Id == snapshot.Prima.CapogruppoId);
             if (leader == null)
-                throw new ConflittoUndoTeamException("Il capogruppo originale non è più disponibile.");
+                throw new OperazioneNonConsentitaException("Il capogruppo originale non è più disponibile.");
 
             if (snapshot.DipendenteSpostatoId.HasValue)
             {
                 if (leader.TipoContratto != TipoContratto.AContratto)
-                    throw new ConflittoUndoTeamException("Il capogruppo originale non è più idoneo.");
+                    throw new OperazioneNonConsentitaException("Il capogruppo originale non è più idoneo.");
                 await PreparaUndoAppartenenza(snapshot, leader);
             }
 
@@ -370,7 +369,7 @@ namespace PortPlanner.Services.GestioneTeam
                 provenienza = await CaricaTeamPerUndo(snapshot.Dopo);
                 if (snapshot.Prima.CapogruppoId == snapshot.DipendenteSpostatoId
                     && persona?.TipoContratto != TipoContratto.AContratto)
-                    throw new ConflittoUndoTeamException("Il capogruppo originale non è più idoneo.");
+                    throw new OperazioneNonConsentitaException("Il capogruppo originale non è più idoneo.");
             }
 
             await PreparaUndoAppartenenza(snapshot, persona);
@@ -390,7 +389,7 @@ namespace PortPlanner.Services.GestioneTeam
             if (persona == null || persona.TeamId != destinazioneId
                 || !await _dbContext.Dipendenti.AnyAsync(d => d.Id == persona.Id && d.TeamId == destinazioneId)
                 || TeamMutationGate.Shared.VersioneAppartenenza(persona.Id) != snapshot.VersioneAppartenenza)
-                throw new ConflittoUndoTeamException("L'appartenenza del lavoratore è cambiata.");
+                throw new OperazioneNonConsentitaException("L'appartenenza del lavoratore è cambiata.");
             var destinazione = snapshot.DestinazioneDopo == null ? null : await CaricaTeamPerUndo(snapshot.DestinazioneDopo);
             var avvisi = await _dbContext.Avvisi.Where(a => snapshot.AvvisiId.Contains(a.Id)).ToListAsync();
             if (destinazione != null)
@@ -418,7 +417,7 @@ namespace PortPlanner.Services.GestioneTeam
         {
             var team = await _dbContext.Team.SingleOrDefaultAsync(t => t.Id == stato.Id && t.DataArchiviazione == null);
             if (team == null || !StessoStato(team, stato) || !await VersioneCorrente(stato))
-                throw new ConflittoUndoTeamException("Uno dei team è cambiato: annullamento non applicato.");
+                throw new OperazioneNonConsentitaException("Uno dei team è cambiato: annullamento non applicato.");
             return team;
         }
 

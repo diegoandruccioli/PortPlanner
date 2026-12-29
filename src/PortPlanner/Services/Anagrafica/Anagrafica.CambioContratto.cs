@@ -148,22 +148,22 @@ namespace PortPlanner.Services.Anagrafica
                 .Include(x => x.Team)
                 .SingleOrDefaultAsync(x => x.Id == cmd.DipendenteId);
             if (d == null)
-                throw new InvalidOperationException("Il dipendente non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente non esiste.");
             if (!Enum.IsDefined(cmd.NuovoTipo))
-                throw new InvalidOperationException("Il tipo di contratto non è definito.");
+                throw new OperazioneNonConsentitaException("Il tipo di contratto non è definito.");
             if (cmd.NuovoTipo == d.TipoContratto)
             {
                 var gia = d.TipoContratto == TipoContratto.AContratto
                     ? "Il lavoratore è già a contratto."
                     : "Il lavoratore è già a chiamata.";
-                throw new InvalidOperationException(gia);
+                throw new OperazioneNonConsentitaException(gia);
             }
             if (cmd.NuovoTipo == TipoContratto.AContratto && cmd.OreSettimanali is not (36 or 38))
-                throw new InvalidOperationException("Seleziona 36 o 38 ore settimanali.");
+                throw new OperazioneNonConsentitaException("Seleziona 36 o 38 ore settimanali.");
 
             var team = d.Team?.DataArchiviazione == null ? d.Team : null;
             if (team != null && team.CapogruppoId == d.Id && cmd.NuovoTipo == TipoContratto.AChiamata)
-                throw new InvalidOperationException(
+                throw new OperazioneNonConsentitaException(
                     $"Per passare {d.Utente.NomeCompleto} a chiamata scegli prima un nuovo capogruppo del {team.Nome}.");
 
             var contrattoIpotetico = new DatiContratto
@@ -201,7 +201,7 @@ namespace PortPlanner.Services.Anagrafica
             };
             anteprima.Versione = CalcolaVersioneAnteprima(d, team, anteprima);
             if (cmd.Versione != anteprima.Versione)
-                throw new InvalidOperationException("Le conseguenze sono cambiate. Verifica di nuovo i dati prima di confermare.");
+                throw new OperazioneNonConsentitaException("Le conseguenze sono cambiate. Verifica di nuovo i dati prima di confermare.");
 
             var contrattoPrecedente = d.TipoContratto;
             var orePrecedenti = d.OreSettimanali;
@@ -332,21 +332,21 @@ namespace PortPlanner.Services.Anagrafica
             }
             catch (JsonException)
             {
-                throw new InvalidOperationException("Il cambio di contratto non può più essere annullato.");
+                throw new OperazioneNonConsentitaException("Il cambio di contratto non può più essere annullato.");
             }
             if (snapshot == null || snapshot.DipendenteId != cmd.DipendenteId
                 || !Enum.IsDefined(snapshot.ContrattoPrecedente))
-                throw new InvalidOperationException("Il cambio di contratto non può più essere annullato.");
+                throw new OperazioneNonConsentitaException("Il cambio di contratto non può più essere annullato.");
 
             var d = await _dbContext.Dipendenti
                 .Include(x => x.Utente).Include(x => x.Team)
                 .SingleOrDefaultAsync(x => x.Id == cmd.DipendenteId);
             if (d == null)
-                throw new InvalidOperationException("Il cambio di contratto non può più essere annullato.");
+                throw new OperazioneNonConsentitaException("Il cambio di contratto non può più essere annullato.");
             var team = d.Team?.DataArchiviazione == null ? d.Team : null;
             var versione = CalcolaVersioneCorrente(d, team);
             if (cmd.Versione != versione)
-                throw new InvalidOperationException("Il cambio di contratto non può più essere annullato.");
+                throw new OperazioneNonConsentitaException("Il cambio di contratto non può più essere annullato.");
 
             // La data da cancellare è quella del cambio che si annulla, non quella precedente già ripristinata.
             var dataDelCambio = d.DataCambioContratto;

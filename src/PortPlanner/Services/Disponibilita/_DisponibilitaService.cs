@@ -46,12 +46,12 @@ namespace PortPlanner.Services.Disponibilita
 
             var inizioSettimanaOggi = cmd.Oggi.InizioSettimana();
             if (cmd.InizioSettimana < inizioSettimanaOggi)
-                throw new InvalidOperationException("Non è possibile modificare una settimana passata.");
+                throw new OperazioneNonConsentitaException("Non è possibile modificare una settimana passata.");
 
             var dipendente = await _dbContext.Dipendenti
                 .SingleOrDefaultAsync(d => d.Id == cmd.DipendenteId);
             if (dipendente == null)
-                throw new InvalidOperationException("Il dipendente non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente non esiste.");
             VerificaContrattoAChiamata(dipendente);
             VerificaGiorni(cmd.InizioSettimana, cmd.Giorni);
 
@@ -77,7 +77,7 @@ namespace PortPlanner.Services.Disponibilita
                 if (!stato.Modificabile)
                 {
                     if (giorno.Disponibile != stato.Disponibile)
-                        throw new InvalidOperationException(
+                        throw new OperazioneNonConsentitaException(
                             haAssenza
                                 ? $"Il giorno {giorno.Data:yyyy-MM-dd} è coperto da un'assenza approvata."
                                 : stato.GiornoPassato
@@ -137,9 +137,9 @@ namespace PortPlanner.Services.Disponibilita
         {
             using var accesso = await TeamMutationGate.Shared.EntraAsync();
             if (!await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId))
-                throw new InvalidOperationException("Il dipendente non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente non esiste.");
             if (ErrorePreferenze(cmd.Slot) is string errore)
-                throw new InvalidOperationException(errore);
+                throw new OperazioneNonConsentitaException(errore);
 
             var esistenti = await _dbContext.PreferenzeSlot
                 .Where(p => p.DipendenteId == cmd.DipendenteId)
@@ -172,7 +172,7 @@ namespace PortPlanner.Services.Disponibilita
         private static void VerificaContrattoAChiamata(Dipendente dipendente)
         {
             if (dipendente.TipoContratto != TipoContratto.AChiamata)
-                throw new InvalidOperationException("La disponibilità è prevista solo per i lavoratori a chiamata.");
+                throw new OperazioneNonConsentitaException("La disponibilità è prevista solo per i lavoratori a chiamata.");
         }
 
         private static void VerificaGiorni(DateOnly inizioSettimana, List<DisponibilitaGiornoDTO> giorni)
@@ -182,7 +182,7 @@ namespace PortPlanner.Services.Disponibilita
                 || giorni.Any(g => g.Data < inizioSettimana || g.Data > inizioSettimana.FineSettimana())
                 || Enumerable.Range(0, 7).Any(giorno =>
                     !giorni.Any(g => g.Data == inizioSettimana.AddDays(giorno))))
-                throw new InvalidOperationException("La disponibilità deve contenere una sola voce per ciascuno dei sette giorni.");
+                throw new OperazioneNonConsentitaException("La disponibilità deve contenere una sola voce per ciascuno dei sette giorni.");
         }
 
         public static bool SettimanaNellIntervallo(DateOnly inizioSettimana, DateOnly oggi)
@@ -195,7 +195,7 @@ namespace PortPlanner.Services.Disponibilita
         private static void VerificaIntervallo(DateOnly inizioSettimana, DateOnly oggi)
         {
             if (!SettimanaNellIntervallo(inizioSettimana, oggi))
-                throw new InvalidOperationException("La settimana richiesta è fuori dall'intervallo consentito.");
+                throw new OperazioneNonConsentitaException("La settimana richiesta è fuori dall'intervallo consentito.");
         }
 
         private async Task<Dictionary<DateOnly, (bool HaAssenza, bool HaTurno)>> RilevaGiorni(
@@ -227,7 +227,7 @@ namespace PortPlanner.Services.Disponibilita
         private static void VerificaInizioSettimana(DateOnly data)
         {
             if (data.InizioSettimana() != data)
-                throw new InvalidOperationException("La settimana deve iniziare di lunedì.");
+                throw new OperazioneNonConsentitaException("La settimana deve iniziare di lunedì.");
         }
 
         private static DisponibilitaGiornoDTO StatoGiorno(

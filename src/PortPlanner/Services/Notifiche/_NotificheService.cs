@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Validazione;
 
@@ -50,7 +51,7 @@ namespace PortPlanner.Services.Notifiche
         {
             var notifica = Prepara(cmd);
             if (await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId) == false)
-                throw new InvalidOperationException("Il destinatario non è un dipendente.");
+                throw new OperazioneNonConsentitaException("Il destinatario non è un dipendente.");
 
             _dbContext.Notifiche.Add(notifica);
             await _dbContext.SaveChangesAsync();
@@ -210,7 +211,8 @@ namespace PortPlanner.Services.Notifiche
         public async Task SegnaComeLetto(Guid notificaId, Guid dipendenteId)
         {
             var notifica = await _dbContext.Notifiche
-                .SingleAsync(n => n.Id == notificaId && n.DipendenteId == dipendenteId);
+                .SingleOrDefaultAsync(n => n.Id == notificaId && n.DipendenteId == dipendenteId)
+                ?? throw new OperazioneNonConsentitaException("La notifica non esiste più.");
             notifica.Letto = true;
             await _dbContext.SaveChangesAsync();
         }
@@ -230,7 +232,7 @@ namespace PortPlanner.Services.Notifiche
         public async Task RipristinaNonLetti(Guid dipendenteId, IReadOnlyCollection<Guid> notificaIds)
         {
             if (notificaIds == null || notificaIds.Count == 0)
-                throw new InvalidOperationException("L'annullamento non è più disponibile.");
+                throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
             var distinctIds = notificaIds.Distinct().ToList();
             var notifiche = await _dbContext.Notifiche
@@ -239,7 +241,7 @@ namespace PortPlanner.Services.Notifiche
             var esistonoAltriNonLetti = await _dbContext.Notifiche
                 .AnyAsync(n => n.DipendenteId == dipendenteId && n.Letto == false);
             if (notifiche.Count != distinctIds.Count || notifiche.Any(n => !n.Letto) || esistonoAltriNonLetti)
-                throw new InvalidOperationException("L'annullamento non è più disponibile.");
+                throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
             foreach (var notifica in notifiche)
                 notifica.Letto = false;

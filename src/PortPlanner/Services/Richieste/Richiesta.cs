@@ -117,7 +117,7 @@ namespace PortPlanner.Services.Richieste
                 .Where(r => ids.Contains(r.Id))
                 .ToListAsync();
             if (richieste.Count != ids.Count)
-                throw new InvalidOperationException("Una o più richieste da ripristinare non esistono.");
+                throw new OperazioneNonConsentitaException("Una o più richieste da ripristinare non esistono.");
 
             var teamIds = richieste.Select(r => r.TeamRichiedenteId).OfType<Guid>().Distinct().ToList();
             var teamEsistenti = new HashSet<Guid>(await db.Team.AsNoTracking()
@@ -166,7 +166,7 @@ namespace PortPlanner.Services.Richieste
                     || await db.Richieste.AnyAsync(r =>
                         r.Id != richiesta.Id && r.AssegnazionePersonaId == assegnazionePersona.Id);
                 if (giaCollegata)
-                    throw new InvalidOperationException("L'assegnazione della persona è già collegata a un'altra richiesta.");
+                    throw new OperazioneNonConsentitaException("L'assegnazione della persona è già collegata a un'altra richiesta.");
 
                 richiesta.AssegnazionePersona = assegnazionePersona;
                 richiesta.AssegnazionePersonaId = assegnazionePersona.Id;

@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.Assenze;
 
@@ -141,7 +142,7 @@ namespace PortPlanner.Tests
                 .Single(d => d.Utente.Email == "sara.fontana@portplanner.it");
             var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = dipendente.Id,

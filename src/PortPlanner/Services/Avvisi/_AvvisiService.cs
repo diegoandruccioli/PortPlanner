@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Avvisi
@@ -47,7 +48,7 @@ namespace PortPlanner.Services.Avvisi
         {
             var avviso = Prepara(cmd);
             if (await _dbContext.Team.AnyAsync(t => t.DataArchiviazione == null && t.CapogruppoId == cmd.CapogruppoId) == false)
-                throw new InvalidOperationException("Il destinatario non è un capogruppo.");
+                throw new OperazioneNonConsentitaException("Il destinatario non è un capogruppo.");
 
             _dbContext.Avvisi.Add(avviso);
             await _dbContext.SaveChangesAsync();
@@ -59,7 +60,7 @@ namespace PortPlanner.Services.Avvisi
         {
             ValidazioneMessaggio.Verifica(cmd.Titolo, cmd.Dettaglio, cmd.Link, cmd.Tipo);
             if (cmd.Mittente?.Length > 80)
-                throw new InvalidOperationException("Il mittente non può superare 80 caratteri.");
+                throw new OperazioneNonConsentitaException("Il mittente non può superare 80 caratteri.");
             return new Avviso
             {
                 CapogruppoId = cmd.CapogruppoId,
@@ -76,7 +77,8 @@ namespace PortPlanner.Services.Avvisi
         public async Task SegnaComeLetto(Guid avvisoId, Guid capogruppoId)
         {
             var avviso = await _dbContext.Avvisi
-                .SingleAsync(a => a.Id == avvisoId && a.CapogruppoId == capogruppoId);
+                .SingleOrDefaultAsync(a => a.Id == avvisoId && a.CapogruppoId == capogruppoId)
+                ?? throw new OperazioneNonConsentitaException("L'avviso non esiste più.");
             avviso.Letto = true;
             await _dbContext.SaveChangesAsync();
         }
@@ -84,7 +86,7 @@ namespace PortPlanner.Services.Avvisi
         public async Task RipristinaNonLetti(Guid capogruppoId, IReadOnlyCollection<Guid> avvisoIds)
         {
             if (avvisoIds == null || avvisoIds.Count == 0)
-                throw new InvalidOperationException("L'annullamento non è più disponibile.");
+                throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
             var distinctIds = avvisoIds.Distinct().ToList();
             var avvisi = await _dbContext.Avvisi
@@ -93,7 +95,7 @@ namespace PortPlanner.Services.Avvisi
             var esistonoAltriNonLetti = await _dbContext.Avvisi
                 .AnyAsync(a => a.CapogruppoId == capogruppoId && a.Letto == false);
             if (avvisi.Count != distinctIds.Count || avvisi.Any(a => !a.Letto) || esistonoAltriNonLetti)
-                throw new InvalidOperationException("L'annullamento non è più disponibile.");
+                throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
             foreach (var avviso in avvisi)
                 avviso.Letto = false;

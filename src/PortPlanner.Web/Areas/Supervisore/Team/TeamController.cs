@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
@@ -45,14 +46,14 @@ namespace PortPlanner.Web.Areas.Supervisore
             try
             {
                 if (!model.CapogruppoId.HasValue)
-                    throw new InvalidOperationException("Seleziona un capogruppo tra i lavoratori disponibili.");
+                    throw new OperazioneNonConsentitaException("Seleziona un capogruppo tra i lavoratori disponibili.");
                 var team = await _teamService.Handle(model.ToCreaTeamCommand(), registra);
                 await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {team.Nome} creato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {team.Nome} creato", TeamUndoStore.DurataToastMillisecondi);
                 return RedirectToAction(Actions.Index(team.Id));
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 return RedirectToAction(Actions.Index());
@@ -66,13 +67,13 @@ namespace PortPlanner.Web.Areas.Supervisore
             try
             {
                 if (!model.CapogruppoId.HasValue)
-                    throw new InvalidOperationException("Seleziona il capogruppo tra i membri del team.");
+                    throw new OperazioneNonConsentitaException("Seleziona il capogruppo tra i membri del team.");
                 var team = await _teamService.Handle(model.ToModificaTeamCommand(), registra);
                 await Pubblica(new HomeAggiornataEvent());
                 if (!MostraToastAnnullabile($"Team {team.Nome} aggiornato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {team.Nome} aggiornato", TeamUndoStore.DurataToastMillisecondi);
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
             }
@@ -91,7 +92,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 if (!MostraToastAnnullabile($"Team {nome} eliminato", leggiToken()))
                     Alerts.AddSuccess(this, $"Team {nome} eliminato", TeamUndoStore.DurataToastMillisecondi);
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
             }
@@ -114,7 +115,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     return RedirectToAction(Actions.Index());
                 }
             }
-            catch (ConflittoUndoTeamException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 _undoStore.Rilascia(lease);
                 Alerts.AddError(this, ex.Message, 6000);
@@ -162,7 +163,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 if (!ModelState.IsValid || (model.DestinazioneId.HasValue && !model.VersioneDestinazione.HasValue)
                     || (model.ProvenienzaId.HasValue && !model.VersioneProvenienza.HasValue)
                     || (!model.ProvenienzaId.HasValue && !model.RuoloSezione.HasValue))
-                    throw new InvalidOperationException("I dati dell'operazione non sono validi. Ricarica la pagina.");
+                    throw new OperazioneNonConsentitaException("I dati dell'operazione non sono validi. Ricarica la pagina.");
                 var comando = model.ToModificaAppartenenzaTeamCommand(Identita.NomeCompleto, Orologio.Adesso);
                 var esito = await _teamService.Handle(comando, registra);
                 await Pubblica(new HomeAggiornataEvent());
@@ -171,7 +172,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     Alerts.AddSuccess(this, esito.Messaggio, TeamUndoStore.DurataToastMillisecondi);
                 return RedirectToAction(Actions.Index(esito.TeamSelezionatoId));
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 return RedirectToAction(Actions.Index(model.ProvenienzaId ?? model.DestinazioneId));
