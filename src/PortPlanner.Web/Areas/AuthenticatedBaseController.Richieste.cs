@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
@@ -55,7 +56,7 @@ namespace PortPlanner.Web.Areas
             var utente = UtenteId;
             var store = HttpContext.RequestServices.GetRequiredService<AnnullaSlotStore>();
             if (store.Prendi(gettone, utente) is not AnnullaDecisioneRichiesta decisione)
-                throw new InvalidOperationException("L'annullamento non è più disponibile.");
+                throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
             var istante = Orologio.Adesso;
             if (decisione.Accettata)
@@ -79,7 +80,7 @@ namespace PortPlanner.Web.Areas
             {
                 return await Esegui(comando);
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 return BadRequest(new { errore = ex.Message });
             }

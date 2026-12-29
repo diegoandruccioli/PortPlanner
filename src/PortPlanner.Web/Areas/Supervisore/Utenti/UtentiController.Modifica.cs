@@ -2,6 +2,7 @@ using System;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using Orologio = PortPlanner.Web.Infrastructure.Orologio;
 
@@ -33,11 +34,14 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (!ModelState.IsValid)
                 return await MostraModulo(model);
 
-            var risultato = await _anagrafica.Handle(model.ToSalvaLavoratoreCommand(Oggi));
-            if (risultato.Errori.Count != 0)
+            SalvaLavoratoreDTO risultato;
+            try
             {
-                foreach (var errore in risultato.Errori)
-                    ModelState.AddModelError(errore.Key, errore.Value);
+                risultato = await _anagrafica.Handle(model.ToSalvaLavoratoreCommand(Oggi));
+            }
+            catch (OperazioneNonConsentitaException e)
+            {
+                ModelState.AddModelError(string.Empty, e.Message);
                 return await MostraModulo(model);
             }
             if (!risultato.Id.HasValue)
@@ -66,15 +70,24 @@ namespace PortPlanner.Web.Areas.Supervisore
                 TempData["LavoratoreUndoDati"] is not string json)
                 return Conflict("Questa modifica non può più essere annullata.");
 
+            const string conflitto = "I dati sono cambiati e non possono essere ripristinati.";
             var dati = JsonSerializer.Deserialize<DatiLavoratore>(json);
-            var risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand
+            SalvaLavoratoreDTO risultato;
+            try
             {
-                DipendenteId = id,
-                Dati = dati,
-                Oggi = Oggi
-            });
+                risultato = await _anagrafica.Handle(new SalvaLavoratoreCommand
+                {
+                    DipendenteId = id,
+                    Dati = dati,
+                    Oggi = Oggi
+                });
+            }
+            catch (OperazioneNonConsentitaException)
+            {
+                return Conflict(conflitto);
+            }
             if (!risultato.Id.HasValue)
-                return Conflict("I dati sono cambiati e non possono essere ripristinati.");
+                return Conflict(conflitto);
             TempData["MessaggioLavoratore"] = "Dati precedenti ripristinati.";
             return RedirectToAction(Actions.Dettaglio(id, null));
         }

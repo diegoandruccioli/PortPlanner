@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Turni;
 using PortPlanner.Web.Areas.Dipendente.Notifiche;
@@ -102,7 +103,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 await _notifiche.SegnaComeLetto(id, dipendenteId);
             }
-            catch (InvalidOperationException)
+            catch (OperazioneNonConsentitaException)
             {
                 return NotFound();
             }
@@ -158,7 +159,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 await _notifiche.RipristinaNonLetti(dipendenteId, snapshot.NotificaIds);
             }
-            catch (InvalidOperationException)
+            catch (OperazioneNonConsentitaException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
                 return RedirectToAction(Actions.Index(FiltroValido(filtro)));

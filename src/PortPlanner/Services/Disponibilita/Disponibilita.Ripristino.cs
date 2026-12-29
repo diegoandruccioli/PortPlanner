@@ -52,14 +52,14 @@ namespace PortPlanner.Services.Disponibilita
             using var accesso = await TeamMutationGate.Shared.EntraAsync();
             VerificaInizioSettimana(cmd.InizioSettimana);
             if (cmd.InizioSettimana > DateOnly.MaxValue.AddDays(-6))
-                throw new InvalidOperationException("La settimana richiesta non è valida.");
+                throw new OperazioneNonConsentitaException("La settimana richiesta non è valida.");
             VerificaRigheSnapshot(cmd.GiorniPrecedenti, cmd.InizioSettimana);
             VerificaRigheSnapshot(cmd.GiorniDopoSalvataggio, cmd.InizioSettimana);
 
             var dipendente = await _dbContext.Dipendenti
                 .SingleOrDefaultAsync(d => d.Id == cmd.DipendenteId);
             if (dipendente == null)
-                throw new InvalidOperationException("Il dipendente non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente non esiste.");
             VerificaContrattoAChiamata(dipendente);
 
             var fineSettimana = cmd.InizioSettimana.FineSettimana();
@@ -68,7 +68,7 @@ namespace PortPlanner.Services.Disponibilita
                     && d.Data >= cmd.InizioSettimana && d.Data <= fineSettimana)
                 .ToListAsync();
             if (!StatoCorrisponde(righe, cmd.GiorniDopoSalvataggio))
-                throw new InvalidOperationException("Lo stato della disponibilità è cambiato; annullamento non disponibile.");
+                throw new OperazioneNonConsentitaException("Lo stato della disponibilità è cambiato; annullamento non disponibile.");
 
             var precedenti = cmd.GiorniPrecedenti.ToDictionary(g => g.Data);
             foreach (var riga in righe)
@@ -106,16 +106,16 @@ namespace PortPlanner.Services.Disponibilita
             if (cmd.PreferenzePrecedenti == null || cmd.PreferenzeDopoSalvataggio == null
                 || ErrorePreferenze(cmd.PreferenzePrecedenti) != null
                 || ErrorePreferenze(cmd.PreferenzeDopoSalvataggio) != null)
-                throw new InvalidOperationException("Lo snapshot delle preferenze non è valido.");
+                throw new OperazioneNonConsentitaException("Lo snapshot delle preferenze non è valido.");
             if (!await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId))
-                throw new InvalidOperationException("Il dipendente non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente non esiste.");
 
             var righe = await _dbContext.PreferenzeSlot
                 .Where(p => p.DipendenteId == cmd.DipendenteId)
                 .ToListAsync();
             if (!righe.Select(p => p.Slot).OrderBy(s => s)
                 .SequenceEqual(cmd.PreferenzeDopoSalvataggio.OrderBy(s => s)))
-                throw new InvalidOperationException("Lo stato delle preferenze è cambiato; annullamento non disponibile.");
+                throw new OperazioneNonConsentitaException("Lo stato delle preferenze è cambiato; annullamento non disponibile.");
 
             _dbContext.PreferenzeSlot.RemoveRange(righe);
             _dbContext.PreferenzeSlot.AddRange(NuovePreferenze(cmd.DipendenteId, cmd.PreferenzePrecedenti));
@@ -131,7 +131,7 @@ namespace PortPlanner.Services.Disponibilita
             if (righe == null || righe.Any(r => r == null || r.Id == Guid.Empty
                 || r.Data < inizioSettimana || r.Data > inizioSettimana.FineSettimana())
                 || righe.Select(r => r.Data).Distinct().Count() != righe.Count)
-                throw new InvalidOperationException("Lo snapshot della disponibilità non è valido.");
+                throw new OperazioneNonConsentitaException("Lo snapshot della disponibilità non è valido.");
         }
 
         private static bool StatoCorrisponde(

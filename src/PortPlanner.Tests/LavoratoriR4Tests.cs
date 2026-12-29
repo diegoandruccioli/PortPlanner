@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
@@ -43,7 +44,6 @@ namespace PortPlanner.Tests
             var servizio = Anagrafica(db);
             var dati = Dati(tipo);
             var risultato = await servizio.Handle(new SalvaLavoratoreCommand { Dati = dati, Oggi = Oggi });
-            Assert.Empty(risultato.Errori);
             var id = risultato.Id.Value;
             var d = await db.Dipendenti.Include(x => x.Utente).SingleAsync(x => x.Id == id);
             Assert.Null(d.TeamId);
@@ -58,8 +58,9 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoPatente.Valida, dettaglio.Patenti[0].Stato);
             Assert.Equal(StatoPatente.InScadenza, dettaglio.Patenti[1].Stato);
 
-            var duplicato = await servizio.Handle(new SalvaLavoratoreCommand { Dati = dati, Oggi = Oggi });
-            Assert.Contains("Email", duplicato.Errori.Keys);
+            var duplicato = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
+                servizio.Handle(new SalvaLavoratoreCommand { Dati = dati, Oggi = Oggi }));
+            Assert.Equal("L'indirizzo email è già in uso.", duplicato.Message);
             Assert.Equal(1, await db.Utenti.CountAsync(u => u.Email == d.Utente.Email));
             await servizio.Handle(new EliminaLavoratoreCommand
             {
@@ -95,25 +96,23 @@ namespace PortPlanner.Tests
                 Dati = dati,
                 Oggi = Oggi
             });
-            Assert.Empty(aggiornato.Errori);
-            Assert.NotEmpty((await servizio.Handle(new SalvaLavoratoreCommand
-            {
-                DipendenteId = id,
-                Dati = dati,
-                Oggi = Oggi
-            })).Errori);
+            Assert.Equal(id, aggiornato.Id);
+            var conflitto = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
+                servizio.Handle(new SalvaLavoratoreCommand { DipendenteId = id, Dati = dati, Oggi = Oggi }));
+            Assert.Equal("I dati sono cambiati. Riapri la scheda prima di salvare.", conflitto.Message);
             var dettaglio = await servizio.Query(new DettaglioDipendenteQuery { DipendenteId = id, Oggi = Oggi });
             Assert.Equal("nuova@portplanner.it", dettaglio.Email);
             Assert.Equal(TipoContratto.AContratto, dettaglio.TipoContratto);
             Assert.Equal(36, dettaglio.OreSettimanali);
             Assert.Null(dettaglio.Patenti[0].Stato);
             Assert.Equal(StatoPatente.Scaduta, dettaglio.Patenti[1].Stato);
-            Assert.Empty((await servizio.Handle(new SalvaLavoratoreCommand
+            var ripristinato = await servizio.Handle(new SalvaLavoratoreCommand
             {
                 DipendenteId = id,
                 Dati = aggiornato.Precedenti,
                 Oggi = Oggi
-            })).Errori);
+            });
+            Assert.Equal(id, ripristinato.Id);
             Assert.Equal("gui.bassi@portplanner.it", (await servizio.Query(new DatiLavoratoreQuery
             {
                 DipendenteId = id
@@ -144,7 +143,7 @@ namespace PortPlanner.Tests
                 });
             }
             await db.SaveChangesAsync();
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new EliminaLavoratoreCommand
                 {
                     Id = id,
@@ -191,7 +190,7 @@ namespace PortPlanner.Tests
             var preview = await servizio.Query(new AnteprimaEliminazioneQuery { Id = d, Istante = Istante });
             Assert.Equal(ultimo, preview.ArchiviaTeam);
             if (!ultimo)
-                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                     servizio.Handle(new EliminaLavoratoreCommand
                     {
                         Id = d,
@@ -282,7 +281,7 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = id, DestinazioneId = team.Id, VersioneDestinazione = team.Versione, Istante = Istante
             });
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new EliminaLavoratoreCommand
                 {
                     Id = id,
@@ -290,6 +289,48 @@ namespace PortPlanner.Tests
                     Istante = Istante
                 }));
             Assert.True(await db.Dipendenti.AnyAsync(d => d.Id == id && d.TeamId == team.Id));
+        }
+    }
+
+    public class LavoratoriR4WebTests : AppWebDiTest
+    {
+        [Fact]
+        public async Task Annulla_modifica_con_versione_obsoleta_risponde_409_e_conserva_i_dati_piu_recenti()
+        {
+            using var client = await Collegato("mario.rossi@portplanner.it");
+            var servizio = new AnagraficaService(Db, ServiziDiTest.Validazione(Db));
+            var oggi = ContestoDiTest.Oggi;
+            var creato = await servizio.Handle(new SalvaLavoratoreCommand
+            {
+                Dati = new DatiLavoratore
+                {
+                    Nome = "Giulia", Cognome = "Prova", Email = "undo-versione@portplanner.it",
+                    RuoloPrincipale = Ruolo.Operaio, TipoContratto = TipoContratto.AChiamata
+                },
+                Oggi = oggi
+            });
+            var id = creato.Id.Value;
+            var query = new DatiLavoratoreQuery { DipendenteId = id };
+            var iniziali = await servizio.Query(query);
+            using var modifica = await client.PostAsync($"/Supervisore/Utenti/Salva?id={id}",
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["Nome"] = "Giuliana", ["Cognome"] = iniziali.Cognome, ["Email"] = iniziali.Email,
+                    ["RuoloPrincipale"] = nameof(Ruolo.Operaio), ["Versione"] = iniziali.Versione
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, modifica.StatusCode);
+
+            Db.ChangeTracker.Clear();
+            var aggiornati = await servizio.Query(query);
+            Assert.Equal("Giuliana", aggiornati.Nome);
+            aggiornati.Nome = "Giulia Maria";
+            await servizio.Handle(new SalvaLavoratoreCommand { DipendenteId = id, Dati = aggiornati, Oggi = oggi });
+
+            using var annulla = await client.PostAsync($"/Supervisore/Utenti/AnnullaModifica?id={id}", null);
+
+            Assert.Equal(HttpStatusCode.Conflict, annulla.StatusCode);
+            Assert.Equal("I dati sono cambiati e non possono essere ripristinati.", await annulla.Content.ReadAsStringAsync());
+            Assert.Equal("Giulia Maria", (await servizio.Query(query)).Nome);
         }
     }
 }

@@ -16,12 +16,16 @@ namespace PortPlanner.Web.Areas.Supervisore
         public string Team { get; set; }
 
         [Display(Name = "Nome")]
+        [Required(ErrorMessage = "Il nome è obbligatorio.")]
         public string Nome { get; set; }
 
         [Display(Name = "Cognome")]
+        [Required(ErrorMessage = "Il cognome è obbligatorio.")]
         public string Cognome { get; set; }
 
         [Display(Name = "Email di accesso")]
+        [Required(ErrorMessage = "Inserisci un indirizzo email valido.")]
+        [EmailAddress(ErrorMessage = "Inserisci un indirizzo email valido.")]
         public string Email { get; set; }
 
         [Display(Name = "Telefono")]
@@ -37,6 +41,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         public int? OreSettimanali { get; set; }
 
         [Display(Name = "Ruolo principale")]
+        [Required(ErrorMessage = "Seleziona almeno un ruolo.")]
         public Ruolo? RuoloPrincipale { get; set; }
 
         [Display(Name = "Ruoli aggiuntivi")]

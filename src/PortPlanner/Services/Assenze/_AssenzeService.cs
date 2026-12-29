@@ -102,15 +102,16 @@ namespace PortPlanner.Services.Assenze
             VerificaPeriodo(cmd.Dal, cmd.Al);
 
             if (cmd.Tipo == TipoAssenza.Malattia)
-                throw new InvalidOperationException("La malattia va registrata dal supervisore.");
+                throw new OperazioneNonConsentitaException("La malattia va registrata dal supervisore.");
             if (Enum.IsDefined(cmd.Tipo) == false)
-                throw new InvalidOperationException("Il tipo di assenza non è valido.");
+                throw new OperazioneNonConsentitaException("Il tipo di assenza non è valido.");
 
             var richiedente = await _dbContext.Utenti
                 .Include(u => u.Dipendente)
-                .SingleAsync(u => u.Id == cmd.RichiedenteId);
+                .SingleOrDefaultAsync(u => u.Id == cmd.RichiedenteId)
+                ?? throw new OperazioneNonConsentitaException("Il richiedente non esiste più.");
             if (richiedente.IsSupervisore || richiedente.Dipendente?.Id != cmd.DipendenteId)
-                throw new InvalidOperationException("Solo il dipendente interessato può richiedere un'assenza.");
+                throw new OperazioneNonConsentitaException("Solo il dipendente interessato può richiedere un'assenza.");
 
             await VerificaSovrapposizione(cmd.DipendenteId, cmd.Dal, cmd.Al);
 
@@ -133,7 +134,8 @@ namespace PortPlanner.Services.Assenze
         public async Task<ApprovaAssenzaDTO> Handle(ApprovaAssenzaCommand cmd)
         {
             var decisore = await VerificaSupervisore(cmd.DecisoreId);
-            var assenza = await _dbContext.Assenze.SingleAsync(a => a.Id == cmd.AssenzaId);
+            var assenza = await _dbContext.Assenze.SingleOrDefaultAsync(a => a.Id == cmd.AssenzaId)
+                ?? throw new OperazioneNonConsentitaException("L'assenza non esiste più.");
             VerificaStatoInAttesa(assenza);
 
             var turni = await TurniDellaPersona(assenza.DipendenteId, assenza.Dal, assenza.Al)
@@ -165,7 +167,8 @@ namespace PortPlanner.Services.Assenze
         public async Task<AssenzaDTO> Handle(RifiutaAssenzaCommand cmd)
         {
             var decisore = await VerificaSupervisore(cmd.DecisoreId);
-            var assenza = await _dbContext.Assenze.SingleAsync(a => a.Id == cmd.AssenzaId);
+            var assenza = await _dbContext.Assenze.SingleOrDefaultAsync(a => a.Id == cmd.AssenzaId)
+                ?? throw new OperazioneNonConsentitaException("L'assenza non esiste più.");
             VerificaStatoInAttesa(assenza);
 
             Decidi(assenza, StatoAssenza.Rifiutata, decisore, cmd.Istante);
@@ -189,11 +192,12 @@ namespace PortPlanner.Services.Assenze
         public async Task<AssenzaDTO> Handle(AnnullaDecisioneAssenzaCommand cmd)
         {
             var decisore = await VerificaSupervisore(cmd.DecisoreId);
-            var assenza = await _dbContext.Assenze.SingleAsync(a => a.Id == cmd.AssenzaId);
+            var assenza = await _dbContext.Assenze.SingleOrDefaultAsync(a => a.Id == cmd.AssenzaId)
+                ?? throw new OperazioneNonConsentitaException("L'assenza non esiste più.");
             if (assenza.DecisoreId != decisore.Id)
-                throw new InvalidOperationException("Solo il supervisore che ha deciso può annullare la decisione.");
+                throw new OperazioneNonConsentitaException("Solo il supervisore che ha deciso può annullare la decisione.");
             if (assenza.Stato != cmd.StatoDopo)
-                throw new InvalidOperationException("Lo stato dell'assenza è già cambiato e non può essere annullato.");
+                throw new OperazioneNonConsentitaException("Lo stato dell'assenza è già cambiato e non può essere annullato.");
 
             var tipoOriginale = TipoNotificaOriginale(assenza);
             var originale = tipoOriginale.HasValue
@@ -236,7 +240,7 @@ namespace PortPlanner.Services.Assenze
             var decisore = await VerificaSupervisore(cmd.DecisoreId);
             var dipendenteEsistente = await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId);
             if (dipendenteEsistente == false)
-                throw new InvalidOperationException("Il dipendente dell'assenza non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente dell'assenza non esiste.");
 
             var assenza = new Assenza
             {
@@ -288,9 +292,10 @@ namespace PortPlanner.Services.Assenze
         // Limita le decisioni e la registrazione della malattia agli utenti supervisore.
         private async Task<Utente> VerificaSupervisore(Guid decisoreId)
         {
-            var decisore = await _dbContext.Utenti.SingleAsync(u => u.Id == decisoreId);
+            var decisore = await _dbContext.Utenti.SingleOrDefaultAsync(u => u.Id == decisoreId)
+                ?? throw new OperazioneNonConsentitaException("Il decisore non esiste più.");
             if (decisore.IsSupervisore == false)
-                throw new InvalidOperationException("Solo il supervisore può decidere o registrare un'assenza.");
+                throw new OperazioneNonConsentitaException("Solo il supervisore può decidere o registrare un'assenza.");
 
             return decisore;
         }
@@ -304,14 +309,14 @@ namespace PortPlanner.Services.Assenze
                 && a.Dal <= al
                 && a.Al >= dal);
             if (sovrapposta)
-                throw new InvalidOperationException("Il periodo si sovrappone a un'altra assenza in attesa o approvata.");
+                throw new OperazioneNonConsentitaException("Il periodo si sovrappone a un'altra assenza in attesa o approvata.");
         }
 
         // Impedisce periodi vuoti o invertiti: Al deve essere uguale o successiva a Dal.
         private static void VerificaPeriodo(DateOnly dal, DateOnly al)
         {
             if (al < dal)
-                throw new InvalidOperationException("La data finale dell'assenza non può precedere quella iniziale.");
+                throw new OperazioneNonConsentitaException("La data finale dell'assenza non può precedere quella iniziale.");
         }
 
         private static string FormattaPeriodo(DateOnly dal, DateOnly al) =>
@@ -334,7 +339,7 @@ namespace PortPlanner.Services.Assenze
         private static void VerificaStatoInAttesa(Assenza assenza)
         {
             if (assenza.Stato != StatoAssenza.InAttesa)
-                throw new InvalidOperationException("L'assenza deve essere in attesa per questa operazione.");
+                throw new OperazioneNonConsentitaException("L'assenza deve essere in attesa per questa operazione.");
         }
 
         // Conserva stato, supervisore e istante della decisione in un unico passaggio.

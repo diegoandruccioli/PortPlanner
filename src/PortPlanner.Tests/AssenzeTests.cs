@@ -112,7 +112,7 @@ namespace PortPlanner.Tests
             var altroDipendente = contesto.Dipendenti.First(d => d.Id != dipendente.Id);
             var data = Oggi.AddDays(30);
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = dipendente.Id,
@@ -133,7 +133,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Assenze(contesto).Handle(new RichiediAssenzaCommand
                 {
                     DipendenteId = dipendente.Id,
@@ -151,7 +151,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, "Elena");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 Richiedi(contesto, dipendente, TipoAssenza.Malattia, 30, 30));
         }
 
@@ -186,14 +186,14 @@ namespace PortPlanner.Tests
                 a.DipendenteId == anna.Id && a.Stato == StatoAssenza.Approvata);
             var rifiutata = contesto.Assenze.Single(a => a.Stato == StatoAssenza.Rifiutata);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new ApprovaAssenzaCommand
                 {
                     AssenzaId = approvata.Id,
                     DecisoreId = SupervisoreId(contesto),
                     Istante = Istante
                 }));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new RifiutaAssenzaCommand
                 {
                     AssenzaId = rifiutata.Id,
@@ -210,21 +210,21 @@ namespace PortPlanner.Tests
             var richiesta = await Richiedi(contesto, dipendente, TipoAssenza.Permesso, 30, 30);
             var capogruppoId = Persona(contesto, "Anna").UtenteId;
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Assenze(contesto).Handle(new ApprovaAssenzaCommand
                 {
                     AssenzaId = richiesta.Id,
                     DecisoreId = capogruppoId,
                     Istante = Istante
                 }));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Assenze(contesto).Handle(new RifiutaAssenzaCommand
                 {
                     AssenzaId = richiesta.Id,
                     DecisoreId = capogruppoId,
                     Istante = Istante
                 }));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Assenze(contesto).Handle(new RegistraMalattiaCommand
                 {
                     DipendenteId = dipendente.Id,
@@ -372,7 +372,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var dipendente = Persona(contesto, nome);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 Richiedi(contesto, dipendente, TipoAssenza.Permesso, offset, offset));
         }
 
@@ -552,7 +552,7 @@ namespace PortPlanner.Tests
             Assert.Contains(contesto.Notifiche, n =>
                 n.DipendenteId == Persona(contesto, "Anna").Id && n.Titolo == "Altro dipendente");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(
                 new AnnullaDecisioneAssenzaCommand
                 {
                     AssenzaId = richiesta.Id,

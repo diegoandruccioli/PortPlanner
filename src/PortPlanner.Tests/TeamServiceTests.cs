@@ -125,7 +125,7 @@ namespace PortPlanner.Tests
             }
             await db.SaveChangesAsync();
             var avvisi = await db.Avvisi.CountAsync();
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(db).Handle(comando));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Team(db).Handle(comando));
             Assert.Null(senzaTeam.TeamId);
             Assert.Equal(avvisi, await db.Avvisi.CountAsync());
         }
@@ -188,7 +188,7 @@ namespace PortPlanner.Tests
                     { DipendenteId = persona.Id, DestinazioneId = teamId, Istante = Istante }, s => undo = s);
                     return true;
                 }
-                catch (InvalidOperationException) { return false; }
+                catch (OperazioneNonConsentitaException) { return false; }
             }
             var operazioni = await Task.WhenAll(Task.Run(() => Aggiungi(db, primo.Id)), Task.Run(() => Aggiungi(altro, secondo.Id)));
             Assert.Single(operazioni.Where(x => x));
@@ -196,7 +196,7 @@ namespace PortPlanner.Tests
             var modificato = await verifica.Team.SingleAsync(t => t.Id == undo.TeamId);
             await new TeamService(verifica).Handle(new ModificaTeamCommand
             { TeamId = modificato.Id, Nome = "Nome cambiato", CapogruppoId = modificato.CapogruppoId.Value });
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 new TeamService(verifica).Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
         }
 
@@ -215,7 +215,7 @@ namespace PortPlanner.Tests
             { DipendenteId = persona.Id, DestinazioneId = altro.Id, Istante = Istante });
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
             { DipendenteId = persona.Id, ProvenienzaId = altro.Id, Confermata = true, Istante = Istante });
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = undo }));
             Assert.Null(persona.TeamId);
         }
@@ -236,11 +236,11 @@ namespace PortPlanner.Tests
             });
             Assert.False(candidati.Single(c => c.Id == persona.Id).IdoneoCapogruppo);
             Assert.DoesNotContain(await servizio.PersoneSenzaTeam(), p => p.Id == persona.Id);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new CreaTeamCommand
             { Nome = "Nuovo team", CapogruppoId = persona.Id }));
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
             { DipendenteId = persona.Id, DestinazioneId = team.Id, RuoloSezione = persona.RuoloPrincipale, Istante = Istante });
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new ModificaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new ModificaTeamCommand
             { TeamId = team.Id, Nome = team.Nome, CapogruppoId = persona.Id }));
             Assert.Equal(team.Id, persona.TeamId);
             Assert.NotEqual(persona.Id, team.CapogruppoId);
@@ -329,7 +329,7 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var marta = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new CreaTeamCommand
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Team(context).Handle(new CreaTeamCommand
             {
                 Nome = nome,
                 CapogruppoId = marta.Id
@@ -346,14 +346,14 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var servizio = ServiziDiTest.Team(context);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new CreaTeamCommand
             {
                 Nome = "Team non valido",
                 CapogruppoId = Guid.Empty
             }));
 
             var dipendenteGiaAssegnato = context.Dipendenti.First(d => d.TeamId != null);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new CreaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new CreaTeamCommand
             {
                 Nome = "Team duplicato",
                 CapogruppoId = dipendenteGiaAssegnato.Id
@@ -387,7 +387,7 @@ namespace PortPlanner.Tests
             var team = TeamSeed(context, "Team 1");
             var marta = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
             {
                 TeamId = team.Id,
                 Nome = team.Nome,
@@ -402,7 +402,7 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var team = TeamSeed(context, "Team 1");
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
             {
                 TeamId = team.Id,
                 Nome = " ",
@@ -496,7 +496,7 @@ namespace PortPlanner.Tests
             context.Richieste.Add(NuovaRichiesta(context, team, stato, Oggi.AddDays(1), Slot.Dalle6Alle12));
             await context.SaveChangesAsync();
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(context).Handle(new EliminaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Team(context).Handle(new EliminaTeamCommand
             {
                 TeamId = team.Id,
                 Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
@@ -555,7 +555,7 @@ namespace PortPlanner.Tests
                 CapogruppoId = leader.Id
             });
 
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = crea.Ripristino }));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = crea.Ripristino }));
 
             Assert.Equal("Team cambiato", (await context.Team.SingleAsync(t => t.Id == crea.Ripristino.TeamId)).Nome);
             Assert.Equal(crea.Ripristino.TeamId, leader.TeamId);
@@ -590,7 +590,7 @@ namespace PortPlanner.Tests
             await servizio.Handle(prima);
             await servizio.Handle(new ModificaTeamCommand { TeamId = team.Id, Nome = "Seconda", CapogruppoId = leader.Value });
 
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = prima.Ripristino }));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = prima.Ripristino }));
 
             Assert.Equal("Seconda", (await context.Team.SingleAsync(t => t.Id == team.Id)).Nome);
         }
@@ -673,7 +673,7 @@ namespace PortPlanner.Tests
                 Assert.Equal(stato, riga.Stato);
                 Assert.Equal(richiesta.Data, riga.Data);
                 Assert.Equal(richiesta.Slot, riga.Slot);
-                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                     servizio.Handle(new EliminaTeamCommand { TeamId = team.Id, Istante = prima.Istante }));
             }
 
@@ -788,9 +788,9 @@ namespace PortPlanner.Tests
                 await pausa.Arrivata.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 secondo = flusso switch
                 {
-                    "undo" => Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+                    "undo" => Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                         team2.Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino })),
-                    "stesso team" => Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    "stesso team" => Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                         team2.Handle(new ModificaTeamCommand { TeamId = team.Id, Nome = "Modificato", CapogruppoId = team.CapogruppoId.Value })),
                     _ => team2.Handle(elimina)
                 };
@@ -852,7 +852,7 @@ namespace PortPlanner.Tests
             if (atteso == EsitoErroreUndoTeam.StatoInvariato)
             {
                 guasto.Attivo = false;
-                await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                     ServiziDiTest.Team(lettura).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino }));
                 Assert.False(await lettura.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
             }
@@ -970,11 +970,11 @@ namespace PortPlanner.Tests
             Assert.False(store.ProvaAcquisisci(intermedioToken, proprietario, out _));
 
             // Il contesto del primo salvataggio conserva ancora la versione B originaria.
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 new TeamService(seed).Handle(new AnnullaOperazioneTeamCommand { Snapshot = vecchioLease.Snapshot }));
             await using var lettura = ContestoDiTest.Apri(options);
             var servizio = new TeamService(lettura);
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = vecchioLease.Snapshot }));
             Assert.Equal("B", await lettura.Team.Where(t => t.Id == team.Id).Select(t => t.Nome).SingleAsync());
             Assert.True(store.ProvaAcquisisci(ultimoToken, proprietario, out var ultimoLease));
@@ -1104,7 +1104,7 @@ namespace PortPlanner.Tests
             if (ripristina)
                 Assert.True(await Annulla());
             else
-                await Assert.ThrowsAsync<ConflittoUndoTeamException>(Annulla);
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(Annulla);
 
             await using var lettura = ContestoDiTest.Apri(options);
             Assert.Equal(ripristina, await lettura.Team.AnyAsync(t => t.Id == teamId && t.DataArchiviazione == null));
@@ -1145,12 +1145,12 @@ namespace PortPlanner.Tests
                 BarcaId = turno.BarcaId, Data = turno.Data, Slot = turno.Slot, Oggi = turno.Data, TeamId = altroTeamId
             });
             TeamUndoLease lease = null;
-            Task<ConflittoUndoTeamException> annulla = null;
+            Task<OperazioneNonConsentitaException> annulla = null;
             var controlliPrimaDelSalvataggioSuperati = false;
             try
             {
                 await pausa.Arrivata.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                annulla = Assert.ThrowsAsync<ConflittoUndoTeamException>(() => new TeamService(dbUndo).AnnullaConToken(
+                annulla = Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => new TeamService(dbUndo).AnnullaConToken(
                     () => store.ProvaAcquisisci(token, supervisore, out lease) ? lease.Snapshot : null,
                     () => store.Completa(lease)));
                 Assert.False(annulla.IsCompleted);
@@ -1267,7 +1267,7 @@ namespace PortPlanner.Tests
             if (undoRiesce)
                 Assert.True(await Annulla());
             else
-                Assert.Contains("slot è stato modificato", (await Assert.ThrowsAsync<ConflittoUndoTeamException>(Annulla)).Message);
+                Assert.Contains("slot è stato modificato", (await Assert.ThrowsAsync<OperazioneNonConsentitaException>(Annulla)).Message);
 
             await using var lettura = ContestoDiTest.Apri(options);
             Assert.Equal(undoRiesce, await lettura.Team.AnyAsync(t => t.Id == teamId && t.DataArchiviazione == null));
@@ -1367,7 +1367,7 @@ namespace PortPlanner.Tests
             await seed.SaveChangesAsync();
 
             await using var undo = ContestoDiTest.Apri(options);
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Team(undo).Handle(new AnnullaOperazioneTeamCommand { Snapshot = elimina.Ripristino }));
             Assert.False(await undo.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
             Assert.True(await undo.AssegnazioniPersone.AnyAsync(p => p.DipendenteId == dipendenteId
@@ -1390,7 +1390,7 @@ namespace PortPlanner.Tests
             await servizio.Handle(comando);
             var secondoTeam = await servizio.Handle(new CreaTeamCommand { Nome = "Altro team", CapogruppoId = leader.Value });
 
-            await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = comando.Ripristino }));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new AnnullaOperazioneTeamCommand { Snapshot = comando.Ripristino }));
 
             Assert.False(await context.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
             Assert.True(await context.Team.AnyAsync(t => t.Id == secondoTeam.Id));
@@ -1498,11 +1498,11 @@ namespace PortPlanner.Tests
                 TeamId = team.Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
             });
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new EliminaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new EliminaTeamCommand
             {
                 TeamId = team.Id, Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
             }));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(new ModificaTeamCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new ModificaTeamCommand
             {
                 TeamId = team.Id, Nome = "Nuovo nome", CapogruppoId = team.CapogruppoId.Value
             }));
@@ -1585,13 +1585,13 @@ namespace PortPlanner.Tests
             Assert.Equal(Profilo.Dipendente, login.Profilo);
             Assert.Null(login.TeamId);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Avvisi(context).Handle(new CreaAvvisoCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Avvisi(context).Handle(new CreaAvvisoCommand
             {
                 CapogruppoId = team.CapogruppoId.Value, Tipo = TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
                 Titolo = "Titolo", Data = istante
             }));
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Richieste(context).Handle(new CreaRichiestaCommand
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Richieste(context).Handle(new CreaRichiestaCommand
             {
                 DipendenteId = altroLavoratore.Id, BarcaId = turnoFuturo.BarcaId,
                 Data = turnoFuturo.Data, Slot = turnoFuturo.Slot, Ruolo = Ruolo.Operaio,
@@ -1709,7 +1709,7 @@ namespace PortPlanner.Tests
             await using (var dbUndo2 = ContestoDiTest.Apri(options))
             {
                 TeamUndoLease lease = null;
-                await Assert.ThrowsAsync<ConflittoUndoTeamException>(() => new TeamService(dbUndo2).AnnullaConToken(
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => new TeamService(dbUndo2).AnnullaConToken(
                     () => store.ProvaAcquisisci(secondoToken, supervisore, out lease) ? lease.Snapshot : null,
                     () => store.Completa(lease)));
             }

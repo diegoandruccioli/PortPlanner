@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Pianificazione;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Web.Infrastructure;
@@ -184,7 +185,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 });
                 return Json(new { });
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 return BadRequest(new { errore = ex.Message });
             }

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Validazione;
 using PortPlanner.Services.Shared;
@@ -143,7 +144,7 @@ namespace PortPlanner.Tests
 
             foreach (var ore in new int?[] { null, 40 })
             {
-                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                     servizio.Handle(new CambiaContrattoCommand
                     {
                         DipendenteId = luigi.Id,
@@ -158,7 +159,7 @@ namespace PortPlanner.Tests
 
             var neri = contesto.Dipendenti.Include(d => d.Utente)
                 .Single(d => d.Utente.Cognome == "Neri");
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new CambiaContrattoCommand
                 {
                     DipendenteId = neri.Id,
@@ -188,7 +189,7 @@ namespace PortPlanner.Tests
             });
 
             Assert.Equal(team.Nome, anteprima.TeamCapogruppoBloccante);
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new CambiaContrattoCommand
                 {
                     DipendenteId = luisa.Id,
@@ -256,7 +257,7 @@ namespace PortPlanner.Tests
             var neri = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Neri");
             var servizio = ServiziDiTest.Anagrafica(contesto);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new CambiaContrattoCommand
                 {
                     DipendenteId = neri.Id,
@@ -537,7 +538,7 @@ namespace PortPlanner.Tests
             Assert.False(await contesto.Avvisi
                 .AnyAsync(a => a.Tipo == TipoAvvisoInformativo.CambioContratto));
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new AnnullaCambioContrattoCommand
                 {
                     DipendenteId = neri.Id,
@@ -613,7 +614,7 @@ namespace PortPlanner.Tests
                 Mittente = "Mario Rossi"
             });
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new AnnullaCambioContrattoCommand
                 {
                     DipendenteId = marta.Id,
@@ -631,7 +632,7 @@ namespace PortPlanner.Tests
             var marta = contesto.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
             var servizio = ServiziDiTest.Anagrafica(contesto);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new AnnullaCambioContrattoCommand
                 {
                     DipendenteId = marta.Id,

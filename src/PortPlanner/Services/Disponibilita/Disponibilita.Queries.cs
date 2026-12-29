@@ -58,12 +58,12 @@ namespace PortPlanner.Services.Disponibilita
         {
             VerificaInizioSettimana(qry.InizioSettimana);
             if (qry.InizioSettimana > DateOnly.MaxValue.AddDays(-6))
-                throw new InvalidOperationException("La settimana richiesta non è valida.");
+                throw new OperazioneNonConsentitaException("La settimana richiesta non è valida.");
 
             var dipendente = await _dbContext.Dipendenti
                 .SingleOrDefaultAsync(d => d.Id == qry.DipendenteId);
             if (dipendente == null)
-                throw new InvalidOperationException("Il dipendente non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente non esiste.");
             VerificaContrattoAChiamata(dipendente);
 
             var fineSettimana = qry.InizioSettimana.FineSettimana();
@@ -100,7 +100,7 @@ namespace PortPlanner.Services.Disponibilita
         public async Task<PreferenzeSlotDTO> Query(PreferenzeSlotQuery qry)
         {
             if (!await _dbContext.Dipendenti.AnyAsync(d => d.Id == qry.DipendenteId))
-                throw new InvalidOperationException("Il dipendente non esiste.");
+                throw new OperazioneNonConsentitaException("Il dipendente non esiste.");
 
             return new PreferenzeSlotDTO
             {

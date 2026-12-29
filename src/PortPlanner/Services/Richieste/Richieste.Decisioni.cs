@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Shared;
 using PortPlanner.Services.Pianificazione;
@@ -21,7 +22,7 @@ namespace PortPlanner.Services.Richieste
 
         private async Task<Richiesta> CaricaDecisione(Guid richiestaId) =>
             await ConPartecipanti(_dbContext.Richieste).SingleOrDefaultAsync(r => r.Id == richiestaId)
-                ?? throw new InvalidOperationException("La richiesta non esiste più.");
+                ?? throw new OperazioneNonConsentitaException("La richiesta non esiste più.");
 
         private static Team TeamAttivo(Team team) => team?.DataArchiviazione == null ? team : null;
 
@@ -33,13 +34,13 @@ namespace PortPlanner.Services.Richieste
                 ? richiesta.Destinatario?.IsSupervisore == true
                 : origine.Capogruppo?.UtenteId == richiesta.DestinatarioId;
             if (!coerente)
-                throw new InvalidOperationException("Il destinatario della richiesta è cambiato.");
+                throw new OperazioneNonConsentitaException("Il destinatario della richiesta è cambiato.");
         }
 
         private async Task<AssegnazioneTeam> TurnoRichiedente(Richiesta richiesta) =>
             await _dbContext.AssegnazioniTeam.SingleOrDefaultAsync(a => a.BarcaId == richiesta.BarcaId
                 && a.Data == richiesta.Data && a.Slot == richiesta.Slot && a.TeamId == richiesta.TeamRichiedenteId)
-                ?? throw new InvalidOperationException("Il team richiedente non è più assegnato allo slot richiesto.");
+                ?? throw new OperazioneNonConsentitaException("Il team richiedente non è più assegnato allo slot richiesto.");
 
         private static List<Avviso> PreparaAvvisiAccettazione(Richiesta richiesta, Utente decisore,
             DateTimeOffset istante, IReadOnlyList<string> motivi)
@@ -97,7 +98,7 @@ namespace PortPlanner.Services.Richieste
         private static void VerificaDecisioneCorrente(Richiesta richiesta, Guid? decisioneId)
         {
             if (decisioneId.HasValue && richiesta.DecisioneId != decisioneId)
-                throw new InvalidOperationException("La decisione è cambiata. L'annullamento non è più disponibile.");
+                throw new OperazioneNonConsentitaException("La decisione è cambiata. L'annullamento non è più disponibile.");
         }
     }
 }

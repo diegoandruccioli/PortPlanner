@@ -161,7 +161,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             {
                 return await comando();
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 return BadRequest(new { errore = ex.Message });
             }

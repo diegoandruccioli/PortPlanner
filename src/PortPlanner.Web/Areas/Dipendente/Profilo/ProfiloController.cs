@@ -2,6 +2,7 @@ using System;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Services.Disponibilita;
@@ -96,7 +97,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                     model.ToSalvaPreferenzeSlotCommand(Identita.DipendenteId.Value));
                 TempData[SnapshotPreferenzeTempDataKey] = JsonSerializer.Serialize(salvate.Snapshot);
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 return RedirectToAction(Actions.Preferenze());
@@ -127,7 +128,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 await _disponibilita.Handle(snapshot);
             }
-            catch (InvalidOperationException)
+            catch (OperazioneNonConsentitaException)
             {
                 Alerts.AddError(this, "L'annullamento non è più disponibile.", 6000);
                 return RedirectToAction(Actions.Index());

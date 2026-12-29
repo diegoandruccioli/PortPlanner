@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Services.Assenze;
 using PortPlanner.Web.Areas.Dipendente.Assenze;
@@ -85,7 +86,7 @@ namespace PortPlanner.Web.Areas.Dipendente
                 await _assenze.Handle(model.ToRichiediAssenzaCommand(
                     Identita.DipendenteId.Value, UtenteId, Orologio.Adesso));
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
                 TempData["MotivoRichiestaAssenza"] = model.Motivo;

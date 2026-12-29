@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Shared;
 
@@ -35,17 +36,17 @@ namespace PortPlanner.Services.GestioneTeam
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
             if (cmd.ProvenienzaId == cmd.DestinazioneId)
-                throw new InvalidOperationException("Indica un team diverso da quello di appartenenza.");
+                throw new OperazioneNonConsentitaException("Indica un team diverso da quello di appartenenza.");
 
             var persona = await _dbContext.Dipendenti.Include(d => d.Utente)
                 .SingleOrDefaultAsync(d => d.Id == cmd.DipendenteId);
             if (persona == null || persona.TeamId != cmd.ProvenienzaId
                 || !await _dbContext.Dipendenti.AnyAsync(d => d.Id == cmd.DipendenteId && d.TeamId == cmd.ProvenienzaId))
-                throw new InvalidOperationException("Il lavoratore non esiste o ha cambiato team. Ricarica la pagina.");
+                throw new OperazioneNonConsentitaException("Il lavoratore non esiste o ha cambiato team. Ricarica la pagina.");
             if (cmd.RuoloSezione.HasValue && persona.RuoloPrincipale != cmd.RuoloSezione)
-                throw new InvalidOperationException("Il ruolo principale del lavoratore non corrisponde alla sezione.");
+                throw new OperazioneNonConsentitaException("Il ruolo principale del lavoratore non corrisponde alla sezione.");
             if (cmd.ProvenienzaId.HasValue && !cmd.Confermata)
-                throw new InvalidOperationException("Conferma l'operazione sul membro del team.");
+                throw new OperazioneNonConsentitaException("Conferma l'operazione sul membro del team.");
 
             var provenienza = await CaricaTeamAttivo(cmd.ProvenienzaId, cmd.VersioneProvenienza);
             var destinazione = await CaricaTeamAttivo(cmd.DestinazioneId, cmd.VersioneDestinazione);
@@ -55,15 +56,15 @@ namespace PortPlanner.Services.GestioneTeam
             {
                 sostituto = provenienza.Membri.SingleOrDefault(m => m.Id != persona.Id && m.Id == cmd.NuovoCapogruppoId);
                 if (sostituto == null)
-                    throw new InvalidOperationException("Scegli un nuovo capogruppo fra i membri a contratto che rimangono nel team.");
+                    throw new OperazioneNonConsentitaException("Scegli un nuovo capogruppo fra i membri a contratto che rimangono nel team.");
                 VerificaContrattoCapogruppo(sostituto);
             }
             else if (cmd.NuovoCapogruppoId.HasValue)
-                throw new InvalidOperationException("La sostituzione del capogruppo non è prevista per questa operazione.");
+                throw new OperazioneNonConsentitaException("La sostituzione del capogruppo non è prevista per questa operazione.");
 
             var nome = persona.Utente.NomeCompleto;
             var istante = cmd.Istante
-                ?? throw new InvalidOperationException("L'istante dell'operazione non è stato specificato.");
+                ?? throw new OperazioneNonConsentitaException("L'istante dell'operazione non è stato specificato.");
             var avvisi = new List<Avviso>();
             if (provenienza != null && !archivia)
                 avvisi.Add(AvvisoMembro(sostituto?.Id ?? provenienza.CapogruppoId.Value,
@@ -147,16 +148,16 @@ namespace PortPlanner.Services.GestioneTeam
                 .SingleOrDefaultAsync(t => t.Id == id && t.DataArchiviazione == null);
             if (team == null || (versione.HasValue && team.Versione != versione)
                 || !await VersioneCorrente(StatoTeam(team)))
-                throw new InvalidOperationException("Uno dei team è cambiato o non è più attivo. Ricarica la pagina.");
+                throw new OperazioneNonConsentitaException("Uno dei team è cambiato o non è più attivo. Ricarica la pagina.");
             if (!team.Membri.Any(m => m.Id == team.CapogruppoId))
-                throw new InvalidOperationException("Il team non ha un capogruppo tra i suoi membri.");
+                throw new OperazioneNonConsentitaException("Il team non ha un capogruppo tra i suoi membri.");
             return team;
         }
 
         private static void VerificaContrattoCapogruppo(Dipendente candidato)
         {
             if (candidato.TipoContratto != TipoContratto.AContratto)
-                throw new InvalidOperationException("Un lavoratore a chiamata non può diventare capogruppo.");
+                throw new OperazioneNonConsentitaException("Un lavoratore a chiamata non può diventare capogruppo.");
         }
 
         private static TeamStatoSnapshot StatoTeam(Team team) => team == null ? null : new()

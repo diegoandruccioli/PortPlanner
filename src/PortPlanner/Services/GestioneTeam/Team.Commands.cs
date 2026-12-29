@@ -38,9 +38,9 @@ namespace PortPlanner.Services.GestioneTeam
             var nome = ValidaNome(cmd.Nome);
             var capogruppo = await _dbContext.Dipendenti.SingleOrDefaultAsync(d => d.Id == cmd.CapogruppoId);
             if (capogruppo == null)
-                throw new InvalidOperationException("Seleziona un capogruppo tra i lavoratori disponibili.");
+                throw new OperazioneNonConsentitaException("Seleziona un capogruppo tra i lavoratori disponibili.");
             if (capogruppo.TeamId != null)
-                throw new InvalidOperationException("Il capogruppo scelto appartiene già a un team.");
+                throw new OperazioneNonConsentitaException("Il capogruppo scelto appartiene già a un team.");
             VerificaContrattoCapogruppo(capogruppo);
 
             var team = new Team { Id = Guid.NewGuid(), Versione = Guid.NewGuid(), Nome = nome, Capogruppo = capogruppo, CapogruppoId = capogruppo.Id };
@@ -68,10 +68,10 @@ namespace PortPlanner.Services.GestioneTeam
             var team = await _dbContext.Team.Include(t => t.Membri)
                 .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
             if (team == null)
-                throw new InvalidOperationException("Il team selezionato non esiste più.");
+                throw new OperazioneNonConsentitaException("Il team selezionato non esiste più.");
             var capogruppo = team.Membri.SingleOrDefault(d => d.Id == cmd.CapogruppoId);
             if (capogruppo == null)
-                throw new InvalidOperationException("Il nuovo capogruppo deve appartenere al team.");
+                throw new OperazioneNonConsentitaException("Il nuovo capogruppo deve appartenere al team.");
             VerificaContrattoCapogruppo(capogruppo);
 
             cmd.Ripristino = new TeamUndoSnapshot
@@ -96,7 +96,7 @@ namespace PortPlanner.Services.GestioneTeam
             var team = await _dbContext.Team.Include(t => t.Membri)
                 .SingleOrDefaultAsync(t => t.Id == cmd.TeamId && t.DataArchiviazione == null);
             if (team == null)
-                throw new InvalidOperationException("Il team selezionato non esiste più.");
+                throw new OperazioneNonConsentitaException("Il team selezionato non esiste più.");
 
             return await ArchiviaTeam(_dbContext, team, cmd, dopoSalvataggio);
         }
@@ -112,7 +112,7 @@ namespace PortPlanner.Services.GestioneTeam
                 .ToListAsync();
             var richiesteScaduteOra = richieste.Where(r => RichiesteTempo.DeveScadere(r, istante)).ToHashSet();
             if (!eliminaUltimoMembro && richieste.Any(r => RichiesteTempo.BloccaEliminazioneTeam(r, istante)))
-                throw new InvalidOperationException("Non è possibile eliminare il team mentre ha richieste future ancora modificabili.");
+                throw new OperazioneNonConsentitaException("Non è possibile eliminare il team mentre ha richieste future ancora modificabili.");
 
             var assegnazioni = await db.AssegnazioniTeam
                 .Include(a => a.Persone)
@@ -249,7 +249,7 @@ namespace PortPlanner.Services.GestioneTeam
         private static string ValidaNome(string nome)
         {
             if (string.IsNullOrWhiteSpace(nome))
-                throw new InvalidOperationException("Il nome del team è obbligatorio.");
+                throw new OperazioneNonConsentitaException("Il nome del team è obbligatorio.");
 
             return nome.Trim();
         }

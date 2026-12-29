@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services.Anagrafica;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs.Events;
@@ -34,7 +35,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     TempData["ContrattoUndoVersione"] = risultato.Versione;
                 }
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 TempData["ErroreLavoratore"] = ex.Message;
             }
@@ -65,7 +66,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 await PubblicaNotificheCambiate(id, Array.Empty<Guid>());
                 TempData["MessaggioLavoratore"] = "Contratto precedente ripristinato.";
             }
-            catch (InvalidOperationException ex)
+            catch (OperazioneNonConsentitaException ex)
             {
                 return Conflict(ex.Message);
             }

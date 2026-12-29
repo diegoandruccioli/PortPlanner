@@ -232,12 +232,51 @@ namespace PortPlanner.Tests
             Istante = PrimaDelloSlot
         };
 
+        [Theory]
+        [InlineData("DipendenteId", "Il dipendente non esiste più.")]
+        [InlineData("RichiedenteId", "Il richiedente non esiste più.")]
+        [InlineData("BarcaId", "La barca non esiste più.")]
+        public async Task Crea_richiesta_con_identificativo_inesistente_restituisce_un_errore_di_dominio(
+            string campo, string messaggio)
+        {
+            using var ambiente = new Ambiente();
+            var comando = NuovoComando(ambiente);
+            switch (campo)
+            {
+                case "DipendenteId": comando.DipendenteId = Guid.NewGuid(); break;
+                case "RichiedenteId": comando.RichiedenteId = Guid.NewGuid(); break;
+                case "BarcaId": comando.BarcaId = Guid.NewGuid(); break;
+            }
+
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Crea(ambiente, comando));
+
+            Assert.Equal(messaggio, errore.Message);
+            Assert.False(await ambiente.Db.Richieste.AnyAsync());
+        }
+
+        [Fact]
+        public async Task Ritira_richiesta_inesistente_restituisce_un_errore_di_dominio()
+        {
+            using var ambiente = new Ambiente();
+            var richiesta = await Crea(ambiente);
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
+
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(
+                new RitiraRichiestaCommand
+                {
+                    RichiestaId = Guid.NewGuid(), RichiedenteId = richiesta.RichiedenteId, Istante = PrimaDelloSlot
+                }));
+
+            Assert.Equal("La richiesta non esiste più.", errore.Message);
+            Assert.Equal(StatoRichiesta.InAttesa, (await ambiente.Db.Richieste.AsNoTracking().SingleAsync()).Stato);
+        }
+
         private static async Task<RichiestaDTO> Crea(Ambiente ambiente, CreaRichiestaCommand comando = null) =>
             await ServiziDiTest.Richieste(ambiente.Db).Handle(comando ?? NuovoComando(ambiente));
 
         private static async Task AssertCreazioneNonValida(Ambiente ambiente, CreaRichiestaCommand comando, string messaggio)
         {
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente, comando));
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Crea(ambiente, comando));
 
             Assert.Equal(messaggio, errore.Message);
             Assert.Empty(ambiente.Db.Richieste);
@@ -431,7 +470,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 Accetta(ambiente, richiesta.Id, ambiente.AltroCapogruppo.Id));
 
             Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
@@ -482,7 +521,7 @@ namespace PortPlanner.Tests
             var comando = NuovoComando(ambiente);
             comando.BarcaId = altraBarca.Id;
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente, comando));
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Crea(ambiente, comando));
 
             Assert.Contains("Esiste già una richiesta in attesa", errore.Message);
             Assert.Single(ambiente.Db.Richieste);
@@ -494,7 +533,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             await AggiungiTurnoConfermato(ambiente, SlotRichiesto);
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => Crea(ambiente));
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Crea(ambiente));
 
             Assert.Contains("La persona è già assegnata", errore.Message);
             Assert.Empty(ambiente.Db.Richieste);
@@ -507,7 +546,7 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
             await AggiungiTurnoConfermato(ambiente, SlotRichiesto);
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 Accetta(ambiente, richiesta.Id));
 
             Assert.Contains("La persona è già assegnata", errore.Message);
@@ -581,7 +620,7 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
             await Accetta(ambiente, richiesta.Id);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -603,7 +642,7 @@ namespace PortPlanner.Tests
                 Istante = PrimaDelloSlot
             });
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -619,7 +658,7 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -636,14 +675,14 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
             var servizio = ServiziDiTest.Richieste(ambiente.Db);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new RifiutaRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.Destinatario.Id,
                     Istante = InizioSlot
                 }));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 servizio.Handle(new RitiraRichiestaCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -830,7 +869,7 @@ namespace PortPlanner.Tests
             }
             await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() => servizio.Handle(
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(
                 new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = PrimaDelloSlot }));
 
             Assert.Equal(2, ids.Distinct().Count());
@@ -918,7 +957,7 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
             await Accetta(ambiente, richiesta.Id);
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -938,7 +977,7 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
             await Accetta(ambiente, richiesta.Id);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -958,7 +997,7 @@ namespace PortPlanner.Tests
             ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
             await ambiente.Db.SaveChangesAsync();
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -979,7 +1018,7 @@ namespace PortPlanner.Tests
                 .Single(a => a.TeamId == ambiente.AltroTeamRichiedente.Id && a.Data == DataRichiesta);
             await ambiente.Db.SaveChangesAsync();
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaAccettazioneCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -1043,7 +1082,7 @@ namespace PortPlanner.Tests
             });
             await ambiente.Db.SaveChangesAsync();
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = rifiutata.Id,
@@ -1067,7 +1106,7 @@ namespace PortPlanner.Tests
                 Istante = PrimaDelloSlot
             });
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -1091,7 +1130,7 @@ namespace PortPlanner.Tests
                 Istante = PrimaDelloSlot
             });
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -1108,7 +1147,7 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente);
             await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
@@ -1169,7 +1208,7 @@ namespace PortPlanner.Tests
                 Data = Oggi,
                 Istante = InizioSlot
             });
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
                 Accetta(ambiente, richiesta.Id, istante: InizioSlot));
 
             Assert.Equal(0, riepilogo.OreSettimanaConRichieste);

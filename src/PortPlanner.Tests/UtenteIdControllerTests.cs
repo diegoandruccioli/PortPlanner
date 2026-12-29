@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.Logging.Abstractions;
+using PortPlanner.Infrastructure;
 using PortPlanner.Services;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Web.Areas;
@@ -118,7 +119,7 @@ namespace PortPlanner.Tests
             Assert.Null(store.Prendi(gettone, utente));
         }
 
-        // ---------- Claim mancante o non Guid: InvalidOperationException «Utente non riconosciuto.» ----------
+        // ---------- Claim mancante o non Guid: OperazioneNonConsentitaException «Utente non riconosciuto.» ----------
 
         [Theory]
         [MemberData(nameof(ClaimNonValidi))]
@@ -128,7 +129,7 @@ namespace PortPlanner.Tests
 
             var eccezione = await Record.ExceptionAsync(() => controller.Annulla("gettone"));
 
-            var errore = Assert.IsType<InvalidOperationException>(eccezione);
+            var errore = Assert.IsType<OperazioneNonConsentitaException>(eccezione);
             Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
 
@@ -141,7 +142,7 @@ namespace PortPlanner.Tests
 
             var eccezione = await Record.ExceptionAsync(() => controller.Annulla("gettone"));
 
-            var errore = Assert.IsType<InvalidOperationException>(eccezione);
+            var errore = Assert.IsType<OperazioneNonConsentitaException>(eccezione);
             Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
 
@@ -154,11 +155,11 @@ namespace PortPlanner.Tests
 
             var eccezione = await Record.ExceptionAsync(() => controller.Annulla(new Capogruppo.RichiestaDiAnnullamento { Gettone = "x" }));
 
-            var errore = Assert.IsType<InvalidOperationException>(eccezione);
+            var errore = Assert.IsType<OperazioneNonConsentitaException>(eccezione);
             Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
 
-        // Il catch di InvalidOperationException in EseguiAssenza trasforma l'errore in 400.
+        // Il catch di OperazioneNonConsentitaException in EseguiAssenza trasforma l'errore in 400.
         [Theory]
         [MemberData(nameof(ClaimNonValidi))]
         public async Task Assenze_supervisore_approva_senza_utente_valido_risponde_400(string claim)
@@ -171,7 +172,7 @@ namespace PortPlanner.Tests
             Assert.Contains(UtenteNonRiconosciuto, JsonSerializer.Serialize(risposta.Value));
         }
 
-        // Il catch di InvalidOperationException attorno all'invio ora intercetta l'errore: avviso e redirect al form.
+        // Il catch di OperazioneNonConsentitaException attorno all'invio ora intercetta l'errore: avviso e redirect al form.
         [Theory]
         [MemberData(nameof(ClaimNonValidi))]
         public async Task Assenze_dipendente_richiedi_senza_utente_valido_torna_al_form(string claim)
@@ -200,7 +201,7 @@ namespace PortPlanner.Tests
                 NullLogger<Supervisore.TeamController>.Instance), claim);
             controller.TempData = new TempDataDictionary(controller.HttpContext, new TempDataVuoti());
 
-            var errore = await Assert.ThrowsAsync<InvalidOperationException>(() => controller.Index((Guid?)null));
+            var errore = await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => controller.Index((Guid?)null));
 
             Assert.Equal(UtenteNonRiconosciuto, errore.Message);
         }
