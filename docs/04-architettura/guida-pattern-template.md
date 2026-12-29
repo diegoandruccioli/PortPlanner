@@ -153,7 +153,7 @@ return new UsersIndexDTO {
 
 ## 4. Eccezione di dominio tipizzata
 
-**Che cosa fa.** Un'unica eccezione per «l'operazione non è consentita», lanciata dal servizio e catturata **solo** dai controller. Un bug del codice (`NullReferenceException`, un `SingleAsync` senza risultato) non deve arrivare all'utente come un messaggio gentile.
+**Che cosa fa.** I servizi segnalano con un'eccezione tipizzata le operazioni rifiutate dalle regole applicative. I controller le traducono in messaggi e risposte HTTP appropriate.
 
 **Template** (`LoginException.cs:5-8`, `LoginController.cs:86`):
 ```csharp
@@ -161,14 +161,12 @@ catch (LoginException e) { ModelState.AddModelError(LoginErrorModelStateKey, e.M
 ```
 
 **Da noi.**
-- Oggi: `InvalidOperationException` (46 punti), `ConflittoUndoTeamException` (23), `ScritturaUndoTeamException` (2), un dizionario `Errori`, e controller che catturano `InvalidOperationException`.
-- Dopo: i servizi lanciano solo `OperazioneNonConsentitaException`; i controller catturano solo quella.
-  ```csharp
-  catch (OperazioneNonConsentitaException e) { ModelState.AddModelError(string.Empty, e.Message); }
-  ```
-- Le **regole contrattuali producono avvisi, mai blocchi**: restano avvisi nel risultato. L'eccezione è per i blocchi veri (stessa persona su due siti nello stesso slot, ecc.).
+- `PortPlanner.Infrastructure.OperazioneNonConsentitaException` è il tipo comune per i rifiuti applicativi, compresi i conflitti dell'Undo del team. Sostituisce `ConflittoUndoTeamException`. Le ricerche di dati che possono essere assenti usano `SingleOrDefaultAsync` e segnalano esplicitamente l'assenza, rispettando i filtri di accesso.
+- `LoginException` gestisce il login. `ScritturaUndoTeamException` descrive l'esito di un errore di salvataggio durante l'Undo. Le eccezioni tecniche, comprese le `InvalidOperationException` sulle invarianti dei dati e dei chiamanti interni, seguono la gestione degli errori tecnici.
+- Il ViewModel del lavoratore usa DataAnnotations per la validazione dei campi. Il Core conserva tutte le validazioni applicative e segnala il primo errore con l'eccezione di dominio. Il DTO di salvataggio ha eliminato il dizionario `Errori`. Il controller mostra il messaggio del servizio nel riepilogo del modulo.
+- Le **regole contrattuali producono avvisi** nel risultato. L'eccezione segnala le regole che bloccano l'operazione, come la stessa persona su due siti nello stesso slot.
 
-**Non copiare.** D-01: mai `catch (Exception)`. Se un errore è un bug, deve fermarsi con un 500 e finire nei log.
+**Non copiare.** D-01: un `catch (Exception)` generico può presentare un errore tecnico come un rifiuto applicativo. Un errore tecnico inatteso deve emergere nei log.
 
 ---
 
