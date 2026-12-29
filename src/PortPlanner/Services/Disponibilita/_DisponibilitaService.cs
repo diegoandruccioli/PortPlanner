@@ -252,7 +252,7 @@ namespace PortPlanner.Services.Disponibilita
         private static void VerificaUnicitaDisponibilita(List<DisponibilitaGiorno> righe)
         {
             if (righe.GroupBy(r => new { r.DipendenteId, r.Data }).Any(gruppo => gruppo.Count() > 1))
-                throw new InvalidOperationException("Esiste più di una disponibilità per lo stesso dipendente e giorno.");
+                throw new OperazioneNonConsentitaException("Esiste più di una disponibilità per lo stesso dipendente e giorno.");
         }
     }
 }

@@ -64,7 +64,7 @@ namespace PortPlanner.Services.GestioneTeam
 
             var nome = persona.Utente.NomeCompleto;
             var istante = cmd.Istante
-                ?? throw new InvalidOperationException("L'istante dell'operazione non è stato specificato.");
+                ?? throw new OperazioneNonConsentitaException("L'istante dell'operazione non è stato specificato.");
             var avvisi = new List<Avviso>();
             if (provenienza != null && !archivia)
                 avvisi.Add(AvvisoMembro(sostituto?.Id ?? provenienza.CapogruppoId.Value,
@@ -150,7 +150,7 @@ namespace PortPlanner.Services.GestioneTeam
                 || !await VersioneCorrente(StatoTeam(team)))
                 throw new OperazioneNonConsentitaException("Uno dei team è cambiato o non è più attivo. Ricarica la pagina.");
             if (!team.Membri.Any(m => m.Id == team.CapogruppoId))
-                throw new InvalidOperationException("Il team non ha un capogruppo tra i suoi membri.");
+                throw new OperazioneNonConsentitaException("Il team non ha un capogruppo tra i suoi membri.");
             return team;
         }
 

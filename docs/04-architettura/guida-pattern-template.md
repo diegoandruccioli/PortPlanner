@@ -162,7 +162,8 @@ catch (LoginException e) { ModelState.AddModelError(LoginErrorModelStateKey, e.M
 
 **Da noi.**
 - `PortPlanner.Infrastructure.OperazioneNonConsentitaException` è il tipo comune per i rifiuti applicativi, compresi i conflitti dell'Undo del team. Sostituisce `ConflittoUndoTeamException`. Le ricerche di dati che possono essere assenti usano `SingleOrDefaultAsync` e segnalano esplicitamente l'assenza, rispettando i filtri di accesso.
-- `LoginException` gestisce il login. `ScritturaUndoTeamException` descrive l'esito di un errore di salvataggio durante l'Undo. Le eccezioni tecniche, comprese le `InvalidOperationException` sulle invarianti dei dati e dei chiamanti interni, seguono la gestione degli errori tecnici.
+- Il servizio rifiuta l'operazione anche in presenza di più disponibilità per lo stesso dipendente e giorno, di un comando di modifica dell'appartenenza senza istante o di un team attivo senza il proprio capogruppo tra i membri. Questi tre controlli usano `OperazioneNonConsentitaException` e conservano i messaggi esistenti.
+- `LoginException` gestisce il login. `ScritturaUndoTeamException` descrive l'esito di un errore di salvataggio durante l'Undo. Le eccezioni tecniche del framework e quelle sugli argomenti seguono la gestione degli errori tecnici.
 - Il ViewModel del lavoratore usa DataAnnotations per la validazione dei campi. Il Core conserva tutte le validazioni applicative e segnala il primo errore con l'eccezione di dominio. Il DTO di salvataggio ha eliminato il dizionario `Errori`. Il controller mostra il messaggio del servizio nel riepilogo del modulo.
 - Le **regole contrattuali producono avvisi** nel risultato. L'eccezione segnala le regole che bloccano l'operazione, come la stessa persona su due siti nello stesso slot.
 

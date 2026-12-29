@@ -125,10 +125,7 @@ namespace PortPlanner.Tests
             }
             await db.SaveChangesAsync();
             var avvisi = await db.Avvisi.CountAsync();
-            if (scenario == "destinazione senza capogruppo")
-                await Assert.ThrowsAsync<InvalidOperationException>(() => ServiziDiTest.Team(db).Handle(comando));
-            else
-                await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Team(db).Handle(comando));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => ServiziDiTest.Team(db).Handle(comando));
             Assert.Null(senzaTeam.TeamId);
             Assert.Equal(avvisi, await db.Avvisi.CountAsync());
         }
