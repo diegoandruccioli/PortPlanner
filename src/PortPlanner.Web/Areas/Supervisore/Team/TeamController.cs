@@ -30,7 +30,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             var istante = Orologio.Adesso;
             var model = new TeamIndexViewModel();
             var teams = await _teamService.Query(model.ToElencoTeamQuery(giorno, istante));
-            var personeSenzaTeam = await _teamService.PersoneSenzaTeam();
+            var personeSenzaTeam = await _teamService.Query(model.ToPersoneSenzaTeamQuery());
             var candidati = await _teamService.Query(model.ToDatiMembriTeamQuery(giorno, istante));
             model.SetTeams(teams, personeSenzaTeam, candidati, teamId);
             model.ToastAnnullabile = TempData["TeamUndoToastMessage"] as string;

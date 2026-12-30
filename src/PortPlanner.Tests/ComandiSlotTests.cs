@@ -637,7 +637,8 @@ namespace PortPlanner.Tests
 
             Assert.Null(Turno(Slot.Dalle12Alle18));
             Assert.Empty(AvvisiDiVincolo());
-            Assert.Equal(tutti, _contesto.Avvisi.Count());
+            // Resta l'avviso al capogruppo gestore, che l'annulla non ritira.
+            Assert.Equal(tutti + 1, _contesto.Avvisi.Count());
         }
 
         [Fact]

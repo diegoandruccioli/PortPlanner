@@ -23,7 +23,7 @@ namespace PortPlanner.Services.GestioneTeam
         public string Mittente { get; set; }
     }
 
-    public class EsitoAppartenenzaTeam
+    public class EsitoAppartenenzaTeamDTO
     {
         public Guid? TeamSelezionatoId { get; set; }
         public string Messaggio { get; set; }
@@ -31,7 +31,7 @@ namespace PortPlanner.Services.GestioneTeam
 
     public partial class TeamService
     {
-        public async Task<EsitoAppartenenzaTeam> Handle(ModificaAppartenenzaTeamCommand cmd,
+        public async Task<EsitoAppartenenzaTeamDTO> Handle(ModificaAppartenenzaTeamCommand cmd,
             Action<TeamUndoSnapshot> dopoSalvataggio = null)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
@@ -102,7 +102,7 @@ namespace PortPlanner.Services.GestioneTeam
                             .Where(p => p.DipendenteId == persona.Id))
                             assegnato.TeamDipendenteDopoId = destinazione?.Id;
                     });
-                return new EsitoAppartenenzaTeam
+                return new EsitoAppartenenzaTeamDTO
                 {
                     TeamSelezionatoId = destinazione?.Id,
                     Messaggio = $"{provenienza.Nome} eliminato"
@@ -133,7 +133,7 @@ namespace PortPlanner.Services.GestioneTeam
             Completa(undo);
             await _dbContext.SaveChangesAsync();
             dopoSalvataggio?.Invoke(undo);
-            return new EsitoAppartenenzaTeam
+            return new EsitoAppartenenzaTeamDTO
             {
                 TeamSelezionatoId = destinazione?.Id ?? provenienza.Id,
                 Messaggio = messaggio

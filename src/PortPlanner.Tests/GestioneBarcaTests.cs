@@ -67,6 +67,12 @@ namespace PortPlanner.Tests
                 Istante = Ora
             };
 
+        private static AnteprimaGestioneBarcaQuery Anteprima(GestisciBarcaCommand c) => new()
+        {
+            BarcaId = c.BarcaId, Versione = c.Versione, Azione = c.Azione, Data = c.Data, Slot = c.Slot,
+            NuovoTeamId = c.NuovoTeamId, Oggi = c.Oggi, Istante = c.Istante
+        };
+
         private async Task<EsitoGestioneBarcaDTO> Gestore(Guid team)
         {
             var cmd = await Modifica(AzioneGestioneBarca.CambiaGestore, team: team);
@@ -88,7 +94,9 @@ namespace PortPlanner.Tests
 
         private Task<bool> Annulla(EsitoGestioneBarcaDTO esito, DateTimeOffset? istante = null) => Esegui(async s =>
         {
-            await s.Handle(esito.Annulla, Oggi, istante ?? Ora);
+            esito.Annulla.Oggi = Oggi;
+            esito.Annulla.Istante = istante ?? Ora;
+            await s.Handle(esito.Annulla);
             return true;
         });
 
@@ -96,7 +104,7 @@ namespace PortPlanner.Tests
         public async Task Prima_assegnazione_immediata_con_avviso_e_annullamento()
         {
             var cmd = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _primo);
-            Assert.False((await Esegui(s => s.Query(cmd))).Conferma);
+            Assert.False((await Esegui(s => s.Query(Anteprima(cmd)))).Conferma);
             var esito = await Esegui(s => s.Handle(cmd));
             Assert.Equal(_primo, (await Scheda()).Gestore.Id);
             using var db = new PortPlannerDbContext(_db);
@@ -131,7 +139,7 @@ namespace PortPlanner.Tests
                 BarcaId = _barca, TeamId = _primo, Data = Giorno, Slot = AltraFascia, Oggi = Oggi, Istante = Ora
             }));
             var cmd = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
-            var anteprima = await Esegui(s => s.Query(cmd));
+            var anteprima = await Esegui(s => s.Query(Anteprima(cmd)));
             Assert.True(anteprima.Conferma);
             Assert.Equal(new[] { Fascia }, anteprima.SlotTolti);
             Assert.Equal(1, anteprima.Imposti);
@@ -176,7 +184,7 @@ namespace PortPlanner.Tests
             await Annulla(singoloRipristinato);
 
             var giorno = await Modifica(AzioneGestioneBarca.Blocca);
-            Assert.False((await Esegui(s => s.Query(giorno))).Conferma);
+            Assert.False((await Esegui(s => s.Query(Anteprima(giorno)))).Conferma);
             var intero = await Esegui(s => s.Handle(giorno));
             Assert.Equal(4, (await Scheda()).SlotNonLavorativi);
             await Annulla(intero);
@@ -205,7 +213,7 @@ namespace PortPlanner.Tests
             Assert.NotEmpty(dipendenteIds);
 
             var blocco = await Modifica(AzioneGestioneBarca.Blocca, Fascia);
-            Assert.True((await Esegui(s => s.Query(blocco))).Conferma);
+            Assert.True((await Esegui(s => s.Query(Anteprima(blocco)))).Conferma);
             blocco.Confermato = true;
             var esito = await Esegui(s => s.Handle(blocco));
             var notifiche = db.Notifiche.AsNoTracking()
@@ -275,7 +283,7 @@ namespace PortPlanner.Tests
             db.SaveChanges();
 
             var cmd = await Modifica(AzioneGestioneBarca.Blocca);
-            var anteprima = await Esegui(s => s.Query(cmd));
+            var anteprima = await Esegui(s => s.Query(Anteprima(cmd)));
             Assert.True(anteprima.Conferma);
             Assert.Equal(new[] { Fascia }, anteprima.SlotTolti);
             Assert.Equal(1, anteprima.Pendenti);
@@ -333,7 +341,9 @@ namespace PortPlanner.Tests
             var letta = ingressi.First();
             letta.Letto = true;
             await db.SaveChangesAsync();
-            var eventi = await Esegui(s => s.Handle(esito.Annulla, Oggi, istante.AddMinutes(1)));
+            esito.Annulla.Oggi = Oggi;
+            esito.Annulla.Istante = istante.AddMinutes(1);
+            var eventi = await Esegui(s => s.Handle(esito.Annulla));
             Assert.Equal(persone.Count, eventi.Count);
             Assert.Equal(letta.Id, Assert.Single(db.Notifiche.Where(n => n.BarcaTurnoId == _barca)).Id);
             var correzione = Assert.Single(db.Notifiche.Where(n => n.Tipo == TipoNotifica.TurnoRimosso));
@@ -784,7 +794,7 @@ namespace PortPlanner.Tests
             await Gestore(_primo);
             var scelta = await Scelta();
             var cambio = await Modifica(AzioneGestioneBarca.CambiaGestore, team: _secondo);
-            Assert.True((await Esegui(s => s.Query(cambio))).Conferma);
+            Assert.True((await Esegui(s => s.Query(Anteprima(cambio)))).Conferma);
             async Task<bool> Esito(Func<Task<EsitoGestioneBarcaDTO>> azione)
             {
                 try { await azione(); return true; }

@@ -126,7 +126,7 @@ namespace PortPlanner.Services.GestioneTeam
             .ThenBy(d => d.Utente.Cognome)
             .ThenBy(d => d.Utente.Nome);
 
-        public async Task<List<TeamPersonaDisponibileDTO>> PersoneSenzaTeam()
+        public async Task<List<TeamPersonaDisponibileDTO>> Query(PersoneSenzaTeamQuery qry)
         {
             return await _dbContext.Dipendenti.AsNoTracking()
                 .Where(d => d.TeamId == null && d.TipoContratto == TipoContratto.AContratto)
@@ -147,6 +147,10 @@ namespace PortPlanner.Services.GestioneTeam
             StatoPatente.Scaduta => "scaduta",
             _ => "valida"
         };
+    }
+
+    public class PersoneSenzaTeamQuery
+    {
     }
 
     public class TeamPersonaDisponibileDTO

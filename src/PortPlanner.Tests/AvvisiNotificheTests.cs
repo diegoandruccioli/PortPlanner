@@ -319,7 +319,7 @@ namespace PortPlanner.Tests
             var prima = SenzaVincoli(contesto).Count();
             var servizio = ServiziDiTest.Pianificazione(contesto);
 
-            await servizio.AssegnaTeamConAvviso(new AssegnaTeamCommand
+            await servizio.Handle(new AssegnaTeamCommand
             {
                 BarcaId = barca.Id, Data = data, Slot = slot, TeamId = teamId,
                 Oggi = Oggi, Istante = Istante
@@ -341,7 +341,7 @@ namespace PortPlanner.Tests
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var teamId = contesto.Team.Select(t => t.Id).First(id => id != barca.Gestione.TeamGestoreId);
 
-            await ServiziDiTest.Pianificazione(contesto).AssegnaTeamConAvviso(new AssegnaTeamCommand
+            await ServiziDiTest.Pianificazione(contesto).Handle(new AssegnaTeamCommand
             {
                 BarcaId = barca.Id, Data = data, Slot = slot, TeamId = teamId, Oggi = Oggi, Istante = Istante
             });
@@ -359,7 +359,7 @@ namespace PortPlanner.Tests
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var prima = SenzaVincoli(contesto).Count();
 
-            await ServiziDiTest.Pianificazione(contesto).AssegnaTeamConAvviso(new AssegnaTeamCommand
+            await ServiziDiTest.Pianificazione(contesto).Handle(new AssegnaTeamCommand
             {
                 BarcaId = barca.Id, Data = data, Slot = slot, TeamId = barca.Gestione.TeamGestoreId.Value,
                 Oggi = Oggi, Istante = Istante
@@ -377,7 +377,7 @@ namespace PortPlanner.Tests
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var prima = contesto.Avvisi.Count();
 
-            await ServiziDiTest.Pianificazione(contesto).BloccaSlotConAvviso(new BloccaSlotCommand
+            await ServiziDiTest.Pianificazione(contesto).Handle(new BloccaSlotCommand
             {
                 BarcaId = barca.Id, Data = data, Slot = slot, Oggi = Oggi, Istante = Istante
             });
@@ -397,7 +397,7 @@ namespace PortPlanner.Tests
                 .First(b => b.Gestione.TeamGestoreId != null);
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
 
-            await ServiziDiTest.Pianificazione(contesto).BloccaSlotConAvviso(new BloccaSlotCommand
+            await ServiziDiTest.Pianificazione(contesto).Handle(new BloccaSlotCommand
             {
                 BarcaId = barca.Id, Data = data, Slot = slot, Oggi = Oggi, Istante = Istante
             });
@@ -415,7 +415,7 @@ namespace PortPlanner.Tests
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var teamId = contesto.Team.Select(t => t.Id).First(id => id != barca.Gestione.TeamGestoreId);
             var servizio = ServiziDiTest.Pianificazione(contesto);
-            await servizio.AssegnaTeamConAvviso(new AssegnaTeamCommand
+            await servizio.Handle(new AssegnaTeamCommand
             {
                 BarcaId = barca.Id, Data = data, Slot = slot, TeamId = teamId, Oggi = Oggi, Istante = Istante
             });
@@ -434,10 +434,10 @@ namespace PortPlanner.Tests
             var (data, slot) = SlotLibero(contesto, barca.Id, barca.Arrivo < Oggi ? Oggi : barca.Arrivo, barca.Partenza);
             var servizio = ServiziDiTest.Pianificazione(contesto);
             var cmd = new BloccaSlotCommand { BarcaId = barca.Id, Data = data, Slot = slot, Oggi = Oggi, Istante = Istante };
-            await servizio.BloccaSlotConAvviso(cmd);
+            await servizio.Handle(cmd);
             var prima = contesto.Avvisi.Count();
 
-            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.BloccaSlotConAvviso(cmd));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(cmd));
 
             Assert.Equal(prima, contesto.Avvisi.Count());
         }
@@ -453,13 +453,13 @@ namespace PortPlanner.Tests
             var servizio = ServiziDiTest.Pianificazione(contesto);
             var prima = contesto.Avvisi.Count();
 
-            await servizio.AssegnaTeamConAvviso(new AssegnaTeamCommand
+            await servizio.Handle(new AssegnaTeamCommand
             {
                 BarcaId = barca.Id, Data = dataAssegnazione, Slot = slotAssegnazione, TeamId = teamId,
                 Oggi = Oggi, Istante = Istante
             });
             var (dataBlocco, slotBlocco) = SlotLibero(contesto, barca.Id, inizio, barca.Partenza);
-            await servizio.BloccaSlotConAvviso(new BloccaSlotCommand
+            await servizio.Handle(new BloccaSlotCommand
             {
                 BarcaId = barca.Id, Data = dataBlocco, Slot = slotBlocco, Oggi = Oggi, Istante = Istante
             });
@@ -476,7 +476,7 @@ namespace PortPlanner.Tests
             };
             try
             {
-                await servizio.AssegnaTeamConAvviso(comando);
+                await servizio.Handle(comando);
             }
             catch (OperazioneNonConsentitaException)
             {

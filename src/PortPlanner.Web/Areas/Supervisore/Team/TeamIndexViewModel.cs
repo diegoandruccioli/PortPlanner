@@ -30,6 +30,8 @@ namespace PortPlanner.Web.Areas.Supervisore
             Istante = istante
         };
 
+        public PersoneSenzaTeamQuery ToPersoneSenzaTeamQuery() => new();
+
         public void SetTeams(List<TeamElencoDTO> teams, List<TeamPersonaDisponibileDTO> personeSenzaTeam,
             List<CandidatoMembroDTO> candidati, Guid? teamId)
         {
