@@ -1,4 +1,3 @@
-using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Pianificazione
@@ -8,14 +7,11 @@ namespace PortPlanner.Services.Pianificazione
     {
         PortPlannerDbContext _dbContext;
         ValidazioneService _validazione;
-        AvvisiService _avvisi;
 
-        public PianificazioneService(PortPlannerDbContext dbContext, ValidazioneService validazione,
-            AvvisiService avvisi)
+        public PianificazioneService(PortPlannerDbContext dbContext, ValidazioneService validazione)
         {
             _dbContext = dbContext;
             _validazione = validazione;
-            _avvisi = avvisi;
         }
     }
 }

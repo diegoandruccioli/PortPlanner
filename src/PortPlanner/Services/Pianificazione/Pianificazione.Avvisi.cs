@@ -47,7 +47,7 @@ namespace PortPlanner.Services.Pianificazione
             if (teamAssegnatoId == barca.Gestione.TeamGestoreId)
                 return;
 
-            await _avvisi.Handle(new CreaAvvisoCommand
+            _dbContext.Avvisi.Add(AvvisiService.Prepara(new CreaAvvisoCommand
             {
                 CapogruppoId = barca.Gestione.TeamGestore.CapogruppoId.Value,
                 Tipo = tipo,
@@ -55,7 +55,8 @@ namespace PortPlanner.Services.Pianificazione
                 Dettaglio = $"{dettaglio} Barca: {barca.Nome}.",
                 Mittente = mittente,
                 Data = istante
-            });
+            }));
+            await _dbContext.SaveChangesAsync();
         }
     }
 }
