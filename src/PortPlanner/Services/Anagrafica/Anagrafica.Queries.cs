@@ -160,7 +160,7 @@ namespace PortPlanner.Services.Anagrafica
             }
 
             var fineEsclusa = qry.Oggi.AddDays(GiorniAvvisiTurni);
-            var conteggiAvvisi = (await _validazione.Query(new ConteggioAvvisiTurniQuery
+            var conteggiAvvisi = (await ValidazioneService.ConteggioAvvisiTurni(_dbContext, new ConteggioAvvisiTurniQuery
             {
                 DipendenteIds = righe.Select(r => r.Id).ToList(),
                 Dal = qry.Oggi,

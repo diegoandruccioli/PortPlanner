@@ -51,7 +51,7 @@ namespace PortPlanner.Tests
             Assert.Contains(periodo.Values, v => v.Count > 0);
             foreach (var (data, assenti) in periodo)
             {
-                var delGiorno = await servizio.Query(new AssenzeDelGiornoQuery { Data = data });
+                var delGiorno = await Assenza.DelGiorno(contesto, new AssenzeDelGiornoQuery { Data = data });
                 Assert.Equal(
                     delGiorno.Select(a => (a.DipendenteId, a.Tipo, a.Dal, a.Al)).OrderBy(a => a.DipendenteId),
                     assenti.Select(a => (a.DipendenteId, a.Tipo, a.Dal, a.Al)).OrderBy(a => a.DipendenteId));
@@ -423,7 +423,7 @@ namespace PortPlanner.Tests
             });
             await contesto.SaveChangesAsync();
 
-            var assenti = await ServiziDiTest.Assenze(contesto).Query(new CapogruppiAssentiQuery
+            var assenti = await Assenza.CapogruppiAssenti(contesto, new CapogruppiAssentiQuery
             {
                 Dal = Oggi,
                 Al = Oggi.AddDays(3)

@@ -242,7 +242,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var data = Oggi.AddDays(40);
 
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = IdDi(contesto, "Marini"),
                 Data = data,
@@ -263,7 +263,7 @@ namespace PortPlanner.Tests
             contesto.DisponibilitaGiorni.Add(new DisponibilitaGiorno { DipendenteId = luigi, Data = data, Disponibile = true });
             await contesto.SaveChangesAsync();
 
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = luigi,
                 Data = data,
@@ -283,7 +283,7 @@ namespace PortPlanner.Tests
             contesto.DisponibilitaGiorni.Add(new DisponibilitaGiorno { DipendenteId = luigi, Data = data, Disponibile = false });
             await contesto.SaveChangesAsync();
 
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = luigi,
                 Data = data,
@@ -303,7 +303,7 @@ namespace PortPlanner.Tests
             contesto.DisponibilitaGiorni.Add(new DisponibilitaGiorno { DipendenteId = luigi, Data = data, Disponibile = true });
             await contesto.SaveChangesAsync();
 
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = luigi,
                 Data = data,
@@ -321,7 +321,7 @@ namespace PortPlanner.Tests
             var data = Oggi.AddDays(40);
 
             // A Marco Bruno si applica il preavviso, anche senza una dichiarazione di disponibilità.
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = IdDi(contesto, "Bruno"),
                 Data = data,
@@ -359,7 +359,7 @@ namespace PortPlanner.Tests
             using var contesto = ContestoDiTest.ConSeed();
             var data = Oggi;
 
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = IdDi(contesto, cognome),
                 Data = data,
@@ -385,7 +385,7 @@ namespace PortPlanner.Tests
             });
             await contesto.SaveChangesAsync();
 
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = bruno,
                 Data = data,
@@ -413,7 +413,7 @@ namespace PortPlanner.Tests
             });
             await contesto.SaveChangesAsync();
 
-            var avvisi = await ServiziDiTest.Validazione(contesto).Query(new AvvisiTurniQuery { Dal = turno.Data, Al = turno.Data });
+            var avvisi = await ValidazioneService.AvvisiTurni(contesto, new AvvisiTurniQuery { Dal = turno.Data, Al = turno.Data });
 
             var persona = avvisi.Single(a => a.DipendenteId == turno.DipendenteId && a.Slot == turno.Slot);
             var assenza = persona.Avvisi.Single(a => a.Tipo == TipoAvviso.Assenza);
@@ -433,7 +433,7 @@ namespace PortPlanner.Tests
             });
             await contesto.SaveChangesAsync();
 
-            var risposta = await ServiziDiTest.Validazione(contesto).Query(new ValutaTurnoQuery
+            var risposta = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
             {
                 DipendenteId = bruno,
                 Data = data,

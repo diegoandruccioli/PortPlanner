@@ -66,6 +66,105 @@ namespace PortPlanner.Services.Richieste
             }
         }
 
+        // Controlli e aggiunta di una nuova richiesta. Il gate e il salvataggio restano al chiamante.
+        internal static async Task<(Richiesta Richiesta, List<string> Avvisi)> Crea(PortPlannerDbContext db, CreaRichiestaCommand cmd)
+        {
+            // Una richiesta non può nascere dopo l'inizio dello slot, perché non sarebbe più decidibile.
+            if (RichiesteTempo.InizioSlot(cmd.Data, cmd.Slot) <= cmd.Istante)
+                throw new OperazioneNonConsentitaException("Non è possibile creare una richiesta per uno slot già iniziato.");
+
+            var persona = await db.Dipendenti
+                .Include(d => d.Team).ThenInclude(t => t.Capogruppo).ThenInclude(c => c.Utente)
+                .Include(d => d.Ruoli)
+                .SingleOrDefaultAsync(d => d.Id == cmd.DipendenteId)
+                ?? throw new OperazioneNonConsentitaException("Il dipendente non esiste più.");
+            var teamRichiedente = await db.Team
+                .Include(t => t.Capogruppo).ThenInclude(c => c.Utente)
+                .SingleOrDefaultAsync(t => t.Id == cmd.TeamRichiedenteId && t.DataArchiviazione == null);
+            if (teamRichiedente == null)
+                throw new OperazioneNonConsentitaException("Il team richiedente non esiste o è stato archiviato.");
+            var richiedente = await db.Utenti
+                .Include(u => u.Dipendente).ThenInclude(d => d.Team)
+                .SingleOrDefaultAsync(u => u.Id == cmd.RichiedenteId)
+                ?? throw new OperazioneNonConsentitaException("Il richiedente non esiste più.");
+            var barca = await db.Barche.SingleOrDefaultAsync(b => b.Id == cmd.BarcaId)
+                ?? throw new OperazioneNonConsentitaException("La barca non esiste più.");
+
+            if (richiedente.IsSupervisore == false
+                && (richiedente.Dipendente == null
+                    || richiedente.Dipendente.TeamId != teamRichiedente.Id
+                    || teamRichiedente.CapogruppoId != richiedente.Dipendente.Id))
+                throw new OperazioneNonConsentitaException("Solo il capogruppo del team o il supervisore può creare la richiesta.");
+
+            if (persona.TeamId == teamRichiedente.Id)
+                throw new OperazioneNonConsentitaException("Una persona del team richiedente non va richiesta da un altro team.");
+
+            if (cmd.Data < barca.Arrivo || cmd.Data > barca.Partenza)
+                throw new OperazioneNonConsentitaException("La data richiesta non rientra nel periodo della barca.");
+
+            var puoFareIlRuolo = persona.PuoFare(cmd.Ruolo);
+            if (puoFareIlRuolo == false)
+                throw new OperazioneNonConsentitaException("La persona non è abilitata al ruolo richiesto.");
+
+            var assegnazione = await db.AssegnazioniTeam
+                .SingleOrDefaultAsync(a => a.BarcaId == cmd.BarcaId
+                    && a.Data == cmd.Data
+                    && a.Slot == cmd.Slot
+                    && a.TeamId == cmd.TeamRichiedenteId);
+            if (assegnazione == null)
+                throw new OperazioneNonConsentitaException("Il team richiedente non è assegnato allo slot richiesto.");
+
+            var giaAssegnata = await db.AssegnazioniPersone.AnyAsync(p =>
+                p.DipendenteId == cmd.DipendenteId
+                && p.NonSvolto == false
+                && p.AssegnazioneTeam.Data == cmd.Data
+                && p.AssegnazioneTeam.Slot == cmd.Slot);
+            if (giaAssegnata)
+                throw new OperazioneNonConsentitaException("La persona è già assegnata a un team nello slot richiesto.");
+
+            var destinatario = persona.Team == null || persona.Team.DataArchiviazione != null
+                ? await db.Utenti.SingleAsync(u => u.IsSupervisore)
+                : persona.Team.Capogruppo.Utente;
+
+            var richiesteConcorrenti = await db.Richieste
+                .Where(r => r.DipendenteId == cmd.DipendenteId
+                    && r.Data == cmd.Data
+                    && r.Slot == cmd.Slot
+                    && r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.TeamRichiedenteId, r.Data, r.Slot })
+                .ToListAsync();
+
+            var richiesteEffettive = richiesteConcorrenti
+                .Where(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) > cmd.Istante)
+                .ToList();
+            if (richiesteEffettive.Any(r => r.TeamRichiedenteId == cmd.TeamRichiedenteId))
+                throw new OperazioneNonConsentitaException("Esiste già una richiesta in attesa dello stesso team per la persona e lo slot richiesti.");
+
+            var avvisi = richiesteEffettive
+                .Where(r => r.TeamRichiedenteId != cmd.TeamRichiedenteId)
+                .Select(_ => "Esiste già una richiesta in attesa per la stessa persona e lo stesso slot da un altro team.")
+                .Distinct()
+                .ToList();
+
+            var richiesta = new Richiesta
+            {
+                Dipendente = persona,
+                Barca = barca,
+                Data = cmd.Data,
+                Slot = cmd.Slot,
+                Ruolo = cmd.Ruolo,
+                TeamRichiedente = teamRichiedente,
+                TeamRichiedenteIdStorico = teamRichiedente.Id,
+                TeamRichiedenteNomeStorico = teamRichiedente.Nome,
+                Richiedente = richiedente,
+                Destinatario = destinatario,
+                Stato = StatoRichiesta.InAttesa
+            };
+
+            db.Richieste.Add(richiesta);
+            return (richiesta, avvisi);
+        }
+
         internal static async Task<List<Guid>> AnnullaPerSlot(PortPlannerDbContext db, AnnullaRichiesteSlotCommand cmd, bool salva)
         {
             var richieste = await db.Richieste

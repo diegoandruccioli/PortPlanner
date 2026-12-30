@@ -63,7 +63,7 @@ namespace PortPlanner.Services.Pianificazione
             var turno = await CaricaTurnoPersona(qry.AssegnazionePersonaId, tracking: false);
             VerificaSegnabile(turno, qry.Istante);
 
-            var ore = await _validazione.Query(new RiepilogoOreQuery
+            var ore = await ValidazioneService.RiepilogoOre(_dbContext, new RiepilogoOreQuery
             {
                 DipendenteId = turno.DipendenteId, Data = turno.AssegnazioneTeam.Data, Istante = qry.Istante
             });

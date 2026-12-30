@@ -57,7 +57,7 @@ namespace PortPlanner.Tests
             Assert.Contains(paolo.AnomaliaDiAssegnazione(Ruolo.Gruista), operaio.Anomalie);
             Assert.Equal(Ruolo.Operaio, Assert.Single(operaio.Ruoli).Ruolo);
 
-            var assenza = Assert.Single(await ServiziDiTest.Assenze(db).Query(new AssenzeDelGiornoQuery { Data = oggi }),
+            var assenza = Assert.Single(await Assenza.DelGiorno(db, new AssenzeDelGiornoQuery { Data = oggi }),
                 a => a.DipendenteId == anna.Id);
             Assert.Equal(assenza.Tipo, membro.Assenza.Tipo);
             Assert.Equal(assenza.Periodo, membro.Assenza.Periodo);

@@ -57,9 +57,9 @@ namespace PortPlanner.Services.GestioneTeam
                 return null;
 
             var dipendenti = team.Membri.Select(d => d.Id).ToArray();
-            var assenze = (await _assenze.Query(new AssenzeDelGiornoQuery { Data = qry.Oggi, Dipendenti = dipendenti }))
+            var assenze = (await Assenza.DelGiorno(_dbContext, new AssenzeDelGiornoQuery { Data = qry.Oggi, Dipendenti = dipendenti }))
                 .ToDictionary(a => a.DipendenteId);
-            var ore = await _turni.RiepilogoOre(dipendenti, qry.Oggi.InizioSettimana(), qry.Oggi.FineSettimana(), qry.Istante);
+            var ore = await TurniService.RiepilogoOre(_dbContext, dipendenti, qry.Oggi.InizioSettimana(), qry.Oggi.FineSettimana(), qry.Istante);
             var ruoliInTurno = (await _dbContext.AssegnazioniPersone.AsNoTracking()
                 .Where(p => dipendenti.Contains(p.DipendenteId) && !p.NonSvolto
                     && p.AssegnazioneTeam.TeamId == qry.TeamId && p.AssegnazioneTeam.Data == qry.Oggi)

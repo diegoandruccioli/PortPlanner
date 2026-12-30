@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using PortPlanner.Services.Shared;
 
 namespace PortPlanner.Services.Assenze
@@ -35,6 +39,73 @@ namespace PortPlanner.Services.Assenze
         public Utente Decisore { get; set; }
 
         public DateTimeOffset? DecisaIl { get; set; }
+
+        // Una sola assenza per persona. La malattia può stare sopra ferie o permesso, e in quel caso vale lei.
+        internal static async Task<List<AssenzaDelGiornoDTO>> DelGiorno(PortPlannerDbContext db, AssenzeDelGiornoQuery qry)
+        {
+            var query = db.Assenze
+                .AsNoTracking()
+                .Where(a => a.Stato == StatoAssenza.Approvata && a.Dal <= qry.Data && a.Al >= qry.Data);
+            if (qry.Dipendenti != null)
+                query = query.Where(a => qry.Dipendenti.Contains(a.DipendenteId));
+
+            var assenze = await query
+                .Select(a => new AssenzaDelGiornoDTO { DipendenteId = a.DipendenteId, Tipo = a.Tipo, Dal = a.Dal, Al = a.Al })
+                .ToListAsync();
+
+            return AssenzeService.UnaPerPersona(assenze);
+        }
+
+        // Restituisce un team, un sito e un giorno se il capogruppo ha un'assenza approvata e il team è assegnato.
+        internal static async Task<List<CapogruppoAssenteDTO>> CapogruppiAssenti(PortPlannerDbContext db, CapogruppiAssentiQuery qry)
+        {
+            AssenzeService.VerificaPeriodo(qry.Dal, qry.Al);
+
+            var turniTeam = await db.AssegnazioniTeam
+                .AsNoTracking()
+                .Where(a => a.Data >= qry.Dal && a.Data <= qry.Al && a.Team.DataArchiviazione == null)
+                .Select(a => new
+                {
+                    a.TeamId,
+                    TeamNome = a.Team.Nome,
+                    a.Team.CapogruppoId,
+                    a.Data,
+                    a.Barca.SitoId
+                })
+                .Distinct()
+                .ToListAsync();
+
+            var assenzeApprovate = await db.Assenze
+                .AsNoTracking()
+                .Where(a => a.Stato == StatoAssenza.Approvata
+                    && a.Dal <= qry.Al
+                    && a.Al >= qry.Dal)
+                .Select(a => new
+                {
+                    a.DipendenteId,
+                    a.Dal,
+                    a.Al
+                })
+                .ToListAsync();
+
+            return turniTeam
+                .Where(t => assenzeApprovate.Any(a =>
+                    a.DipendenteId == t.CapogruppoId
+                    && a.Dal <= t.Data
+                    && a.Al >= t.Data))
+                .Select(t => new CapogruppoAssenteDTO
+                {
+                    TeamId = t.TeamId,
+                    TeamNome = t.TeamNome,
+                    CapogruppoId = t.CapogruppoId.Value,
+                    Data = t.Data,
+                    SitoId = t.SitoId
+                })
+                .OrderBy(t => t.Data)
+                .ThenBy(t => t.TeamId)
+                .ThenBy(t => t.SitoId)
+                .ToList();
+        }
     }
 
     // Stati possibili per una richiesta di ferie o permesso e per una malattia registrata.

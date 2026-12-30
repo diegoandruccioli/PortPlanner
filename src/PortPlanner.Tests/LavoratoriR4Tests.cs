@@ -24,7 +24,7 @@ namespace PortPlanner.Tests
         }
 
         private static AnagraficaService Anagrafica(PortPlannerDbContext db) =>
-            new(db, ServiziDiTest.Validazione(db));
+            ServiziDiTest.Anagrafica(db);
 
         private static DatiLavoratore Dati(TipoContratto tipo) => new()
         {
@@ -298,7 +298,7 @@ namespace PortPlanner.Tests
         public async Task Annulla_modifica_con_versione_obsoleta_risponde_409_e_conserva_i_dati_piu_recenti()
         {
             using var client = await Collegato("mario.rossi@portplanner.it");
-            var servizio = new AnagraficaService(Db, ServiziDiTest.Validazione(Db));
+            var servizio = ServiziDiTest.Anagrafica(Db);
             var oggi = ContestoDiTest.Oggi;
             var creato = await servizio.Handle(new SalvaLavoratoreCommand
             {

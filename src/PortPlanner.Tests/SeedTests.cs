@@ -394,7 +394,6 @@ namespace PortPlanner.Tests
         public async Task I_turni_delle_barche_F_e_G_non_aggiungono_anomalie(DateOnly oggi)
         {
             using var contesto = ContestoDiTest.ConSeed(oggi);
-            var validazione = ServiziDiTest.Validazione(contesto);
 
             var persone = contesto.AssegnazioniPersone
                 .Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca)
@@ -409,7 +408,7 @@ namespace PortPlanner.Tests
                 var data = p.AssegnazioneTeam.Data;
                 var chi = $"{p.Dipendente.Utente.Cognome} il {data}";
 
-                var esito = await validazione.Query(new ValutaTurnoQuery
+                var esito = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
                 {
                     DipendenteId = p.DipendenteId,
                     Data = data,

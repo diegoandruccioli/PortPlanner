@@ -561,7 +561,7 @@ namespace PortPlanner.Tests
             await Crea(ambiente);
             await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
 
-            var esito = await ServiziDiTest.Validazione(ambiente.Db).Query(new ValutaTurnoQuery
+            var esito = await ValidazioneService.ValutaTurno(ambiente.Db, new ValutaTurnoQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = DataRichiesta,
@@ -583,7 +583,7 @@ namespace PortPlanner.Tests
             await Crea(ambiente);
             await AggiungiTurnoConfermato(ambiente, Slot.Dalle6Alle12);
 
-            var esito = await ServiziDiTest.Validazione(ambiente.Db).Query(new ValutaTurnoQuery
+            var esito = await ValidazioneService.ValutaTurno(ambiente.Db, new ValutaTurnoQuery
             {
                 DipendenteId = ambiente.Persona.Id,
                 Data = DataRichiesta,

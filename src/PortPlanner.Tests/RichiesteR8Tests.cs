@@ -25,7 +25,7 @@ namespace PortPlanner.Tests
             {
                 DipendenteId = comando.DipendenteId, Data = comando.Data, Slot = comando.Slot, Istante = comando.Istante
             };
-            Assert.Empty((await ServiziDiTest.Validazione(ambiente.Db).Query(validazione)).AvvisiForti);
+            Assert.Empty((await ValidazioneService.ValutaTurno(ambiente.Db, validazione)).AvvisiForti);
             var richiesta = await Crea(ambiente, comando);
 
             switch (condizione)

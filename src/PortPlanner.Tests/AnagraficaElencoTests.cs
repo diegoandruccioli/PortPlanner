@@ -266,7 +266,7 @@ namespace PortPlanner.Tests
             var attesi = new HashSet<TipoAvviso>();
             foreach (var turno in assegnazioni)
             {
-                var esito = await validazione.Query(new ValutaTurnoQuery
+                var esito = await ValidazioneService.ValutaTurno(contesto, new ValutaTurnoQuery
                 {
                     DipendenteId = neri.Id,
                     Data = turno.Data,
@@ -349,7 +349,6 @@ namespace PortPlanner.Tests
             }
             await contesto.SaveChangesAsync();
 
-            var validazione = ServiziDiTest.Validazione(contesto);
             var testiOreSettimanali = turni
                 .SelectMany(t => RegoleContrattuali.ValutaOreERiposi(
                     new DatiContratto { Tipo = TipoContratto.AContratto, OreSettimanali = 38 }, turni, t.Data, t.Slot))
@@ -368,7 +367,7 @@ namespace PortPlanner.Tests
                 .ToList();
             Assert.Single(tipiOreSettimanali);
 
-            var conteggio = await validazione.Query(new ConteggioAvvisiTurniQuery
+            var conteggio = await ValidazioneService.ConteggioAvvisiTurni(contesto, new ConteggioAvvisiTurniQuery
             {
                 DipendenteIds = new List<Guid> { dipendente.Id },
                 Dal = Oggi,

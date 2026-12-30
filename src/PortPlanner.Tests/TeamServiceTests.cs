@@ -247,8 +247,7 @@ namespace PortPlanner.Tests
         }
 
         private static PianificazioneService Pianificazione(PortPlannerDbContext db) =>
-            new(db, ServiziDiTest.Validazione(db), new RichiesteService(db),
-                ServiziDiTest.Assenze(db), ServiziDiTest.Avvisi(db));
+            ServiziDiTest.Pianificazione(db);
 
         private static Team TeamSeed(PortPlannerDbContext context, string nome) => context.Team
             .Include(t => t.Membri)

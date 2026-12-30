@@ -133,7 +133,7 @@ namespace PortPlanner.Services.Richieste
                 selezionate.Reverse();
 
             var assenze = !qry.CapogruppoId.HasValue && selezionate.Count > 0
-                ? await new AssenzeService(_dbContext).Query(new AssenzeDelGiornoQuery { Data = oggi })
+                ? await Assenza.DelGiorno(_dbContext, new AssenzeDelGiornoQuery { Data = oggi })
                 : new List<AssenzaDelGiornoDTO>();
             var sovrapposizioni = new HashSet<(Guid Dipendente, Guid Team, DateOnly Data, Slot Slot)>();
             if (qry.CapogruppoId.HasValue && qry.Stato == StatoRichiesta.InAttesa && selezionate.Count > 0)
@@ -153,7 +153,7 @@ namespace PortPlanner.Services.Richieste
             foreach (var r in selezionate)
             {
                 var avvisi = !qry.CapogruppoId.HasValue && r.Stato == StatoRichiesta.InAttesa && r.DipendenteId is Guid persona
-                    ? await AvvisiService.ValutaVincoli(_validazione, persona, r.Data, r.Slot, qry.Istante)
+                    ? await AvvisiService.ValutaVincoli(_dbContext, persona, r.Data, r.Slot, qry.Istante)
                     : new List<string>();
                 righe.Add(new RigaRichiestaDTO
                 {

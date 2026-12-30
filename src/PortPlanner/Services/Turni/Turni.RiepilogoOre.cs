@@ -36,14 +36,14 @@ namespace PortPlanner.Services.Turni
     {
         public async Task<IReadOnlyList<TurnoRiepilogoOreDTO>> Query(TurniRiepilogoOreQuery qry)
         {
-            var turni = await RiepilogoOre(new[] { qry.DipendenteId }, qry.Dal, qry.Al, qry.Istante);
+            var turni = await RiepilogoOre(_dbContext, new[] { qry.DipendenteId }, qry.Dal, qry.Al, qry.Istante);
             return turni[qry.DipendenteId].ToArray();
         }
 
-        internal async Task<ILookup<Guid, TurnoRiepilogoOreDTO>> RiepilogoOre(
-            IReadOnlyCollection<Guid> dipendenti, DateOnly dal, DateOnly al, DateTimeOffset istante)
+        internal static async Task<ILookup<Guid, TurnoRiepilogoOreDTO>> RiepilogoOre(
+            PortPlannerDbContext db, IReadOnlyCollection<Guid> dipendenti, DateOnly dal, DateOnly al, DateTimeOffset istante)
         {
-            var turni = await _dbContext.AssegnazioniPersone.AsNoTracking()
+            var turni = await db.AssegnazioniPersone.AsNoTracking()
                 .Where(p => dipendenti.Contains(p.DipendenteId) && p.AssegnazioneTeam.Data >= dal && p.AssegnazioneTeam.Data <= al)
                 .OrderBy(p => p.AssegnazioneTeam.Data).ThenBy(p => p.AssegnazioneTeam.Slot).ThenBy(p => p.Id)
                 .Select(p => new

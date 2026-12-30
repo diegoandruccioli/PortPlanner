@@ -41,7 +41,7 @@ namespace PortPlanner.Services.Pianificazione
                 return null;
 
             // Gli stessi avvisi che il supervisore legge nel toast: le richieste in attesa non contano.
-            var motivi = await AvvisiService.ValutaVincoli(_validazione, entra.Id, cmd.Data, cmd.Slot, cmd.Istante);
+            var motivi = await AvvisiService.ValutaVincoli(_dbContext, entra.Id, cmd.Data, cmd.Slot, cmd.Istante);
             if (motivi.Count == 0)
                 return null;
 

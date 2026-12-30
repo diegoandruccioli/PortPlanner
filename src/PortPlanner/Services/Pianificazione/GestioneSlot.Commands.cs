@@ -324,7 +324,7 @@ namespace PortPlanner.Services.Pianificazione
             esito.NomeEntrato = entrato.Utente.NomeCompleto;
             esito.AnomaliaDiRuolo = entrato.AnomaliaDiAssegnazione(ruolo);
 
-            var valutazione = await _validazione.Query(new ValutaTurnoQuery
+            var valutazione = await ValidazioneService.ValutaTurno(_dbContext, new ValutaTurnoQuery
             {
                 DipendenteId = entrato.Id,
                 Data = cmd.Data,

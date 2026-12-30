@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Services.Shared;
 using PortPlanner.Infrastructure;
@@ -157,17 +158,23 @@ namespace PortPlanner.Services.Pianificazione
             if (candidato.Inviata)
                 throw new OperazioneNonConsentitaException($"La richiesta per {candidato.Nome} è già in attesa.");
 
-            var richiesta = await _richieste.Handle(new CreaRichiestaCommand
+            // Il gate serve solo alla creazione: i candidati si leggono fuori.
+            Richiesta richiesta;
+            using (await TeamMutationGate.Shared.EntraAsync())
             {
-                DipendenteId = cmd.DipendenteId,
-                BarcaId = cmd.BarcaId,
-                Data = cmd.Data,
-                Slot = cmd.Slot,
-                Ruolo = cmd.Ruolo,
-                TeamRichiedenteId = turno.TeamId,
-                RichiedenteId = cmd.RichiedenteId,
-                Istante = cmd.Istante
-            });
+                (richiesta, _) = await Richiesta.Crea(_dbContext, new CreaRichiestaCommand
+                {
+                    DipendenteId = cmd.DipendenteId,
+                    BarcaId = cmd.BarcaId,
+                    Data = cmd.Data,
+                    Slot = cmd.Slot,
+                    Ruolo = cmd.Ruolo,
+                    TeamRichiedenteId = turno.TeamId,
+                    RichiedenteId = cmd.RichiedenteId,
+                    Istante = cmd.Istante
+                });
+                await _dbContext.SaveChangesAsync();
+            }
 
             var destinatario = await _dbContext.Utenti
                 .Include(u => u.Dipendente).ThenInclude(d => d.Team)

@@ -32,8 +32,7 @@ namespace PortPlanner.Tests
         private async Task<EsitoPersonaDTO> Esegui(Func<PianificazioneService, Task<EsitoPersonaDTO>> comando)
         {
             using var contesto = ContestoDiTest.Apri(_opzioni);
-            return await comando(new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto), new RichiesteService(contesto),
-                ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto)));
+            return await comando(ServiziDiTest.Pianificazione(contesto));
         }
 
         private T Leggi<T>(Func<PortPlannerDbContext, T> query)
@@ -874,8 +873,7 @@ namespace PortPlanner.Tests
             guasto.Attivo = true;
             await using (var contesto = ContestoDiTest.Apri(opzioni))
             {
-                var servizio = new PianificazioneService(contesto, ServiziDiTest.Validazione(contesto),
-                    new RichiesteService(contesto), ServiziDiTest.Assenze(contesto), ServiziDiTest.Avvisi(contesto));
+                var servizio = ServiziDiTest.Pianificazione(contesto);
                 await Assert.ThrowsAsync<DbUpdateException>(() => servizio.Handle(new SostituisciPersonaCommand
                 {
                     BarcaId = barcaId, Data = data, Slot = slot, TeamAttualeId = team3Id,
