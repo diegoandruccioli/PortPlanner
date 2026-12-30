@@ -61,13 +61,7 @@ public partial class SharedService
 Il prefisso `_` nel nome del file tiene `_SharedService.cs` in cima alla cartella. Registrazione: `container.AddScoped<SharedService>();` in `Container.cs`.
 
 **Da noi.**
-- Oggi alcuni servizi si costruiscono a vicenda, con parametri opzionali e `new` nascosti:
-  ```csharp
-  public TeamService(PortPlannerDbContext dbContext, AssenzeService assenze = null,
-      TurniService turni = null)
-  { _assenze = assenze ?? new AssenzeService(dbContext); ... }
-  ```
-- Dopo:
+- Ogni servizio riceve solo il `DbContext`: niente altri servizi, parametri opzionali o `new` nascosti.
   ```csharp
   public partial class TeamService
   {
@@ -75,12 +69,12 @@ Il prefisso `_` nel nome del file tiene `_SharedService.cs` in cima alla cartell
       public TeamService(PortPlannerDbContext dbContext) { _dbContext = dbContext; }
   }
   ```
-- Una query che oggi chiede a un altro servizio si scrive inline sul `DbContext`:
+- **Lettura che serve a più servizi** (assenze del giorno, riepilogo ore, valutazione di un turno): `internal static` accanto all'entità (`Assenza.DelGiorno`) o, se non ce n'è una chiara, nel servizio che la possiede (`ValidazioneService.ValutaTurno`, `TurniService.RiepilogoOre`). Riceve il `DbContext` del chiamante; la query pubblica la richiama, così la regola sta in un posto solo.
   ```csharp
-  var assenti = await _dbContext.Assenze
-      .Where(a => a.Stato == StatoAssenza.Approvata && a.DipendenteId == id && a.Dal <= fine && a.Al >= inizio)
-      .ToListAsync();
+  public Task<RiepilogoOreDTO> Query(RiepilogoOreQuery qry) => RiepilogoOre(_dbContext, qry);
+  internal static async Task<RiepilogoOreDTO> RiepilogoOre(PortPlannerDbContext db, RiepilogoOreQuery qry) { ... }
   ```
+- **Il gate (`TeamMutationGate`) lo acquisisce il chiamante, mai la funzione statica**: il semaforo non è rientrante. `Richiesta.Crea` controlla e aggiunge; gate e `SaveChanges` stanno in `RichiesteService` e in `PianificazioneService`.
 - **Logica condivisa tra servizi** (per esempio scollegare le richieste da un'assegnazione): una **funzione statica accanto all'entità**, come `User.IsMatchWithPassword` nel template. Riceve il `DbContext` del chiamante e non fa `SaveChanges`: lo fa il servizio, una volta.
   ```csharp
   // Services/Richieste/Richiesta.cs
