@@ -27,26 +27,6 @@ namespace PortPlanner.Services.Pianificazione
         public List<Guid> NotificaIds { get; set; } = new();
     }
 
-    // Per la conferma 106: l'effetto sulle ore prima di segnare.
-    public class NonSvoltoAnteprimaQuery
-    {
-        public Guid AssegnazionePersonaId { get; set; }
-        public DateTimeOffset Istante { get; set; }
-    }
-
-    public class NonSvoltoAnteprimaDTO
-    {
-        public string NomeDipendente { get; set; }
-        public DateOnly Data { get; set; }
-        public Slot Slot { get; set; }
-        public string Barca { get; set; }
-        public string Sito { get; set; }
-        public int OreSettimanaPrima { get; set; }
-        public int OreSettimanaDopo { get; set; }
-        public int OreMesePrima { get; set; }
-        public int OreMeseDopo { get; set; }
-    }
-
     public class EsitoNonSvoltoDTO
     {
         public Guid AssegnazionePersonaId { get; set; }
@@ -58,29 +38,6 @@ namespace PortPlanner.Services.Pianificazione
 
     public partial class PianificazioneService
     {
-        public async Task<NonSvoltoAnteprimaDTO> Query(NonSvoltoAnteprimaQuery qry)
-        {
-            var turno = await CaricaTurnoPersona(qry.AssegnazionePersonaId, tracking: false);
-            VerificaSegnabile(turno, qry.Istante);
-
-            var ore = await ValidazioneService.RiepilogoOre(_dbContext, new RiepilogoOreQuery
-            {
-                DipendenteId = turno.DipendenteId, Data = turno.AssegnazioneTeam.Data, Istante = qry.Istante
-            });
-            return new NonSvoltoAnteprimaDTO
-            {
-                NomeDipendente = turno.Dipendente.Utente.NomeCompleto,
-                Data = turno.AssegnazioneTeam.Data,
-                Slot = turno.AssegnazioneTeam.Slot,
-                Barca = turno.AssegnazioneTeam.Barca.Nome,
-                Sito = turno.AssegnazioneTeam.Barca.Sito.Nome,
-                OreSettimanaPrima = ore.OreSettimana,
-                OreSettimanaDopo = Math.Max(0, ore.OreSettimana - SlotExtensions.OreDiUnoSlot),
-                OreMesePrima = ore.OreMese,
-                OreMeseDopo = Math.Max(0, ore.OreMese - SlotExtensions.OreDiUnoSlot)
-            };
-        }
-
         // Si può segnare solo un turno già iniziato (passato o in corso); un turno futuro è ancora «previsto».
         public async Task<EsitoNonSvoltoDTO> Handle(SegnaNonSvoltoCommand cmd)
         {
@@ -118,26 +75,6 @@ namespace PortPlanner.Services.Pianificazione
                 NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente, notifica.DipendenteId, notifica.Id);
             await Salva(assegnazione);
             return esito;
-        }
-
-        private async Task<AssegnazionePersona> CaricaTurnoPersona(Guid assegnazionePersonaId, bool tracking)
-        {
-            var query = _dbContext.AssegnazioniPersone
-                .Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca).ThenInclude(b => b.Sito)
-                .Include(p => p.Dipendente).ThenInclude(d => d.Utente)
-                .Where(p => p.Id == assegnazionePersonaId);
-            var turno = await (tracking ? query : query.AsNoTracking()).SingleOrDefaultAsync();
-            return turno ?? throw new OperazioneNonConsentitaException("Il turno non esiste più: ricarica la pagina.");
-        }
-
-        private static void VerificaSegnabile(AssegnazionePersona turno, DateTimeOffset istante)
-        {
-            if (turno.NonSvolto)
-                throw new OperazioneNonConsentitaException("Il turno è già segnato come non svolto.");
-
-            var assegnazione = turno.AssegnazioneTeam;
-            if (RichiesteTempo.InizioSlot(assegnazione.Data, assegnazione.Slot) > istante)
-                throw new OperazioneNonConsentitaException("Il turno non è ancora iniziato: si può segnare come non svolto solo dopo l'inizio.");
         }
 
         private static EsitoNonSvoltoDTO EsitoDi(AssegnazionePersona turno) => new()
