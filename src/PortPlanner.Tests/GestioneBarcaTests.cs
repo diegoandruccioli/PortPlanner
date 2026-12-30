@@ -94,7 +94,9 @@ namespace PortPlanner.Tests
 
         private Task<bool> Annulla(EsitoGestioneBarcaDTO esito, DateTimeOffset? istante = null) => Esegui(async s =>
         {
-            await s.Handle(esito.Annulla, Oggi, istante ?? Ora);
+            esito.Annulla.Oggi = Oggi;
+            esito.Annulla.Istante = istante ?? Ora;
+            await s.Handle(esito.Annulla);
             return true;
         });
 
@@ -339,7 +341,9 @@ namespace PortPlanner.Tests
             var letta = ingressi.First();
             letta.Letto = true;
             await db.SaveChangesAsync();
-            var eventi = await Esegui(s => s.Handle(esito.Annulla, Oggi, istante.AddMinutes(1)));
+            esito.Annulla.Oggi = Oggi;
+            esito.Annulla.Istante = istante.AddMinutes(1);
+            var eventi = await Esegui(s => s.Handle(esito.Annulla));
             Assert.Equal(persone.Count, eventi.Count);
             Assert.Equal(letta.Id, Assert.Single(db.Notifiche.Where(n => n.BarcaTurnoId == _barca)).Id);
             var correzione = Assert.Single(db.Notifiche.Where(n => n.Tipo == TipoNotifica.TurnoRimosso));

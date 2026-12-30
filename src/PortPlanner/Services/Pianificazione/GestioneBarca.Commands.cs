@@ -45,11 +45,11 @@ namespace PortPlanner.Services.Pianificazione
         public string Team { get; set; }
         public int Avvisati { get; set; }
         public bool Aggiunto { get; set; }
-        public AnnullaGestioneBarcaDTO Annulla { get; set; }
+        public AnnullaGestioneBarcaCommand Annulla { get; set; }
         public Dictionary<Guid, List<Guid>> NotifichePerDipendente { get; set; } = new();
     }
 
-    public class AnnullaGestioneBarcaDTO
+    public class AnnullaGestioneBarcaCommand
     {
         public Guid BarcaId { get; set; }
         public string Versione { get; set; }
@@ -59,6 +59,10 @@ namespace PortPlanner.Services.Pianificazione
         public IReadOnlyList<Guid> Avvisi { get; set; }
         public Guid? TeamId { get; set; }
         public Guid? CapogruppoId { get; set; }
+
+        // Scritti al momento dell'annulla, non quando si registra il gettone.
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
     }
 
     public class SlotBarcaPrecedenteDTO
@@ -151,7 +155,7 @@ namespace PortPlanner.Services.Pianificazione
                 Team = piano.NuovoTeam?.Nome ?? piano.Anteprima.Team,
                 Avvisati = avvisi.Count,
                 Aggiunto = false,
-                Annulla = new AnnullaGestioneBarcaDTO
+                Annulla = new AnnullaGestioneBarcaCommand
                 {
                     BarcaId = barca.Id,
                     Versione = versione,
@@ -225,7 +229,7 @@ namespace PortPlanner.Services.Pianificazione
                 Team = barca.Gestione.TeamGestore.Nome,
                 Avvisati = 0,
                 Aggiunto = turno == null,
-                Annulla = new AnnullaGestioneBarcaDTO
+                Annulla = new AnnullaGestioneBarcaCommand
                 {
                     BarcaId = barca.Id,
                     Versione = versione,
@@ -239,7 +243,7 @@ namespace PortPlanner.Services.Pianificazione
             };
         }
 
-        public async Task<Dictionary<Guid, List<Guid>>> Handle(AnnullaGestioneBarcaDTO cmd, DateOnly oggi, DateTimeOffset istante)
+        public async Task<Dictionary<Guid, List<Guid>>> Handle(AnnullaGestioneBarcaCommand cmd)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var stato = await CaricaStatoBarca(cmd.BarcaId, traccia: true);
@@ -255,8 +259,8 @@ namespace PortPlanner.Services.Pianificazione
             {
                 // Il cambio di gestione può aver tolto scelte anche nello storico della permanenza.
                 if (!cmd.RipristinaGestore)
-                    VerificaGiorno(barca, precedente.Data, oggi);
-                if (cmd.TeamId.HasValue && RichiesteTempo.InizioSlot(precedente.Data, precedente.Slot) <= istante)
+                    VerificaGiorno(barca, precedente.Data, cmd.Oggi);
+                if (cmd.TeamId.HasValue && RichiesteTempo.InizioSlot(precedente.Data, precedente.Slot) <= cmd.Istante)
                     throw new OperazioneNonConsentitaException("Lo slot è già iniziato.");
                 if (precedente.Turno != null)
                     await VerificaRipristinoTurno(barca.Id, precedente);
@@ -264,7 +268,7 @@ namespace PortPlanner.Services.Pianificazione
 
             foreach (var precedente in cmd.Slot)
             {
-                var slot = Comando(barca.Id, precedente.Data, precedente.Slot, oggi, istante);
+                var slot = Comando(barca.Id, precedente.Data, precedente.Slot, cmd.Oggi, cmd.Istante);
                 if (precedente.Bloccato is bool prima)
                     ImpostaBlocco(barca.Id, slot.Data, slot.Slot,
                         barca.SlotNonLavorativi.SingleOrDefault(b => b.Data == slot.Data && b.Slot == slot.Slot), prima);
@@ -275,7 +279,7 @@ namespace PortPlanner.Services.Pianificazione
                     ?? attuale?.Persone.Select(p => p.DipendenteId).ToList() ?? new List<Guid>();
                 notificheModificate.AddRange(await NotificheService.PreparaAnnullamentoTurni(
                     _dbContext, precedente.NotificaIds?.ToList(), destinatari,
-                    precedente.Data, precedente.Slot, barca.Nome, barca.Sito.Nome, istante));
+                    precedente.Data, precedente.Slot, barca.Nome, barca.Sito.Nome, cmd.Istante));
                 if (!precedente.RipristinaTurno)
                     continue;
                 if (!StessoTurno(attuale, precedente.Turno))
@@ -286,7 +290,7 @@ namespace PortPlanner.Services.Pianificazione
                     if (turno != null && precedente.Richieste.Count > 0)
                         await Richiesta.RipristinaPerSlot(_dbContext, new RipristinaRichiesteSlotCommand
                         {
-                            RichiestaIds = precedente.Richieste.ToList(), Istante = istante
+                            RichiestaIds = precedente.Richieste.ToList(), Istante = cmd.Istante
                         }, turno);
                 }
             }

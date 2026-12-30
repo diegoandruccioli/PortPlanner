@@ -52,13 +52,15 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         public virtual Task<IActionResult> Annulla([FromBody] string gettone)
         {
-            if (_annulla.Prendi(gettone, UtenteId) is not AnnullaGestioneBarcaDTO { TeamId: null } comando)
+            if (_annulla.Prendi(gettone, UtenteId) is not AnnullaGestioneBarcaCommand { TeamId: null } comando)
                 return Task.FromResult<IActionResult>(BadRequest(new { errore = "Non è più possibile annullare." }));
 
             return Esegui(async () =>
             {
                 var istante = Orologio.Adesso;
-                var notifiche = await _pianificazione.Handle(comando, Orologio.OggiAl(istante), istante);
+                comando.Oggi = Orologio.OggiAl(istante);
+                comando.Istante = istante;
+                var notifiche = await _pianificazione.Handle(comando);
                 await PubblicaNotificheCambiate(notifiche);
                 return new { };
             });
