@@ -24,7 +24,7 @@ namespace PortPlanner.Tests
         }
 
         private static AnagraficaService Anagrafica(PortPlannerDbContext db) =>
-            new(db, ServiziDiTest.Validazione(db));
+            ServiziDiTest.Anagrafica(db);
 
         private static DatiLavoratore Dati(TipoContratto tipo) => new()
         {

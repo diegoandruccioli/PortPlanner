@@ -182,12 +182,14 @@ namespace PortPlanner.Services.Validazione
     {
         // Gli avvisi causati dal turno indicato, nessuno se il turno va bene. Serve sia per i candidati
         // (la persona non è ancora nello slot) sia per i turni già assegnati (la persona c'è già).
-        public async Task<ValutaTurnoDTO> Query(ValutaTurnoQuery qry)
+        public Task<ValutaTurnoDTO> Query(ValutaTurnoQuery qry) => ValutaTurno(_dbContext, qry);
+
+        internal static async Task<ValutaTurnoDTO> ValutaTurno(PortPlannerDbContext db, ValutaTurnoQuery qry)
         {
-            var contratto = await Contratto(qry.DipendenteId);
-            var turni = await TurniAssegnati(qry.DipendenteId);
-            var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
-            var disponibili = (await GiorniDisponibili(new List<Guid> { qry.DipendenteId }))
+            var contratto = await Contratto(db, qry.DipendenteId);
+            var turni = await TurniAssegnati(db, qry.DipendenteId);
+            var inAttesa = await TurniInAttesa(db, qry.DipendenteId, qry.Istante);
+            var disponibili = (await GiorniDisponibili(db, new List<Guid> { qry.DipendenteId }))
                 .GetValueOrDefault(qry.DipendenteId);
             var avvisi = TuttiGliAvvisi(contratto, turni, qry.Data, qry.Slot, disponibili);
             var turniConRichieste = turni
@@ -216,21 +218,23 @@ namespace PortPlanner.Services.Validazione
             {
                 Avvisi = avvisi,
                 AvvisiConRichieste = avvisiConRichieste,
-                AvvisiForti = RegoleContrattuali.ValutaValidita(await Validita(qry.DipendenteId, qry.Data), qry.Data,
+                AvvisiForti = RegoleContrattuali.ValutaValidita(await Validita(db, qry.DipendenteId, qry.Data), qry.Data,
                     turnoAssegnato: false)
             };
         }
 
         // Valuta gli avvisi di più lavoratori caricando contratti e turni una sola volta per l'elenco.
-        public async Task<List<ConteggioAvvisiTurniDTO>> Query(ConteggioAvvisiTurniQuery qry)
+        public Task<List<ConteggioAvvisiTurniDTO>> Query(ConteggioAvvisiTurniQuery qry) => ConteggioAvvisiTurni(_dbContext, qry);
+
+        internal static async Task<List<ConteggioAvvisiTurniDTO>> ConteggioAvvisiTurni(PortPlannerDbContext db, ConteggioAvvisiTurniQuery qry)
         {
             var ids = qry.DipendenteIds.Distinct().ToList();
             if (ids.Count == 0)
                 return new List<ConteggioAvvisiTurniDTO>();
 
-            var contratti = await Contratti(ids);
-            var turniPerDipendente = await TurniAssegnati(ids);
-            var disponibili = await GiorniDisponibiliDeiChiamati(contratti);
+            var contratti = await Contratti(db, ids);
+            var turniPerDipendente = await TurniAssegnati(db, ids);
+            var disponibili = await GiorniDisponibiliDeiChiamati(db, contratti);
 
             return ids.Select(id =>
             {
@@ -251,9 +255,11 @@ namespace PortPlanner.Services.Validazione
         }
 
         // Solo i turni con almeno un avviso. Contratti e turni si leggono una volta per tutte le persone.
-        public async Task<List<AvvisiTurnoPersonaDTO>> Query(AvvisiTurniQuery qry)
+        public Task<List<AvvisiTurnoPersonaDTO>> Query(AvvisiTurniQuery qry) => AvvisiTurni(_dbContext, qry);
+
+        internal static async Task<List<AvvisiTurnoPersonaDTO>> AvvisiTurni(PortPlannerDbContext db, AvvisiTurniQuery qry)
         {
-            var persone = _dbContext.AssegnazioniPersone.AsNoTracking()
+            var persone = db.AssegnazioniPersone.AsNoTracking()
                 .Where(p => p.NonSvolto == false
                     && p.AssegnazioneTeam.Data >= qry.Dal && p.AssegnazioneTeam.Data <= qry.Al);
             if (qry.AssegnazioneTeamId is Guid assegnazione)
@@ -264,10 +270,10 @@ namespace PortPlanner.Services.Validazione
                 .Distinct()
                 .ToListAsync();
 
-            var contratti = await Contratti(ids);
-            var turniPerDipendente = await TurniAssegnati(ids);
-            var disponibili = await GiorniDisponibiliDeiChiamati(contratti);
-            var validita = await Validita(ids, qry.Dal, qry.Al);
+            var contratti = await Contratti(db, ids);
+            var turniPerDipendente = await TurniAssegnati(db, ids);
+            var disponibili = await GiorniDisponibiliDeiChiamati(db, contratti);
+            var validita = await Validita(db, ids, qry.Dal, qry.Al);
 
             // Gli avvisi forti vengono prima: il turno è già assegnato, quindi un'assenza lo lascia scoperto.
             return turniPerDipendente
@@ -289,9 +295,9 @@ namespace PortPlanner.Services.Validazione
 
         public async Task<RiepilogoVincoliDTO> Query(RiepilogoVincoliQuery qry)
         {
-            var contratto = await Contratto(qry.DipendenteId);
-            var turni = await TurniAssegnati(qry.DipendenteId);
-            var disponibili = (await GiorniDisponibili(new List<Guid> { qry.DipendenteId }))
+            var contratto = await Contratto(_dbContext, qry.DipendenteId);
+            var turni = await TurniAssegnati(_dbContext, qry.DipendenteId);
+            var disponibili = (await GiorniDisponibili(_dbContext, new List<Guid> { qry.DipendenteId }))
                 .GetValueOrDefault(qry.DipendenteId);
             var lunedi = qry.Data.InizioSettimana();
             var domenica = lunedi.FineSettimana();
@@ -337,18 +343,20 @@ namespace PortPlanner.Services.Validazione
                     righe.Single(r => r.Tipo == TipoAvviso.LavoroNotturno).Stato = StatoVincolo.NonApplicabile;
             }
 
-            var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
+            var inAttesa = await TurniInAttesa(_dbContext, qry.DipendenteId, qry.Istante);
             foreach (var riga in righe)
                 Descrivi(riga, contratto, turni, inAttesa, qry.Data, disponibili);
 
             return new RiepilogoVincoliDTO { InizioSettimana = lunedi, FineSettimana = domenica, Righe = righe, AChiamata = !aContratto };
         }
 
-        public async Task<RiepilogoOreDTO> Query(RiepilogoOreQuery qry)
+        public Task<RiepilogoOreDTO> Query(RiepilogoOreQuery qry) => RiepilogoOre(_dbContext, qry);
+
+        internal static async Task<RiepilogoOreDTO> RiepilogoOre(PortPlannerDbContext db, RiepilogoOreQuery qry)
         {
-            var contratto = await Contratto(qry.DipendenteId);
-            var turni = await TurniAssegnati(qry.DipendenteId);
-            var inAttesa = await TurniInAttesa(qry.DipendenteId, qry.Istante);
+            var contratto = await Contratto(db, qry.DipendenteId);
+            var turni = await TurniAssegnati(db, qry.DipendenteId);
+            var inAttesa = await TurniInAttesa(db, qry.DipendenteId, qry.Istante);
             var aContratto = contratto.Tipo == TipoContratto.AContratto;
 
             var perMese = new int[12];
@@ -393,19 +401,23 @@ namespace PortPlanner.Services.Validazione
         }
 
         // Restituisce il totale annuo registrato dal contratto prima della data indicata.
-        public async Task<int> Query(StraordinariPrimaDiQuery qry)
+        public Task<int> Query(StraordinariPrimaDiQuery qry) => StraordinariPrimaDi(_dbContext, qry);
+
+        internal static async Task<int> StraordinariPrimaDi(PortPlannerDbContext db, StraordinariPrimaDiQuery qry)
         {
-            var contratto = await Contratto(qry.DipendenteId);
-            var turni = await TurniAssegnati(qry.DipendenteId);
+            var contratto = await Contratto(db, qry.DipendenteId);
+            var turni = await TurniAssegnati(db, qry.DipendenteId);
             var precedenti = turni.Where(t => t.Data < qry.Prima).ToList();
             // Il periodo salvato impedisce di ricalcolare anche i turni del contratto precedente.
             return RegoleContrattuali.StraordinariNellAnno(contratto, precedenti, qry.Anno);
         }
 
         // Elenca i soli turni futuri con almeno un avviso rispetto al contratto ipotetico.
-        public async Task<List<TurnoConAvvisoDTO>> Query(AvvisiTurniFuturiQuery qry)
+        public Task<List<TurnoConAvvisoDTO>> Query(AvvisiTurniFuturiQuery qry) => AvvisiTurniFuturi(_dbContext, qry);
+
+        internal static async Task<List<TurnoConAvvisoDTO>> AvvisiTurniFuturi(PortPlannerDbContext db, AvvisiTurniFuturiQuery qry)
         {
-            var turni = await _dbContext.AssegnazioniPersone.AsNoTracking()
+            var turni = await db.AssegnazioniPersone.AsNoTracking()
                 .Where(p => p.DipendenteId == qry.DipendenteId && p.NonSvolto == false)
                 .Select(p => new { p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
                 .ToListAsync();
@@ -528,8 +540,8 @@ namespace PortPlanner.Services.Validazione
             return avvisi;
         }
 
-        private Task<DatiContratto> Contratto(Guid dipendenteId) =>
-            _dbContext.Dipendenti
+        private static Task<DatiContratto> Contratto(PortPlannerDbContext db, Guid dipendenteId) =>
+            db.Dipendenti
                 .Where(d => d.Id == dipendenteId)
                 .Select(d => new DatiContratto
                 {
@@ -541,8 +553,8 @@ namespace PortPlanner.Services.Validazione
                 })
                 .SingleAsync();
 
-        private Task<Dictionary<Guid, DatiContratto>> Contratti(List<Guid> ids) =>
-            _dbContext.Dipendenti.AsNoTracking()
+        private static Task<Dictionary<Guid, DatiContratto>> Contratti(PortPlannerDbContext db, List<Guid> ids) =>
+            db.Dipendenti.AsNoTracking()
                 .Where(d => ids.Contains(d.Id))
                 .Select(d => new
                 {
@@ -559,8 +571,8 @@ namespace PortPlanner.Services.Validazione
                 .ToDictionaryAsync(d => d.Id, d => d.Dati);
 
         // Come per una persona sola, ma con una sola lettura. Chi non ha turni non compare.
-        private async Task<Dictionary<Guid, List<(DateOnly Data, Slot Slot)>>> TurniAssegnati(List<Guid> ids) =>
-            (await _dbContext.AssegnazioniPersone.AsNoTracking()
+        private static async Task<Dictionary<Guid, List<(DateOnly Data, Slot Slot)>>> TurniAssegnati(PortPlannerDbContext db, List<Guid> ids) =>
+            (await db.AssegnazioniPersone.AsNoTracking()
                 .Where(p => ids.Contains(p.DipendenteId) && p.NonSvolto == false)
                 .Select(p => new { p.DipendenteId, p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
                 .ToListAsync())
@@ -569,8 +581,8 @@ namespace PortPlanner.Services.Validazione
 
         // Si guardano i turni su ogni sito e ogni team, perché il vincolo è sulla persona (D22).
         // Si caricano tutti: un blocco può estendersi su più giorni e una finestra fissa lo taglierebbe.
-        private async Task<List<(DateOnly Data, Slot Slot)>> TurniAssegnati(Guid dipendenteId) =>
-            (await _dbContext.AssegnazioniPersone
+        private static async Task<List<(DateOnly Data, Slot Slot)>> TurniAssegnati(PortPlannerDbContext db, Guid dipendenteId) =>
+            (await db.AssegnazioniPersone
                 .Where(p => p.DipendenteId == dipendenteId && p.NonSvolto == false)
                 .Select(p => new { p.AssegnazioneTeam.Data, p.AssegnazioneTeam.Slot })
                 .ToListAsync())
@@ -578,9 +590,9 @@ namespace PortPlanner.Services.Validazione
             .Distinct()
             .ToList();
 
-        private async Task<List<(DateOnly Data, Slot Slot)>> TurniInAttesa(Guid dipendenteId, DateTimeOffset istante)
+        private static async Task<List<(DateOnly Data, Slot Slot)>> TurniInAttesa(PortPlannerDbContext db, Guid dipendenteId, DateTimeOffset istante)
         {
-            var richieste = await _dbContext.Richieste
+            var richieste = await db.Richieste
                 .Where(r => r.DipendenteId == dipendenteId && r.Stato == StatoRichiesta.InAttesa)
                 .Select(r => new { r.Data, r.Slot })
                 .ToListAsync();

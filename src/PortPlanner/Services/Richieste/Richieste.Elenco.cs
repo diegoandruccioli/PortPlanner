@@ -153,7 +153,7 @@ namespace PortPlanner.Services.Richieste
             foreach (var r in selezionate)
             {
                 var avvisi = !qry.CapogruppoId.HasValue && r.Stato == StatoRichiesta.InAttesa && r.DipendenteId is Guid persona
-                    ? await AvvisiService.ValutaVincoli(_validazione, persona, r.Data, r.Slot, qry.Istante)
+                    ? await AvvisiService.ValutaVincoli(_dbContext, persona, r.Data, r.Slot, qry.Istante)
                     : new List<string>();
                 righe.Add(new RigaRichiestaDTO
                 {

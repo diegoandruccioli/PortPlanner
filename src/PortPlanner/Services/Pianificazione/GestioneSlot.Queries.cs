@@ -273,7 +273,7 @@ namespace PortPlanner.Services.Pianificazione
 
         private async Task Valuta(CandidatoDTO candidato, Dipendente dipendente, CandidatiSlotQuery qry)
         {
-            var esito = await _validazione.Query(new ValutaTurnoQuery
+            var esito = await ValidazioneService.ValutaTurno(_dbContext, new ValutaTurnoQuery
             {
                 DipendenteId = dipendente.Id,
                 Data = qry.Data,
@@ -288,7 +288,7 @@ namespace PortPlanner.Services.Pianificazione
             candidato.Avvisi = esito.Avvisi.Select(a => a.Testo).ToList();
             candidato.AvvisiConRichieste = esito.AvvisiConRichieste.Select(a => a.Testo).ToList();
 
-            var ore = await _validazione.Query(new RiepilogoOreQuery
+            var ore = await ValidazioneService.RiepilogoOre(_dbContext, new RiepilogoOreQuery
             {
                 DipendenteId = dipendente.Id,
                 Data = qry.Data,

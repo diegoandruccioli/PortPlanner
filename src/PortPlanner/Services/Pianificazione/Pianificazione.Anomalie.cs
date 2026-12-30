@@ -28,7 +28,7 @@ namespace PortPlanner.Services.Pianificazione
         // I vincoli contrattuali dei turni confermati di un periodo, per persona, giorno e slot.
         private async Task<Dictionary<(Guid, DateOnly, Slot), List<AvvisoContrattualeDTO>>> Vincoli(
             DateOnly da, DateOnly a, Guid? assegnazioneId = null) =>
-            (await _validazione.Query(new AvvisiTurniQuery { Dal = da, Al = a, AssegnazioneTeamId = assegnazioneId }))
+            (await ValidazioneService.AvvisiTurni(_dbContext, new AvvisiTurniQuery { Dal = da, Al = a, AssegnazioneTeamId = assegnazioneId }))
                 .ToDictionary(x => (x.DipendenteId, x.Data, x.Slot), x => x.Avvisi);
 
         // Le anomalie delle persone del turno, ciascuna seguita dai suoi avvisi di ValidazioneService.

@@ -17,7 +17,7 @@ namespace PortPlanner.Tests
     internal static class ServiziDiTest
     {
         public static AnagraficaService Anagrafica(PortPlannerDbContext db) =>
-            new(db, new ValidazioneService(db));
+            new(db);
 
         public static AssenzeService Assenze(PortPlannerDbContext db) => new(db);
 
@@ -29,10 +29,10 @@ namespace PortPlanner.Tests
         public static NotificheService Notifiche(PortPlannerDbContext db) => new(db);
 
         public static PianificazioneService Pianificazione(PortPlannerDbContext db) =>
-            new(db, new ValidazioneService(db));
+            new(db);
 
         public static ProfiloService Profilo(PortPlannerDbContext db) =>
-            new(db, new ValidazioneService(db));
+            new(db);
 
         public static RichiesteService Richieste(PortPlannerDbContext db) => new(db);
 

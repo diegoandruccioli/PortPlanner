@@ -110,7 +110,7 @@ namespace PortPlanner.Services.Anagrafica
                 Tipo = nuovoTipo,
                 OreSettimanali = nuovoTipo == TipoContratto.AContratto ? 36 : null
             };
-            var turniAnteprima = await _validazione.Query(new AvvisiTurniFuturiQuery
+            var turniAnteprima = await ValidazioneService.AvvisiTurniFuturi(_dbContext, new AvvisiTurniFuturiQuery
             {
                 DipendenteId = d.Id,
                 Contratto = contrattoIpotetico,
@@ -171,7 +171,7 @@ namespace PortPlanner.Services.Anagrafica
                 Tipo = cmd.NuovoTipo,
                 OreSettimanali = cmd.NuovoTipo == TipoContratto.AContratto ? cmd.OreSettimanali : null
             };
-            var turniAnteprima = await _validazione.Query(new AvvisiTurniFuturiQuery
+            var turniAnteprima = await ValidazioneService.AvvisiTurniFuturi(_dbContext, new AvvisiTurniFuturiQuery
             {
                 DipendenteId = d.Id,
                 Contratto = contrattoIpotetico,
@@ -220,7 +220,7 @@ namespace PortPlanner.Services.Anagrafica
 
             if (d.TipoContratto == TipoContratto.AContratto)
             {
-                d.StraordinariPregressi = await _validazione.Query(new StraordinariPrimaDiQuery
+                d.StraordinariPregressi = await ValidazioneService.StraordinariPrimaDi(_dbContext, new StraordinariPrimaDiQuery
                 {
                     DipendenteId = d.Id,
                     Anno = cmd.Oggi.Year,

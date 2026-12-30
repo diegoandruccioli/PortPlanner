@@ -19,8 +19,8 @@ namespace PortPlanner.Services.Validazione
             var ids = await _dbContext.Dipendenti.AsNoTracking()
                 .Where(d => d.TipoContratto == TipoContratto.AContratto)
                 .Select(d => d.Id).ToListAsync();
-            var contratti = await Contratti(ids);
-            var turni = await TurniAssegnati(ids);
+            var contratti = await Contratti(_dbContext, ids);
+            var turni = await TurniAssegnati(_dbContext, ids);
             return contratti.Where(c => RiepilogoOreDTO.SuperaSoglia(
                     RegoleContrattuali.StraordinariNellAnno(c.Value, turni.GetValueOrDefault(c.Key) ?? new(), qry.Anno),
                     RegoleContrattuali.LimiteStraordinari(c.Value.OreSettimanali.Value)))

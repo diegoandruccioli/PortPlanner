@@ -13,8 +13,8 @@ namespace PortPlanner.Services.Validazione
     {
         // I giorni in cui la persona ha dichiarato di essere disponibile. Chi non ha righe, o le ha spente,
         // non compare con quel giorno.
-        private async Task<Dictionary<Guid, HashSet<DateOnly>>> GiorniDisponibili(List<Guid> ids) =>
-            (await _dbContext.DisponibilitaGiorni.AsNoTracking()
+        private static async Task<Dictionary<Guid, HashSet<DateOnly>>> GiorniDisponibili(PortPlannerDbContext db, List<Guid> ids) =>
+            (await db.DisponibilitaGiorni.AsNoTracking()
                 .Where(d => ids.Contains(d.DipendenteId) && d.Disponibile)
                 .Select(d => new { d.DipendenteId, d.Data })
                 .ToListAsync())
@@ -22,19 +22,19 @@ namespace PortPlanner.Services.Validazione
             .ToDictionary(g => g.Key, g => g.Select(d => d.Data).ToHashSet());
 
         // Solo per i chiamati serve la disponibilità: per gli altri si salta la lettura.
-        private async Task<Dictionary<Guid, HashSet<DateOnly>>> GiorniDisponibiliDeiChiamati(
+        private static async Task<Dictionary<Guid, HashSet<DateOnly>>> GiorniDisponibiliDeiChiamati(PortPlannerDbContext db,
             Dictionary<Guid, DatiContratto> contratti) =>
-            await GiorniDisponibili(contratti.Where(c => c.Value.Tipo == TipoContratto.AChiamata).Select(c => c.Key).ToList());
+            await GiorniDisponibili(db, contratti.Where(c => c.Value.Tipo == TipoContratto.AChiamata).Select(c => c.Key).ToList());
 
         // Periodo del contratto e assenze approvate che toccano il periodo indicato.
-        private async Task<Dictionary<Guid, ValiditaPersona>> Validita(List<Guid> ids, DateOnly dal, DateOnly al)
+        private static async Task<Dictionary<Guid, ValiditaPersona>> Validita(PortPlannerDbContext db, List<Guid> ids, DateOnly dal, DateOnly al)
         {
-            var contratti = await _dbContext.Dipendenti.AsNoTracking()
+            var contratti = await db.Dipendenti.AsNoTracking()
                 .Where(d => ids.Contains(d.Id))
                 .Select(d => new { d.Id, d.DataInizioContratto, d.DataFineContratto })
                 .ToListAsync();
 
-            var assenze = (await _dbContext.Assenze.AsNoTracking()
+            var assenze = (await db.Assenze.AsNoTracking()
                     .Where(a => ids.Contains(a.DipendenteId) && a.Stato == StatoAssenza.Approvata
                         && a.Dal <= al && a.Al >= dal)
                     .Select(a => new AssenzaDelGiornoDTO { DipendenteId = a.DipendenteId, Tipo = a.Tipo, Dal = a.Dal, Al = a.Al })
@@ -50,7 +50,7 @@ namespace PortPlanner.Services.Validazione
                 });
         }
 
-        private async Task<ValiditaPersona> Validita(Guid dipendenteId, DateOnly data) =>
-            (await Validita(new List<Guid> { dipendenteId }, data, data))[dipendenteId];
+        private static async Task<ValiditaPersona> Validita(PortPlannerDbContext db, Guid dipendenteId, DateOnly data) =>
+            (await Validita(db, new List<Guid> { dipendenteId }, data, data))[dipendenteId];
     }
 }

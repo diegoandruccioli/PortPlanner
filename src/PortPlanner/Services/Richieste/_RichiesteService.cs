@@ -85,12 +85,10 @@ namespace PortPlanner.Services.Richieste
     public partial class RichiesteService
     {
         private readonly PortPlannerDbContext _dbContext;
-        private readonly ValidazioneService _validazione;
 
-        public RichiesteService(PortPlannerDbContext dbContext, ValidazioneService validazione = null)
+        public RichiesteService(PortPlannerDbContext dbContext)
         {
             _dbContext = dbContext;
-            _validazione = validazione ?? new ValidazioneService(dbContext);
         }
 
         public async Task<RichiestaDTO> Handle(CreaRichiestaCommand cmd)
@@ -122,7 +120,7 @@ namespace PortPlanner.Services.Richieste
             if (giaAssegnata)
                 throw new OperazioneNonConsentitaException("La persona è già assegnata a un team nello slot richiesto.");
 
-            var valutazione = await _validazione.Query(new ValutaTurnoQuery
+            var valutazione = await ValidazioneService.ValutaTurno(_dbContext, new ValutaTurnoQuery
             {
                 DipendenteId = richiesta.DipendenteId.Value,
                 Data = richiesta.Data,

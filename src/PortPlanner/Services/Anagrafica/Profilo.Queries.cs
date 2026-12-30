@@ -46,12 +46,10 @@ namespace PortPlanner.Services.Anagrafica
     public class ProfiloService
     {
         private readonly PortPlannerDbContext _dbContext;
-        private readonly ValidazioneService _validazione;
 
-        public ProfiloService(PortPlannerDbContext dbContext, ValidazioneService validazione)
+        public ProfiloService(PortPlannerDbContext dbContext)
         {
             _dbContext = dbContext;
-            _validazione = validazione;
         }
 
         public async Task<ProfiloDTO> Query(ProfiloQuery qry)
@@ -78,7 +76,7 @@ namespace PortPlanner.Services.Anagrafica
             RiepilogoOreDTO riepilogo = null;
             if (dipendente.TipoContratto == TipoContratto.AContratto)
             {
-                riepilogo = await _validazione.Query(new RiepilogoOreQuery
+                riepilogo = await ValidazioneService.RiepilogoOre(_dbContext, new RiepilogoOreQuery
                 {
                     DipendenteId = qry.DipendenteId,
                     Data = qry.Oggi,
