@@ -29,8 +29,7 @@ namespace PortPlanner.Tests
         public static NotificheService Notifiche(PortPlannerDbContext db) => new(db);
 
         public static PianificazioneService Pianificazione(PortPlannerDbContext db) =>
-            new(db, new ValidazioneService(db), new RichiesteService(db),
-                new AvvisiService(db));
+            new(db, new ValidazioneService(db), new AvvisiService(db));
 
         public static ProfiloService Profilo(PortPlannerDbContext db) =>
             new(db, new ValidazioneService(db));
