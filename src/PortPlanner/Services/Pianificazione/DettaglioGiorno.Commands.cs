@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using PortPlanner.Infrastructure;
+using PortPlanner.Services.Avvisi;
 using PortPlanner.Services.GestioneTeam;
 using PortPlanner.Services.Notifiche;
 using PortPlanner.Services.Richieste;
@@ -181,6 +182,10 @@ namespace PortPlanner.Services.Pianificazione
                 RichiestaIds = richieste
             };
             RegistraNotifiche(esito, notifiche);
+            await AvvisaGestore(cmd.BarcaId, cmd.Istante, TipoAvvisoInformativo.TeamInseritoInBarcaGestita,
+                "Team inserito in barca gestita",
+                $"Il team {team.Nome} è stato inserito nello slot {cmd.Slot.OraInizio():00}:00–{cmd.Slot.OraFine():00}:00 del {cmd.Data:dd/MM/yyyy}.",
+                cmd.Mittente, cmd.TeamId);
             return esito;
         }
 
@@ -263,6 +268,10 @@ namespace PortPlanner.Services.Pianificazione
                 RichiestaIds = richieste
             };
             RegistraNotifiche(esito, notifiche);
+            await AvvisaGestore(cmd.BarcaId, cmd.Istante, TipoAvvisoInformativo.SlotSegnatoNonLavorativo,
+                "Slot segnato non lavorativo",
+                $"Lo slot {cmd.Slot.OraInizio():00}:00–{cmd.Slot.OraFine():00}:00 del {cmd.Data:dd/MM/yyyy} è stato segnato non lavorativo.",
+                cmd.Mittente);
             return esito;
         }
 

@@ -32,7 +32,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         public virtual Task<IActionResult> Assegna([FromBody] AssegnaTeamViewModel model)
         {
             var cmd = model?.ToAssegnaTeamCommand();
-            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.AssegnaTeamConAvviso(cmd)));
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
         }
 
         [HttpPost]
@@ -46,7 +46,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         public virtual Task<IActionResult> Blocca([FromBody] SlotViewModel model)
         {
             var cmd = model?.ToBloccaSlotCommand();
-            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.BloccaSlotConAvviso(cmd)));
+            return Esegui(cmd, () => HandleConNotifiche(() => _pianificazione.Handle(cmd)));
         }
 
         [HttpPost]
