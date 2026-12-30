@@ -182,8 +182,6 @@ namespace PortPlanner.Services.Validazione
     {
         // Gli avvisi causati dal turno indicato, nessuno se il turno va bene. Serve sia per i candidati
         // (la persona non è ancora nello slot) sia per i turni già assegnati (la persona c'è già).
-        public Task<ValutaTurnoDTO> Query(ValutaTurnoQuery qry) => ValutaTurno(_dbContext, qry);
-
         internal static async Task<ValutaTurnoDTO> ValutaTurno(PortPlannerDbContext db, ValutaTurnoQuery qry)
         {
             var contratto = await Contratto(db, qry.DipendenteId);
@@ -224,8 +222,6 @@ namespace PortPlanner.Services.Validazione
         }
 
         // Valuta gli avvisi di più lavoratori caricando contratti e turni una sola volta per l'elenco.
-        public Task<List<ConteggioAvvisiTurniDTO>> Query(ConteggioAvvisiTurniQuery qry) => ConteggioAvvisiTurni(_dbContext, qry);
-
         internal static async Task<List<ConteggioAvvisiTurniDTO>> ConteggioAvvisiTurni(PortPlannerDbContext db, ConteggioAvvisiTurniQuery qry)
         {
             var ids = qry.DipendenteIds.Distinct().ToList();
@@ -255,8 +251,6 @@ namespace PortPlanner.Services.Validazione
         }
 
         // Solo i turni con almeno un avviso. Contratti e turni si leggono una volta per tutte le persone.
-        public Task<List<AvvisiTurnoPersonaDTO>> Query(AvvisiTurniQuery qry) => AvvisiTurni(_dbContext, qry);
-
         internal static async Task<List<AvvisiTurnoPersonaDTO>> AvvisiTurni(PortPlannerDbContext db, AvvisiTurniQuery qry)
         {
             var persone = db.AssegnazioniPersone.AsNoTracking()
@@ -401,8 +395,6 @@ namespace PortPlanner.Services.Validazione
         }
 
         // Restituisce il totale annuo registrato dal contratto prima della data indicata.
-        public Task<int> Query(StraordinariPrimaDiQuery qry) => StraordinariPrimaDi(_dbContext, qry);
-
         internal static async Task<int> StraordinariPrimaDi(PortPlannerDbContext db, StraordinariPrimaDiQuery qry)
         {
             var contratto = await Contratto(db, qry.DipendenteId);
@@ -413,8 +405,6 @@ namespace PortPlanner.Services.Validazione
         }
 
         // Elenca i soli turni futuri con almeno un avviso rispetto al contratto ipotetico.
-        public Task<List<TurnoConAvvisoDTO>> Query(AvvisiTurniFuturiQuery qry) => AvvisiTurniFuturi(_dbContext, qry);
-
         internal static async Task<List<TurnoConAvvisoDTO>> AvvisiTurniFuturi(PortPlannerDbContext db, AvvisiTurniFuturiQuery qry)
         {
             var turni = await db.AssegnazioniPersone.AsNoTracking()

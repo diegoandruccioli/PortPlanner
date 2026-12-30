@@ -172,10 +172,6 @@ namespace PortPlanner.Services.Assenze
             };
         }
 
-        // Una sola assenza per persona. La malattia può stare sopra ferie o permesso, e in quel caso vale lei.
-        public Task<List<AssenzaDelGiornoDTO>> Query(AssenzeDelGiornoQuery qry) =>
-            Assenza.DelGiorno(_dbContext, qry);
-
         // Una voce per ogni giorno del periodo, anche se vuota.
         public async Task<Dictionary<DateOnly, List<AssenzaDelGiornoDTO>>> Query(AssenzeDelPeriodoQuery qry)
         {
@@ -295,9 +291,5 @@ namespace PortPlanner.Services.Assenze
 
             return turni.Select(InTurnoDTO).ToList();
         }
-
-        // Restituisce un team, un sito e un giorno se il capogruppo ha un'assenza approvata e il team è assegnato.
-        public Task<List<CapogruppoAssenteDTO>> Query(CapogruppiAssentiQuery qry) =>
-            Assenza.CapogruppiAssenti(_dbContext, qry);
     }
 }

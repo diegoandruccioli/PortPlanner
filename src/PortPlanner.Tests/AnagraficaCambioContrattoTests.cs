@@ -437,7 +437,7 @@ namespace PortPlanner.Tests
                 Enumerable.Range(0, 7).Select(i =>
                     (primaData.AddDays(-12 + i), Slot.Dalle6Alle12)).ToList(),
                 primaData.Year));
-            Assert.Equal(6, await new PortPlanner.Services.Validazione.ValidazioneService(contesto).Query(
+            Assert.Equal(6, await ValidazioneService.StraordinariPrimaDi(contesto,
                 new StraordinariPrimaDiQuery
                 {
                     DipendenteId = dipendente.Id,
