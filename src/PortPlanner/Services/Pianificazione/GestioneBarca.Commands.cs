@@ -78,7 +78,17 @@ namespace PortPlanner.Services.Pianificazione
         public async Task<EsitoGestioneBarcaDTO> Handle(GestisciBarcaCommand cmd)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
-            var piano = await PianoGestione(cmd, traccia: true);
+            var piano = await PianoGestione(new AnteprimaGestioneBarcaQuery
+            {
+                BarcaId = cmd.BarcaId,
+                Versione = cmd.Versione,
+                Azione = cmd.Azione,
+                Data = cmd.Data,
+                Slot = cmd.Slot,
+                NuovoTeamId = cmd.NuovoTeamId,
+                Oggi = cmd.Oggi,
+                Istante = cmd.Istante
+            }, traccia: true);
             if (piano.Anteprima.Conferma && !cmd.Confermato)
                 throw new OperazioneNonConsentitaException("Conferma gli effetti prima di proseguire.");
 

@@ -80,6 +80,18 @@ namespace PortPlanner.Services.Pianificazione
         public int SlotDaScegliere { get; set; }
     }
 
+    public class AnteprimaGestioneBarcaQuery
+    {
+        public Guid BarcaId { get; set; }
+        public string Versione { get; set; }
+        public AzioneGestioneBarca Azione { get; set; }
+        public DateOnly? Data { get; set; }
+        public Slot? Slot { get; set; }
+        public Guid? NuovoTeamId { get; set; }
+        public DateOnly Oggi { get; set; }
+        public DateTimeOffset Istante { get; set; }
+    }
+
     public class AnteprimaGestioneBarcaDTO
     {
         public bool Conferma { get; set; }
@@ -249,10 +261,10 @@ namespace PortPlanner.Services.Pianificazione
             teamId.HasValue && capogruppoId.HasValue && barca.Gestione?.TeamGestore is { DataArchiviazione: null } team
                 && team.Id == teamId && team.CapogruppoId == capogruppoId;
 
-        public async Task<AnteprimaGestioneBarcaDTO> Query(GestisciBarcaCommand cmd)
+        public async Task<AnteprimaGestioneBarcaDTO> Query(AnteprimaGestioneBarcaQuery qry)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
-            var piano = await PianoGestione(cmd, traccia: false);
+            var piano = await PianoGestione(qry, traccia: false);
             return piano.Anteprima;
         }
 
@@ -265,42 +277,42 @@ namespace PortPlanner.Services.Pianificazione
             public AnteprimaGestioneBarcaDTO Anteprima { get; set; }
         }
 
-        private async Task<PianoBarca> PianoGestione(GestisciBarcaCommand cmd, bool traccia)
+        private async Task<PianoBarca> PianoGestione(AnteprimaGestioneBarcaQuery qry, bool traccia)
         {
-            var stato = await CaricaStatoBarca(cmd.BarcaId, traccia);
-            VerificaVersione(stato, cmd.Versione);
+            var stato = await CaricaStatoBarca(qry.BarcaId, traccia);
+            VerificaVersione(stato, qry.Versione);
             var barca = stato.Barca;
             var gestore = barca.Gestione?.TeamGestore;
             var turni = barca.AssegnazioniTeam.AsEnumerable();
             Team nuovo = null;
             Slot[] fasce = Array.Empty<Slot>();
-            var cambia = cmd.Azione == AzioneGestioneBarca.CambiaGestore;
+            var cambia = qry.Azione == AzioneGestioneBarca.CambiaGestore;
             if (cambia)
             {
-                if (cmd.NuovoTeamId == null || cmd.NuovoTeamId == gestore?.Id)
+                if (qry.NuovoTeamId == null || qry.NuovoTeamId == gestore?.Id)
                     throw new OperazioneNonConsentitaException("Seleziona un altro team.");
                 var squadra = traccia ? _dbContext.Team.AsTracking() : _dbContext.Team.AsNoTracking();
-                nuovo = await squadra.SingleOrDefaultAsync(t => t.Id == cmd.NuovoTeamId && t.DataArchiviazione == null)
+                nuovo = await squadra.SingleOrDefaultAsync(t => t.Id == qry.NuovoTeamId && t.DataArchiviazione == null)
                     ?? throw new OperazioneNonConsentitaException("Il team non esiste più o è archiviato.");
             }
             else
             {
-                if (gestore == null || gestore.DataArchiviazione.HasValue || cmd.Data == null || !Enum.IsDefined(cmd.Azione))
+                if (gestore == null || gestore.DataArchiviazione.HasValue || qry.Data == null || !Enum.IsDefined(qry.Azione))
                     throw new OperazioneNonConsentitaException("Per modificare gli slot occorrono un gestore attivo e una data valida.");
-                VerificaGiorno(barca, cmd.Data.Value, cmd.Oggi);
-                if (cmd.Slot is Slot fascia)
+                VerificaGiorno(barca, qry.Data.Value, qry.Oggi);
+                if (qry.Slot is Slot fascia)
                     VerificaFascia(fascia);
 
-                fasce = cmd.Slot.HasValue ? new[] { cmd.Slot.Value } : FasceBarca;
-                var bloccate = barca.SlotNonLavorativi.Count(b => b.Data == cmd.Data && fasce.Contains(b.Slot));
-                if (cmd.Azione == AzioneGestioneBarca.Blocca && bloccate == fasce.Length ||
-                    cmd.Azione == AzioneGestioneBarca.Ripristina && bloccate != fasce.Length)
+                fasce = qry.Slot.HasValue ? new[] { qry.Slot.Value } : FasceBarca;
+                var bloccate = barca.SlotNonLavorativi.Count(b => b.Data == qry.Data && fasce.Contains(b.Slot));
+                if (qry.Azione == AzioneGestioneBarca.Blocca && bloccate == fasce.Length ||
+                    qry.Azione == AzioneGestioneBarca.Ripristina && bloccate != fasce.Length)
                     throw new OperazioneNonConsentitaException("Lo stato dei blocchi non permette l'operazione: ricarica la pagina.");
-                turni = turni.Where(t => t.Data == cmd.Data && fasce.Contains(t.Slot));
+                turni = turni.Where(t => t.Data == qry.Data && fasce.Contains(t.Slot));
             }
 
             var daTogliere = turni.Where(t => t.Origine == OrigineAssegnazione.Capogruppo &&
-                (cambia ? t.TeamId == gestore?.Id : cmd.Azione == AzioneGestioneBarca.Blocca))
+                (cambia ? t.TeamId == gestore?.Id : qry.Azione == AzioneGestioneBarca.Blocca))
                 .OrderBy(t => t.Data).ThenBy(t => t.Slot).ToArray();
             var persone = daTogliere.SelectMany(t => t.Persone).ToList();
             var personaIds = persone.Select(p => p.Id).ToHashSet();

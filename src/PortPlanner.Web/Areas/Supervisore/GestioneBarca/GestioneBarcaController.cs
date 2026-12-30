@@ -37,7 +37,7 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         public virtual Task<IActionResult> Anteprima([FromBody] GestioneBarcaViewModel model) =>
             model == null || !ModelState.IsValid ? Task.FromResult<IActionResult>(BadRequest())
-                : Esegui(() => _pianificazione.Query(model.ToGestisciBarcaCommand(Orologio.Adesso)));
+                : Esegui(() => _pianificazione.Query(model.ToAnteprimaGestioneBarcaQuery(Orologio.Adesso)));
 
         [HttpPost]
         public virtual Task<IActionResult> Modifica([FromBody] GestioneBarcaViewModel model) =>
