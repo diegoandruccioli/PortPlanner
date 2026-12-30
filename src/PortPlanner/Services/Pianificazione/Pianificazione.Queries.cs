@@ -145,7 +145,7 @@ namespace PortPlanner.Services.Pianificazione
         // Il capogruppo assente resta il capogruppo: il team lavora comunque e la richiesta passa al supervisore.
         private async Task AggiungiCapogruppiAssenti(GrigliaDTO griglia, DateOnly da, DateOnly a)
         {
-            var assenti = await _assenze.Query(new CapogruppiAssentiQuery { Dal = da, Al = a });
+            var assenti = await Assenza.CapogruppiAssenti(_dbContext, new CapogruppiAssentiQuery { Dal = da, Al = a });
 
             foreach (var sito in griglia.Siti)
             foreach (var giorno in sito.Giorni)

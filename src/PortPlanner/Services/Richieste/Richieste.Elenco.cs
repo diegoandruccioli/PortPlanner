@@ -133,7 +133,7 @@ namespace PortPlanner.Services.Richieste
                 selezionate.Reverse();
 
             var assenze = !qry.CapogruppoId.HasValue && selezionate.Count > 0
-                ? await new AssenzeService(_dbContext).Query(new AssenzeDelGiornoQuery { Data = oggi })
+                ? await Assenza.DelGiorno(_dbContext, new AssenzeDelGiornoQuery { Data = oggi })
                 : new List<AssenzaDelGiornoDTO>();
             var sovrapposizioni = new HashSet<(Guid Dipendente, Guid Team, DateOnly Data, Slot Slot)>();
             if (qry.CapogruppoId.HasValue && qry.Stato == StatoRichiesta.InAttesa && selezionate.Count > 0)

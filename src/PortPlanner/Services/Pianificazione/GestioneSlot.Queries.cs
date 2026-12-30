@@ -304,7 +304,7 @@ namespace PortPlanner.Services.Pianificazione
         }
 
         private async Task<Dictionary<Guid, AssenzaDelGiornoDTO>> Assenti(DateOnly data) =>
-            (await _assenze.Query(new AssenzeDelGiornoQuery { Data = data })).ToDictionary(a => a.DipendenteId);
+            (await Assenza.DelGiorno(_dbContext, new AssenzeDelGiornoQuery { Data = data })).ToDictionary(a => a.DipendenteId);
 
         // Prima la sezione, poi l'ordine delle specifiche: patente del ruolo, vincoli, ore da completare,
         // preferenza di slot, alfabetico. La preferenza non cambia la sezione, solo la posizione dentro la sezione.

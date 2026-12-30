@@ -313,7 +313,7 @@ namespace PortPlanner.Services.Assenze
         }
 
         // Impedisce periodi vuoti o invertiti: Al deve essere uguale o successiva a Dal.
-        private static void VerificaPeriodo(DateOnly dal, DateOnly al)
+        internal static void VerificaPeriodo(DateOnly dal, DateOnly al)
         {
             if (al < dal)
                 throw new OperazioneNonConsentitaException("La data finale dell'assenza non può precedere quella iniziale.");

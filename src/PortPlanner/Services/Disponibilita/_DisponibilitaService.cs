@@ -30,12 +30,10 @@ namespace PortPlanner.Services.Disponibilita
     public partial class DisponibilitaService
     {
         private readonly PortPlannerDbContext _dbContext;
-        private readonly AssenzeService _assenzeService;
 
-        public DisponibilitaService(PortPlannerDbContext dbContext, AssenzeService assenzeService)
+        public DisponibilitaService(PortPlannerDbContext dbContext)
         {
             _dbContext = dbContext;
-            _assenzeService = assenzeService;
         }
 
         public async Task<DisponibilitaSettimanaDTO> Handle(SalvaDisponibilitaCommand cmd)
@@ -215,7 +213,7 @@ namespace PortPlanner.Services.Disponibilita
             for (var giorno = 0; giorno < 7; giorno++)
             {
                 var data = inizioSettimana.AddDays(giorno);
-                var assenze = await _assenzeService.Query(new AssenzeDelGiornoQuery { Data = data });
+                var assenze = await Assenza.DelGiorno(_dbContext, new AssenzeDelGiornoQuery { Data = data });
                 var haAssenza = assenze.Any(a =>
                     a.DipendenteId == dipendenteId && a.Dal <= data && a.Al >= data);
                 result.Add(data, (haAssenza, giorniConTurno.Contains(data)));

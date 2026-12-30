@@ -66,7 +66,7 @@ namespace PortPlanner.Services.GestioneTeam
             var gestioni = await _dbContext.GestioniBarche.AsNoTracking().ToListAsync();
             var richieste = await _dbContext.Richieste.AsNoTracking().ToListAsync();
 
-            var assenze = (await _assenze.Query(new AssenzeDelGiornoQuery { Data = qry.DataRiferimento }))
+            var assenze = (await Assenza.DelGiorno(_dbContext, new AssenzeDelGiornoQuery { Data = qry.DataRiferimento }))
                 .ToDictionary(a => a.DipendenteId);
 
             return teams.Select(t =>

@@ -173,20 +173,8 @@ namespace PortPlanner.Services.Assenze
         }
 
         // Una sola assenza per persona. La malattia può stare sopra ferie o permesso, e in quel caso vale lei.
-        public async Task<List<AssenzaDelGiornoDTO>> Query(AssenzeDelGiornoQuery qry)
-        {
-            var query = _dbContext.Assenze
-                .AsNoTracking()
-                .Where(a => a.Stato == StatoAssenza.Approvata && a.Dal <= qry.Data && a.Al >= qry.Data);
-            if (qry.Dipendenti != null)
-                query = query.Where(a => qry.Dipendenti.Contains(a.DipendenteId));
-
-            var assenze = await query
-                .Select(a => new AssenzaDelGiornoDTO { DipendenteId = a.DipendenteId, Tipo = a.Tipo, Dal = a.Dal, Al = a.Al })
-                .ToListAsync();
-
-            return UnaPerPersona(assenze);
-        }
+        public Task<List<AssenzaDelGiornoDTO>> Query(AssenzeDelGiornoQuery qry) =>
+            Assenza.DelGiorno(_dbContext, qry);
 
         // Una voce per ogni giorno del periodo, anche se vuota.
         public async Task<Dictionary<DateOnly, List<AssenzaDelGiornoDTO>>> Query(AssenzeDelPeriodoQuery qry)
@@ -290,7 +278,7 @@ namespace PortPlanner.Services.Assenze
         }
 
         // Se lo stesso giorno ne ha più di una vale la prevalente.
-        private static List<AssenzaDelGiornoDTO> UnaPerPersona(IEnumerable<AssenzaDelGiornoDTO> assenze) =>
+        internal static List<AssenzaDelGiornoDTO> UnaPerPersona(IEnumerable<AssenzaDelGiornoDTO> assenze) =>
             assenze
                 .GroupBy(a => a.DipendenteId)
                 .Select(g => g.Prevalente())
@@ -309,54 +297,7 @@ namespace PortPlanner.Services.Assenze
         }
 
         // Restituisce un team, un sito e un giorno se il capogruppo ha un'assenza approvata e il team è assegnato.
-        public async Task<List<CapogruppoAssenteDTO>> Query(CapogruppiAssentiQuery qry)
-        {
-            VerificaPeriodo(qry.Dal, qry.Al);
-
-            var turniTeam = await _dbContext.AssegnazioniTeam
-                .AsNoTracking()
-                .Where(a => a.Data >= qry.Dal && a.Data <= qry.Al && a.Team.DataArchiviazione == null)
-                .Select(a => new
-                {
-                    a.TeamId,
-                    TeamNome = a.Team.Nome,
-                    a.Team.CapogruppoId,
-                    a.Data,
-                    a.Barca.SitoId
-                })
-                .Distinct()
-                .ToListAsync();
-
-            var assenzeApprovate = await _dbContext.Assenze
-                .AsNoTracking()
-                .Where(a => a.Stato == StatoAssenza.Approvata
-                    && a.Dal <= qry.Al
-                    && a.Al >= qry.Dal)
-                .Select(a => new
-                {
-                    a.DipendenteId,
-                    a.Dal,
-                    a.Al
-                })
-                .ToListAsync();
-
-            return turniTeam
-                .Where(t => assenzeApprovate.Any(a =>
-                    a.DipendenteId == t.CapogruppoId
-                    && a.Dal <= t.Data
-                    && a.Al >= t.Data))
-                .Select(t => new CapogruppoAssenteDTO
-                {
-                    TeamId = t.TeamId,
-                    TeamNome = t.TeamNome,
-                    CapogruppoId = t.CapogruppoId.Value,
-                    Data = t.Data,
-                    SitoId = t.SitoId
-                })
-                .OrderBy(t => t.Data)
-                .ThenBy(t => t.TeamId)
-                .ThenBy(t => t.SitoId)
-                .ToList();
-        }
+        public Task<List<CapogruppoAssenteDTO>> Query(CapogruppiAssentiQuery qry) =>
+            Assenza.CapogruppiAssenti(_dbContext, qry);
     }
 }
