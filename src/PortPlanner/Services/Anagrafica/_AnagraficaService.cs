@@ -1,4 +1,3 @@
-using PortPlanner.Services.Validazione;
 
 namespace PortPlanner.Services.Anagrafica
 {

@@ -69,7 +69,7 @@ Il prefisso `_` nel nome del file tiene `_SharedService.cs` in cima alla cartell
       public TeamService(PortPlannerDbContext dbContext) { _dbContext = dbContext; }
   }
   ```
-- **Lettura che serve a più servizi** (assenze del giorno, riepilogo ore, valutazione di un turno): `internal static` accanto all'entità (`Assenza.DelGiorno`) o, se non ce n'è una chiara, nel servizio che la possiede (`ValidazioneService.ValutaTurno`, `TurniService.RiepilogoOre`). Riceve il `DbContext` del chiamante; la query pubblica la richiama, così la regola sta in un posto solo.
+- **Lettura che serve a più servizi** (assenze del giorno, riepilogo ore, valutazione di un turno): `internal static` accanto all'entità (`Assenza.DelGiorno`) o, se non ce n'è una chiara, nel servizio che la possiede (`ValidazioneService.ValutaTurno`, `TurniService.RiepilogoOre`). Riceve il `DbContext` del chiamante, così la regola sta in un posto solo. La query pubblica esiste solo se l'app la usa, e richiama la statica.
   ```csharp
   public Task<RiepilogoOreDTO> Query(RiepilogoOreQuery qry) => RiepilogoOre(_dbContext, qry);
   internal static async Task<RiepilogoOreDTO> RiepilogoOre(PortPlannerDbContext db, RiepilogoOreQuery qry) { ... }
