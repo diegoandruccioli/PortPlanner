@@ -30,9 +30,15 @@ namespace PortPlanner.Services.GestioneTeam
         public TeamUndoSnapshot Ripristino { get; set; }
     }
 
+    public class EsitoTeamDTO
+    {
+        public Guid Id { get; set; }
+        public string Nome { get; set; }
+    }
+
     public partial class TeamService
     {
-        public async Task<Team> Handle(CreaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)
+        public async Task<EsitoTeamDTO> Handle(CreaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var nome = ValidaNome(cmd.Nome);
@@ -58,10 +64,10 @@ namespace PortPlanner.Services.GestioneTeam
             };
             // La pubblicazione dell’Undo condivide l’ordine dei salvataggi protetti dal gate.
             dopoSalvataggio?.Invoke(cmd.Ripristino);
-            return team;
+            return new EsitoTeamDTO { Id = team.Id, Nome = team.Nome };
         }
 
-        public async Task<Team> Handle(ModificaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)
+        public async Task<EsitoTeamDTO> Handle(ModificaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();
             var nome = ValidaNome(cmd.Nome);
@@ -87,7 +93,7 @@ namespace PortPlanner.Services.GestioneTeam
             await _dbContext.SaveChangesAsync();
             cmd.Ripristino.Dopo = new TeamStatoSnapshot { Id = team.Id, Nome = team.Nome, CapogruppoId = team.CapogruppoId.Value, Versione = team.Versione };
             dopoSalvataggio?.Invoke(cmd.Ripristino);
-            return team;
+            return new EsitoTeamDTO { Id = team.Id, Nome = team.Nome };
         }
 
         public async Task<string> Handle(EliminaTeamCommand cmd, Action<TeamUndoSnapshot> dopoSalvataggio = null)

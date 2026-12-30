@@ -285,7 +285,7 @@ namespace PortPlanner.Tests
             var crea = new CreaTeamCommand { Nome = "Team appena creato", CapogruppoId = leader.Id };
             using var scrittura = ContestoDiTest.Apri(opzioni);
             var servizio = ServiziDiTest.Team(scrittura);
-            var team = await servizio.Handle(crea);
+            var team = await scrittura.Team.FindAsync((await servizio.Handle(crea)).Id);
             var turno = Turno(4, barca, team, Oggi.AddDays(1));
             var richiesta = RichiestaPer(5, turno, esterno, leader.UtenteId, supervisore.Id);
             using (var altriDati = ContestoDiTest.Apri(opzioni))

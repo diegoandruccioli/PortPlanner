@@ -178,7 +178,7 @@ namespace PortPlanner.Tests
                 Dati = Dati(TipoContratto.AContratto),
                 Oggi = Oggi
             })).Id.Value;
-            var team = await new TeamService(db).Handle(new CreaTeamCommand { Nome = "Team R4", CapogruppoId = d });
+            var team = await db.Team.FindAsync((await new TeamService(db).Handle(new CreaTeamCommand { Nome = "Team R4", CapogruppoId = d })).Id);
             Guid? sostituto = null;
             if (!ultimo)
             {

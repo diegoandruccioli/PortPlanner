@@ -137,11 +137,11 @@ namespace PortPlanner.Tests
         {
             using var db = ContestoDiTest.ConSeed(Oggi);
             var servizio = new TeamService(db);
-            var team = await servizio.Handle(new CreaTeamCommand
+            var team = await db.Team.FindAsync((await servizio.Handle(new CreaTeamCommand
             {
                 Nome = "Team ultimo",
                 CapogruppoId = db.Dipendenti.First(d => d.TeamId == null && d.TipoContratto == TipoContratto.AContratto).Id
-            });
+            })).Id);
             var destinazione = TeamSeed(db, "Team 4");
             var barca = db.Barche.First(b => b.Arrivo < b.Partenza);
             var passato = new AssegnazioneTeam { TeamId = team.Id, BarcaId = barca.Id, Data = barca.Arrivo, Slot = Slot.Dalle0Alle6 };
@@ -307,11 +307,11 @@ namespace PortPlanner.Tests
             using var context = ContestoDiTest.ConSeed(Oggi);
             var marta = context.Dipendenti.Single(d => d.Utente.Cognome == "Pini");
 
-            var team = await ServiziDiTest.Team(context).Handle(new CreaTeamCommand
+            var team = await context.Team.FindAsync((await ServiziDiTest.Team(context).Handle(new CreaTeamCommand
             {
                 Nome = "  Team nuovo  ",
                 CapogruppoId = marta.Id
-            });
+            })).Id);
 
             Assert.Equal("Team nuovo", team.Nome);
             Assert.Equal(marta.Id, team.CapogruppoId);
@@ -367,12 +367,12 @@ namespace PortPlanner.Tests
             var team = TeamSeed(context, "Team 1");
             var nuovoCapogruppo = team.Membri.First(d => d.Id != team.CapogruppoId);
 
-            var aggiornato = await ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
+            var aggiornato = await context.Team.FindAsync((await ServiziDiTest.Team(context).Handle(new ModificaTeamCommand
             {
                 TeamId = team.Id,
                 Nome = "Team aggiornato",
                 CapogruppoId = nuovoCapogruppo.Id
-            });
+            })).Id);
 
             Assert.Equal("Team aggiornato", aggiornato.Nome);
             Assert.Equal(nuovoCapogruppo.Id, aggiornato.CapogruppoId);
@@ -948,7 +948,7 @@ namespace PortPlanner.Tests
 
             await using var intermedia = ContestoDiTest.Apri(options);
             await using var ultima = ContestoDiTest.Apri(options);
-            Task<Team> seconda = null;
+            Task<EsitoTeamDTO> seconda = null;
             var ordine = new List<string>();
             await new TeamService(intermedia).Handle(
                 new ModificaTeamCommand { TeamId = team.Id, CapogruppoId = team.CapogruppoId.Value, Nome = "C" }, snapshot =>
