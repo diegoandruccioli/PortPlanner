@@ -235,7 +235,7 @@ namespace PortPlanner.Tests
                 Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
             });
             Assert.False(candidati.Single(c => c.Id == persona.Id).IdoneoCapogruppo);
-            Assert.DoesNotContain(await servizio.PersoneSenzaTeam(), p => p.Id == persona.Id);
+            Assert.DoesNotContain(await servizio.Query(new PersoneSenzaTeamQuery()), p => p.Id == persona.Id);
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(new CreaTeamCommand
             { Nome = "Nuovo team", CapogruppoId = persona.Id }));
             await servizio.Handle(new ModificaAppartenenzaTeamCommand
@@ -1573,7 +1573,7 @@ namespace PortPlanner.Tests
             // Escluso da elenco Team, Anagrafica, profilo Capogruppo e Avvisi.
             var elenco = await ServiziDiTest.Team(context).Query(new ElencoTeamQuery { DataRiferimento = Oggi, Istante = istante });
             Assert.DoesNotContain(elenco, t => t.Id == team.Id);
-            Assert.Contains(await ServiziDiTest.Team(context).PersoneSenzaTeam(), p => p.Id == team.CapogruppoId);
+            Assert.Contains(await ServiziDiTest.Team(context).Query(new PersoneSenzaTeamQuery()), p => p.Id == team.CapogruppoId);
 
             var anagrafica = await ServiziDiTest.Anagrafica(context)
                 .Query(new ElencoDipendentiQuery { Oggi = Oggi });
