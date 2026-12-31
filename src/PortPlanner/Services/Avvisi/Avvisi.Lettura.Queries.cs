@@ -13,6 +13,20 @@ namespace PortPlanner.Services.Avvisi
         public bool SoloNonLetti { get; set; }
     }
 
+    // Dati dell'avviso esposti dai servizi.
+    public class AvvisoDTO
+    {
+        public Guid Id { get; set; }
+        public Guid CapogruppoId { get; set; }
+        public TipoAvvisoInformativo Tipo { get; set; }
+        public string Titolo { get; set; }
+        public string Dettaglio { get; set; }
+        public string Mittente { get; set; }
+        public string Link { get; set; }
+        public bool Letto { get; set; }
+        public DateTimeOffset Data { get; set; }
+    }
+
     // Elenca e conta gli avvisi del capogruppo.
     public partial class AvvisiService
     {
