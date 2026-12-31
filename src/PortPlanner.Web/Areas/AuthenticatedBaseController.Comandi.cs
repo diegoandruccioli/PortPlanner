@@ -80,7 +80,7 @@ namespace PortPlanner.Web.Areas
             try
             {
                 var notifiche = HttpContext.RequestServices.GetRequiredService<NotificheService>();
-                var nonLette = await notifiche.ContaNonLetti(dipendenteId);
+                var nonLette = await notifiche.Query(new ContaNotificheNonLetteQuery { DipendenteId = dipendenteId });
                 await Pubblica(new NotificheCambiateEvent(dipendenteId, notificaIds, nonLette));
             }
             catch (Exception ex)

@@ -279,7 +279,7 @@ namespace PortPlanner.Tests
                 var sara = await db.Dipendenti.SingleAsync(d => d.Utente.Email == "sara.fontana@portplanner.it");
                 var anna = await db.Dipendenti.SingleAsync(d => d.Utente.Email == "anna.conti@portplanner.it");
                 var notifiche = ServiziDiTest.Notifiche(db);
-                var prima = await notifiche.ContaNonLetti(sara.Id);
+                var prima = await notifiche.Query(new ContaNotificheNonLetteQuery { DipendenteId = sara.Id });
                 db.Notifiche.Add(new Notifica
                 {
                     DipendenteId = sara.Id,
@@ -302,7 +302,7 @@ namespace PortPlanner.Tests
                 Assert.Equal(prima + 1, jsonNotifiche.RootElement.GetProperty("nonLette").GetInt32());
 
                 var avvisi = ServiziDiTest.Avvisi(db);
-                var avvisiPrima = await avvisi.ContaNonLetti(anna.Id);
+                var avvisiPrima = await avvisi.Query(new ContaAvvisiNonLettiQuery { CapogruppoId = anna.Id });
                 await avvisi.Handle(new CreaAvvisoCommand
                 {
                     CapogruppoId = anna.Id,

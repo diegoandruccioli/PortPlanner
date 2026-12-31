@@ -32,7 +32,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             if (Identita.DipendenteId is not { } dipendenteId)
                 return Forbid();
 
-            return Json(new { nonLette = await _notifiche.ContaNonLetti(dipendenteId) });
+            return Json(new { nonLette = await _notifiche.Query(new ContaNotificheNonLetteQuery { DipendenteId = dipendenteId }) });
         }
 
         [HttpGet]
@@ -101,7 +101,11 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             try
             {
-                await _notifiche.SegnaComeLetto(id, dipendenteId);
+                await _notifiche.Handle(new SegnaNotificaLettaCommand
+                {
+                    NotificaId = id,
+                    DipendenteId = dipendenteId
+                });
             }
             catch (OperazioneNonConsentitaException)
             {
@@ -120,7 +124,7 @@ namespace PortPlanner.Web.Areas.Dipendente
             var dipendenteId = Identita.DipendenteId.Value;
             PulisciSnapshot();
 
-            var marcate = await _notifiche.SegnaTuttiComeLetti(dipendenteId);
+            var marcate = await _notifiche.Handle(new SegnaTutteNotificheLetteCommand { DipendenteId = dipendenteId });
             if (marcate.Count > 0)
             {
                 TempData[SnapshotNotificheLetteTempDataKey] = JsonSerializer.Serialize(new RipristinaNotificheSnapshot
@@ -157,7 +161,11 @@ namespace PortPlanner.Web.Areas.Dipendente
 
             try
             {
-                await _notifiche.RipristinaNonLetti(dipendenteId, snapshot.NotificaIds);
+                await _notifiche.Handle(new RipristinaNotificheNonLetteCommand
+                {
+                    DipendenteId = dipendenteId,
+                    NotificaIds = snapshot.NotificaIds
+                });
             }
             catch (OperazioneNonConsentitaException)
             {

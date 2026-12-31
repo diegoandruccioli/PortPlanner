@@ -16,6 +16,25 @@ namespace PortPlanner.Services.Notifiche
         public TurniDipendenteDTO Turni { get; set; }
     }
 
+    // Dati della notifica esposti dai servizi.
+    public class NotificaDTO
+    {
+        public Guid Id { get; set; }
+        public Guid DipendenteId { get; set; }
+        public TipoNotifica Tipo { get; set; }
+        public string Titolo { get; set; }
+        public string Dettaglio { get; set; }
+        public string Link { get; set; }
+        public bool Letto { get; set; }
+        public DateTimeOffset? PreavvisoFinoAl { get; set; }
+        public DateTimeOffset Data { get; set; }
+    }
+
+    public class ContaNotificheNonLetteQuery
+    {
+        public Guid DipendenteId { get; set; }
+    }
+
     // Elenca e conta le notifiche del dipendente.
     public partial class NotificheService
     {
@@ -53,7 +72,19 @@ namespace PortPlanner.Services.Notifiche
             }).ToList();
         }
 
-        public Task<int> ContaNonLetti(Guid dipendenteId) =>
-            _dbContext.Notifiche.CountAsync(n => n.DipendenteId == dipendenteId && n.Letto == false);
+        public Task<int> Query(ContaNotificheNonLetteQuery qry) =>
+            _dbContext.Notifiche.CountAsync(n => n.DipendenteId == qry.DipendenteId && n.Letto == false);
+
+        internal static NotificaDTO InDTO(Notifica notifica) => new()
+        {
+            Id = notifica.Id,
+            DipendenteId = notifica.DipendenteId,
+            Tipo = notifica.Tipo,
+            Titolo = notifica.Titolo,
+            Dettaglio = notifica.Dettaglio,
+            Link = notifica.Link,
+            Letto = notifica.Letto,
+            Data = notifica.Data
+        };
     }
 }

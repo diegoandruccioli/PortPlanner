@@ -29,7 +29,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             if (Identita.DipendenteId is not { } capogruppoId)
                 return Forbid();
 
-            return Json(new { nonLetti = await _avvisi.ContaNonLetti(capogruppoId) });
+            return Json(new { nonLetti = await _avvisi.Query(new ContaAvvisiNonLettiQuery { CapogruppoId = capogruppoId }) });
         }
 
         [HttpGet]
@@ -57,7 +57,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             try
             {
-                await _avvisi.SegnaComeLetto(id, capogruppoId);
+                await _avvisi.Handle(new SegnaAvvisoLettoCommand
+                {
+                    AvvisoId = id,
+                    CapogruppoId = capogruppoId
+                });
             }
             catch (OperazioneNonConsentitaException)
             {
@@ -79,7 +83,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
                 return Forbid();
 
             PulisciSnapshot();
-            var marcate = await _avvisi.SegnaTuttiComeLetti(capogruppoId);
+            var marcate = await _avvisi.Handle(new SegnaTuttiAvvisiLettiCommand { CapogruppoId = capogruppoId });
             await Pubblica(new AvvisiCambiatiEvent());
             if (marcate.Count > 0)
             {
@@ -113,7 +117,11 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             try
             {
-                await _avvisi.RipristinaNonLetti(capogruppoId, snapshot.AvvisoIds);
+                await _avvisi.Handle(new RipristinaAvvisiNonLettiCommand
+                {
+                    CapogruppoId = capogruppoId,
+                    AvvisoIds = snapshot.AvvisoIds
+                });
             }
             catch (OperazioneNonConsentitaException)
             {

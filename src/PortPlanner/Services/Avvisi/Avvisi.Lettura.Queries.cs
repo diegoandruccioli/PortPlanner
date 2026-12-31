@@ -13,6 +13,25 @@ namespace PortPlanner.Services.Avvisi
         public bool SoloNonLetti { get; set; }
     }
 
+    // Dati dell'avviso esposti dai servizi.
+    public class AvvisoDTO
+    {
+        public Guid Id { get; set; }
+        public Guid CapogruppoId { get; set; }
+        public TipoAvvisoInformativo Tipo { get; set; }
+        public string Titolo { get; set; }
+        public string Dettaglio { get; set; }
+        public string Mittente { get; set; }
+        public string Link { get; set; }
+        public bool Letto { get; set; }
+        public DateTimeOffset Data { get; set; }
+    }
+
+    public class ContaAvvisiNonLettiQuery
+    {
+        public Guid CapogruppoId { get; set; }
+    }
+
     // Elenca e conta gli avvisi del capogruppo.
     public partial class AvvisiService
     {
@@ -40,7 +59,7 @@ namespace PortPlanner.Services.Avvisi
                 .ToListAsync();
         }
 
-        public Task<int> ContaNonLetti(Guid capogruppoId) =>
-            _dbContext.Avvisi.CountAsync(a => a.CapogruppoId == capogruppoId && a.Letto == false);
+        public Task<int> Query(ContaAvvisiNonLettiQuery qry) =>
+            _dbContext.Avvisi.CountAsync(a => a.CapogruppoId == qry.CapogruppoId && a.Letto == false);
     }
 }
