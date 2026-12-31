@@ -175,8 +175,8 @@ namespace PortPlanner.Tests
 
             Assert.Empty(await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = altroDipendenteId }));
             Assert.Empty(await servizioNotifiche.Query(new NotificheQuery { DipendenteId = altroDipendenteId }));
-            Assert.Equal(0, await servizioAvvisi.ContaNonLetti(altroDipendenteId));
-            Assert.Equal(0, await servizioNotifiche.ContaNonLetti(altroDipendenteId));
+            Assert.Equal(0, await servizioAvvisi.Query(new ContaAvvisiNonLettiQuery { CapogruppoId = altroDipendenteId }));
+            Assert.Equal(0, await servizioNotifiche.Query(new ContaNotificheNonLetteQuery { DipendenteId = altroDipendenteId }));
             Assert.NotEqual(altroDipendenteId, avviso.CapogruppoId);
             Assert.NotEqual(altroDipendenteId, notifica.DipendenteId);
         }
@@ -191,8 +191,8 @@ namespace PortPlanner.Tests
 
             Assert.Empty(await avvisi.Query(new AvvisiQuery { CapogruppoId = destinatarioInesistente }));
             Assert.Empty(await notifiche.Query(new NotificheQuery { DipendenteId = destinatarioInesistente }));
-            Assert.Equal(0, await avvisi.ContaNonLetti(destinatarioInesistente));
-            Assert.Equal(0, await notifiche.ContaNonLetti(destinatarioInesistente));
+            Assert.Equal(0, await avvisi.Query(new ContaAvvisiNonLettiQuery { CapogruppoId = destinatarioInesistente }));
+            Assert.Equal(0, await notifiche.Query(new ContaNotificheNonLetteQuery { DipendenteId = destinatarioInesistente }));
         }
 
         [Fact]
@@ -206,15 +206,31 @@ namespace PortPlanner.Tests
             var avviso = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId));
             var notifica = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
 
-            await servizioAvvisi.SegnaComeLetto(avviso.Id, capogruppoId);
-            await servizioAvvisi.SegnaComeLetto(avviso.Id, capogruppoId);
-            await servizioNotifiche.SegnaComeLetto(notifica.Id, dipendenteId);
-            await servizioNotifiche.SegnaComeLetto(notifica.Id, dipendenteId);
-            await servizioAvvisi.SegnaTuttiComeLetti(capogruppoId);
-            await servizioNotifiche.SegnaTuttiComeLetti(dipendenteId);
+            await servizioAvvisi.Handle(new SegnaAvvisoLettoCommand
+            {
+                AvvisoId = avviso.Id,
+                CapogruppoId = capogruppoId
+            });
+            await servizioAvvisi.Handle(new SegnaAvvisoLettoCommand
+            {
+                AvvisoId = avviso.Id,
+                CapogruppoId = capogruppoId
+            });
+            await servizioNotifiche.Handle(new SegnaNotificaLettaCommand
+            {
+                NotificaId = notifica.Id,
+                DipendenteId = dipendenteId
+            });
+            await servizioNotifiche.Handle(new SegnaNotificaLettaCommand
+            {
+                NotificaId = notifica.Id,
+                DipendenteId = dipendenteId
+            });
+            await servizioAvvisi.Handle(new SegnaTuttiAvvisiLettiCommand { CapogruppoId = capogruppoId });
+            await servizioNotifiche.Handle(new SegnaTutteNotificheLetteCommand { DipendenteId = dipendenteId });
 
-            Assert.Equal(0, await servizioAvvisi.ContaNonLetti(capogruppoId));
-            Assert.Equal(0, await servizioNotifiche.ContaNonLetti(dipendenteId));
+            Assert.Equal(0, await servizioAvvisi.Query(new ContaAvvisiNonLettiQuery { CapogruppoId = capogruppoId }));
+            Assert.Equal(0, await servizioNotifiche.Query(new ContaNotificheNonLetteQuery { DipendenteId = dipendenteId }));
             Assert.Equal(Istante, (await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId }))
                 .Single(a => a.Id == avviso.Id).Data);
             Assert.Equal(Istante, (await servizioNotifiche.Query(new NotificheQuery { DipendenteId = dipendenteId }))
@@ -235,9 +251,17 @@ namespace PortPlanner.Tests
             var notifica = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
 
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
-                servizioAvvisi.SegnaComeLetto(avviso.Id, altroCapogruppoId.Value));
+                servizioAvvisi.Handle(new SegnaAvvisoLettoCommand
+                {
+                    AvvisoId = avviso.Id,
+                    CapogruppoId = altroCapogruppoId.Value
+                }));
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
-                servizioNotifiche.SegnaComeLetto(notifica.Id, altroDipendenteId));
+                servizioNotifiche.Handle(new SegnaNotificaLettaCommand
+                {
+                    NotificaId = notifica.Id,
+                    DipendenteId = altroDipendenteId
+                }));
 
             Assert.False(contesto.Avvisi.Single(a => a.Id == avviso.Id).Letto);
             Assert.False(contesto.Notifiche.Single(n => n.Id == notifica.Id).Letto);
@@ -257,8 +281,16 @@ namespace PortPlanner.Tests
             var avvisoNonLetto = await servizioAvvisi.Handle(NuovoAvviso(capogruppoId.Value));
             var notificaLetta = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
             var notificaNonLetta = await servizioNotifiche.Handle(NuovaNotifica(dipendenteId));
-            await servizioAvvisi.SegnaComeLetto(avvisoLetto.Id, capogruppoId.Value);
-            await servizioNotifiche.SegnaComeLetto(notificaLetta.Id, dipendenteId);
+            await servizioAvvisi.Handle(new SegnaAvvisoLettoCommand
+            {
+                AvvisoId = avvisoLetto.Id,
+                CapogruppoId = capogruppoId.Value
+            });
+            await servizioNotifiche.Handle(new SegnaNotificaLettaCommand
+            {
+                NotificaId = notificaLetta.Id,
+                DipendenteId = dipendenteId
+            });
 
             var avvisiNonLetti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId.Value, SoloNonLetti = true });
             var avvisiTutti = await servizioAvvisi.Query(new AvvisiQuery { CapogruppoId = capogruppoId.Value, SoloNonLetti = false });

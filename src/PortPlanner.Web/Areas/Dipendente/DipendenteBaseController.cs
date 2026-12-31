@@ -27,7 +27,10 @@ namespace PortPlanner.Web.Areas.Dipendente
             {
                 var notifiche = context.HttpContext.RequestServices.GetService<NotificheService>();
                 if (notifiche != null)
-                    ViewData["NotificheNonLette"] = await notifiche.ContaNonLetti(Identita.DipendenteId.Value);
+                    ViewData["NotificheNonLette"] = await notifiche.Query(new ContaNotificheNonLetteQuery
+                    {
+                        DipendenteId = Identita.DipendenteId.Value
+                    });
             }
 
             var executed = await next();

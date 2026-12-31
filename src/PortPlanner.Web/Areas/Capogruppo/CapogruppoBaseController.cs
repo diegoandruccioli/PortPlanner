@@ -25,7 +25,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
             {
                 await PreparaRichieste(capogruppoId);
                 var avvisi = context.HttpContext.RequestServices.GetRequiredService<AvvisiService>();
-                ViewData["AvvisiNonLetti"] = await avvisi.ContaNonLetti(capogruppoId);
+                ViewData["AvvisiNonLetti"] = await avvisi.Query(new ContaAvvisiNonLettiQuery { CapogruppoId = capogruppoId });
             }
 
             var executed = await next();

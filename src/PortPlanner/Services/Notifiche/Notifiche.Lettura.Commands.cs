@@ -7,21 +7,38 @@ using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Notifiche
 {
+    public class SegnaNotificaLettaCommand
+    {
+        public Guid NotificaId { get; set; }
+        public Guid DipendenteId { get; set; }
+    }
+
+    public class SegnaTutteNotificheLetteCommand
+    {
+        public Guid DipendenteId { get; set; }
+    }
+
+    public class RipristinaNotificheNonLetteCommand
+    {
+        public Guid DipendenteId { get; set; }
+        public IReadOnlyCollection<Guid> NotificaIds { get; set; }
+    }
+
     public partial class NotificheService
     {
-        public async Task SegnaComeLetto(Guid notificaId, Guid dipendenteId)
+        public async Task Handle(SegnaNotificaLettaCommand cmd)
         {
             var notifica = await _dbContext.Notifiche
-                .SingleOrDefaultAsync(n => n.Id == notificaId && n.DipendenteId == dipendenteId)
+                .SingleOrDefaultAsync(n => n.Id == cmd.NotificaId && n.DipendenteId == cmd.DipendenteId)
                 ?? throw new OperazioneNonConsentitaException("La notifica non esiste più.");
             notifica.Letto = true;
             await _dbContext.SaveChangesAsync();
         }
 
-        public async Task<List<Guid>> SegnaTuttiComeLetti(Guid dipendenteId)
+        public async Task<List<Guid>> Handle(SegnaTutteNotificheLetteCommand cmd)
         {
             var notifiche = await _dbContext.Notifiche
-                .Where(n => n.DipendenteId == dipendenteId && n.Letto == false)
+                .Where(n => n.DipendenteId == cmd.DipendenteId && n.Letto == false)
                 .ToListAsync();
             foreach (var notifica in notifiche)
                 notifica.Letto = true;
@@ -30,17 +47,17 @@ namespace PortPlanner.Services.Notifiche
         }
 
         // Ripristina come non lette le notifiche dello snapshot solo se corrispondono allo stato attuale.
-        public async Task RipristinaNonLetti(Guid dipendenteId, IReadOnlyCollection<Guid> notificaIds)
+        public async Task Handle(RipristinaNotificheNonLetteCommand cmd)
         {
-            if (notificaIds == null || notificaIds.Count == 0)
+            if (cmd.NotificaIds == null || cmd.NotificaIds.Count == 0)
                 throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
-            var distinctIds = notificaIds.Distinct().ToList();
+            var distinctIds = cmd.NotificaIds.Distinct().ToList();
             var notifiche = await _dbContext.Notifiche
-                .Where(n => n.DipendenteId == dipendenteId && distinctIds.Contains(n.Id))
+                .Where(n => n.DipendenteId == cmd.DipendenteId && distinctIds.Contains(n.Id))
                 .ToListAsync();
             var esistonoAltriNonLetti = await _dbContext.Notifiche
-                .AnyAsync(n => n.DipendenteId == dipendenteId && n.Letto == false);
+                .AnyAsync(n => n.DipendenteId == cmd.DipendenteId && n.Letto == false);
             if (notifiche.Count != distinctIds.Count || notifiche.Any(n => !n.Letto) || esistonoAltriNonLetti)
                 throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 

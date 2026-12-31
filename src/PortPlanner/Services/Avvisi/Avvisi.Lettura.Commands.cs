@@ -7,28 +7,45 @@ using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Avvisi
 {
+    public class SegnaAvvisoLettoCommand
+    {
+        public Guid AvvisoId { get; set; }
+        public Guid CapogruppoId { get; set; }
+    }
+
+    public class SegnaTuttiAvvisiLettiCommand
+    {
+        public Guid CapogruppoId { get; set; }
+    }
+
+    public class RipristinaAvvisiNonLettiCommand
+    {
+        public Guid CapogruppoId { get; set; }
+        public IReadOnlyCollection<Guid> AvvisoIds { get; set; }
+    }
+
     public partial class AvvisiService
     {
-        public async Task SegnaComeLetto(Guid avvisoId, Guid capogruppoId)
+        public async Task Handle(SegnaAvvisoLettoCommand cmd)
         {
             var avviso = await _dbContext.Avvisi
-                .SingleOrDefaultAsync(a => a.Id == avvisoId && a.CapogruppoId == capogruppoId)
+                .SingleOrDefaultAsync(a => a.Id == cmd.AvvisoId && a.CapogruppoId == cmd.CapogruppoId)
                 ?? throw new OperazioneNonConsentitaException("L'avviso non esiste più.");
             avviso.Letto = true;
             await _dbContext.SaveChangesAsync();
         }
 
-        public async Task RipristinaNonLetti(Guid capogruppoId, IReadOnlyCollection<Guid> avvisoIds)
+        public async Task Handle(RipristinaAvvisiNonLettiCommand cmd)
         {
-            if (avvisoIds == null || avvisoIds.Count == 0)
+            if (cmd.AvvisoIds == null || cmd.AvvisoIds.Count == 0)
                 throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
-            var distinctIds = avvisoIds.Distinct().ToList();
+            var distinctIds = cmd.AvvisoIds.Distinct().ToList();
             var avvisi = await _dbContext.Avvisi
-                .Where(a => a.CapogruppoId == capogruppoId && distinctIds.Contains(a.Id))
+                .Where(a => a.CapogruppoId == cmd.CapogruppoId && distinctIds.Contains(a.Id))
                 .ToListAsync();
             var esistonoAltriNonLetti = await _dbContext.Avvisi
-                .AnyAsync(a => a.CapogruppoId == capogruppoId && a.Letto == false);
+                .AnyAsync(a => a.CapogruppoId == cmd.CapogruppoId && a.Letto == false);
             if (avvisi.Count != distinctIds.Count || avvisi.Any(a => !a.Letto) || esistonoAltriNonLetti)
                 throw new OperazioneNonConsentitaException("L'annullamento non è più disponibile.");
 
@@ -37,10 +54,10 @@ namespace PortPlanner.Services.Avvisi
             await _dbContext.SaveChangesAsync();
         }
 
-        public async Task<List<Guid>> SegnaTuttiComeLetti(Guid capogruppoId)
+        public async Task<List<Guid>> Handle(SegnaTuttiAvvisiLettiCommand cmd)
         {
             var avvisi = await _dbContext.Avvisi
-                .Where(a => a.CapogruppoId == capogruppoId && a.Letto == false)
+                .Where(a => a.CapogruppoId == cmd.CapogruppoId && a.Letto == false)
                 .ToListAsync();
             foreach (var avviso in avvisi)
                 avviso.Letto = true;

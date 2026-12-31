@@ -512,7 +512,7 @@ namespace PortPlanner.Tests
                 });
             await contesto.SaveChangesAsync();
 
-            var nonLettePrima = await ServiziDiTest.Notifiche(contesto).ContaNonLetti(dipendente.Id);
+            var nonLettePrima = await ServiziDiTest.Notifiche(contesto).Query(new ContaNotificheNonLetteQuery { DipendenteId = dipendente.Id });
             await servizio.Handle(new AnnullaDecisioneAssenzaCommand
             {
                 AssenzaId = richiesta.Id,
@@ -548,7 +548,7 @@ namespace PortPlanner.Tests
             Assert.Contains(notifiche, n => n.Tipo == tipoNotifica && n.Data == altraData);
             Assert.Contains(notifiche, n => n.Tipo == altraTipo && n.Data == Istante);
             Assert.Equal(letto ? nonLettePrima + 1 : nonLettePrima - 1,
-                await ServiziDiTest.Notifiche(contesto).ContaNonLetti(dipendente.Id));
+                await ServiziDiTest.Notifiche(contesto).Query(new ContaNotificheNonLetteQuery { DipendenteId = dipendente.Id }));
             Assert.Contains(contesto.Notifiche, n =>
                 n.DipendenteId == Persona(contesto, "Anna").Id && n.Titolo == "Altro dipendente");
 

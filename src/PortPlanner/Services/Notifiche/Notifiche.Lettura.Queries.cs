@@ -30,6 +30,11 @@ namespace PortPlanner.Services.Notifiche
         public DateTimeOffset Data { get; set; }
     }
 
+    public class ContaNotificheNonLetteQuery
+    {
+        public Guid DipendenteId { get; set; }
+    }
+
     // Elenca e conta le notifiche del dipendente.
     public partial class NotificheService
     {
@@ -67,8 +72,8 @@ namespace PortPlanner.Services.Notifiche
             }).ToList();
         }
 
-        public Task<int> ContaNonLetti(Guid dipendenteId) =>
-            _dbContext.Notifiche.CountAsync(n => n.DipendenteId == dipendenteId && n.Letto == false);
+        public Task<int> Query(ContaNotificheNonLetteQuery qry) =>
+            _dbContext.Notifiche.CountAsync(n => n.DipendenteId == qry.DipendenteId && n.Letto == false);
 
         internal static NotificaDTO InDTO(Notifica notifica) => new()
         {
