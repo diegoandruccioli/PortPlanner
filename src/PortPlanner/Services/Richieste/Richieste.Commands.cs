@@ -322,10 +322,6 @@ namespace PortPlanner.Services.Richieste
                 throw new OperazioneNonConsentitaException("La richiesta non è riapribile perché un partecipante è stato eliminato.");
         }
 
-        public Task<List<Guid>> Handle(AnnullaRichiesteSlotCommand cmd) => Richiesta.AnnullaPerSlot(_dbContext, cmd, salva: true);
-
-        public Task<List<Guid>> Handle(RipristinaRichiesteSlotCommand cmd) => Richiesta.RipristinaPerSlot(_dbContext, cmd, null);
-
         public async Task<ScadiRichiesteDTO> Handle(ScadiRichiesteCommand cmd)
         {
             using var operazione = await TeamMutationGate.Shared.EntraAsync();

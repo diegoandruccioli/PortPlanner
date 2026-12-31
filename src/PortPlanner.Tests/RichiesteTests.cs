@@ -754,13 +754,13 @@ namespace PortPlanner.Tests
             var accettata = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
             await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
 
-            var ids = await ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
+            var ids = await Richiesta.AnnullaPerSlot(ambiente.Db, new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
                 Data = DataRichiesta,
                 Slot = SlotRichiesto,
                 TeamRichiedenteId = ambiente.TeamRichiedente.Id
-            });
+            }, salva: true);
 
             Assert.Contains(pendente.Id, ids);
             Assert.Contains(accettata.Id, ids);
@@ -788,14 +788,14 @@ namespace PortPlanner.Tests
             await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
             var assegnazioneAccettata = ambiente.Db.AssegnazioniPersone.Single();
 
-            var ids = await ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRichiesteSlotCommand
+            var ids = await Richiesta.AnnullaPerSlot(ambiente.Db, new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
                 Data = DataRichiesta,
                 Slot = SlotRichiesto,
                 TeamRichiedenteId = ambiente.TeamRichiedente.Id,
                 DipendenteId = ambiente.Persona.Id
-            });
+            }, salva: true);
 
             Assert.Equal(new[] { pendente.Id }, ids);
             Assert.Equal(StatoRichiesta.Annullata, ambiente.Db.Richieste.Single(r => r.Id == pendente.Id).Stato);
@@ -812,23 +812,23 @@ namespace PortPlanner.Tests
             var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
             var accettata = await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
             var servizio = ServiziDiTest.Richieste(ambiente.Db);
-            var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
+            var ids = await Richiesta.AnnullaPerSlot(ambiente.Db, new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
                 Data = DataRichiesta,
                 Slot = SlotRichiesto,
                 TeamRichiedenteId = ambiente.TeamRichiedente.Id,
                 DipendenteId = ambiente.PersonaSenzaTeam.Id
-            });
+            }, salva: true);
             ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
             await ambiente.Db.SaveChangesAsync();
             var nuovaAssegnazione = await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
 
-            var ripristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            var ripristinate = await Richiesta.RipristinaPerSlot(ambiente.Db, new RipristinaRichiesteSlotCommand
             {
                 RichiestaIds = ids,
                 Istante = PrimaDelloSlot
-            });
+            }, null);
 
             Assert.Equal(new[] { richiesta.Id }, ripristinate);
             var ricollegata = ambiente.Db.Richieste.Single();
@@ -851,26 +851,27 @@ namespace PortPlanner.Tests
         public async Task Ripristina_slot_non_collega_due_richieste_alla_stessa_assegnazione()
         {
             using var ambiente = new Ambiente();
-            var servizio = ServiziDiTest.Richieste(ambiente.Db);
             var ids = new List<Guid>();
             for (var i = 0; i < 2; i++)
             {
                 var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
                 await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
-                ids.AddRange(await servizio.Handle(new AnnullaRichiesteSlotCommand
+                ids.AddRange(await Richiesta.AnnullaPerSlot(ambiente.Db, new AnnullaRichiesteSlotCommand
                 {
                     BarcaId = ambiente.Barca.Id,
                     Data = DataRichiesta,
                     Slot = SlotRichiesto,
                     TeamRichiedenteId = ambiente.TeamRichiedente.Id
-                }));
+                }, salva: true));
                 ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
                 await ambiente.Db.SaveChangesAsync();
             }
             await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
 
-            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => servizio.Handle(
-                new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = PrimaDelloSlot }));
+            await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() => Richiesta.RipristinaPerSlot(
+                ambiente.Db,
+                new RipristinaRichiesteSlotCommand { RichiestaIds = ids, Istante = PrimaDelloSlot },
+                null));
 
             Assert.Equal(2, ids.Distinct().Count());
             Assert.Equal(0, await ambiente.Db.Richieste.AsNoTracking()
@@ -883,29 +884,28 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var prima = await Crea(ambiente);
             var seconda = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
-            var servizio = ServiziDiTest.Richieste(ambiente.Db);
-            var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
+            var ids = await Richiesta.AnnullaPerSlot(ambiente.Db, new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
                 Data = DataRichiesta,
                 Slot = SlotRichiesto,
                 TeamRichiedenteId = ambiente.TeamRichiedente.Id
-            });
+            }, salva: true);
 
-            var nonRipristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            var nonRipristinate = await Richiesta.RipristinaPerSlot(ambiente.Db, new RipristinaRichiesteSlotCommand
             {
                 RichiestaIds = ids,
                 Istante = InizioSlot
-            });
+            }, null);
 
             Assert.Empty(nonRipristinate);
             Assert.All(ambiente.Db.Richieste, r => Assert.Equal(StatoRichiesta.Annullata, r.Stato));
 
-            var ripristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            var ripristinate = await Richiesta.RipristinaPerSlot(ambiente.Db, new RipristinaRichiesteSlotCommand
             {
                 RichiestaIds = ids,
                 Istante = PrimaDelloSlot
-            });
+            }, null);
 
             Assert.Equal(2, ripristinate.Count);
             Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single(r => r.Id == prima.Id).Stato);
@@ -918,31 +918,30 @@ namespace PortPlanner.Tests
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente, NuovoComando(ambiente, ambiente.PersonaSenzaTeam.Id));
             await Accetta(ambiente, richiesta.Id, ambiente.Supervisore.Id);
-            var servizio = ServiziDiTest.Richieste(ambiente.Db);
-            var ids = await servizio.Handle(new AnnullaRichiesteSlotCommand
+            var ids = await Richiesta.AnnullaPerSlot(ambiente.Db, new AnnullaRichiesteSlotCommand
             {
                 BarcaId = ambiente.Barca.Id,
                 Data = DataRichiesta,
                 Slot = SlotRichiesto,
                 TeamRichiedenteId = ambiente.TeamRichiedente.Id
-            });
+            }, salva: true);
             ambiente.Db.AssegnazioniPersone.Remove(ambiente.Db.AssegnazioniPersone.Single());
             await ambiente.Db.SaveChangesAsync();
 
-            var senzaPersonaRientrata = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            var senzaPersonaRientrata = await Richiesta.RipristinaPerSlot(ambiente.Db, new RipristinaRichiesteSlotCommand
             {
                 RichiestaIds = ids,
                 Istante = PrimaDelloSlot
-            });
+            }, null);
             Assert.Empty(senzaPersonaRientrata);
             Assert.Null(ambiente.Db.Richieste.Single().AssegnazionePersonaId);
 
             var nuovaAssegnazione = await AggiungiPersonaAlTeamRichiedente(ambiente, ambiente.PersonaSenzaTeam);
-            var ripristinate = await servizio.Handle(new RipristinaRichiesteSlotCommand
+            var ripristinate = await Richiesta.RipristinaPerSlot(ambiente.Db, new RipristinaRichiesteSlotCommand
             {
                 RichiestaIds = ids,
                 Istante = PrimaDelloSlot
-            });
+            }, null);
 
             Assert.Contains(richiesta.Id, ripristinate);
             var accettata = ambiente.Db.Richieste.Single();
