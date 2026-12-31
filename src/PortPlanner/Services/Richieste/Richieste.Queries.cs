@@ -12,45 +12,6 @@ namespace PortPlanner.Services.Richieste
         public Guid RichiestaId { get; set; }
     }
 
-    public class RichiestaDTO
-    {
-        public Guid Id { get; set; }
-        public Guid DipendenteId { get; set; }
-        public Guid BarcaId { get; set; }
-        public DateOnly Data { get; set; }
-        public Slot Slot { get; set; }
-        public Ruolo Ruolo { get; set; }
-        public Guid? TeamRichiedenteId { get; set; }
-        public Guid TeamRichiedenteIdStorico { get; set; }
-        public string TeamRichiedenteNomeStorico { get; set; }
-        public Guid RichiedenteId { get; set; }
-        public Guid DestinatarioId { get; set; }
-        public StatoRichiesta Stato { get; set; }
-        public Guid? DecisoreId { get; set; }
-        public DateTimeOffset? DecisaIl { get; set; }
-        [System.Text.Json.Serialization.JsonIgnore]
-        public Dictionary<Guid, List<Guid>> NotifichePerDipendente { get; set; } = new();
-        public Guid? DecisioneId { get; set; }
-        public Guid? AssegnazionePersonaId { get; set; }
-        public Guid? AssegnazionePersonaIdStorico { get; set; }
-        public Guid? AssegnazioneDipendenteIdStorico { get; set; }
-        public List<string> Avvisi { get; set; } = new();
-    }
-
-    public class RichiestaScadutaDTO
-    {
-        public Guid Id { get; set; }
-        public Guid RichiedenteId { get; set; }
-        public Guid DestinatarioId { get; set; }
-        public DateOnly Data { get; set; }
-        public Slot Slot { get; set; }
-    }
-
-    public class ScadiRichiesteDTO
-    {
-        public List<RichiestaScadutaDTO> Richieste { get; set; } = new();
-    }
-
     public partial class RichiesteService
     {
         public Task<RichiestaDTO> Query(RichiestaQuery qry) =>
