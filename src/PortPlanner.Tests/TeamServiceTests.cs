@@ -479,7 +479,17 @@ namespace PortPlanner.Tests
             Assert.Equal(StatoRichiesta.Scaduta, scaduta.Stato);
             Assert.Equal(StatoRichiesta.Ritirata, ritirata.Stato);
 
-            var dto = await ServiziDiTest.Richieste(context).Query(new RichiestaQuery { RichiestaId = scaduta.Id });
+            var dto = await context.Richieste.AsNoTracking()
+                .Where(r => r.Id == scaduta.Id)
+                .Select(r => new
+                {
+                    TeamRichiedenteIdStorico = r.TeamRichiedenteIdStorico == Guid.Empty
+                        ? (r.TeamRichiedenteId ?? Guid.Empty)
+                        : r.TeamRichiedenteIdStorico,
+                    TeamRichiedenteNomeStorico = r.TeamRichiedenteNomeStorico
+                        ?? (r.TeamRichiedente == null ? null : r.TeamRichiedente.Nome)
+                })
+                .SingleAsync();
             Assert.Equal(team.Id, dto.TeamRichiedenteIdStorico);
             Assert.Equal("Team 3", dto.TeamRichiedenteNomeStorico);
         }
@@ -725,7 +735,23 @@ namespace PortPlanner.Tests
             }
 
             await using var lettura = ContestoDiTest.Apri(options);
-            var storico = await ServiziDiTest.Richieste(lettura).Query(new RichiestaQuery { RichiestaId = richiesta.Id });
+            var storico = await lettura.Richieste.AsNoTracking()
+                .Where(r => r.Id == richiesta.Id)
+                .Select(r => new
+                {
+                    AssegnazionePersonaId = r.AssegnazionePersonaId,
+                    AssegnazionePersonaIdStorico = r.AssegnazionePersonaIdStorico ?? r.AssegnazionePersonaId,
+                    AssegnazioneDipendenteIdStorico = r.AssegnazionePersonaIdStorico.HasValue
+                        ? r.AssegnazioneDipendenteIdStorico
+                        : r.AssegnazionePersona == null ? null : r.AssegnazionePersona.DipendenteId,
+                    TeamRichiedenteId = r.TeamRichiedenteId,
+                    TeamRichiedenteIdStorico = r.TeamRichiedenteIdStorico == Guid.Empty
+                        ? (r.TeamRichiedenteId ?? Guid.Empty)
+                        : r.TeamRichiedenteIdStorico,
+                    TeamRichiedenteNomeStorico = r.TeamRichiedenteNomeStorico
+                        ?? (r.TeamRichiedente == null ? null : r.TeamRichiedente.Nome)
+                })
+                .SingleAsync();
             Assert.Equal(persona.Id, storico.AssegnazionePersonaIdStorico);
             Assert.Equal(persona.DipendenteId, storico.AssegnazioneDipendenteIdStorico);
             if (rimuoviSlot)

@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using PortPlanner.Services.Pianificazione;
+using PortPlanner.Infrastructure;
 
 namespace PortPlanner.Services.Assenze
 {
@@ -291,5 +293,34 @@ namespace PortPlanner.Services.Assenze
 
             return turni.Select(InTurnoDTO).ToList();
         }
+
+        // Seleziona i turni del periodo non marcati NonSvolto; il periodo include entrambe le date estreme.
+        private IQueryable<AssegnazionePersona> TurniDellaPersona(Guid dipendenteId, DateOnly dal, DateOnly al) =>
+            _dbContext.AssegnazioniPersone
+                .AsNoTracking()
+                .Include(p => p.AssegnazioneTeam).ThenInclude(a => a.Barca)
+                .Where(p => p.DipendenteId == dipendenteId
+                    && p.NonSvolto == false
+                    && p.AssegnazioneTeam.Data >= dal
+                    && p.AssegnazioneTeam.Data <= al);
+
+        // Impedisce periodi vuoti o invertiti: Al deve essere uguale o successiva a Dal.
+        internal static void VerificaPeriodo(DateOnly dal, DateOnly al)
+        {
+            if (al < dal)
+                throw new OperazioneNonConsentitaException("La data finale dell'assenza non può precedere quella iniziale.");
+        }
+
+        private static TurnoCoinvoltoAssenzaDTO InTurnoDTO(AssegnazionePersona persona) =>
+            new()
+            {
+                AssegnazionePersonaId = persona.Id,
+                BarcaId = persona.AssegnazioneTeam.BarcaId,
+                BarcaNome = persona.AssegnazioneTeam.Barca.Nome,
+                TeamId = persona.AssegnazioneTeam.TeamId,
+                Data = persona.AssegnazioneTeam.Data,
+                Slot = persona.AssegnazioneTeam.Slot,
+                Ruolo = persona.Ruolo
+            };
     }
 }
