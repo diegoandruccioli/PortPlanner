@@ -342,13 +342,12 @@ namespace PortPlanner.Services.Richieste
         }
     }
 
-    // Gli stati distinguono le decisioni esplicite dalle richieste ritirate o scadute automaticamente.
+    // Gli stati distinguono le decisioni esplicite dalle richieste ritirate o annullate.
     public enum StatoRichiesta
     {
         InAttesa = 0,
         Accettata = 1,
         Rifiutata = 2,
-        Scaduta = 3,
         Ritirata = 4,
         Annullata = 5
     }

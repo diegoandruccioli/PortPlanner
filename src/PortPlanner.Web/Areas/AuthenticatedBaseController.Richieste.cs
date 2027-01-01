@@ -1,12 +1,10 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services.Richieste;
 using PortPlanner.Web.Infrastructure;
-using PortPlanner.Web.SignalR.Hubs.Events;
 
 namespace PortPlanner.Web.Areas
 {
@@ -14,15 +12,13 @@ namespace PortPlanner.Web.Areas
     {
         private RichiesteService Richieste => HttpContext.RequestServices.GetRequiredService<RichiesteService>();
 
-        protected async Task PreparaRichieste(Guid? capogruppo)
+        protected async Task ImpostaConteggioRichiesteInAttesa(Guid? capogruppo)
         {
-            var scadenza = await Richieste.Handle(new ScadiRichiesteCommand { Istante = Orologio.Adesso });
             ViewData["RichiesteInAttesa"] = await Richieste.Query(new ContaRichiesteInAttesaQuery
             {
-                CapogruppoId = capogruppo
+                CapogruppoId = capogruppo,
+                Istante = Orologio.Adesso
             });
-            if (scadenza.Richieste.Count > 0)
-                await Pubblica(new AvvisiCambiatiEvent());
         }
 
         protected async Task<IActionResult> ElencoRichieste(FiltriRichieste filtri, Guid? capogruppo)
