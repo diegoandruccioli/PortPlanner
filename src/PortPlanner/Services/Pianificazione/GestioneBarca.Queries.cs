@@ -337,7 +337,8 @@ namespace PortPlanner.Services.Pianificazione
                     NuovoTeam = nuovo?.Nome,
                     SlotTolti = daTogliere.Select(t => t.Slot).ToArray(),
                     Persone = persone.Select(p => p.DipendenteId).Distinct().Count(),
-                    Pendenti = richieste.Count(r => r.Stato == StatoRichiesta.InAttesa),
+                    Pendenti = richieste.Count(r => r.Stato == StatoRichiesta.InAttesa
+                        && !RichiesteTempo.DeveScadere(r, qry.Istante)),
                     Accettate = richieste.Count(r =>
                         r.Stato == StatoRichiesta.Accettata && r.AssegnazionePersonaId.HasValue),
                     Imposti = turni.Count(t => t.Origine == OrigineAssegnazione.Supervisore),

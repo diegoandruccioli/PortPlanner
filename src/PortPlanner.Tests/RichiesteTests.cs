@@ -1140,20 +1140,29 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Annullare_una_richiesta_scaduta_viene_rifiutato()
+        public async Task La_scadenza_letta_non_modifica_la_richiesta_in_attesa()
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
-            await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
+            var servizio = ServiziDiTest.Richieste(ambiente.Db);
+            var rifiutate = await servizio.Query(new RichiesteRicevuteQuery
+            {
+                Istante = InizioSlot,
+                Stato = StatoRichiesta.Rifiutata
+            });
 
             await Assert.ThrowsAsync<OperazioneNonConsentitaException>(() =>
-                ServiziDiTest.Richieste(ambiente.Db).Handle(new AnnullaRifiutoCommand
+                servizio.Handle(new AnnullaRifiutoCommand
                 {
                     RichiestaId = richiesta.Id,
                     DecisoreId = ambiente.Destinatario.Id,
                     Istante = PrimaDelloSlot
                 }));
-            Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single().Stato);
+            var riga = Assert.Single(rifiutate.Righe);
+            Assert.Equal(richiesta.Id, riga.Id);
+            Assert.Equal(StatoRichiesta.Rifiutata, riga.Stato);
+            Assert.True(riga.Scaduta);
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
         }
 
         [Fact]
@@ -1215,76 +1224,6 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Scadenza_aggiorna_solo_le_richieste_in_attesa_con_slot_iniziato_e_restituisce_i_dati()
-        {
-            using var ambiente = new Ambiente();
-            var richiestaScaduta = await Crea(ambiente);
-            var comandoFuturo = NuovoComando(ambiente, dipendenteId: ambiente.PersonaSenzaTeam.Id);
-            comandoFuturo.Data = DataRichiesta.AddDays(1);
-            var richiestaFutura = await Crea(ambiente, comandoFuturo);
-
-            var esito = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
-
-            var scaduta = Assert.Single(esito.Richieste);
-            Assert.Equal(richiestaScaduta.Id, scaduta.Id);
-            Assert.Equal(ambiente.Richiedente.Id, scaduta.RichiedenteId);
-            Assert.Equal(ambiente.Destinatario.Id, scaduta.DestinatarioId);
-            Assert.Equal(DataRichiesta, scaduta.Data);
-            Assert.Equal(SlotRichiesto, scaduta.Slot);
-            Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single(r => r.Id == richiestaScaduta.Id).Stato);
-            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single(r => r.Id == richiestaFutura.Id).Stato);
-            Assert.Null(ambiente.Db.Richieste.Single(r => r.Id == richiestaScaduta.Id).DecisoreId);
-            Assert.Null(ambiente.Db.Richieste.Single(r => r.Id == richiestaScaduta.Id).DecisaIl);
-        }
-
-        [Fact]
-        public async Task Scadenza_e_idempotente()
-        {
-            using var ambiente = new Ambiente();
-            await Crea(ambiente);
-            var servizio = ServiziDiTest.Richieste(ambiente.Db);
-
-            var prima = await servizio.Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
-            var seconda = await servizio.Handle(new ScadiRichiesteCommand { Istante = InizioSlot.AddMinutes(1) });
-
-            Assert.Single(prima.Richieste);
-            Assert.Empty(seconda.Richieste);
-            Assert.Equal(StatoRichiesta.Scaduta, ambiente.Db.Richieste.Single().Stato);
-        }
-
-        [Fact]
-        public async Task Una_richiesta_con_istante_uguale_all_inizio_dello_slot_scade()
-        {
-            using var ambiente = new Ambiente();
-            await Crea(ambiente);
-
-            var esito = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
-
-            Assert.Single(esito.Richieste);
-        }
-
-        [Fact]
-        public async Task Scadenza_non_modifica_richieste_ritirate_o_accettate()
-        {
-            using var ambiente = new Ambiente();
-            var ritirata = await Crea(ambiente);
-            await ServiziDiTest.Richieste(ambiente.Db).Handle(new RitiraRichiestaCommand
-            {
-                RichiestaId = ritirata.Id,
-                RichiedenteId = ambiente.Richiedente.Id,
-                Istante = PrimaDelloSlot
-            });
-            var accettata = await Crea(ambiente, NuovoComando(ambiente, dipendenteId: ambiente.PersonaSenzaTeam.Id));
-            await Accetta(ambiente, accettata.Id, ambiente.Supervisore.Id);
-
-            var esito = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
-
-            Assert.Empty(esito.Richieste);
-            Assert.Equal(StatoRichiesta.Ritirata, ambiente.Db.Richieste.Single(r => r.Id == ritirata.Id).Stato);
-            Assert.Equal(StatoRichiesta.Accettata, ambiente.Db.Richieste.Single(r => r.Id == accettata.Id).Stato);
-        }
-
-        [Fact]
         public void Seed_aggiunge_richieste_con_date_relative_a_oggi()
         {
             var options = new DbContextOptionsBuilder<PortPlannerDbContext>()
@@ -1296,9 +1235,10 @@ namespace PortPlanner.Tests
 
             var richieste = db.Richieste.ToList();
             Assert.Equal(6, richieste.Count);
-            Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), richieste.Select(r => r.Stato).OrderBy(s => s));
+            Assert.Equal(Enum.GetValues<StatoRichiesta>().Append(StatoRichiesta.InAttesa).OrderBy(s => s),
+                richieste.Select(r => r.Stato).OrderBy(s => s));
 
-            var richiesta = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa);
+            var richiesta = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa && r.Data == Oggi.AddDays(2));
             Assert.Equal(Oggi.AddDays(2), richiesta.Data);
             var annullata = richieste.Single(r => r.Stato == StatoRichiesta.Annullata);
             Assert.Equal(Oggi.AddDays(4), annullata.Data);

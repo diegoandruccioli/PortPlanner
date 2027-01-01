@@ -13,7 +13,6 @@
     {
         StatoRichiesta.Accettata => "Accettate",
         StatoRichiesta.Rifiutata => "Rifiutate",
-        StatoRichiesta.Scaduta => "Scadute",
         _ => "In attesa"
     };
     string TitoloGiorni(GiorniRichieste giorni) => giorni switch
@@ -196,15 +195,17 @@
                             }
                             else
                             {
-                                var (icona, colori) = riga.Stato switch
-                                {
-                                    StatoRichiesta.Accettata => ("fa-circle-check", "bg-success-subtle text-success-emphasis"),
-                                    StatoRichiesta.Rifiutata => ("fa-circle-xmark", "bg-danger-subtle text-danger-emphasis"),
-                                    _ => ("fa-clock", "bg-secondary-subtle text-secondary-emphasis")
-                                };
-                                <span class="badge rounded-pill @colori"><i class="fa-solid @icona me-1" aria-hidden="true"></i>@riga.Stato</span>
+                                var (icona, colori) = riga.Scaduta
+                                    ? ("fa-clock", "bg-secondary-subtle text-secondary-emphasis")
+                                    : riga.Stato switch
+                                    {
+                                        StatoRichiesta.Accettata => ("fa-circle-check", "bg-success-subtle text-success-emphasis"),
+                                        StatoRichiesta.Rifiutata => ("fa-circle-xmark", "bg-danger-subtle text-danger-emphasis"),
+                                        _ => ("fa-clock", "bg-secondary-subtle text-secondary-emphasis")
+                                    };
+                                <span class="badge rounded-pill @colori"><i class="fa-solid @icona me-1" aria-hidden="true"></i>@(riga.Scaduta ? "Rifiutata (scaduta)" : riga.Stato.ToString())</span>
                                 <div class="small text-body-secondary mt-1">
-                                    @if (riga.Stato == StatoRichiesta.Scaduta)
+                                    @if (riga.Scaduta)
                                     {
                                         <span>Slot iniziato senza decisione</span>
                                     }
