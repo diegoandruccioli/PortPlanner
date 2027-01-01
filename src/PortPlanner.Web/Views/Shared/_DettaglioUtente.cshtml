@@ -16,7 +16,7 @@
     @if (!solaLettura)
     {
         <div class="float-end d-flex gap-2">
-            <a href="@Url.Action(MVC.Supervisore.Utenti.Modifica(dipendente.Id, null))" class="btn btn-primary">Modifica</a>
+            <a href="@Url.Action(MVC.Supervisore.Utenti.Edit(dipendente.Id, null))" class="btn btn-primary">Modifica</a>
             <a href="@Url.Action(MVC.Supervisore.Utenti.ConfermaEliminazione(dipendente.Id, null))" class="btn btn-outline-danger">Elimina</a>
         </div>
     }

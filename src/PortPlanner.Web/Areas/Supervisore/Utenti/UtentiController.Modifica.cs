@@ -13,22 +13,28 @@ namespace PortPlanner.Web.Areas.Supervisore
         private static DateOnly Oggi => Orologio.Oggi;
 
         [HttpGet]
-        public virtual IActionResult Nuovo() =>
-            View("Modulo", new LavoratoreEditViewModel { DataAssunzione = Oggi });
+        public virtual IActionResult New() => RedirectToAction(Actions.Edit());
 
         [HttpGet]
-        public virtual async Task<IActionResult> Modifica(Guid id, DateOnly? settimana)
+        public virtual async Task<IActionResult> Edit(Guid? id, DateOnly? settimana)
         {
-            var dati = await _anagrafica.Query(new DatiLavoratoreQuery { DipendenteId = id });
-            if (dati == null)
-                return NotFound();
             var model = new LavoratoreEditViewModel { Id = id };
-            model.SetLavoratore(dati);
+            if (id.HasValue)
+            {
+                var dati = await _anagrafica.Query(new DatiLavoratoreQuery { DipendenteId = id.Value });
+                if (dati == null)
+                    return NotFound();
+                model.SetLavoratore(dati);
+            }
+            else
+            {
+                model.DataAssunzione = Oggi;
+            }
             return await MostraModulo(model, settimana);
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> Salva(LavoratoreEditViewModel model)
+        public virtual async Task<IActionResult> Edit(LavoratoreEditViewModel model)
         {
             var id = model.Id;
             if (!ModelState.IsValid)
@@ -108,7 +114,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                 model.Disponibilita = await CaricaDisponibilita(id.Value, dettaglio.TipoContratto, settimana, true);
             }
             model.Team = dettaglio?.Team;
-            return View("Modulo", model);
+            return View(nameof(Edit), model);
         }
     }
 }

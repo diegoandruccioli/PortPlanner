@@ -10,7 +10,7 @@
     <h1 class="h4 mb-0">@(Model.SolaLettura ? "Utenti" : "Gestione utenti")</h1>
     @if (!Model.SolaLettura)
     {
-        <a href="@Url.Action(MVC.Supervisore.Utenti.Nuovo())" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuovo lavoratore</a>
+        <a href="@Url.Action(MVC.Supervisore.Utenti.New())" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuovo lavoratore</a>
     }
 </div>
 
@@ -253,7 +253,7 @@ else
                                 @if (!Model.SolaLettura)
                                 {
                                     <span class="position-relative z-1 ms-2 d-inline-flex">
-                                        <a href="@Url.Action(MVC.Supervisore.Utenti.Modifica(dipendente.Id, null))" class="btn btn-sm btn-outline-secondary" aria-label="Modifica @dipendente.NomeCompleto"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                                        <a href="@Url.Action(MVC.Supervisore.Utenti.Edit(dipendente.Id, null))" class="btn btn-sm btn-outline-secondary" aria-label="Modifica @dipendente.NomeCompleto"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                         <a href="@Url.Action(MVC.Supervisore.Utenti.ConfermaEliminazione(dipendente.Id, Context.Request.Path.Value + Context.Request.QueryString.Value))" class="btn btn-sm btn-outline-danger ms-1" aria-label="Elimina @dipendente.NomeCompleto"><i class="fa-solid fa-trash" aria-hidden="true"></i></a>
                                     </span>
                                 }
