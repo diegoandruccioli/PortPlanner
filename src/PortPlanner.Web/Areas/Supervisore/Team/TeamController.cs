@@ -53,7 +53,7 @@ namespace PortPlanner.Web.Areas.Supervisore
                     ? await _teamService.Handle(model.ToModificaTeamCommand(), registra)
                     : await _teamService.Handle(model.ToCreaTeamCommand(), registra);
                 await Pubblica(new HomeAggiornataEvent());
-                var messaggio = model.Id.HasValue ? $"Team {team.Nome} aggiornato" : $"Team {team.Nome} creato";
+                var messaggio = model.Id.HasValue ? $"{team.Nome} aggiornato" : $"{team.Nome} creato";
                 if (!MostraToastAnnullabile(messaggio, leggiToken()))
                     Alerts.AddSuccess(this, messaggio, TeamUndoStore.DurataToastMillisecondi);
                 return RedirectToAction(Actions.Index(team.Id));
@@ -74,8 +74,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var comando = new EliminaTeamCommand { TeamId = teamId, Istante = Orologio.Adesso };
                 var nome = await _teamService.Handle(comando, registra);
                 await Pubblica(new HomeAggiornataEvent());
-                if (!MostraToastAnnullabile($"Team {nome} eliminato", leggiToken()))
-                    Alerts.AddSuccess(this, $"Team {nome} eliminato", TeamUndoStore.DurataToastMillisecondi);
+                if (!MostraToastAnnullabile($"{nome} eliminato", leggiToken()))
+                    Alerts.AddSuccess(this, $"{nome} eliminato", TeamUndoStore.DurataToastMillisecondi);
             }
             catch (OperazioneNonConsentitaException ex)
             {

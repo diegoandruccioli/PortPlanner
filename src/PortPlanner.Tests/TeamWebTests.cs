@@ -179,6 +179,9 @@ namespace PortPlanner.Tests
             Assert.Contains($"teamId={team.Id}", risposta.Headers.Location.OriginalString);
             Assert.Equal("Alfa", await db.Team.Where(t => t.Id == team.Id).Select(t => t.Nome).SingleAsync());
             Assert.Equal(numeroTeam, await db.Team.CountAsync());
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync(risposta.Headers.Location));
+            Assert.Contains("Alfa aggiornato", pagina);
+            Assert.DoesNotContain("Team Alfa aggiornato", pagina);
         }
 
         [Fact]
