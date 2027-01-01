@@ -160,7 +160,7 @@ namespace PortPlanner.Tests
                 .ToList();
             var stati = richieste.Select(r => r.Stato).OrderBy(s => s).ToArray();
 
-            Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), stati);
+            Assert.Equal(Enum.GetValues<StatoRichiesta>().Append(StatoRichiesta.InAttesa).OrderBy(s => s), stati);
 
             var accettata = richieste.Single(r => r.Stato == StatoRichiesta.Accettata);
             Assert.Equal(oggi.AddDays(3), accettata.Data);
@@ -168,10 +168,9 @@ namespace PortPlanner.Tests
             Assert.Equal(accettata.DipendenteId, accettata.AssegnazionePersona.DipendenteId);
             Assert.Equal(accettata.TeamRichiedenteId, accettata.AssegnazionePersona.AssegnazioneTeam.TeamId);
 
-            var scaduta = richieste.Single(r => r.Stato == StatoRichiesta.Scaduta);
-            Assert.Equal(oggi, scaduta.Data);
-            Assert.Null(scaduta.DecisoreId);
-            Assert.Null(scaduta.DecisaIl);
+            var inAttesa = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa && r.Data == oggi);
+            Assert.Null(inAttesa.DecisoreId);
+            Assert.Null(inAttesa.DecisaIl);
 
             var annullata = richieste.Single(r => r.Stato == StatoRichiesta.Annullata);
             Assert.Equal(oggi.AddDays(4), annullata.Data);

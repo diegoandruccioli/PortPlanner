@@ -1235,9 +1235,10 @@ namespace PortPlanner.Tests
 
             var richieste = db.Richieste.ToList();
             Assert.Equal(6, richieste.Count);
-            Assert.Equal(Enum.GetValues<StatoRichiesta>().OrderBy(s => s), richieste.Select(r => r.Stato).OrderBy(s => s));
+            Assert.Equal(Enum.GetValues<StatoRichiesta>().Append(StatoRichiesta.InAttesa).OrderBy(s => s),
+                richieste.Select(r => r.Stato).OrderBy(s => s));
 
-            var richiesta = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa);
+            var richiesta = richieste.Single(r => r.Stato == StatoRichiesta.InAttesa && r.Data == Oggi.AddDays(2));
             Assert.Equal(Oggi.AddDays(2), richiesta.Data);
             var annullata = richieste.Single(r => r.Stato == StatoRichiesta.Annullata);
             Assert.Equal(Oggi.AddDays(4), annullata.Data);

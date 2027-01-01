@@ -76,7 +76,7 @@ namespace PortPlanner.Services.Richieste
         {
             var richieste = _dbContext.Richieste.AsNoTracking().Where(r =>
                 r.Stato == StatoRichiesta.InAttesa || r.Stato == StatoRichiesta.Accettata
-                || r.Stato == StatoRichiesta.Rifiutata || r.Stato == StatoRichiesta.Scaduta);
+                || r.Stato == StatoRichiesta.Rifiutata);
             return capogruppoId.HasValue
                 ? richieste.Where(r => r.Destinatario.Dipendente.Id == capogruppoId)
                 : richieste;

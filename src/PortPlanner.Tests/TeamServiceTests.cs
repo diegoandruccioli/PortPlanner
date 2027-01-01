@@ -455,11 +455,11 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Elimina_team_con_richieste_scadute_e_ritirate_mantenendo_snapshot_storici()
+        public async Task Elimina_team_con_richiesta_in_attesa_scaduta_e_ritirata_mantenendo_snapshot_storici()
         {
             using var context = ContestoDiTest.ConSeed(Oggi);
             var team = TeamSeed(context, "Team 3");
-            var scaduta = NuovaRichiesta(context, team, StatoRichiesta.Scaduta, Oggi.AddDays(1), Slot.Dalle6Alle12);
+            var scaduta = NuovaRichiesta(context, team, StatoRichiesta.InAttesa, Oggi, Slot.Dalle0Alle6);
             var ritirata = NuovaRichiesta(context, team, StatoRichiesta.Ritirata, Oggi.AddDays(2), Slot.Dalle12Alle18);
             context.Richieste.AddRange(scaduta, ritirata);
             await context.SaveChangesAsync();
@@ -467,7 +467,7 @@ namespace PortPlanner.Tests
             await ServiziDiTest.Team(context).Handle(new EliminaTeamCommand
             {
                 TeamId = team.Id,
-                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6)
+                Istante = RichiesteTempo.InizioSlot(Oggi, Slot.Dalle0Alle6).AddMinutes(1)
             });
 
             Assert.False(await context.Team.AnyAsync(t => t.Id == team.Id && t.DataArchiviazione == null));
@@ -476,7 +476,7 @@ namespace PortPlanner.Tests
             Assert.Equal(team.Id, ritirata.TeamRichiedenteIdStorico);
             Assert.Null(scaduta.TeamRichiedenteId);
             Assert.Null(ritirata.TeamRichiedenteId);
-            Assert.Equal(StatoRichiesta.Scaduta, scaduta.Stato);
+            Assert.Equal(StatoRichiesta.InAttesa, scaduta.Stato);
             Assert.Equal(StatoRichiesta.Ritirata, ritirata.Stato);
 
             var dto = await context.Richieste.AsNoTracking()

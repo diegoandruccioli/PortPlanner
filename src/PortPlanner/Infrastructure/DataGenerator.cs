@@ -459,7 +459,7 @@ namespace PortPlanner.Infrastructure
                     TeamRichiedente = team1,
                     Richiedente = team1.Capogruppo.Utente,
                     Destinatario = team3.Capogruppo.Utente,
-                    Stato = StatoRichiesta.Scaduta
+                    Stato = StatoRichiesta.InAttesa
                 },
                 new()
                 {
