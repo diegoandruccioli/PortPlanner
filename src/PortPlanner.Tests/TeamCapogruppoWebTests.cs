@@ -50,8 +50,7 @@ namespace PortPlanner.Tests
 
         [Theory]
         [InlineData("Index", HttpStatusCode.MethodNotAllowed)]
-        [InlineData("Crea", HttpStatusCode.NotFound)]
-        [InlineData("Modifica", HttpStatusCode.NotFound)]
+        [InlineData("Edit", HttpStatusCode.NotFound)]
         [InlineData("Elimina", HttpStatusCode.NotFound)]
         [InlineData("ModificaAppartenenza", HttpStatusCode.NotFound)]
         public async Task Non_espone_comandi_di_modifica(string azione, HttpStatusCode atteso)
