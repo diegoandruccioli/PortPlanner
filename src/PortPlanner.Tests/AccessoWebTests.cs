@@ -112,15 +112,23 @@ namespace PortPlanner.Tests
         public async Task Gestione_lavoratori_e_riservata_al_supervisore(string email)
         {
             using var client = await CollegatoSenzaGettone(email);
-            var risposta = await client.GetAsync("/Supervisore/Utenti/Nuovo");
+            var risposta = await client.GetAsync("/Supervisore/Utenti/New");
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+        }
+
+        [Fact]
+        public async Task Nuovo_lavoratore_rimanda_a_Edit()
+        {
+            using var client = await CollegatoSenzaGettone(Supervisore);
+            var risposta = await client.GetAsync("/Supervisore/Utenti/New");
+            Assert.Equal("/Supervisore/Utenti/Edit", Destinazione(risposta));
         }
 
         [Fact]
         public async Task Salvataggio_lavoratore_richiede_il_login()
         {
             using var client = CreaClient();
-            var risposta = await client.PostAsync("/Supervisore/Utenti/Salva", new FormUrlEncodedContent(new Dictionary<string, string>()));
+            var risposta = await client.PostAsync("/Supervisore/Utenti/Edit", new FormUrlEncodedContent(new Dictionary<string, string>()));
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Contains("/Login/Login", risposta.Headers.Location.ToString());
         }
@@ -143,12 +151,12 @@ namespace PortPlanner.Tests
                 ["RuoloPrincipale"] = nameof(Ruolo.Operaio),
                 ["TipoContratto"] = nameof(TipoContratto.AChiamata)
             };
-            var dettaglio = Destinazione(await client.PostAsync($"{percorso}/Salva", new FormUrlEncodedContent(dati)));
+            var dettaglio = Destinazione(await client.PostAsync($"{percorso}/Edit", new FormUrlEncodedContent(dati)));
             var id = Regex.Match(dettaglio, "[0-9a-f-]{36}").Value;
-            var modulo = await client.GetStringAsync($"{percorso}/Modifica?id={id}");
+            var modulo = await client.GetStringAsync($"{percorso}/Edit?id={id}");
             dati["Versione"] = Regex.Match(modulo, "name=\"Versione\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
             dati["Nome"] = "Giuliana";
-            var modifica = await client.PostAsync($"{percorso}/Salva?id={id}", new FormUrlEncodedContent(dati));
+            var modifica = await client.PostAsync($"{percorso}/Edit?id={id}", new FormUrlEncodedContent(dati));
             Assert.Equal(dettaglio, Destinazione(modifica));
 
             var campi = new Dictionary<string, string>();
@@ -189,7 +197,7 @@ namespace PortPlanner.Tests
 
         [Theory]
         [InlineData("Dettaglio")]
-        [InlineData("Modifica")]
+        [InlineData("Edit")]
         public async Task Mostra_disponibilita_mantiene_lavoratore_e_settimana(string azione)
         {
             using var client = await CollegatoSenzaGettone(Supervisore);
@@ -217,10 +225,10 @@ namespace PortPlanner.Tests
             using var client = await CollegatoSenzaGettone(Supervisore);
             var id = await Db.Dipendenti.Where(d => d.Utente.Email == DipendenteAChiamata).Select(d => d.Id).SingleAsync();
             const string percorso = "/Supervisore/Utenti";
-            var html = await client.GetStringAsync($"{percorso}/Modifica?id={id}");
+            var html = await client.GetStringAsync($"{percorso}/Edit?id={id}");
             var data = Regex.Match(html, "type=\"date\" name=\"settimana\" value=\"([^\"]+)\"").Groups[1].Value;
             var lunedi = DateOnly.ParseExact(data, "yyyy-MM-dd").AddDays(14);
-            var pagina = await client.GetStringAsync($"{percorso}/Modifica?id={id}&settimana={lunedi:yyyy-MM-dd}");
+            var pagina = await client.GetStringAsync($"{percorso}/Edit?id={id}&settimana={lunedi:yyyy-MM-dd}");
             var modulo = Assert.Single(Regex.Matches(pagina, "<form[^>]*>.*?</form>", RegexOptions.Singleline)
                 .Select(m => m.Value).Where(f => f.Contains("SalvaDisponibilita")));
             Assert.Contains("method=\"post\"", modulo);
@@ -248,7 +256,7 @@ namespace PortPlanner.Tests
             using var scope = App.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var id = await db.Dipendenti.Where(d => d.Utente.Email == DipendenteAChiamata).Select(d => d.Id).SingleAsync();
-            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Modifica?id={id}"));
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Supervisore/Utenti/Edit?id={id}"));
             var formPost = Regex.Matches(html, "<form[^>]*>.*?</form>", RegexOptions.Singleline)
                 .Select(m => m.Value).Where(f => f.Contains("/Supervisore/Utenti/") && f.Contains("method=\"post\"")).ToArray();
 
