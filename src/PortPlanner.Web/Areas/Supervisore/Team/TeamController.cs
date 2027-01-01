@@ -45,7 +45,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (!ModelState.IsValid)
             {
                 Alerts.AddError(this, "I dati dell'operazione non sono validi. Ricarica la pagina.", 6000);
-                return RedirectToAction(Actions.Index());
+                return RedirectToAction(Actions.Index(model.Id));
             }
 
             var registra = RegistrazioneUndo(out var leggiToken);

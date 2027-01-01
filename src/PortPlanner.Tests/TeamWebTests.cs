@@ -207,6 +207,26 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Edit_http_con_capogruppo_malformato_resta_sul_team()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.AsNoTracking().SingleAsync(t => t.Nome == "Team 3");
+            using var client = await Collegato(app, Supervisore);
+
+            using var risposta = await Invia(client, "Edit", new()
+            {
+                ["id"] = team.Id.ToString(), ["nome"] = "Alfa", ["capogruppoId"] = "non-un-guid"
+            });
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Contains($"teamId={team.Id}", risposta.Headers.Location.OriginalString);
+            Assert.Equal("Team 3", await db.Team.Where(t => t.Id == team.Id).Select(t => t.Nome).SingleAsync());
+        }
+
+        [Fact]
         public async Task Anteprima_http_mostra_i_blocchi_e_il_post_ricontrolla_le_richieste()
         {
             using var fabbrica = new WebApplicationFactory<Program>();
