@@ -40,44 +40,35 @@ namespace PortPlanner.Web.Areas.Supervisore
         }
 
         [HttpPost]
-        public virtual async Task<IActionResult> Crea(TeamEditViewModel model)
+        public virtual async Task<IActionResult> Edit(TeamEditViewModel model)
         {
+            if (!ModelState.IsValid)
+            {
+                Alerts.AddError(this, "I dati dell'operazione non sono validi. Ricarica la pagina.", 6000);
+                return RedirectToAction(Actions.Index(model.Id));
+            }
+
             var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
                 if (!model.CapogruppoId.HasValue)
-                    throw new OperazioneNonConsentitaException("Seleziona un capogruppo tra i lavoratori disponibili.");
-                var team = await _teamService.Handle(model.ToCreaTeamCommand(), registra);
+                    throw new OperazioneNonConsentitaException(model.Id.HasValue
+                        ? "Seleziona il capogruppo tra i membri del team."
+                        : "Seleziona un capogruppo tra i lavoratori disponibili.");
+                var team = model.Id.HasValue
+                    ? await _teamService.Handle(model.ToModificaTeamCommand(), registra)
+                    : await _teamService.Handle(model.ToCreaTeamCommand(), registra);
                 await Pubblica(new HomeAggiornataEvent());
-                if (!MostraToastAnnullabile($"Team {team.Nome} creato", leggiToken()))
-                    Alerts.AddSuccess(this, $"Team {team.Nome} creato", TeamUndoStore.DurataToastMillisecondi);
+                var messaggio = model.Id.HasValue ? $"{team.Nome} aggiornato" : $"{team.Nome} creato";
+                if (!MostraToastAnnullabile(messaggio, leggiToken()))
+                    Alerts.AddSuccess(this, messaggio, TeamUndoStore.DurataToastMillisecondi);
                 return RedirectToAction(Actions.Index(team.Id));
             }
             catch (OperazioneNonConsentitaException ex)
             {
                 Alerts.AddError(this, ex.Message, 6000);
-                return RedirectToAction(Actions.Index());
+                return RedirectToAction(Actions.Index(model.Id));
             }
-        }
-
-        [HttpPost]
-        public virtual async Task<IActionResult> Modifica(TeamEditViewModel model)
-        {
-            var registra = RegistrazioneUndo(out var leggiToken);
-            try
-            {
-                if (!model.CapogruppoId.HasValue)
-                    throw new OperazioneNonConsentitaException("Seleziona il capogruppo tra i membri del team.");
-                var team = await _teamService.Handle(model.ToModificaTeamCommand(), registra);
-                await Pubblica(new HomeAggiornataEvent());
-                if (!MostraToastAnnullabile($"Team {team.Nome} aggiornato", leggiToken()))
-                    Alerts.AddSuccess(this, $"Team {team.Nome} aggiornato", TeamUndoStore.DurataToastMillisecondi);
-            }
-            catch (OperazioneNonConsentitaException ex)
-            {
-                Alerts.AddError(this, ex.Message, 6000);
-            }
-            return RedirectToAction(Actions.Index(model.Id));
         }
 
         [HttpPost]
@@ -89,8 +80,8 @@ namespace PortPlanner.Web.Areas.Supervisore
                 var comando = new EliminaTeamCommand { TeamId = teamId, Istante = Orologio.Adesso };
                 var nome = await _teamService.Handle(comando, registra);
                 await Pubblica(new HomeAggiornataEvent());
-                if (!MostraToastAnnullabile($"Team {nome} eliminato", leggiToken()))
-                    Alerts.AddSuccess(this, $"Team {nome} eliminato", TeamUndoStore.DurataToastMillisecondi);
+                if (!MostraToastAnnullabile($"{nome} eliminato", leggiToken()))
+                    Alerts.AddSuccess(this, $"{nome} eliminato", TeamUndoStore.DurataToastMillisecondi);
             }
             catch (OperazioneNonConsentitaException ex)
             {

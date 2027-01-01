@@ -112,7 +112,7 @@ namespace PortPlanner.Tests
             await db.SaveChangesAsync();
 
             using var client = await Collegato(app, Supervisore);
-            using var creazione = await Invia(client, "Crea", new()
+            using var creazione = await Invia(client, "Edit", new()
             {
                 ["nome"] = "AAA Team provvisorio", ["capogruppoId"] = capogruppo.ToString()
             });
@@ -157,6 +157,73 @@ namespace PortPlanner.Tests
                 Assert.Contains("già stato usato", ripetuta);
                 Assert.False(await db.Team.AnyAsync(t => t.Id == teamId));
             }
+        }
+
+        [Fact]
+        public async Task Edit_http_con_id_modifica_il_nome_del_team()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.AsNoTracking().SingleAsync(t => t.Nome == "Team 2");
+            var numeroTeam = await db.Team.CountAsync();
+            using var client = await Collegato(app, Supervisore);
+
+            using var risposta = await Invia(client, "Edit", new()
+            {
+                ["id"] = team.Id.ToString(), ["nome"] = "Alfa", ["capogruppoId"] = team.CapogruppoId.ToString()
+            });
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Contains($"teamId={team.Id}", risposta.Headers.Location.OriginalString);
+            Assert.Equal("Alfa", await db.Team.Where(t => t.Id == team.Id).Select(t => t.Nome).SingleAsync());
+            Assert.Equal(numeroTeam, await db.Team.CountAsync());
+            var pagina = WebUtility.HtmlDecode(await client.GetStringAsync(risposta.Headers.Location));
+            Assert.Contains("Alfa aggiornato", pagina);
+            Assert.DoesNotContain("Team Alfa aggiornato", pagina);
+        }
+
+        [Fact]
+        public async Task Edit_http_con_id_malformato_non_crea_un_team()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var capogruppo = await db.Dipendenti.Where(d => d.TeamId == null).Select(d => d.Id).FirstAsync();
+            var numeroTeam = await db.Team.CountAsync();
+            using var client = await Collegato(app, Supervisore);
+
+            using var risposta = await Invia(client, "Edit", new()
+            {
+                ["id"] = "non-un-guid", ["nome"] = "Alfa", ["capogruppoId"] = capogruppo.ToString()
+            });
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(Pagina, risposta.Headers.Location.OriginalString);
+            Assert.Equal(numeroTeam, await db.Team.CountAsync());
+            Assert.Contains("non sono validi", MessaggioToast(await client.GetStringAsync(risposta.Headers.Location)));
+        }
+
+        [Fact]
+        public async Task Edit_http_con_capogruppo_malformato_resta_sul_team()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var team = await db.Team.AsNoTracking().SingleAsync(t => t.Nome == "Team 3");
+            using var client = await Collegato(app, Supervisore);
+
+            using var risposta = await Invia(client, "Edit", new()
+            {
+                ["id"] = team.Id.ToString(), ["nome"] = "Alfa", ["capogruppoId"] = "non-un-guid"
+            });
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Contains($"teamId={team.Id}", risposta.Headers.Location.OriginalString);
+            Assert.Equal("Team 3", await db.Team.Where(t => t.Id == team.Id).Select(t => t.Nome).SingleAsync());
         }
 
         [Fact]

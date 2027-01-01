@@ -263,7 +263,7 @@ La vista distingue i due casi con `Model.Id != null`: titolo diverso, menu «Alt
 - Il layout mostra i messaggi come toast (`@this.RenderAlertsWithToastify()`).
 
 **Da noi.**
-- Oggi: `New`/`Edit` in Utenti; `Crea`/`Modifica`/`Elimina` come tre modali in Team; il POST `Edit` di Utenti su errore ritorna una vista (niente PRG); 31 azioni sono POST JSON `[FromBody]` con un helper `Esegui<T>` che il JS poi trasforma in toast.
+- Oggi: `New`/`Edit` in Utenti; `Edit`/`Elimina` da modali in Team; il POST `Edit` di Utenti su errore ritorna una vista (niente PRG); 31 azioni sono POST JSON `[FromBody]` con un helper `Esegui<T>` che il JS poi trasforma in toast.
 - Dopo:
   ```csharp
   [HttpGet] public virtual IActionResult New() => RedirectToAction(Actions.Edit());
@@ -282,7 +282,7 @@ La vista distingue i due casi con `Model.Id != null`: titolo diverso, menu «Alt
   }
   ```
 - Nel form: `<input asp-for="Id" type="hidden" />` sempre presente.
-- Le modali di Team diventano una pagina `Edit`.
+- Team tiene le modali: un solo POST `Edit` crea e modifica, senza pagina né `Edit` GET.
 - **Il toast «Annulla» resta un requisito del progetto** anche se il template non lo ha. Si fa con un form «Annulla» nel toast che porta un **token** dello `UndoStore` (monouso, legato all'utente, con scadenza). Il token non è un token anti-CSRF.
 
 **Non copiare.** D-01 (`catch (Exception)`), D-02 (`Delete` che non cancella), D-05 (l'`Id` arriva solo dall'URL: aggiungere comunque l'`Id` nascosto), D-11 (apici nei messaggi dei toast: serve l'escape), D-10 (l'errore del login deve vedersi).
