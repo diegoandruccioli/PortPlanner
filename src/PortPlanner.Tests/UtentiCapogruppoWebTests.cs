@@ -107,8 +107,8 @@ namespace PortPlanner.Tests
         }
 
         [Theory]
-        [InlineData("Nuovo")]
-        [InlineData("Modifica")]
+        [InlineData("New")]
+        [InlineData("Edit")]
         [InlineData("ConfermaEliminazione")]
         [InlineData("Elimina")]
         [InlineData("CambiaContratto")]

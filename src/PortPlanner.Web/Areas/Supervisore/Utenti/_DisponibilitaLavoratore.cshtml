@@ -26,7 +26,7 @@
 {
     <section class="card card-body mt-3">
         <h2 class="h5">Disponibilità settimanale</h2>
-        <form method="get" action="@(Model.Modifica ? Url.Action(MVC.Supervisore.Utenti.Modifica()) : Url.Action(MVC.Supervisore.Utenti.Dettaglio()))" class="d-flex gap-2 mb-3">
+        <form method="get" action="@(Model.Modifica ? Url.Action(MVC.Supervisore.Utenti.Edit()) : Url.Action(MVC.Supervisore.Utenti.Dettaglio()))" class="d-flex gap-2 mb-3">
             <input type="hidden" name="id" value="@Model.Id" />
             <input aria-label="Settimana" class="form-control" type="date" name="settimana" value="@settimana.Value.ToString("yyyy-MM-dd")" />
             <button type="submit" class="btn btn-outline-secondary">Mostra</button>

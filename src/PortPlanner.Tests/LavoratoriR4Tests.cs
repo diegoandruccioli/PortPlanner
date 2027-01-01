@@ -312,7 +312,7 @@ namespace PortPlanner.Tests
             var id = creato.Id.Value;
             var query = new DatiLavoratoreQuery { DipendenteId = id };
             var iniziali = await servizio.Query(query);
-            using var modifica = await client.PostAsync($"/Supervisore/Utenti/Salva?id={id}",
+            using var modifica = await client.PostAsync($"/Supervisore/Utenti/Edit?id={id}",
                 new FormUrlEncodedContent(new Dictionary<string, string>
                 {
                     ["Nome"] = "Giuliana", ["Cognome"] = iniziali.Cognome, ["Email"] = iniziali.Email,
