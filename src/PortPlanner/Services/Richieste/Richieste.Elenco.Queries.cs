@@ -27,6 +27,7 @@ namespace PortPlanner.Services.Richieste
     public class ContaRichiesteInAttesaQuery
     {
         public Guid? CapogruppoId { get; set; }
+        public DateTimeOffset Istante { get; set; }
     }
 
     public class OpzioneRichiestaDTO
@@ -51,6 +52,7 @@ namespace PortPlanner.Services.Richieste
         public DateOnly Data { get; set; }
         public Slot Slot { get; set; }
         public StatoRichiesta Stato { get; set; }
+        public bool Scaduta { get; set; }
         public string Decisore { get; set; }
         public bool DecisaDalSupervisore { get; set; }
         public DateTimeOffset? DecisaIl { get; set; }
@@ -80,8 +82,14 @@ namespace PortPlanner.Services.Richieste
                 : richieste;
         }
 
-        public Task<int> Query(ContaRichiesteInAttesaQuery qry) =>
-            RichiesteVisibili(qry.CapogruppoId).CountAsync(r => r.Stato == StatoRichiesta.InAttesa);
+        public async Task<int> Query(ContaRichiesteInAttesaQuery qry)
+        {
+            var richieste = await RichiesteVisibili(qry.CapogruppoId)
+                .Where(r => r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.Data, r.Slot })
+                .ToListAsync();
+            return richieste.Count(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) > qry.Istante);
+        }
 
         public async Task<ElencoRichiesteDTO> Query(RichiesteRicevuteQuery qry)
         {
@@ -127,8 +135,12 @@ namespace PortPlanner.Services.Richieste
             var ricerca = qry.Persona?.Trim();
             if (!string.IsNullOrEmpty(ricerca))
                 dati = dati.Where(r => r.Persona?.NomeCompleto.Contains(ricerca, StringComparison.CurrentCultureIgnoreCase) == true).ToList();
-            var contatori = dati.GroupBy(r => r.Stato).ToDictionary(g => g.Key, g => g.Count());
-            var selezionate = dati.Where(r => r.Stato == qry.Stato).ToList();
+            StatoRichiesta Effettivo(StatoRichiesta stato, DateOnly data, Slot slot) =>
+                stato == StatoRichiesta.InAttesa && RichiesteTempo.InizioSlot(data, slot) <= qry.Istante
+                    ? StatoRichiesta.Rifiutata : stato;
+            var statiEffettivi = dati.ToDictionary(r => r.Id, r => Effettivo(r.Stato, r.Data, r.Slot));
+            var contatori = dati.GroupBy(r => statiEffettivi[r.Id]).ToDictionary(g => g.Key, g => g.Count());
+            var selezionate = dati.Where(r => statiEffettivi[r.Id] == qry.Stato).ToList();
             if (qry.Stato != StatoRichiesta.InAttesa)
                 selezionate.Reverse();
 
@@ -152,7 +164,8 @@ namespace PortPlanner.Services.Richieste
             var righe = new List<RigaRichiestaDTO>();
             foreach (var r in selezionate)
             {
-                var avvisi = !qry.CapogruppoId.HasValue && r.Stato == StatoRichiesta.InAttesa && r.DipendenteId is Guid persona
+                var statoEffettivo = statiEffettivi[r.Id];
+                var avvisi = !qry.CapogruppoId.HasValue && statoEffettivo == StatoRichiesta.InAttesa && r.DipendenteId is Guid persona
                     ? await AvvisiService.ValutaVincoli(_dbContext, persona, r.Data, r.Slot, qry.Istante)
                     : new List<string>();
                 righe.Add(new RigaRichiestaDTO
@@ -170,7 +183,8 @@ namespace PortPlanner.Services.Richieste
                     Sito = r.Sito,
                     Data = r.Data,
                     Slot = r.Slot,
-                    Stato = r.Stato,
+                    Stato = statoEffettivo,
+                    Scaduta = r.Stato == StatoRichiesta.InAttesa && statoEffettivo == StatoRichiesta.Rifiutata,
                     Decisore = r.Decisore?.NomeCompleto,
                     DecisaDalSupervisore = r.Decisore?.IsSupervisore == true,
                     DecisaIl = r.DecisaIl,

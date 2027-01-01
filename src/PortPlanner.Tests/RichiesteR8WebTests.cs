@@ -141,7 +141,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task Il_supervisore_vede_assenza_e_scadenza_prima_che_la_sidebar_venga_contata()
+        public async Task Il_supervisore_vede_la_scadenza_calcolata_senza_scrivere_sullo_store()
         {
             var scaduta = Prepara("Ricci", "Team 2", -1);
             Prepara("Ricci", "Team 2");
@@ -155,14 +155,21 @@ namespace PortPlanner.Tests
             using var supervisore = await Collegato(Supervisore);
             var pagina = WebUtility.HtmlDecode(await supervisore.GetStringAsync(PaginaSupervisore));
             Assert.Contains("Assente", pagina);
-            Assert.Equal(StatoRichiesta.Scaduta, Leggi(scaduta.Id).Stato);
+            Assert.Equal(StatoRichiesta.InAttesa, Leggi(scaduta.Id).Stato);
             var badge = Regex.Match(pagina, "id=\"badgeRichieste\"[^>]*>(\\d+)</span>").Groups[1].Value;
-            Assert.Equal(_db.Richieste.AsNoTracking().Count(r => r.Stato == StatoRichiesta.InAttesa).ToString(), badge);
-            var archivio = await supervisore.GetStringAsync($"{PaginaSupervisore}?stato=Scaduta&giorni=Tutti");
+            var richiesteInAttesa = await _db.Richieste.AsNoTracking()
+                .Where(r => r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.Data, r.Slot })
+                .ToListAsync();
+            Assert.Equal(richiesteInAttesa.Count(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) > Orologio.Adesso).ToString(), badge);
+            var archivio = WebUtility.HtmlDecode(await supervisore.GetStringAsync(
+                $"{PaginaSupervisore}?stato=Rifiutata&giorni=Tutti"));
+            Assert.Contains("Rifiutata (scaduta)", archivio);
             Assert.Contains("Slot iniziato senza decisione", archivio);
             Assert.Contains("Barca R8", archivio);
-            Assert.Single(_db.Avvisi.AsNoTracking().Where(a => a.Tipo == TipoAvvisoInformativo.EsitoRichiesta
-                && a.Titolo.StartsWith("Richiesta scaduta") && a.Dettaglio.Contains("Barca R8")));
+            Assert.DoesNotContain($"data-id=\"{scaduta.Id}\"", archivio);
+            Assert.DoesNotContain(_db.Avvisi.AsNoTracking(), a => a.Tipo == TipoAvvisoInformativo.EsitoRichiesta
+                && a.Titolo.StartsWith("Richiesta scaduta") && a.Dettaglio.Contains("Barca R8"));
         }
     }
 }

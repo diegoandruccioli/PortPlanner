@@ -156,13 +156,13 @@ Bozze: 18 (base), 19 (senza team), 20 (giorno bloccato), 90 (scelta del team), 9
 
 Bozze: 11 (in attesa), 12 (accettata con toast), 13 (Accettate), 14 (nessuna in attesa), 15 (Rifiutate). Il supervisore vede **tutte** le richieste di tutti i team e può accettare o rifiutare al posto di un qualsiasi capogruppo.
 
-- **Struttura:** titolo "Richieste", banner azzurro "Come supervisore puoi accettare o rifiutare le richieste al posto di qualsiasi capogruppo", quattro schede **In attesa / Accettate / Rifiutate / Scadute** con contatore, filtri (persona, team richiedente, team della persona, destinatario e giorno), tabella.
+- **Struttura:** titolo "Richieste", banner azzurro "Come supervisore puoi accettare o rifiutare le richieste al posto di qualsiasi capogruppo", tre schede **In attesa / Accettate / Rifiutate** con contatore, filtri (persona, team richiedente, team della persona, destinatario e giorno), tabella.
 - **Colonne:** persona richiesta (nome, ruolo · team), richiesta da (team richiedente, "da A. Conti" oppure "da Mario Rossi (supervisore)"), capogruppo a cui è rivolta, dove e quando, azioni.
 - **Azioni:** **Accetta** (primario) e **Rifiuta** (outline), immediate, senza motivo. La riga esce da "In attesa", il contatore e il badge in sidebar scendono e compare il toast "Richiesta accettata al posto di S. Fabbri" con Annulla (riporta la richiesta in attesa). Le richieste create dal supervisore non compaiono qui: sono automatiche (vedi 3.5) e il badge di esempio in sidebar è 2.
 - **Schede Accettate/Rifiutate:** nessun pulsante; colonna "Stato e decisione" con pill (icona + testo) e chi ha deciso ("Deciso da L. Bianchi" oppure "Mario Rossi, al posto di A. Gallo").
 - **Stato vuoto:** "Nessuna richiesta in attesa. Le nuove richieste dei capigruppo compariranno qui."
-- **Stati di una richiesta:** In attesa, Accettata, Rifiutata e Scaduta compaiono nelle quattro schede. Ritirata e Annullata restano nello storico del servizio.
-- **Scadenza (145):** una richiesta in attesa scade quando inizia lo slot richiesto e passa nella scheda **Scadute** (sola consultazione).
+- **Stati di una richiesta:** In attesa, Accettata e Rifiutata compaiono nelle tre schede. Ritirata e Annullata restano nello storico del servizio.
+- **Scadenza (145):** quando inizia lo slot, in lettura una richiesta ancora in attesa compare in **Rifiutate** come "Rifiutata (scaduta)", con icona `fa-clock` e "Slot iniziato senza decisione", senza pulsanti. Il dato persistito resta In attesa; il GET non scrive e non genera un avviso.
 - **Filtri (147–148):** Giorno (Oggi, Prossimi 7 giorni predefinito, Prossimi 31 giorni, Tutti) e Team con capogruppo.
 
 ### 3.8 Gestione team
@@ -304,13 +304,12 @@ Bozze: 68 (base), 69 (slot scelto con toast). Il capogruppo vede che la barca è
 
 Bozze 71–75. Le richieste di altri team per le persone del proprio team: il capogruppo decide se accettare o rifiutare.
 
-- **Struttura:** titolo "Richieste ricevute", schede In attesa / Accettate / Rifiutate / Scadute con contatore e filtri per persona, team richiedente e giorno. L'elenco e il badge in sidebar usano il destinatario autenticato.
+- **Struttura:** titolo "Richieste ricevute", schede In attesa / Accettate / Rifiutate con contatore e filtri per persona, team richiedente e giorno. L'elenco e il badge in sidebar usano il destinatario autenticato; il badge esclude le richieste il cui slot è iniziato.
 - **Colonne (In attesa):** persona del suo team (nome, ruolo · Team 2), richiesta da (team e persona, anche "Mario Rossi (supervisore)"), dove e quando, **cosa succede**, azioni.
 - **Cosa succede:** riga con freccia "Lavorerà per il Team 4 in questo slot"; se la persona ha già un turno sovrapposto con il suo team compare un avviso giallo non bloccante, ad esempio "Ha già un turno con te (Gio 19 · 12 – 18)".
 - **Azioni:** **Accetta** (primario) e **Rifiuta** (outline), immediate, senza finestra di conferma e senza motivo. Toast "Luca Moro lavorerà per il Team 4 in questo slot" con Annulla, che riporta la richiesta in attesa.
-- **Schede Accettate/Rifiutate:** pill con icona e testo e decisione ("Accettata da te", "Mario Rossi, al posto tuo").
+- **Schede Accettate/Rifiutate:** pill con icona e testo e decisione ("Accettata da te", "Mario Rossi, al posto tuo"). Una richiesta senza decisione con slot iniziato compare in Rifiutate come "Rifiutata (scaduta)", con icona `fa-clock` e "Slot iniziato senza decisione"; è sola consultazione e non genera un avviso.
 - **Stato vuoto:** "Nessuna richiesta in attesa. Quando un altro team chiede una persona del tuo team, la vedrai qui."
-- **Scadute (146):** quarta scheda in sola consultazione, come per il supervisore.
 
 ### 4.5 Avvisi
 
@@ -323,7 +322,7 @@ Bozze 76–79. Raccoglie tutti i messaggi "il capogruppo sarà avvisato" generat
 - **Stati vuoti:** "Nessun avviso da leggere" (scheda Non letti) e "Nessun avviso" (mai ricevuti).
 
 Avviso da assenza (bozza 76–77): quando un membro del team ha turni colpiti da una malattia registrata o da ferie e permessi approvati, il capogruppo trova un avviso informativo (es. "Luca Moro è in malattia 17 – 19 nov: 2 turni del tuo team da coprire").
-Avviso di esito (bozza 76–77): il capogruppo che ha richiesto una persona trova un avviso informativo quando la richiesta è accettata, rifiutata o scaduta (es. "Richiesta accettata: Elena Ricci (Team 1)").
+Avviso di esito (bozza 76–77): il capogruppo che ha richiesto una persona trova un avviso informativo quando la richiesta è accettata o rifiutata (es. "Richiesta accettata: Elena Ricci (Team 1)"); la scadenza calcolata in lettura non invia un avviso.
 
 ### 4.6 Regole del capogruppo
 
@@ -450,9 +449,9 @@ La richiesta resta "Inviata" finché il capogruppo del team della persona accett
 4. Il capogruppo **accetta**: la persona lavora per il team richiedente solo in quello slot; entra nella lista della 2.1 del richiedente. Oppure **rifiuta**, senza motivo.
 5. In alternativa decide il supervisore, dalla pagina Richieste (3.7), al posto di quel capogruppo; lo stato finale riporta "Mario Rossi, al posto di A. Gallo".
 6. Chi ha deciso può usare «Annulla» dal toast finché lo slot è futuro e la decisione è ancora quella originale. Il servizio riapre la richiesta, rimuove l'assegnazione creata dall'accettazione e ritira gli avvisi di quella decisione.
-7. Il capogruppo richiedente riceve un avviso di esito per accettazione, rifiuto e scadenza. L'accettazione avvisa anche i capigruppo di origine e del team ricevente con «Lavora con il Team N». Per una persona senza team riceve quest'ultimo avviso solo il capogruppo del team ricevente.
+7. Il capogruppo richiedente riceve un avviso di esito per accettazione e rifiuto, non per la scadenza calcolata in lettura. L'accettazione avvisa anche i capigruppo di origine e del team ricevente con «Lavora con il Team N». Per una persona senza team riceve quest'ultimo avviso solo il capogruppo del team ricevente.
 8. Il Supervisore vede gli avvisi contrattuali prima di accettare e può confermare anche quando ne sono presenti. In quel caso il capogruppo della persona riceve «Vincolo contrattuale violato». Un'assegnazione effettiva nella stessa fascia impedisce la doppia assegnazione.
-9. All'inizio dello slot la richiesta ancora in attesa scade. All'accesso alle pagine dei due profili, l'app salva gli esiti di scadenza prima di aggiornare gli elenchi e i badge.
+9. All'inizio dello slot, la richiesta ancora in attesa viene mostrata come "Rifiutata (scaduta)" nella scheda Rifiutate; il dato resta In attesa. La scadenza è calcolata sull'istante di lettura: i GET non scrivono e non inviano un avviso, mentre il badge esclude gli slot già iniziati.
 
 ### 6.2 Il supervisore blocca uno slot o un giorno di una barca gestita
 

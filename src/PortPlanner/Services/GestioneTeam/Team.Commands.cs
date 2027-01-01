@@ -116,7 +116,6 @@ namespace PortPlanner.Services.GestioneTeam
             var richieste = await db.Richieste
                 .Where(r => r.TeamRichiedenteId == team.Id)
                 .ToListAsync();
-            var richiesteScaduteOra = richieste.Where(r => RichiesteTempo.DeveScadere(r, istante)).ToHashSet();
             if (!eliminaUltimoMembro && richieste.Any(r => RichiesteTempo.BloccaEliminazioneTeam(r, istante)))
                 throw new OperazioneNonConsentitaException("Non è possibile eliminare il team mentre ha richieste future ancora modificabili.");
 
@@ -199,7 +198,7 @@ namespace PortPlanner.Services.GestioneTeam
                         AssegnazionePersonaIdStorico = r.AssegnazionePersonaIdStorico ?? assegnazione?.Id,
                         AssegnazioneDipendenteIdStorico = r.AssegnazionePersonaIdStorico.HasValue
                             ? r.AssegnazioneDipendenteIdStorico : assegnazione?.DipendenteId,
-                        Stato = richiesteScaduteOra.Contains(r) ? StatoRichiesta.Scaduta : r.Stato,
+                        Stato = r.Stato,
                         DipendenteId = r.DipendenteId.GetValueOrDefault(),
                         BarcaId = r.BarcaId,
                         Data = r.Data,
@@ -220,9 +219,8 @@ namespace PortPlanner.Services.GestioneTeam
                     richiesta.TeamRichiedenteNomeStorico = team.Nome;
                 richiesta.TeamRichiedenteId = null;
                 richiesta.TeamRichiedente = null;
-                if (richiesteScaduteOra.Contains(richiesta))
-                    richiesta.Stato = StatoRichiesta.Scaduta;
-                else if (eliminaUltimoMembro && richiesta.Stato == StatoRichiesta.InAttesa)
+                if (eliminaUltimoMembro && richiesta.Stato == StatoRichiesta.InAttesa
+                    && !RichiesteTempo.DeveScadere(richiesta, istante))
                     richiesta.Stato = StatoRichiesta.Annullata;
             }
 

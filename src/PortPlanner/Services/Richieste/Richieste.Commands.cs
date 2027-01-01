@@ -62,11 +62,6 @@ namespace PortPlanner.Services.Richieste
         public DateTimeOffset Istante { get; set; }
     }
 
-    public class ScadiRichiesteCommand
-    {
-        public DateTimeOffset Istante { get; set; }
-    }
-
     public class AnnullaRichiesteSlotCommand
     {
         public Guid BarcaId { get; set; }
@@ -105,20 +100,6 @@ namespace PortPlanner.Services.Richieste
         public Guid? AssegnazionePersonaIdStorico { get; set; }
         public Guid? AssegnazioneDipendenteIdStorico { get; set; }
         public List<string> Avvisi { get; set; } = new();
-    }
-
-    public class RichiestaScadutaDTO
-    {
-        public Guid Id { get; set; }
-        public Guid RichiedenteId { get; set; }
-        public Guid DestinatarioId { get; set; }
-        public DateOnly Data { get; set; }
-        public Slot Slot { get; set; }
-    }
-
-    public class ScadiRichiesteDTO
-    {
-        public List<RichiestaScadutaDTO> Richieste { get; set; } = new();
     }
 
     public partial class RichiesteService
@@ -320,39 +301,6 @@ namespace PortPlanner.Services.Richieste
         {
             if (!richiesta.DipendenteId.HasValue || !richiesta.RichiedenteId.HasValue || !richiesta.DestinatarioId.HasValue)
                 throw new OperazioneNonConsentitaException("La richiesta non è riapribile perché un partecipante è stato eliminato.");
-        }
-
-        public async Task<ScadiRichiesteDTO> Handle(ScadiRichiesteCommand cmd)
-        {
-            using var operazione = await TeamMutationGate.Shared.EntraAsync();
-            // La scadenza è esplicita e automatica: non registra un decisore né una decisione.
-            var oggi = RichiesteTempo.OggiAl(cmd.Istante);
-            var inAttesa = await ConPartecipanti(_dbContext.Richieste
-                .Where(r => r.Stato == StatoRichiesta.InAttesa && r.Data <= oggi)).ToListAsync();
-            var scadute = inAttesa.Where(r => RichiesteTempo.DeveScadere(r, cmd.Istante)).ToList();
-            var avvisi = scadute.Select(r => PreparaEsito(r, "scaduta", "PortPlanner", RichiesteTempo.InizioSlot(r.Data, r.Slot)))
-                .OfType<Avviso>().ToList();
-
-            foreach (var richiesta in scadute)
-                richiesta.Stato = StatoRichiesta.Scaduta;
-
-            if (scadute.Count > 0)
-            {
-                _dbContext.Avvisi.AddRange(avvisi);
-                await _dbContext.SaveChangesAsync();
-            }
-
-            return new ScadiRichiesteDTO
-            {
-                Richieste = scadute.Select(r => new RichiestaScadutaDTO
-                {
-                    Id = r.Id,
-                    RichiedenteId = r.RichiedenteId.GetValueOrDefault(),
-                    DestinatarioId = r.DestinatarioId.GetValueOrDefault(),
-                    Data = r.Data,
-                    Slot = r.Slot
-                }).ToList()
-            };
         }
 
         private async Task<Utente> VerificaDecisore(Richiesta richiesta, Guid decisoreId)

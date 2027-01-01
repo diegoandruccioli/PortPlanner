@@ -311,6 +311,39 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Pendenti_non_mostra_richieste_con_slot_gia_iniziato()
+        {
+            await Gestore(_primo);
+            await Esegui(async s => await s.Handle(await Scelta()));
+
+            using var db = new PortPlannerDbContext(_db);
+            var persona = db.AssegnazioniPersone
+                .First(p => p.AssegnazioneTeam.BarcaId == _barca && p.AssegnazioneTeam.Slot == Fascia);
+            var supervisore = db.Utenti.First(u => u.IsSupervisore);
+            db.Richieste.Add(new Richiesta
+            {
+                BarcaId = _barca,
+                Data = Giorno,
+                Slot = Fascia,
+                Ruolo = persona.Ruolo,
+                DipendenteId = persona.DipendenteId,
+                TeamRichiedenteId = _primo,
+                TeamRichiedenteIdStorico = _primo,
+                TeamRichiedenteNomeStorico = "Team 1",
+                RichiedenteId = supervisore.Id,
+                DestinatarioId = supervisore.Id,
+                Stato = StatoRichiesta.InAttesa
+            });
+            await db.SaveChangesAsync();
+
+            var cmd = await Modifica(AzioneGestioneBarca.Blocca, Fascia);
+            cmd.Istante = RichiesteTempo.InizioSlot(Giorno, Fascia);
+            var anteprima = await Esegui(s => s.Query(Anteprima(cmd)));
+
+            Assert.Equal(0, anteprima.Pendenti);
+        }
+
+        [Fact]
         public async Task La_scelta_notifica_ogni_ingresso_e_annulla_solo_le_notifiche_di_quello_slot()
         {
             await Gestore(_primo);
