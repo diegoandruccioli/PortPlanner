@@ -17,7 +17,7 @@ namespace PortPlanner.Web.Areas.Supervisore
             if (context.Result != null || Identita == null)
                 return;
 
-            await PreparaRichieste(null);
+            await ImpostaConteggioRichiesteInAttesa(null);
             base.OnActionExecuted(await next());
         }
     }

@@ -44,7 +44,7 @@ namespace PortPlanner.Web.Areas
 
         public static IReadOnlyList<StatoRichiesta> Schede { get; } = new[]
         {
-            StatoRichiesta.InAttesa, StatoRichiesta.Accettata, StatoRichiesta.Rifiutata, StatoRichiesta.Scaduta
+            StatoRichiesta.InAttesa, StatoRichiesta.Accettata, StatoRichiesta.Rifiutata
         };
 
         public void SetElenco(ElencoRichiesteDTO elenco) => Elenco = elenco;

@@ -23,7 +23,7 @@ namespace PortPlanner.Web.Areas.Capogruppo
 
             if (Identita.DipendenteId is { } capogruppoId)
             {
-                await PreparaRichieste(capogruppoId);
+                await ImpostaConteggioRichiesteInAttesa(capogruppoId);
                 var avvisi = context.HttpContext.RequestServices.GetRequiredService<AvvisiService>();
                 ViewData["AvvisiNonLetti"] = await avvisi.Query(new ContaAvvisiNonLettiQuery { CapogruppoId = capogruppoId });
             }

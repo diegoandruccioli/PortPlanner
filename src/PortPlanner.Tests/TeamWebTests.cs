@@ -299,6 +299,10 @@ namespace PortPlanner.Tests
             var db = scopeTeam.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
             var team = await db.Team.AsNoTracking().FirstAsync();
             var slot = await db.SlotNonLavorativi.AsNoTracking().FirstAsync();
+            var richiesta = await db.Richieste.AsNoTracking()
+                .Where(r => r.Stato == StatoRichiesta.InAttesa)
+                .Select(r => new { r.Id, r.RichiedenteId, r.Data, r.Slot })
+                .FirstAsync();
             Task modifica;
             Task pianificazione;
             Task richieste;
@@ -314,7 +318,12 @@ namespace PortPlanner.Tests
                             && a.Data == slot.Data && a.Slot == slot.Slot).Select(a => (Guid?)a.TeamId).SingleOrDefaultAsync()
                     });
                 richieste = scopeRichieste.ServiceProvider.GetRequiredService<RichiesteService>()
-                    .Handle(new ScadiRichiesteCommand { Istante = DateTimeOffset.UtcNow.AddDays(30) });
+                    .Handle(new RitiraRichiestaCommand
+                    {
+                        RichiestaId = richiesta.Id,
+                        RichiedenteId = richiesta.RichiedenteId.Value,
+                        Istante = RichiesteTempo.InizioSlot(richiesta.Data, richiesta.Slot).AddMinutes(-1)
+                    });
                 Assert.False(modifica.IsCompleted);
                 Assert.False(pianificazione.IsCompleted);
                 Assert.False(richieste.IsCompleted);

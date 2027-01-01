@@ -126,19 +126,6 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task La_scadenza_non_invia_avvisi_a_chi_non_e_piu_capogruppo()
-        {
-            using var ambiente = new Ambiente();
-            await Crea(ambiente);
-            ambiente.TeamRichiedente.DataArchiviazione = PrimaDelloSlot;
-            await ambiente.Db.SaveChangesAsync();
-
-            var scadenza = await ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot });
-            Assert.Single(scadenza.Richieste);
-            Assert.Empty(ambiente.Db.Avvisi);
-        }
-
-        [Fact]
         public async Task Il_rifiuto_notifica_il_richiedente_e_un_undo_obsoleto_non_rimuove_il_nuovo_avviso()
         {
             using var ambiente = new Ambiente();
@@ -164,29 +151,28 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task La_scadenza_al_confine_invia_un_solo_esito_e_aggiorna_i_contatori()
+        public async Task La_scadenza_al_confine_si_calcola_in_lettura_e_aggiorna_i_contatori()
         {
             using var ambiente = new Ambiente();
             var richiesta = await Crea(ambiente);
             var servizio = ServiziDiTest.Richieste(ambiente.Db);
-            Assert.Empty((await servizio.Handle(new ScadiRichiesteCommand { Istante = PrimaDelloSlot })).Richieste);
-            Assert.Equal(1, await servizio.Query(new ContaRichiesteInAttesaQuery { CapogruppoId = ambiente.Persona.Id }));
-            var risultati = await Task.WhenAll(
-                ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }),
-                ServiziDiTest.Richieste(ambiente.Db).Handle(new ScadiRichiesteCommand { Istante = InizioSlot }));
-            Assert.Equal(richiesta.Id, Assert.Single(risultati.SelectMany(e => e.Richieste)).Id);
-            Assert.Equal(0, await servizio.Query(new ContaRichiesteInAttesaQuery()));
-            var avviso = Assert.Single(ambiente.Db.Avvisi);
-            Assert.Equal(InizioSlot, avviso.Data);
-            Assert.Equal(ambiente.Richiedente.Dipendente.Id, avviso.CapogruppoId);
-            Assert.StartsWith("Richiesta scaduta", avviso.Titolo);
-            var scadute = await servizio.Query(new RichiesteRicevuteQuery
+            Assert.Equal(1, await servizio.Query(new ContaRichiesteInAttesaQuery
+            {
+                CapogruppoId = ambiente.Persona.Id,
+                Istante = PrimaDelloSlot
+            }));
+            Assert.Equal(0, await servizio.Query(new ContaRichiesteInAttesaQuery { Istante = InizioSlot }));
+            var rifiutate = await servizio.Query(new RichiesteRicevuteQuery
             {
                 CapogruppoId = ambiente.Persona.Id,
                 Istante = InizioSlot,
-                Stato = StatoRichiesta.Scaduta
+                Stato = StatoRichiesta.Rifiutata
             });
-            Assert.Equal(richiesta.Id, Assert.Single(scadute.Righe).Id);
+            var riga = Assert.Single(rifiutate.Righe);
+            Assert.Equal(richiesta.Id, riga.Id);
+            Assert.True(riga.Scaduta);
+            Assert.Equal(StatoRichiesta.InAttesa, ambiente.Db.Richieste.Single().Stato);
+            Assert.Empty(ambiente.Db.Avvisi);
         }
 
         [Fact]
@@ -210,7 +196,7 @@ namespace PortPlanner.Tests
         [InlineData(GiorniRichieste.Oggi, 1)]
         [InlineData(GiorniRichieste.Prossimi7, 2)]
         [InlineData(GiorniRichieste.Prossimi31, 3)]
-        [InlineData(GiorniRichieste.Tutti, 5)]
+        [InlineData(GiorniRichieste.Tutti, 4)]
         public async Task Elenco_filtra_giorni_persona_team_e_destinatario_ed_esclude_gli_stati_non_visibili(
             GiorniRichieste giorni, int attese)
         {
@@ -249,7 +235,9 @@ namespace PortPlanner.Tests
             Assert.Equal(attese, elenco.Righe.Count);
             Assert.Equal(elenco.Righe.Select(r => r.Data).Order(), elenco.Righe.Select(r => r.Data));
             Assert.Equal(2, elenco.Contatori.Count);
-            Assert.Single((await servizio.Query(Criterio(q => q.Stato = StatoRichiesta.Rifiutata))).Righe);
+            var rifiutate = await servizio.Query(Criterio(q => q.Stato = StatoRichiesta.Rifiutata));
+            Assert.Equal(elenco.Contatori.TryGetValue(StatoRichiesta.Rifiutata, out var rifiutateAttese) ? rifiutateAttese : 0,
+                rifiutate.Righe.Count);
             Assert.Empty((await servizio.Query(Criterio(q => q.Persona = "Mario"))).Righe);
             Assert.Empty((await servizio.Query(Criterio(q => q.TeamRichiedente = ambiente.AltroTeamRichiedente.Id))).Righe);
             Assert.Empty((await servizio.Query(Criterio(q => q.Destinatario = ambiente.AltroCapogruppo.Id))).Righe);
