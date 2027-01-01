@@ -185,6 +185,28 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
+        public async Task Edit_http_con_id_malformato_non_crea_un_team()
+        {
+            using var fabbrica = new WebApplicationFactory<Program>();
+            using var app = AppIsolata(fabbrica);
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PortPlannerDbContext>();
+            var capogruppo = await db.Dipendenti.Where(d => d.TeamId == null).Select(d => d.Id).FirstAsync();
+            var numeroTeam = await db.Team.CountAsync();
+            using var client = await Collegato(app, Supervisore);
+
+            using var risposta = await Invia(client, "Edit", new()
+            {
+                ["id"] = "non-un-guid", ["nome"] = "Alfa", ["capogruppoId"] = capogruppo.ToString()
+            });
+
+            Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+            Assert.Equal(Pagina, risposta.Headers.Location.OriginalString);
+            Assert.Equal(numeroTeam, await db.Team.CountAsync());
+            Assert.Contains("non sono validi", MessaggioToast(await client.GetStringAsync(risposta.Headers.Location)));
+        }
+
+        [Fact]
         public async Task Anteprima_http_mostra_i_blocchi_e_il_post_ricontrolla_le_richieste()
         {
             using var fabbrica = new WebApplicationFactory<Program>();

@@ -42,6 +42,12 @@ namespace PortPlanner.Web.Areas.Supervisore
         [HttpPost]
         public virtual async Task<IActionResult> Edit(TeamEditViewModel model)
         {
+            if (!ModelState.IsValid)
+            {
+                Alerts.AddError(this, "I dati dell'operazione non sono validi. Ricarica la pagina.", 6000);
+                return RedirectToAction(Actions.Index());
+            }
+
             var registra = RegistrazioneUndo(out var leggiToken);
             try
             {
