@@ -12,12 +12,6 @@ namespace PortPlanner.Services.Shared
         public string Password { get; set; }
     }
 
-    // I dati di adesso di chi è già collegato, per tenere aggiornato il cookie.
-    public class AccountCollegatoQuery
-    {
-        public Guid UtenteId { get; set; }
-    }
-
     // Chi ha fatto il login: i dati che finiscono nel cookie.
     public class UtenteAutenticatoDTO
     {
@@ -43,16 +37,6 @@ namespace PortPlanner.Services.Shared
         // Lo stesso messaggio vale per email inesistente, password errata e account non valido:
         // così non si capisce quali email esistono.
         private const string MessaggioCredenziali = "Email o password errate";
-
-        // Vuoto se l'account non esiste più o non può più usare l'app.
-        public async Task<UtenteAutenticatoDTO> Query(AccountCollegatoQuery qry)
-        {
-            var utente = await _dbContext.Utenti.AsNoTracking()
-                .Include(u => u.Dipendente)
-                .FirstOrDefaultAsync(u => u.Id == qry.UtenteId);
-
-            return utente == null ? null : await Autenticato(utente);
-        }
 
         // Controlla email e password e calcola il profilo di chi entra.
         // Lancia LoginException se le credenziali non sono valide.
@@ -105,7 +89,7 @@ namespace PortPlanner.Services.Shared
         }
     }
 
-    // Il profilo non è un campo del database: si calcola al login, finisce nel cookie e si ricontrolla a ogni richiesta.
+    // Il profilo non è un campo del database: si calcola al login e finisce nel cookie.
     // Decide la home e le pagine a cui si può accedere.
     public enum Profilo
     {

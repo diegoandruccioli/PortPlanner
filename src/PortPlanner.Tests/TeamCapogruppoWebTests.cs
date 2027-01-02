@@ -63,7 +63,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task La_sessione_recepisce_il_cambio_di_team_e_la_perdita_del_profilo()
+        public async Task Cambio_di_team_e_perdita_del_profilo_valgono_dal_nuovo_accesso()
         {
             using var client = await Collegato(Anna);
             var anna = await Db.Dipendenti.SingleAsync(d => d.Utente.Email == Anna);
@@ -77,7 +77,8 @@ namespace PortPlanner.Tests
             dopo.CapogruppoId = anna.Id;
             anna.TeamId = dopo.Id;
             await Db.SaveChangesAsync();
-            var html = WebUtility.HtmlDecode(await client.GetStringAsync(Pagina));
+            using var rientrata = await Collegato(Anna);
+            var html = WebUtility.HtmlDecode(await rientrata.GetStringAsync(Pagina));
             Assert.Contains($">{dopo.Nome}</h2>", html);
             Assert.DoesNotContain(prima.Nome, html);
             Assert.Contains($"· {dopo.Nome}", html);
@@ -85,7 +86,8 @@ namespace PortPlanner.Tests
             dopo.CapogruppoId = await Db.Dipendenti.Where(d => d.TeamId == dopo.Id && d.Id != anna.Id)
                 .Select(d => d.Id).FirstAsync();
             await Db.SaveChangesAsync();
-            using var negato = await client.GetAsync(Pagina);
+            using var senzaIncarico = await Collegato(Anna);
+            using var negato = await senzaIncarico.GetAsync(Pagina);
             Assert.Equal(HttpStatusCode.Redirect, negato.StatusCode);
             Assert.Contains("/AccessoNegato", negato.Headers.Location!.ToString());
         }
@@ -98,7 +100,8 @@ namespace PortPlanner.Tests
             var team = await Db.Team.SingleAsync(t => t.Id == anna.TeamId);
             anna.TeamId = null;
             await Db.SaveChangesAsync();
-            var html = await client.GetStringAsync(Pagina);
+            using var rientrata = await Collegato(Anna);
+            var html = await rientrata.GetStringAsync(Pagina);
             Assert.Contains("Nessun team associato", html);
             Assert.DoesNotContain(team.Nome, html);
         }

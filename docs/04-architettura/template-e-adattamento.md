@@ -35,7 +35,7 @@ Per ogni pattern, com'è nel template, com'è da noi, come deve diventare e gli 
 
 ### Eventi in tempo reale
 
-L'hub autenticato `PortPlannerHub` è sulla rotta `/hub/portplanner`. Alla connessione il server sceglie il gruppo dai claim: `supervisori`, `capogruppi` oppure `dipendente-{id}`. Il publisher invia `HomeAggiornata` ai primi due gruppi, `AvvisiCambiati` ai capogruppi e `NotificheCambiate` al dipendente interessato. Solo l'evento server `NotificheCambiateEvent` contiene l'identificativo, usato per scegliere il gruppo; i segnali inviati al browser non portano dati. La pagina rilegge con una GET autenticata.
+L'hub autenticato `PortPlannerHub` è sulla rotta `/hub/portplanner`. Alla connessione il server sceglie il gruppo dai claim: `supervisori`, `capogruppi` oppure `dipendente-{id}` (i claim sono quelli scritti al login). Il publisher invia `HomeAggiornata` ai primi due gruppi, `AvvisiCambiati` ai capogruppi e `NotificheCambiate` al dipendente interessato. Solo l'evento server `NotificheCambiateEvent` contiene l'identificativo, usato per scegliere il gruppo; i segnali inviati al browser non portano dati. La pagina rilegge con una GET autenticata.
 
 La pubblicazione avviene dopo il comando:
 

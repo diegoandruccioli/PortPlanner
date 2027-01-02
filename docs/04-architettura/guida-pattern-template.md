@@ -346,8 +346,7 @@ public partial class AuthenticatedBaseController : Controller
 Il claim `NameIdentifier` (l'Id utente) viene scritto al login ma **nessun codice del template lo legge**.
 
 **Da noi.**
-- Oggi la base fa query a ogni azione e, per Supervisore e Capogruppo, anche una **scrittura** (`PreparaRichieste`: passa le richieste scadute a `Scaduta` e crea avvisi). In più `Startup.AggiornaAccesso` rivalida il cookie con 3 query a ogni richiesta.
-- Dopo: la base legge solo l'email; `DipendenteId` e `TeamId` si leggono dal database nel controller che ne ha bisogno; i badge (richieste, avvisi, notifiche) arrivano da un GET `Conteggio` e si aggiornano via SignalR; `AggiornaAccesso` sparisce.
+- La base legge solo i claim del cookie, scritti al login (`DipendenteId` e `TeamId` compresi): nessuna query e nessuna rivalidazione. Un cambio di capogruppo, team o nome vale dal nuovo accesso; le chiavi dei cookie sono effimere, quindi dopo un riavvio si rientra. I badge (richieste, avvisi, notifiche) arrivano da un GET `Conteggio` e si aggiornano via SignalR.
 - `UtenteId` (l'Id dal claim `NameIdentifier`) **resta**: il template lo scrive al login, ed è già un solo metodo nella base.
 - **La scadenza delle richieste non si scrive più.** All'inizio dello slot una richiesta ancora `InAttesa` si mostra come «Rifiutata (scaduta)», calcolata in lettura; nel database resta `InAttesa`.
   ```csharp
