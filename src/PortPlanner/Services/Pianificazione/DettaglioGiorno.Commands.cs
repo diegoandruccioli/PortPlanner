@@ -355,9 +355,10 @@ namespace PortPlanner.Services.Pianificazione
             if (!invariato)
                 await Sostituisci(cmd, attuale, turno);
             var modificaSlot = !invariato || (cmd.NonLavorativo.HasValue && cmd.NonLavorativo.Value != eraNonLavorativo);
+            var info = await InfoBarca(cmd.BarcaId);
             var notificheModificate = await NotificheService.PreparaAnnullamentoTurni(
                 _dbContext, cmd.NotificaIds, destinatariAnnullamento,
-                cmd.Data, cmd.Slot, await NomeBarca(cmd.BarcaId), await NomeSito(cmd.BarcaId), cmd.Istante);
+                cmd.Data, cmd.Slot, info.Nome, info.Sito, cmd.Istante);
             await SalvaSlot(cmd, modificaSlot);
 
             if (turno != null)
@@ -438,12 +439,6 @@ namespace PortPlanner.Services.Pianificazione
                 NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
                     notifica.DipendenteId, notifica.Id);
         }
-
-        private Task<string> NomeBarca(Guid barcaId) =>
-            _dbContext.Barche.Where(b => b.Id == barcaId).Select(b => b.Nome).SingleAsync();
-
-        private Task<string> NomeSito(Guid barcaId) =>
-            _dbContext.Barche.Where(b => b.Id == barcaId).Select(b => b.Sito.Nome).SingleAsync();
 
         // Le richieste di un team su questo slot, o di una sua persona sola: le pendenti si annullano, le
         // accettate si scollegano. Va fatto prima di cancellare le assegnazioni, altrimenti non si ritrovano più.

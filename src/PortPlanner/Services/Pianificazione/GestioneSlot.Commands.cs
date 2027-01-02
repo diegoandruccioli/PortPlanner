@@ -181,10 +181,11 @@ namespace PortPlanner.Services.Pianificazione
                     NonSvolto = cmd.Uscito.NonSvolto,
                     AssegnatoIl = cmd.Uscito.AssegnatoIl
                 });
+            var info = await InfoBarca(cmd.BarcaId);
             var notificheModificate = await NotificheService.PreparaAnnullamentoTurni(
                 _dbContext, cmd.NotificaIds, new[] { cmd.Entrato, cmd.Uscito?.DipendenteId }
                     .Where(id => id.HasValue).Select(id => id.Value).ToList(),
-                cmd.Data, cmd.Slot, await NomeBarca(cmd.BarcaId), await NomeSito(cmd.BarcaId), cmd.Istante);
+                cmd.Data, cmd.Slot, info.Nome, info.Sito, cmd.Istante);
             await SalvaSlot(cmd, daTogliere != null || daRimettere != null || notificheModificate.Count > 0);
             foreach (var notifica in notificheModificate)
                 NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
@@ -283,8 +284,9 @@ namespace PortPlanner.Services.Pianificazione
                 .Select(d => d.Utente.NomeCompleto)
                 .SingleAsync();
 
+            var info = await InfoBarca(cmd.BarcaId);
             var notifica = NotificheService.PreparaTurnoRimosso(persona.DipendenteId, cmd.Data, cmd.Slot,
-                await NomeBarca(cmd.BarcaId), await NomeSito(cmd.BarcaId), cmd.Istante);
+                info.Nome, info.Sito, cmd.Istante);
             _dbContext.Notifiche.Add(notifica);
             NotificheService.RegistraNotifica(esito.NotificaIds, esito.NotifichePerDipendente,
                 persona.DipendenteId, notifica.Id);
