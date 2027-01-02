@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
@@ -1213,7 +1214,8 @@ namespace PortPlanner.Tests
             Assert.DoesNotContain("Avviso estraneo", html);
             Assert.Contains($"Non letti ({nonLetti})", html);
             Assert.Contains($"Tutti ({tutti})", html);
-            Assert.Contains($"<span id=\"badgeAvvisi\" class=\"pp-sidebar-badge \">{nonLetti}</span>", html);
+            var conteggio = await client.GetFromJsonAsync<JsonElement>("/Capogruppo/Avvisi/Conteggio");
+            Assert.Equal(nonLetti, conteggio.GetProperty("nonLetti").GetInt32());
         }
 
         [Fact]

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.EntityFrameworkCore;
@@ -8,14 +8,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Security.Claims;
-using System.Threading.Tasks;
 using PortPlanner.Infrastructure;
 using PortPlanner.Services;
-using PortPlanner.Services.Shared;
 using PortPlanner.Web.Infrastructure;
 using PortPlanner.Web.SignalR.Hubs;
 
@@ -40,6 +36,9 @@ namespace PortPlanner.Web
                 options.UseInMemoryDatabase(databaseName: "PortPlanner");
             });
 
+            // Le chiavi dei cookie vivono quanto i dati InMemory: dopo un riavvio si rifà il login.
+            services.AddDataProtection().UseEphemeralDataProtectionProvider();
+
             // SERVICES FOR AUTHENTICATION
             services.AddSession();
             services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
@@ -47,7 +46,6 @@ namespace PortPlanner.Web
                 options.LoginPath = "/Login/Login";
                 options.LogoutPath = "/Login/Logout";
                 options.AccessDeniedPath = "/AccessoNegato/Index";
-                options.Events.OnValidatePrincipal = AggiornaAccesso;
             });
 
             var builder = services.AddMvc()
@@ -84,35 +82,6 @@ namespace PortPlanner.Web
             Container.RegisterTypes(services);
         }
 
-        // A ogni richiesta il cookie viene confrontato con i dati: capogruppo, team e nome possono essere cambiati
-        // dopo il login. Se l'account non può più usare l'app, si esce.
-        private static async Task AggiornaAccesso(CookieValidatePrincipalContext context)
-        {
-            var utente = Guid.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-                ? await context.HttpContext.RequestServices.GetRequiredService<SharedService>().Query(new AccountCollegatoQuery
-                {
-                    UtenteId = id
-                })
-                : null;
-
-            if (utente == null)
-            {
-                context.RejectPrincipal();
-                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return;
-            }
-
-            var aggiornato = PortPlannerClaims.CreaPrincipale(utente);
-            if (Valori(aggiornato).SetEquals(Valori(context.Principal)))
-                return;
-
-            context.ReplacePrincipal(aggiornato);
-            context.ShouldRenew = true;
-        }
-
-        private static HashSet<(string, string)> Valori(ClaimsPrincipal principale) =>
-            principale.Claims.Select(c => (c.Type, c.Value)).ToHashSet();
-
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
             // Configure the HTTP request pipeline.
@@ -128,7 +97,7 @@ namespace PortPlanner.Web
             // Localization support if you want to
             app.UseRequestLocalization(SupportedCultures.CultureNames);
 
-            // I file statici vengono prima dell'autenticazione, così non leggono l'account dal database.
+            // I file statici vengono prima dell'autenticazione: non richiedono l'accesso.
             var node_modules = new CompositePhysicalFileProvider(env.ContentRootPath, "node_modules");
             var areas = new CompositePhysicalFileProvider(env.ContentRootPath, "Areas");
             var compositeFp = new CustomCompositeFileProvider(env.WebRootFileProvider, node_modules, areas);

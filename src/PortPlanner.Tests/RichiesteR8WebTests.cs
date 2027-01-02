@@ -105,6 +105,9 @@ namespace PortPlanner.Tests
             return await client.SendAsync(richiesta);
         }
 
+        private static async Task<int> InAttesaNelBadge(HttpClient client, string pagina) =>
+            (await client.GetFromJsonAsync<JsonElement>($"{pagina}/Conteggio")).GetProperty("inAttesa").GetInt32();
+
         private Richiesta Leggi(Guid id) => _db.Richieste.AsNoTracking().Single(r => r.Id == id);
 
         [Theory]
@@ -156,12 +159,11 @@ namespace PortPlanner.Tests
             var pagina = WebUtility.HtmlDecode(await supervisore.GetStringAsync(PaginaSupervisore));
             Assert.Contains("Assente", pagina);
             Assert.Equal(StatoRichiesta.InAttesa, Leggi(scaduta.Id).Stato);
-            var badge = Regex.Match(pagina, "id=\"badgeRichieste\"[^>]*>(\\d+)</span>").Groups[1].Value;
             var richiesteInAttesa = await _db.Richieste.AsNoTracking()
                 .Where(r => r.Stato == StatoRichiesta.InAttesa)
                 .Select(r => new { r.Data, r.Slot })
                 .ToListAsync();
-            Assert.Equal(richiesteInAttesa.Count(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) > Orologio.Adesso).ToString(), badge);
+            Assert.Equal(richiesteInAttesa.Count(r => RichiesteTempo.InizioSlot(r.Data, r.Slot) > Orologio.Adesso), await InAttesaNelBadge(supervisore, PaginaSupervisore));
             var archivio = WebUtility.HtmlDecode(await supervisore.GetStringAsync(
                 $"{PaginaSupervisore}?stato=Rifiutata&giorni=Tutti"));
             Assert.Contains("Rifiutata (scaduta)", archivio);

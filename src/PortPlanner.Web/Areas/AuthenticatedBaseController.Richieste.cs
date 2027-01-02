@@ -12,15 +12,6 @@ namespace PortPlanner.Web.Areas
     {
         private RichiesteService Richieste => HttpContext.RequestServices.GetRequiredService<RichiesteService>();
 
-        protected async Task ImpostaConteggioRichiesteInAttesa(Guid? capogruppo)
-        {
-            ViewData["RichiesteInAttesa"] = await Richieste.Query(new ContaRichiesteInAttesaQuery
-            {
-                CapogruppoId = capogruppo,
-                Istante = Orologio.Adesso
-            });
-        }
-
         protected async Task<IActionResult> ElencoRichieste(FiltriRichieste filtri, Guid? capogruppo)
         {
             var model = new RichiestePagina { Filtri = filtri, Supervisore = !capogruppo.HasValue };

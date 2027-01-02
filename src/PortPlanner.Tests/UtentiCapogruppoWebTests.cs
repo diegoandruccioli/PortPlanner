@@ -127,7 +127,7 @@ namespace PortPlanner.Tests
         }
 
         [Fact]
-        public async Task I_trasferimenti_e_la_perdita_del_profilo_si_applicano_alla_sessione_corrente()
+        public async Task Trasferimenti_e_perdita_del_profilo_valgono_dal_nuovo_accesso()
         {
             using var client = await Collegato(Anna);
             var anna = await Persona(Anna);
@@ -147,12 +147,14 @@ namespace PortPlanner.Tests
             dopo.CapogruppoId = anna.Id;
             anna.TeamId = dopo.Id;
             await Db.SaveChangesAsync();
-            Assert.Contains("Luigi Marini", Nomi(await Leggi(client, Pagina)));
-            Assert.Contains("Giorgio Neri", await Leggi(client, Dettaglio(giorgio.Id)));
+            using var rientrata = await Collegato(Anna);
+            Assert.Contains("Luigi Marini", Nomi(await Leggi(rientrata, Pagina)));
+            Assert.Contains("Giorgio Neri", await Leggi(rientrata, Dettaglio(giorgio.Id)));
 
             dopo.CapogruppoId = giorgio.Id;
             await Db.SaveChangesAsync();
-            using var risposta = await client.GetAsync(Dettaglio(luigi.Id));
+            using var senzaIncarico = await Collegato(Anna);
+            using var risposta = await senzaIncarico.GetAsync(Dettaglio(luigi.Id));
             Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
             Assert.Contains("/AccessoNegato", risposta.Headers.Location!.ToString());
         }
@@ -164,8 +166,9 @@ namespace PortPlanner.Tests
             var anna = await Persona(Anna);
             anna.TeamId = null;
             await Db.SaveChangesAsync();
-            Assert.Contains("Nessun team associato", await Leggi(client, Pagina));
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Dettaglio(anna.Id))).StatusCode);
+            using var rientrata = await Collegato(Anna);
+            Assert.Contains("Nessun team associato", await Leggi(rientrata, Pagina));
+            Assert.Equal(HttpStatusCode.NotFound, (await rientrata.GetAsync(Dettaglio(anna.Id))).StatusCode);
         }
 
         [Fact]
