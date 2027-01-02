@@ -50,7 +50,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(ClaimNonValidi))]
         public async Task Richieste_supervisore_accetta_senza_utente_valido_risponde_400(string claim)
         {
-            var controller = Con(new Supervisore.RichiesteController(), claim);
+            var controller = Con(new Supervisore.RichiesteController(null), claim);
 
             var risposta = Assert.IsType<BadRequestObjectResult>(await controller.Accetta(Guid.NewGuid()));
 
@@ -61,7 +61,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(ClaimNonValidi))]
         public async Task Richieste_supervisore_annulla_senza_utente_valido_risponde_400(string claim)
         {
-            var controller = Con(new Supervisore.RichiesteController(), claim);
+            var controller = Con(new Supervisore.RichiesteController(null), claim);
 
             var risposta = Assert.IsType<BadRequestObjectResult>(await controller.Annulla("gettone"));
 
@@ -72,7 +72,7 @@ namespace PortPlanner.Tests
         [MemberData(nameof(ClaimNonValidi))]
         public async Task Richieste_capogruppo_rifiuta_senza_utente_valido_risponde_400(string claim)
         {
-            var controller = Con(new Capogruppo.RichiesteController(), claim);
+            var controller = Con(new Capogruppo.RichiesteController(null), claim);
 
             var risposta = Assert.IsType<BadRequestObjectResult>(await controller.Rifiuta(Guid.NewGuid()));
 

@@ -36,7 +36,7 @@ namespace PortPlanner.Tests
             Assert.Equal(propria.DestinatarioId, Leggi(propria.Id).DecisoreId);
             var archivio = await anna.GetStringAsync($"{PaginaCapogruppo}?stato={stato}");
             Assert.Contains($"{stato} da te", archivio);
-            Assert.DoesNotContain("id=\"badgeRichieste\"", archivio);
+            Assert.Equal(0, await InAttesaNelBadge(anna, PaginaCapogruppo));
             Assert.DoesNotContain("data-decisione=", archivio);
             var gettone = (await esito.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("gettone").GetString();
             using var altroUndo = await Invia(luisa, PaginaCapogruppo, "Annulla", gettone);

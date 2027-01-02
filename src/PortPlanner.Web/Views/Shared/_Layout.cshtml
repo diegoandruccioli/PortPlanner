@@ -136,23 +136,29 @@ else
 
     @if (identitaCorrente?.Profilo == PortPlanner.Services.Shared.Profilo.Supervisore || identitaCorrente?.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo)
     {
+        <script>
+            (async () => {
+                const badge = document.getElementById("badgeRichieste");
+                if (!badge) return;
+                const dati = await utilities.getJsonT("@Url.Action(identitaCorrente.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo ? MVC.Capogruppo.Richieste.Conteggio() : MVC.Supervisore.Richieste.Conteggio())");
+                badge.textContent = dati.inAttesa;
+                badge.setAttribute("aria-label", badge.dataset.etichetta.replace("{0}", dati.inAttesa));
+                badge.classList.toggle("d-none", dati.inAttesa === 0);
+            })();
+        </script>
         <script src="~/js/bundle-signalr.js" asp-append-version="true"></script>
         <script src="~/js/componenti/pp-tempo-reale.js" asp-append-version="true"></script>
         @if (identitaCorrente.Profilo == PortPlanner.Services.Shared.Profilo.Capogruppo)
         {
             <script>
-                PortPlanner.tempoReale({
-                    AvvisiCambiati: async () => {
-                        const risposta = await fetch("/Capogruppo/Avvisi/Conteggio", {
-                            credentials: "same-origin", headers: { "Accept": "application/json" }
-                        });
-                        if (!risposta.ok) return;
-                        const dati = await risposta.json();
-                        const badge = document.getElementById("badgeAvvisi");
-                        badge.textContent = dati.nonLetti;
-                        badge.classList.toggle("d-none", dati.nonLetti === 0);
-                    }
-                });
+                async function aggiornaAvvisi() {
+                    const dati = await utilities.getJsonT("@Url.Action(MVC.Capogruppo.Avvisi.Conteggio())");
+                    const badge = document.getElementById("badgeAvvisi");
+                    badge.textContent = dati.nonLetti;
+                    badge.classList.toggle("d-none", dati.nonLetti === 0);
+                }
+                aggiornaAvvisi();
+                PortPlanner.tempoReale({ AvvisiCambiati: aggiornaAvvisi });
             </script>
         }
     }

@@ -16,7 +16,6 @@
     // Le notifiche mantengono attiva la voce Turni perché la campanella è nell'intestazione e non nella barra.
     var notificheAttive = ViewContext.RouteData.Values["controller"]?.ToString() == "Notifiche";
     var turniAttivi = !disponibilitaAttiva && !profiloAttivo;
-    var notificheNonLette = ViewData["NotificheNonLette"] as int? ?? 0;
     var snapshotDisponibilitaJson = alerts?.HasAlerts == true
         ? TempData.Peek(DipendenteBaseController.SnapshotDisponibilitaTempDataKey) as string
         : null;
@@ -73,9 +72,9 @@
         {
             <h1 class="h5 mb-0">@ViewData["Title"]</h1>
             <div class="d-flex align-items-center gap-2">
-                <a id="campanella" class="pp-dipendente-campanella" href="@Url.Action(MVC.Dipendente.Notifiche.Index())" aria-label="Notifiche (@notificheNonLette non lette)">
+                <a id="campanella" class="pp-dipendente-campanella" href="@Url.Action(MVC.Dipendente.Notifiche.Index())" aria-label="Notifiche">
                     <i class="fa-regular fa-bell" aria-hidden="true"></i>
-                    <span id="badgeNotifiche" class="pp-dipendente-badge @(notificheNonLette > 0 ? "" : "d-none")">@notificheNonLette</span>
+                    <span id="badgeNotifiche" class="pp-dipendente-badge d-none"></span>
                 </a>
                 <span class="pp-dipendente-avatar" aria-label="@SharedLocalizer["Profilo di {0}", nome]">@iniziali</span>
             </div>
@@ -126,21 +125,20 @@
                     (destinazione ?? elenco.querySelector('[aria-current="page"]'))?.focus({ preventScroll: true });
                 }
 
+                async function aggiornaNotifiche() {
+                    const badge = document.getElementById("badgeNotifiche");
+                    if (!badge) return;
+                    const dati = await utilities.getJsonT("@Url.Action(MVC.Dipendente.Notifiche.Conteggio())");
+                    badge.textContent = dati.nonLette;
+                    badge.classList.toggle("d-none", dati.nonLette === 0);
+                    document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
+                }
+                aggiornaNotifiche();
+
                 let richiestaElenco = null;
                 PortPlanner.tempoReale({
                     NotificheCambiate: async () => {
-                        const badge = document.getElementById("badgeNotifiche");
-                        if (badge) {
-                            const risposta = await fetch("/Dipendente/Notifiche/Conteggio", {
-                                credentials: "same-origin", headers: { "Accept": "application/json" }
-                            });
-                            if (risposta.ok) {
-                                const dati = await risposta.json();
-                                badge.textContent = dati.nonLette;
-                                badge.classList.toggle("d-none", dati.nonLette === 0);
-                                document.getElementById("campanella").setAttribute("aria-label", `Notifiche (${dati.nonLette} non lette)`);
-                            }
-                        }
+                        await aggiornaNotifiche();
                         const filtro = new URLSearchParams(location.search).get("filtro") || "tutte";
                         const notifiche = document.getElementById("elencoNotifiche");
                         const elenco = notifiche || document.getElementById("elencoTurni");
